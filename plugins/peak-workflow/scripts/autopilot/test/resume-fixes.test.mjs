@@ -9,7 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { ANSWERS, continueRun, ensureResumeGates, ownerAnswers, status } from '../driver.mjs';
 import { SMALL_FIX_PROBLEM } from '../lib.mjs';
-import { E1, TL, buildActions, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
+import { E1, TL, addEpic, buildActions, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
 import { gate, decide, again, ask, tools, audit, roundSpent, merged, settle, appended, setAutoContinue } from './resume-helpers.mjs';
 
 // ---- the standing answer for small fixes the verifier recommends (UAT issue 37) -------------------
@@ -35,6 +35,118 @@ test('a test that already fails on develop at the final check: a full run parks 
   assert.equal(r.state.queue[0].state, 'MERGED', r.state.queue[0].reason);
   assert.equal(gate(p, E1.id).decided.used.session, 'verify-1');
   assert.deepEqual(status(p.project, p.state).decidedForYou, [], 'the owner decided it');
+});
+
+// "Fix on this branch" (a failure that was there before) allows its fix at the merge (Pilot Light Rn6orG5, 2026-11-30).
+const PRE_Q2 = PRE_Q.replace('test/ledger.test.js "totals add up"', 'test/ledger.test.js "dates sort"');
+const repairOf = (e) => [{ do: 'checkout', name: e.branch }, { do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }, { do: 'write', path: 'test/ledger.test.js', content: "import test from 'node:test';\ntest('totals add up', () => {});\n" }, { do: 'commit', message: `fix(epic-${e.id}): the ledger total` }];
+const repairing = (e) => ({ actions: [...repairOf(e), ...wrapupActions(e)], result: { result: 'Verdict: PASS' } });
+const REPAIRED = ['src/ledger.js', 'test/ledger.test.js'];
+const fixedBy = (p, id) => { const x = p.epic(id).fixedAtWrapup; return [x?.count, x?.files, x?.approvedBy]; };
+
+test('"Fix on this branch": the final check\'s fix merges on that answer, with the handoff counting no deferral', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+  await p.go();
+  assert.equal(gate(p, E1.id).kind, 'pre-existing');
+  assert.equal(decide(p, E1.id, PRE_OPTS[1]).enters, 'VERIFY');
+  p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
+  const r = await again(p);
+  assert.deepEqual(r.steps, [`${E1.id}/verify-1`]);
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+  assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'no-waivers').evidence.countLine, /^Count: 0 /);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your answer to fix it \(`gates\/Lg1Csv7-1\.json`\): src\/ledger\.js, test\/ledger\.test\.js\./);
+});
+
+test('"Fix on this branch" and then "Accept as pre-existing": the first answer still allows its fix, also past a technical stop', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+  await p.go();
+  const tip = git(p.clone, 'rev-parse', E1.branch);
+  decide(p, E1.id, PRE_OPTS[1]);
+  // It makes the fix, then meets the second failure: parked, and the branch is put back.
+  p.scenario({ [`${E1.id}/verify`]: { actions: [...repairOf(E1), ask(PRE_Q2, PRE_OPTS)] } });
+  await again(p);
+  assert.deepEqual([gate(p, E1.id, 2).kind, git(p.clone, 'rev-parse', E1.branch)], ['pre-existing', tip], p.epic(E1.id).reason);
+  decide(p, E1.id, PRE_OPTS[0], { n: 2 });
+  p.scenario({ [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await again(p);
+  const g3 = gate(p, E1.id, 3);
+  assert.deepEqual([g3.kind, g3.phase, g3.technical], ['resume', 'VERIFY', true], p.epic(E1.id).reason);
+  setAutoContinue(p, 1);
+  assert.equal(continueRun(p.state, { by: 'Pat Owner' }).continued.length, 1);
+  p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
+  await again(p);
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+  assert.equal(p.epic(E1.id).fixedAtWrapup.auto, undefined, 'a person allowed it');
+});
+
+test('"Fix on this branch" still allows its fix after a catch-up session settled a clash on the branch', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, { id: 'Lg7Cfg2', slug: 'config', name: 'Config file', nn: '07' });
+  const clashing = (e, content) => { const a = buildActions(e); return { actions: [...a.slice(0, -1), { do: 'write', path: 'src/shared.js', content }, a.at(-1)], result: { total_cost_usd: 0.3 } }; };
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: clashing(E1, 'export const mode = "a";\n'), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] }, ...happy(d), [`${d.id}/build`]: clashing(d, 'export const other = "b";\n') });
+  const s = await p.go({ queue: [E1.id, d.id] });
+  assert.deepEqual(s.queue.map((q) => q.state), ['PARKED', 'MERGED'], s.queue.map((q) => q.reason).join(' | '));
+  decide(p, E1.id, PRE_OPTS[1]);
+  assert.deepEqual(ensureResumeGates(p.state), [`${E1.id}-2.json`]);
+  decide(p, E1.id, ANSWERS.resume, { n: 2 });
+  p.scenario({ [`${E1.id}/catchup`]: settle('src/shared.js', 'export const mode = "a";\nexport const other = "b";\n'), [`${E1.id}/verify`]: repairing(E1) });
+  const r = await again(p, { queue: [E1.id] });
+  assert.deepEqual(r.steps, ['catchup-1', 'verify-1'].map((x) => `${E1.id}/${x}`));
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+});
+
+test('"Accept as pre-existing" allows no change to the code; "Fix on this branch" does not outlive "Start over"', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+  await p.go();
+  decide(p, E1.id, PRE_OPTS[0]);
+  p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
+  await again(p);
+  assert.equal(p.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
+  assert.match(gate(p, E1.id, 2).question, /src\/ledger\.js, test\/ledger\.test\.js\) that nobody allowed/);
+
+  const q = makeProject(t);
+  q.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+  await q.go();
+  decide(q, E1.id, PRE_OPTS[1]);
+  q.scenario({ [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await again(q);
+  decide(q, E1.id, ANSWERS.startOver, { n: 2 });
+  q.scenario({ ...happy(E1), [`${E1.id}/verify`]: repairing(E1) });
+  const r = await again(q);
+  assert.ok(r.steps.includes(`${E1.id}/build-1`), r.steps.join(' '));
+  assert.equal(q.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
+});
+
+test('"Fix on this branch" answered before a repair: the next final check is still told it, so its fix merges, but never one that makes a test check less', async (t) => {
+  for (const weak of [false, true]) {
+    const p = makeProject(t);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+    await p.go();
+    decide(p, E1.id, PRE_OPTS[1]);
+    // The final check fails, its repair commits to the branch, and the second one asks about another failure.
+    const failed = { actions: [], result: { result: 'Verdict: FAIL\nTOR-01-Hd3Yc8L: the description is trimmed' } };
+    p.scenario({ [`${E1.id}/verify-1`]: failed, [`${E1.id}/fix`]: { actions: [{ do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/trim.js', content: 'export const trim = false;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): trim` }] }, [`${E1.id}/verify-2`]: { actions: [ask(PRE_Q2, PRE_OPTS)] } });
+    await again(p);
+    assert.equal(gate(p, E1.id, 2).kind, 'pre-existing', p.epic(E1.id).reason);
+    decide(p, E1.id, PRE_OPTS[0], { n: 2 });
+    const test1 = `test/${E1.slug}.test.js`;
+    const weaker = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: test1, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }, { do: 'commit', message: `fix(epic-${E1.id}): weaker` }];
+    p.scenario({ [`${E1.id}/verify`]: weak ? { actions: [...weaker, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } : repairing(E1) });
+    await again(p);
+    if (weak) {
+      assert.equal(p.epic(E1.id).state, 'PARKED');
+      assert.match([].concat(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence).join(' | '), /puts a check where it never runs/);
+    } else {
+      assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+      assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+    }
+  }
 });
 
 const FIXQ = 'Console error on the home page: 404 for /favicon.ico. Recommendation: Fix now — a one-line link tag. How to proceed?';

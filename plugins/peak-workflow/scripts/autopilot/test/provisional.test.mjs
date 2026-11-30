@@ -541,6 +541,26 @@ test('a test that already fails on develop at the final check: a provisional run
   assert.match(md, /## Decided for you in this provisional run[\s\S]*\*\*Failing checks this epic did not change, already failing the same way on the base\*\*[\s\S]*"Accept as pre-existing": Tests failed on test\/ledger\.test\.js/);
 });
 
+test('"Fix on this branch" taken by a provisional run: the fix merges, is held to the guards on tests, and the report says who answered', async (t) => {
+  const FIX_Q = PRE_Q.replace('Recommendation: Accept as pre-existing', 'Recommendation: Fix on this branch');
+  const run = async (fix) => {
+    const p = makeProject(t, PROTO);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIX_Q, PRE_OPTS), { do: 'checkout', name: E1.branch }, ...fix, { do: 'commit', message: `fix(epic-${E1.id}): the ledger total` }, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+    await p.go();
+    return p;
+  };
+  const p = await run([{ do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }]);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy, e.fixedAtWrapup.provisional], [['src/ledger.js'], `gates/${E1.id}-1.json`, true]);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on this provisional run's own answer \(`gates\/Lg1Csv7-1\.json`\): src\/ledger\.js\./);
+
+  const w = await run([{ do: 'write', path: `test/${E1.slug}.test.js`, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }]);
+  assert.equal(w.epic(E1.id).state, 'PARKED');
+  const v = readJson(w.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict');
+  assert.match([].concat(v.evidence).join(' | '), /puts a check where it never runs/);
+});
+
 test('a second final check\'s "Seen but not fixed" list replaces the first\'s', async (t) => {
   const p = makeProject(t);
   p.scenario({

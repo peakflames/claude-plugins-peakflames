@@ -383,6 +383,8 @@ export function failingTests(tail, max = 5) {
 
 /** The two options a test that already fails on the base is asked with (wrapup-epic Step 1.4b), besides Stop. */
 export const PRE_EXISTING = ['Accept as pre-existing', 'Fix on this branch'];
+/** Whether an answer lets the session that asked make the fix: "Fix now", or "Fix on this branch" for a failure that was there before (wrapup-epic Step 1.4b: the same thing). */
+export const allowsFix = (answer) => /^\W*(fix now|fix on this branch)\b/i.test(String(answer ?? ''));
 const sameText = (a, b) => String(a ?? '').replace(/\s+/g, ' ').trim().toLowerCase() === String(b ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 /**
  * The answer a provisional run gives to a question that parks a full run, or `{why}` when it goes

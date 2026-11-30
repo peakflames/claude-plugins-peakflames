@@ -27,7 +27,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
-import { fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
+import { fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
 import { epicConnectorUse, writeReport } from './report.mjs';
 
 export { ANSWERS, atLimit, eventLine, gateEntry, gateLive, gateReason, lintPlan, parseSidecar, standingAnswer, unprovenLines, watch };
@@ -3405,8 +3405,8 @@ class Run {
     if (this.hasScreens(e) && !pictures.length) notes.push(`the build left no pictures in ${LOOK_DIR}/`);
     if (!manual.length && !pictures.length) notes.push('the build wrote no tests/manual/<TOR>.md file for this epic');
     const cmd = this.config.humanCheck?.[e.id] ?? this.config.humanCheck?.['*'] ?? readProjectFacts(this.clone).runCommand;
-    if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes }; }
-    if (this.currentBranch() !== b) { if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes }; } this.g('checkout', '-q', b); }
+    if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes, pictures: pictures.length }; }
+    if (this.currentBranch() !== b) { if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes, pictures: pictures.length }; } this.g('checkout', '-q', b); }
     const dir = path.join(this.epicDir(e), 'artifacts');
     fs.mkdirSync(dir, { recursive: true });
     const r = sh(cmd, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: Math.min(this.config.budgets.testRunMin, 2) * 60000, killSignal: 'SIGKILL' });
@@ -3583,6 +3583,20 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     return out;
   }
 
+  /**
+   * The gate where a person answered one of this epic's final checks "Fix now" or "Fix on this branch", when this final
+   * check was told that answer: `{gate, stale}`, or null. A parked final check is put back, so its fix is still to make.
+   * `stale`: the branch holds commits of its own since (a repair); the integration line merged in is other epics' work.
+   */
+  toldFix(e) {
+    const told = new Set((e.answers ?? []).filter((a) => a.kind === 'verify' && allowsFix(a.answer)).map((a) => a.gate));
+    const gates = readGates(this.stateDir).filter((g) => told.has(g.file) && !g.decided?.standing && !g.decided?.asked);
+    const tip = e.preVerify?.branchTip;
+    const same = (from) => !!from && !!tip && (from === tip || (gitOk(this.clone, 'merge-base', '--is-ancestor', from, tip) && this.g('log', '--first-parent', '--no-merges', '--format=%H', `${from}..${tip}`).trim() === ''));
+    const g = gates.filter((x) => same(x.branchTip)).at(-1) ?? gates.at(-1);
+    return g ? { gate: g.file, stale: !same(g.branchTip) } : null;
+  }
+
   /** CHECK_VERIFY, the merge gate (§6.5 and SPIKE.md "Owner decisions"). */
   checkVerify(e) {
     const m = this.meta(e); const dev = this.state.integration; const pre = e.preVerify;
@@ -3594,18 +3608,27 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // unless the fix is the standing answer's: a small fix, or the test a requirement lacks.
     // A re-check of the kept work (issue #35) is held to the same rules: its gate's answer approves the fix as a final check's would.
     const recheck = e.resumed?.phase === 'CHECK_VERIFY';
-    const ownerFix = (e.resumed?.phase === 'VERIFY' || recheck) && (/^fix now\b/i.test(e.resumed.answer ?? '') || e.resumed.approvesFix) ? e.resumed.gate : null;
+    // "Fix on this branch" (a failure that was there before) is the same answer. So is one the owner gave an earlier
+    // final check, when this one was told it (`toldFix`): seen live, two such answers in a row, then a technical stop's "Resume".
+    const verifying = e.resumed?.phase === 'VERIFY' || recheck;
+    const toldFix = this.toldFix(e);
+    const ownerFix = verifying && allowsFix(e.resumed.answer) ? e.resumed.gate : toldFix?.gate ?? (verifying && e.resumed.approvesFix ? e.resumed.gate : null);
+    // A provisional run took the verifier's own "Fix on this branch": allowed, held to what any fix nobody looked at is held to.
+    const protoFix = ownerFix || !isProvisional(this.config.mode) ? null : prototypeGates(readGates(this.stateDir), e.id).filter((g) => g.kind === 'pre-existing' && allowsFix(g.decided.answer)).at(-1)?.file ?? null;
     // The verify step whose small fixes are judged: this run's, or (a re-check, no session) the one the gate names.
     const stepDir = e.lastStep ? path.join(this.epicDir(e), e.lastStep) : recheck && e.resumed.verifyStep ? path.join(this.stateDir, e.resumed.verifyStep) : null;
     // Or on the owner's standing answer for small fixes: the referee answered "Fix now" to what the verifier
     // recommended (listed in the step's directory), and the repair is held to the limits here.
     const limits = smallFixLimits(this.config);
     const standing = !ownerFix && limits && stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : [];
-    const approval = ownerFix ?? (standing.length ? 'the standing answer for small fixes' : null);
+    const approval = ownerFix ?? protoFix ?? (standing.length ? 'the standing answer for small fixes' : null);
     // The gate's own question ("allow that fix?") was never put to the owner: autopilot answered it on the standing answer for
     // technical stops, or they said "Try again". The fix may be product code and any size, but it still may not change a
     // requirement or make a test check less, and it forgives an undisclosed deferral only as a small fix does.
-    const autoFix = ownerFix && e.resumed.unasked ? ownerFix : null;
+    // Not so when a person's own answer (`toldFix`) allowed the fix: a re-check after it merges that same fix.
+    const autoFix = ownerFix && ownerFix !== toldFix?.gate && e.resumed.unasked ? ownerFix : null;
+    // An answer about the work before a repair is still told to this final check, so its fix is allowed, but held to the same.
+    const guarded = autoFix ?? protoFix ?? (ownerFix && ownerFix === toldFix?.gate && toldFix.stale && ownerFix !== e.resumed?.gate ? ownerFix : null);
     const asked = autoFix && limits && stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : standing;
     const fixedFiles = [];
 
@@ -3630,10 +3653,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
         const own = this.g('diff', '--name-only', '--no-renames', `${pre.branchTip}..${p2}`).split('\n').filter((f) => f && (blob(p2, f) !== blob(pre.developSha, f) || deleted(f)));
         const stray = own.filter((f) => !f.startsWith('docs/') && f !== m.sidecar);
         // Held even when the fix touches nothing else (`stray` leaves docs/ out).
-        if (autoFix && !stray.length) { const r = own.filter((f) => f.startsWith('docs/requirements/')); if (r.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${r.join(', ')})`); }
+        if (guarded && !stray.length) { const r = own.filter((f) => f.startsWith('docs/requirements/')); if (r.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${r.join(', ')})`); }
         if (stray.length && approval) fixedFiles.push(...stray);
         else if (stray.length) problems.push(`commits added during verify touch files outside docs/: ${stray.join(', ')}`);
-        if (stray.length && (standing.length || autoFix)) {
+        if (stray.length && (standing.length || guarded)) {
           // The standing answer is for small fixes only: a bigger one is the owner's to approve.
           const stat = this.g('diff', '--numstat', '--no-renames', `${pre.branchTip}..${p2}`, '--', ...stray).split('\n').filter(Boolean).map((l) => l.split('\t'));
           const lines = stat.reduce((n, [a, d]) => n + (Number(a) || 0) + (Number(d) || 0), 0);
@@ -3704,10 +3727,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     const forgiven = ownerFix && !autoFix ? fixed : Math.min(fixed, asked.filter((x) => x.testOnly).length);
     const others = countLine ? [...countLine.matchAll(/([a-z][a-z ]*):\s*(\d+)/gi)].filter(([, k]) => !/^(fixed at wrapup|undisclosed)$/i.test(k.trim()) && !/^count$/i.test(k.trim()) && !(standingWaived && /^waived$/i.test(k.trim()))).map(([, , n]) => Number(n)) : [];
     const total = Number(numbers[0] ?? NaN) - standingWaived; // the rows that are not deferrals that stand (the owner's, or this provisional run's)
-    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && (approval ? total === fixed && undisclosed <= forgiven && ((ownerFix && !autoFix) || fixed <= asked.length) : standingWaived ? total === 0 && fixed === 0 && undisclosed === 0 : numbers.every((x) => Number(x) === 0));
+    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && (approval ? total === fixed && undisclosed <= forgiven && ((ownerFix && !autoFix) || fixed <= asked.length + (protoFix ? 1 : 0)) : standingWaived ? total === 0 && fixed === 0 && undisclosed === 0 : numbers.every((x) => Number(x) === 0));
     add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(ownerFix ? { fixedAtWrapupApprovedBy: ownerFix } : {}), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
     if (standingWaived) e.deferred = waivedTors;
-    if (fixed > 0 || fixedFiles.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, approvedBy: approval, ...(autoFix ? { auto: { question: tryJson(this.gatePath(autoFix))?.question ?? null } } : {}), ...(standing.length && !ownerFix ? { standing: standing.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.testOnly ? { testOnly: true } : {}) })) } : {}) };
+    if (fixed > 0 || fixedFiles.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, approvedBy: approval, ...(protoFix ? { provisional: true } : {}), ...(autoFix ? { auto: { question: tryJson(this.gatePath(autoFix))?.question ?? null } } : {}), ...(standing.length && !ownerFix ? { standing: standing.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.testOnly ? { testOnly: true } : {}) })) } : {}) };
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {

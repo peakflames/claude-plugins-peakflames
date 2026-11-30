@@ -290,6 +290,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **"Fix on this branch" allows its fix** — a final check's fix of a failure that was there before now merges on that answer, also after a second question, a catch-up or a technical stop; a provisional run's own answer is held to the guards on tests and requirements.
+- **The look no longer says no pictures could be made** — with pictures but no `**Run:**` command, the question now says the pictures are ready.
 - **Autopilot plans skip the GitHub announce** — `start-epic`'s plan template writes `GitHub announce: SKIP — autopilot run`, so builds no longer try a `gh` call the referee refuses.
 - **The final check does not re-ask what the owner's look accepted** — something the owner's recorded words already accept is listed under "Seen but not fixed", not asked; anything new is still asked.
 - **An owner-approved deferral no longer parks the build** — the deferral check reads only the TOR ID column of the Deferrals table, so a successor's requirement named in a row's "Why" is not counted as a second deferral.

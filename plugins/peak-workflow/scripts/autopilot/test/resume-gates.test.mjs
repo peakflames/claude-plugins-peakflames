@@ -12,7 +12,7 @@ import { technicalAnswer } from '../lib.mjs';
 import { pictureLines } from '../attend.mjs';
 import { AUDIT_DIR } from '../audit.mjs';
 import { E1, TL, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
-import { cli, gate, decide, again, ask, tools, finding, audit, roundSpent, merged, settle, DEFERRAL, addLookEpic, buildWithManual } from './resume-helpers.mjs';
+import { addScreenEpic, cli, gate, decide, again, ask, tools, finding, audit, roundSpent, merged, settle, DEFERRAL, addLookEpic, buildWithManual } from './resume-helpers.mjs';
 
 // ---- a question a session asked ----------------------------------------------------------------
 
@@ -373,7 +373,7 @@ test('owner-approved "Fix now" in verify: the inline repair merges and the repor
   assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [1, ['src/usage.js'], `gates/${E1.id}-1.json`]);
   const verdict = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict');
   assert.deepEqual(verdict.evidence.fixedDuringWrapup, ['src/usage.js']);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your "Fix now" \(`gates\/Lg1Csv7-1\.json`\): src\/usage\.js\. The verifier checked its own fix/);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your answer to fix it \(`gates\/Lg1Csv7-1\.json`\): src\/usage\.js\. The verifier checked its own fix/);
 
   // The owner's "Fix now" still covers its fix when only the merge is checked again (tests red once merged, then green).
   const p3 = makeProject(t, { config: { smallFixes: false, testCommand: 'test ! -e ledger.json' } });
@@ -700,6 +700,20 @@ test('human-check gate, "Not right — describe": the fix round gets the owner\'
   const last = await again(p, { queue: [e5.id] });
   assert.deepEqual(last.steps, [`${e5.id}/verify-1`]);
   assert.equal(p.epic(e5.id).state, 'MERGED');
+});
+
+test('pictures and no **Run:** command: the look says the pictures are ready (Pilot Light Rn6orG5-1, 2026-11-30)', async (t) => {
+  const p = makeProject(t);
+  const { ui, build } = addScreenEpic(p);
+  const md = path.join(p.project, 'CLAUDE.md');
+  fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace(/^- \*\*Run:\*\*.*\r?\n/m, ''));
+  git(p.project, 'commit', '-qam', 'docs: no run command');
+  p.scenario({ [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build });
+  await p.go({ queue: [ui.id] });
+  const g = gate(p, ui.id);
+  assert.deepEqual([g.kind, g.artifacts], ['human-check', [`look/${ui.id}/home.png`]], p.epic(ui.id).reason);
+  assert.ok(g.artifactNotes.some((x) => /no \*\*Run:\*\* command/.test(x)), g.artifactNotes.join(' | '));
+  assert.equal(g.question, 'This epic changed screens; pictures of them are ready. Does what was built look right?');
 });
 
 test('human-check gate with nothing to look at says so plainly', async (t) => {
