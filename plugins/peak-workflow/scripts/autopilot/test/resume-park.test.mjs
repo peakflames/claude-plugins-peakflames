@@ -392,6 +392,23 @@ test('a catch-up session that leaves conflict markers: its work is undone and th
   assert.ok(!p.steps().some((s) => s === `${E1.id}/plan-2`), 'never planned again');
 });
 
+test('two epics that both add to the test-change record do not clash: no conflict gate, no catch-up session, both lines kept (Pilot Light Rn6orG5-3, 2026-11-30)', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, CFG);
+  const noting = (e) => ({ actions: [...buildActions(e, { commit: false }), { do: 'exec', cmd: `mkdir -p .autopilot && printf '%s\\n' '{"path":"test/${e.slug}-old.test.js","reason":"why ${e.slug}"}' >> .autopilot/test-changes.jsonl && git add -f .autopilot/test-changes.jsonl` }, { do: 'commit', message: `feat(epic-${e.id}): implement ${e.slug}` }] });
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: noting(E1), [`${E1.id}/audit`]: audit([finding('stand-in')]), ...happy(d), [`${d.id}/build`]: noting(d) });
+  const s = await p.go({ queue: [E1.id, d.id] });
+  assert.deepEqual(s.queue.map((q) => q.state), ['PARKED', 'MERGED'], s.queue.map((q) => q.reason).join(' | '));
+  decide(p, E1.id, ANSWERS.auditNotReal);
+  assert.deepEqual(ensureResumeGates(p.state), [], 'the trial merge is clean');
+  p.scenario({ [`${E1.id}/verify`]: wrapupScript(E1) });
+  const r = await again(p, { queue: [E1.id] });
+  assert.deepEqual(r.steps, [`${E1.id}/verify-1`], 'no catch-up session');
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  const record = git(p.clone, 'show', 'develop:.autopilot/test-changes.jsonl').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l).reason).sort();
+  assert.deepEqual(record, [`why ${E1.slug}`, `why ${d.slug}`].sort());
+});
+
 test('a catch-up that keeps only its own side (`git merge -s ours`) throws away the other epics\' work: undone, and asked again', async (t) => {
   const p = makeProject(t);
   const d = addEpic(p.project, CFG);

@@ -1553,12 +1553,45 @@ export function presenceRule(attended, unanswered = []) {
 /** Where a session leaves pictures for the owner's look, inside the clone. Git is told to ignore it: never committed, never merged. */
 export const LOOK_DIR = '.autopilot/look';
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
+/** The one page that shows a look's pictures, written beside them in the epic's store. */
+export const LOOK_PAGE = 'look.html';
 /** The pictures in a look folder, with what its `index.md` says each one shows: `[{ file, shows }]`. */
 export function lookPictures(dir) {
   let names = []; try { names = fs.readdirSync(dir).filter((f) => PICTURE.test(f)).sort(); } catch { /* no folder */ }
   let index = ''; try { index = fs.readFileSync(path.join(dir, 'index.md'), 'utf8'); } catch { /* no index */ }
   const lines = index.split('\n');
   return names.map((file) => ({ file, shows: (lines.find((l) => l.includes(file)) ?? '').replace(/^\s*[-*]\s*/, '').replace(file, '').replace(/^[`\s—–:-]+/, '').trim() }));
+}
+/**
+ * One page with every picture of a look, its caption and the question, for the owner to scroll (seen live: 31 separate
+ * files, and the system's picture viewer failed on them). The pictures are inside the page while they fit (`maxBytes`),
+ * so it can be sent as one file; past that it shows the files beside it.
+ */
+export function lookPage(dir, { label, question, checks = [], maxBytes = 20 * 1024 * 1024 }) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // In the order of the build's own list: its captions lean on the one before ("the same, dark").
+  let index = ''; try { index = fs.readFileSync(path.join(dir, 'index.md'), 'utf8'); } catch { /* no index */ }
+  const at = ({ file }) => { const i = index.split('\n').findIndex((l) => l.includes(file)); return i < 0 ? Infinity : i; };
+  const pictures = lookPictures(dir).sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+  const inside = pictures.reduce((n, p) => n + fs.statSync(path.join(dir, p.file)).size, 0) <= maxBytes;
+  const src = ({ file }) => (inside ? `data:image/${path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg')};base64,${fs.readFileSync(path.join(dir, file)).toString('base64')}` : encodeURIComponent(file));
+  const figures = pictures.map((p, i) => `<figure id="p${i + 1}"><figcaption><b>${i + 1} of ${pictures.length}.</b> ${esc(p.shows || p.file)} <small>${esc(p.file)}</small></figcaption><img src="${src(p)}" alt="${esc(p.shows || p.file)}"></figure>`);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Look: ${esc(label)}</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 70rem; margin: 2rem auto; padding: 0 1rem; }
+figure { margin: 2.5rem 0; }
+figcaption { margin-bottom: .5rem; }
+small { opacity: .7; }
+img { max-width: 100%; border: 1px solid #8888; }
+</style></head><body>
+<h1>${esc(label)}</h1>
+<p><b>${esc(question)}</b></p>
+<p>Answer in Claude Code; nothing on this page is sent.</p>
+${checks.length ? `<p>Not judged from these pictures, but seen for real:</p>\n<ul>${checks.map((c) => `<li>${esc(c.clause)} <small>${esc(c.tor)}</small></li>`).join('')}</ul>\n` : ''}${figures.join('\n')}
+</body></html>
+`;
 }
 /**
  * What the build of an epic with screens is told: leave pictures of what was built where
@@ -2669,7 +2702,7 @@ class Run {
       appendFiles.push(path.join(stepDir, 'connector-rule.md'));
     }
     writeJson(path.join(stepDir, 'settings.json'), sessionSettings(cfg, { kind, scratch }));
-    this.ignoreLook();
+    this.ignoreLook(); this.mergeRecords();
     const cmd = sessionCommand(cfg, { kind, epicId: e.id, workspace: this.stateDir, runDir: this.runDir, stepDir, pluginDir: this.pluginDir, sessionId, appendFiles, resume, ...(kind === 'audit' && prompt ? { prompt } : {}) });
 
     // The intended step is on disk before anything is launched (crash-safe resume, §9).
@@ -3000,6 +3033,15 @@ class Run {
     let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
     if (!text.split('\n').includes(`${LOOK_DIR}/`)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${LOOK_DIR}/\n`); }
   }
+  /**
+   * Git in the clone keeps both sides' lines of the test-change record (the clone's own attributes file, nothing committed):
+   * two epics both append to it. Seen live: that file alone clashed, parked an epic and cost a catch-up session.
+   */
+  mergeRecords() {
+    const file = path.join(this.clone, '.git', 'info', 'attributes'); const rule = '.autopilot/test-changes.jsonl merge=union';
+    let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
+    if (!text.split(/\r?\n/).includes(rule)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${rule}\n`); }
+  }
   /** Copies the pictures a build left in the clone to the epic's store, replacing what was there. Returns them. */
   collectLook(e) {
     const from = path.join(this.clone, LOOK_DIR); const to = this.lookStore(e);
@@ -3014,7 +3056,7 @@ class Run {
     fs.rmSync(to, { recursive: true, force: true });
     if (!exists(from)) return [];
     fs.mkdirSync(to, { recursive: true });
-    for (const f of fs.readdirSync(from)) fs.copyFileSync(path.join(from, f), path.join(to, f));
+    for (const f of fs.readdirSync(from)) if (f !== LOOK_PAGE) fs.copyFileSync(path.join(from, f), path.join(to, f)); // the page is the owner's
     return lookPictures(to);
   }
 
@@ -3340,14 +3382,15 @@ class Run {
       return false;
     }
     const made = this.produceArtifacts(e);
+    const question = `${lookAsk(m.reasons, made.pictures > 0) || (e.claudeMd ? 'This epic changed how the project is set up, run or tested.' : 'This epic needs a person to look.')}${e.claudeMd ? ` It changed the project's instructions file (CLAUDE.md), in: ${e.claudeMd.sections.join(', ')}; every later session follows that file.` : ''} Does what was built look right?`;
     this.writeGate(e, {
       kind: 'human-check', skillStep: 'wrapup-epic Step 1.2 item 7',
       // The owner's words; the driver's own reasons ("UI epic: parks for a human look before verify") go in `why`.
-      question: `${lookAsk(m.reasons, made.pictures > 0) || (e.claudeMd ? 'This epic changed how the project is set up, run or tested.' : 'This epic needs a person to look.')}${e.claudeMd ? ` It changed the project's instructions file (CLAUDE.md), in: ${e.claudeMd.sections.join(', ')}; every later session follows that file.` : ''} Does what was built look right?`,
+      question,
       ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}),
       options: [ANSWERS.looksRight, ANSWERS.notRight],
       why: `autopilot never self-approves a look${made.artifacts.length ? '' : ` — and it could not produce anything to look at: ${made.notes.join('; ')}`}${lookReasons(m.reasons).length ? ` (${lookReasons(m.reasons).join('; ')})` : ''}`,
-      artifacts: made.artifacts, artifactNotes: made.notes, ...this.lookAids(e, made.artifacts),
+      artifacts: made.artifacts, artifactNotes: made.notes, ...this.lookAids(e, made.artifacts, [], question),
       resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
     });
     this.park(e, made.artifacts.length ? 'human check needed before verify' : 'human check needed before verify (nothing could be produced to look at)');
@@ -3374,20 +3417,25 @@ class Run {
   /**
    * What makes a look easy for someone who is not a developer: the files to open, by full path;
    * the build's checklist, as text; and the requirement's own Then lines to confirm one at a time
-   * (`checks`). `skip` leaves out the lines an earlier look already confirmed.
+   * (`checks`). `skip` leaves out the lines an earlier look already confirmed. Pictures are shown on one page (`page`).
    */
-  lookAids(e, artifacts, skip = []) {
+  lookAids(e, artifacts, skip = [], question = '') {
     const m = this.lookMeta(e);
     const done = new Set(skip.filter((o) => o.answer === 'yes').map((o) => `${o.tor}\n${o.clause}`));
     const checks = (m.observed ?? []).flatMap((o) => o.clauses.map((clause) => ({ tor: o.tor, clause }))).filter((c) => !done.has(`${c.tor}\n${c.clause}`)).map((c, i) => ({ n: i + 1, ...c }));
-    const open = artifacts.filter((a) => !a.startsWith('clone:') && (/\/artifacts\/files\//.test(a) || a.startsWith('look/'))).map((a) => path.join(this.stateDir, a));
     // Each picture with its caption from the build's index, for whoever shows them to the owner.
     const pictures = lookPictures(this.lookStore(e)).map((p) => ({ path: path.join(this.lookStore(e), p.file), shows: p.shows }));
+    let page = null;
+    if (pictures.length) {
+      try { const file = path.join(this.lookStore(e), LOOK_PAGE); fs.writeFileSync(file, lookPage(this.lookStore(e), { label: m.label, question, checks })); page = file; }
+      catch (err) { this.log(`${e.id}: the page for the look could not be written (${err.message}); the pictures are opened one by one`); }
+    }
+    const open = [...(page ? [page] : []), ...artifacts.filter((a) => !a.startsWith('clone:') && (/\/artifacts\/files\//.test(a) || (!page && a.startsWith('look/')))).map((a) => path.join(this.stateDir, a))];
     const checklists = artifacts.filter((a) => a.startsWith('clone:')).map((a) => ({ path: a.slice(6), text: gitShow(this.clone, m.branch, a.slice(6)) ?? '' })).filter((c) => c.text);
     // An operator-observed requirement is seen for real (the checklist says how), never judged from a picture:
     // seen live, the verifier refused a yes given from pictures taken with a stand-in, and the owner was asked twice.
     const live = [...new Set(checks.map((c) => c.tor))].map((tor) => ({ tor, checklist: checklists.find((c) => c.path.includes(tor))?.path ?? null }));
-    return { checks, open, checklists, pictures, ...(live.length ? { live } : {}) };
+    return { checks, open, checklists, pictures, ...(page ? { page } : {}), ...(live.length ? { live } : {}) };
   }
 
   /**
@@ -3506,13 +3554,14 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     const unsettled = e.look ? this.unsettledLook(e, s) : [];
     if (unsettled.length) {
       const look = e.look; e.look = null;
+      const question = `The verifier could not judge ${unsettled.map((u) => u.tor).join(', ')} from what you recorded. ${unsettled.map((u) => u.reason).join(' ')} Look again with that in mind: does what was built look right?`;
       this.writeGate(e, {
         kind: 'human-check', skillStep: 'wrapup-epic Step 1.2 item 7',
-        question: `The verifier could not judge ${unsettled.map((u) => u.tor).join(', ')} from what you recorded. ${unsettled.map((u) => u.reason).join(' ')} Look again with that in mind: does what was built look right?`,
+        question,
         options: [ANSWERS.looksRight, ANSWERS.notRight],
         why: `your recorded look ("${look.note ?? look.gate}") did not settle every part of the requirement; autopilot never fills in an observation. What you already recorded is kept: only what is missing is asked`,
         artifacts: look.artifacts ?? [], verifierReport: this.rel(path.join(s.stepDir, 'result.json')),
-        ...this.lookAids(e, look.artifacts ?? [], look.observations ?? []),
+        ...this.lookAids(e, look.artifacts ?? [], look.observations ?? [], question),
         earlier: { note: look.note ?? null, observations: look.observations ?? [], by: look.by, date: look.date, gate: look.gate },
         asks: unsettled.map((u) => `${u.tor}: ${u.reason}`),
         resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
@@ -3936,6 +3985,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
    */
   syncWithProject(integration) {
     const project = this.config.project;
+    this.mergeRecords();
     if (!this.setAside('before the run started')) throw new Error(`the private clone has uncommitted changes on ${this.currentBranch()} that could not be set aside; a run does not start on a dirty clone`);
     const f = gitRun(this.clone, 'fetch', '-q', '--no-tags', project, integration);
     if (f.code !== 0) throw new Error(`could not fetch ${integration} from ${project}: ${f.err}`);

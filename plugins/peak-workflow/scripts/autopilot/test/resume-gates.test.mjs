@@ -5,9 +5,10 @@
 // This file: a question a session asked, an approved amendment, a thin review, audit, human-check, plan-lint. Shared helpers: resume-helpers.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ANSWERS, continueRun, gateFacts, loadConfig, ownerName, preflight, status } from '../driver.mjs';
+import { lookPage, ANSWERS, continueRun, gateFacts, loadConfig, ownerName, preflight, status } from '../driver.mjs';
 import { technicalAnswer } from '../lib.mjs';
 import { pictureLines } from '../attend.mjs';
 import { AUDIT_DIR } from '../audit.mjs';
@@ -478,7 +479,12 @@ test('an epic with screens: the build must leave pictures for the look; the gate
   const g = gate(p, ui.id);
   assert.deepEqual(g.artifacts.slice(0, 2), [`look/${ui.id}/home-narrow.png`, `look/${ui.id}/home.png`]); // then the project's run command output, as before
   assert.deepEqual(g.pictures, [{ path: path.join(p.state, 'look', ui.id, 'home-narrow.png'), shows: 'the home page at 320 px wide — TOR-06-Lg6Scr1' }, { path: path.join(p.state, 'look', ui.id, 'home.png'), shows: 'the home page, signed in, with three figures — TOR-06-Lg6Scr1' }]);
-  assert.deepEqual(g.open.slice(0, 2), g.pictures.map((x) => x.path));
+  assert.equal(g.page, path.join(p.state, 'look', ui.id, 'look.html'));
+  assert.equal(g.open[0], g.page);
+  assert.ok(!g.open.some((x) => /\.png$/.test(x)), 'the page is opened, not each picture');
+  const page = fs.readFileSync(g.page, 'utf8');
+  assert.ok(page.includes(g.question) && page.includes('the home page at 320 px wide') && page.includes(`data:image/png;base64,${Buffer.from('PNG').toString('base64')}`), page);
+  assert.equal(page.match(/<figure/g).length, 2);
   assert.equal(g.question, 'This epic changed screens; pictures of them are ready. Does what was built look right?');
   assert.match(g.why, /UI epic: parks for a human look before verify/);
   // Git never saw them: nothing to commit, nothing on the branch.
@@ -714,6 +720,22 @@ test('pictures and no **Run:** command: the look says the pictures are ready (Pi
   assert.deepEqual([g.kind, g.artifacts], ['human-check', [`look/${ui.id}/home.png`]], p.epic(ui.id).reason);
   assert.ok(g.artifactNotes.some((x) => /no \*\*Run:\*\* command/.test(x)), g.artifactNotes.join(' | '));
   assert.equal(g.question, 'This epic changed screens; pictures of them are ready. Does what was built look right?');
+});
+
+test('lookPage: text is escaped, the operator-observed lines are listed, and pictures past the size are shown from beside it', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'a b.jpg'), 'JPG'); fs.writeFileSync(path.join(dir, 'index.md'), '- a b.jpg — <b>"home" & more</b>\n');
+  const opts = { label: 'Epic <x>', question: 'Right?', checks: [{ tor: 'TOR-01-Aaaaaaa', clause: 'the lamp is on' }] };
+  const html = lookPage(dir, opts);
+  assert.match(html, /<h1>Epic &lt;x&gt;<\/h1>/);
+  assert.match(html, /&lt;b&gt;&quot;home&quot; &amp; more&lt;\/b&gt;/);
+  assert.match(html, /seen for real:<\/p>\n<ul><li>the lamp is on <small>TOR-01-Aaaaaaa<\/small>/);
+  assert.match(html, /src="data:image\/jpeg;base64,/);
+  assert.match(lookPage(dir, { ...opts, maxBytes: 1 }), /src="a%20b\.jpg"/);
+  // The build's own order, not the files' names: "the same, dark" follows the light one. A picture it does not list is last.
+  for (const f of ['aa-unlisted.png', 'run-dark.png', 'run-light.png']) fs.writeFileSync(path.join(dir, f), f);
+  fs.writeFileSync(path.join(dir, 'index.md'), '- run-light.png — the run\n- run-dark.png — the same, dark\n- a b.jpg — home\n');
+  assert.deepEqual([...lookPage(dir, opts).matchAll(/<small>([^<]+\.(?:png|jpg))<\/small>/g)].map((m) => m[1]), ['run-light.png', 'run-dark.png', 'a b.jpg', 'aa-unlisted.png']);
 });
 
 test('human-check gate with nothing to look at says so plainly', async (t) => {

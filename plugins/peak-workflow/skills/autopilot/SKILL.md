@@ -891,7 +891,10 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
       **Pictures of the screens.** The gate's `pictures` list holds the screenshots the build
       took for this look, each with `path` and `shows` (the build's own caption). They are what
-      the owner judges, so put them in front of the owner before asking anything: open them all
+      the owner judges, so put them in front of the owner before asking anything. A gate with a
+      `page` (one HTML page with every picture, its caption and the question; also first in
+      `open`): open that page once, as above, and nothing else for the pictures — say "I've
+      opened one page with the <n> pictures." A gate without one (an older gate): open them all
       in the system's picture viewer with one command, so they can be paged through and zoomed —
       macOS `open -a Preview "<path>" "<path>" …` (one Preview window), Windows
       `cmd.exe /c start "" "<path>"` for each, Linux `xdg-open "<path>"` for each — and say "I've

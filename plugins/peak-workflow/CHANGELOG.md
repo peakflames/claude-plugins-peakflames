@@ -290,6 +290,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Test-change records no longer clash** — autopilot's clone keeps both epics' lines of `.autopilot/test-changes.jsonl`, so that file alone never parks an epic.
+- **One page per look** — all of a look's pictures, captions and the question are on one HTML page, opened instead of each picture file.
 - **"Fix on this branch" allows its fix** — a final check's fix of a failure that was there before now merges on that answer, also after a second question, a catch-up or a technical stop; a provisional run's own answer is held to the guards on tests and requirements.
 - **The look no longer says no pictures could be made** — with pictures but no `**Run:**` command, the question now says the pictures are ready.
 - **Autopilot plans skip the GitHub announce** — `start-epic`'s plan template writes `GitHub announce: SKIP — autopilot run`, so builds no longer try a `gh` call the referee refuses.
