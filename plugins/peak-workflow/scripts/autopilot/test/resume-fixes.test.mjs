@@ -210,9 +210,11 @@ test('a fix over the small-fix limits, with a standing answer for technical stop
   assert.doesNotMatch(events, /"type":"parked"/);
   assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Decided by autopilot for you, on your standing answer for technical stops: Lg1Csv7/);
 
-  // A fix that also makes a test check less needs a new final check: never allowed here.
+  // A fix that also makes a test check less needs a new final check, which the standing answer runs; the same fix again is asked, and never merged.
   const weak = await run(1, bigFix([{ do: 'write', path: `test/${E1.slug}.test.js`, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }, { do: 'commit', message: 'weaker' }]));
-  assert.deepEqual([weak.epic(E1.id).state, gate(weak, E1.id).phase, gate(weak, E1.id).decided], ['PARKED', 'VERIFY', null]);
+  assert.deepEqual([weak.epic(E1.id).state, gate(weak, E1.id).phase, gate(weak, E1.id).decided.standing], ['PARKED', 'VERIFY', true]);
+  assert.deepEqual([gate(weak, E1.id, 2).phase, gate(weak, E1.id, 2).decided], ['VERIFY', null]);
+  assert.equal(git(weak.clone, 'rev-parse', 'develop'), git(weak.project, 'rev-parse', 'develop'), 'nothing merged');
 });
 
 test('a fix allowed in the same run whose merge then fails its tests: undone, and asked', async (t) => {
@@ -220,7 +222,7 @@ test('a fix allowed in the same run whose merge then fails its tests: undone, an
   // Red once the first merge check is written, so only the merge of the allowed fix sees it.
   const p = makeProject(t, { config: { testCommand: `! ls ../runs/*/epics/${E1.id}/check-verify-1.json` } });
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: big });
-  await p.go({ run: confirmed(p, 3) });
+  await p.go({ run: confirmed(p, 1) });
   const e = p.epic(E1.id);
   assert.deepEqual([e.state, e.reason], ['PARKED', 'merge gate failed (tests-green-on-integration); develop rolled back']);
   assert.deepEqual([gate(p, E1.id).decided.standing, gate(p, E1.id, 2).phase, gate(p, E1.id, 2).approvesFix, gate(p, E1.id, 2).decided], [true, 'CHECK_VERIFY', true, null]);

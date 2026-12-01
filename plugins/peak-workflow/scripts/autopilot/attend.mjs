@@ -203,6 +203,7 @@ export function eventLine(ev) {
     }
     case 'base-retried': return "Your project's own tests failed once before the work began and passed when run again: a flaky test. Going on";
     case 'merge-retried': return `The tests failed once after ${who} was merged and passed when run again: a flaky test. Going on`;
+    case 'picked-up': return ev.standing ? `${who} stopped for a technical reason, so autopilot ${ev.did ?? 'continued it'}, as you asked` : `Picked up your answer on ${who}; it goes on in this run`;
     case 'allowed-fix': return `Allowed the final check's fix to ${who} on your standing answer; checking the merge again`;
     case 'fix-round': return `${who} needs a repair: starting the one repair round`;
     case 'audit': if (ev.thin && !ev.parks) return `The independent reviewer barely looked: it read ${ev.read ?? '?'} of ${ev.of ?? '?'} changed code files`;
@@ -468,6 +469,7 @@ export async function watch({ workspace, run = null, heartbeatMin = 10, longMin 
       if (row.type === 'run-start') total = (row.queue ?? []).length;
       const ends = ['merged', 'parked', 'failed', 'blocked'].includes(row.type) && row.epic;
       if (ends) outcomes.set(row.epic, row.type);
+      if (row.type === 'picked-up') outcomes.delete(row.epic);
       if (seen <= skip) continue;
       const pos = row.type === 'epic-start' ? chain.queue.indexOf(row.epic) + 1 : 0;
       const line = row.type === 'run-end' ? `RUN ENDED: ${plainEnd(row.why)}. Spent ${spent(row.spentUsd)}.` : eventLine(pos ? { ...row, pos, of: chain.queue.length } : row);

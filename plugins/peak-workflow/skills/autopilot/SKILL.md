@@ -50,7 +50,7 @@ run, what stops, and what comes next (`DRIVER status`) are the driver's answers,
    option, mark one as the default, or infer the answer from anything said earlier. One answer
    is given ahead of time, and it is the owner's own: the standing answer for technical stops,
    agreed in the launch question (Step 2 item 3). Only `DRIVER continue` applies it (and a
-   running driver, to a final check's fix that only needs allowing), to the
+   running driver, in the run itself), to the
    stops the driver says it covers, and the driver picks the answer (continue, repair, plan
    again, run the final check again, bring it up to date with the other finished work); you never record "resume" on a gate yourself. When
    that answer is used up, the driver's own question takes the gate's place: `Try again` or
@@ -766,7 +766,7 @@ A driver is running (you launched it, or Step 0 found it). Stay with it until it
      <what, in plain words>; it is working around it."
    - `Waiting for you: …` while the run is still going (independent epics carry on): run
      Step 0; when it lists the question in `waiting`, ask it now (Step 4 item 5) and keep
-     attending. The answer is used when this run has ended.
+     attending. The run picks the answer up after the epic it is working on.
    - `NEEDS YOU: …` — a step is waiting for the owner at this computer right now (a sign-in
      in a browser, usually). Relay it at once, as "Needs you now: <what>", say they run
      nothing themselves, and send the push notification of item 5. This is not a gate: there
@@ -1036,7 +1036,8 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
    d. **Say what the answer does, and what the owner will see**, from the command's output:
       "Recorded. I'm continuing this epic from where it stopped." (While a run is still going:
-      "Recorded. It continues once this run has ended.") The session that asked picks up
+      "Recorded. This run picks it up after the epic it is working on." For "Start over":
+     "Recorded. It starts over once this run has ended.") The session that asked picks up
       where it was; it does not start the step over. When the chosen option needs the owner,
       add what to expect, so they are never left waiting on a guess: "Stay at this computer.
       In a minute or two <a browser window will open for you to sign in>. You do not need to

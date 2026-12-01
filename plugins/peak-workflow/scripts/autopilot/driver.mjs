@@ -36,6 +36,8 @@ export const DRIVER_VERSION = '0.6.0';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PLUGIN_DIR = path.resolve(HERE, '..', '..');
 
+/** What a parked epic keeps of this run when it is picked up again (`pickUp`): its counts and records. The rest is as a new run would find it. */
+const RUN_FIELDS = ['id', 'name', 'label', 'attempts', 'costUsd', 'turns', 'wallMs', 'sessions', 'gates', 'checks', 'startedAt', 'resumes', 'rejected', 'superseded', 'catchUpRejected', 'verifiedKept', 'testChanges', 'unanswered', 'pickedUp', 'pickedGates'];
 const TERMINAL = new Set(['MERGED', 'PARKED', 'FAILED', 'SKIPPED', 'BLOCKED']);
 const KINDS = {
   plan: { prefix: 'plan', role: 'planner', state: 'PLAN' },
@@ -4034,6 +4036,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
    */
   stopOnPark(e) {
     if (this.config.onPark !== 'stop' || this.stopReason || !['PARKED', 'FAILED'].includes(e.state)) return;
+    this.giveGate(e);
+    if (this.standingFor(this.liveGate(e))) return; // not the owner's question: the standing answer takes it on (`pickUp`)
     this.stopReason = `${e.id} ${e.state === 'PARKED' ? 'parked' : 'failed'} (onPark: stop)`;
     this.state.stoppedOnPark = { epic: e.id, state: e.state, from: this.config.onParkFrom ?? 'default' };
     this.log(`${e.id} ${e.state}: stopping the run (${this.config.onParkFrom === 'project' ? 'the project\'s settings say onPark "stop"' : 'the owner did not say they would be away, so they are there to answer'})`);
@@ -4357,24 +4361,76 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
 
   // ---- the run loop ------------------------------------------------------------------------------
 
-  /** The next epic to run, after marking every epic whose dependencies can no longer be met as BLOCKED. */
+  /** A parked epic's latest gate that can still take it on in this run: an open question, or an answer not used yet. Null for one nothing can. */
+  liveGate(e) {
+    if (e.state !== 'PARKED') return null;
+    const g = readGates(this.stateDir).filter((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight').at(-1) ?? null;
+    return g && (g.options ?? []).length && !gateEntry(g)?.fresh ? g : null;
+  }
+
+  /**
+   * Parked epics of this run that can go on are put back in the queue, before anything new starts: one a person has
+   * answered since, and one whose technical stop the standing answer covers. Seen live (Pilot Light v0.4.0): gates were
+   * judged only at run start, so an answered look waited for another run and held back every epic that depends on it.
+   * Each uses up an answer, or one of the standing answers for that epic, so it cannot loop. "Start over" waits for the
+   * next run. An answer that no longer fits its branch is re-entered too: `enter` turns it into its question.
+   */
+  pickUp() {
+    for (const e of this.state.queue.filter((q) => q.state === 'PARKED')) {
+      this.giveGate(e);
+      const g = this.liveGate(e);
+      // Never the same answer twice, and (several questions at once) only when all of them are answered.
+      if (!g || (e.pickedGates ?? []).includes(g.file) || (g.decided && readGates(this.stateDir).some((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight' && !x.decided && (x.options ?? []).length))) continue;
+      const standing = g.decided?.answer ? null : this.standingFor(g);
+      if (standing) {
+        try { decideGate(this.stateDir, g.file, standing, { standing: true }); }
+        catch (err) { this.log(`${e.id}: the standing answer could not be recorded on ${g.file} (${err.message}); the owner is asked`); continue; }
+      } else if (!g.decided?.answer) continue;
+      const f = gateFacts(this.stateDir, this.state.integration).get(e.id);
+      if (!['resume', 'void'].includes(f?.state)) continue;
+      const kept = Object.fromEntries(RUN_FIELDS.filter((k) => k in e).map((k) => [k, e[k]]));
+      for (const k of Object.keys(e)) delete e[k];
+      Object.assign(e, kept, { state: 'QUEUED', reason: null, fixRounds: 0, verifyFixRounds: 0, planStep: null, preVerify: null, step: null, pickedUp: (kept.pickedUp ?? 0) + 1, pickedGates: [...(kept.pickedGates ?? []), g.file] });
+      this.gates.set(e.id, f);
+      this.state.gateFacts = { ...this.state.gateFacts, [e.id]: f };
+      this.save();
+      this.log(`${e.id}: picked up again in this run: ${standing ? `the standing answer for technical stops covers ${g.file}` : `${f.by} answered "${f.answer}" on ${f.gate}`}`);
+      this.event('picked-up', e, standing ? { standing: true, did: standingDid(g, standing) } : {});
+    }
+  }
+  /** The standing answer for a technical stop on an open gate, or null. */
+  standingFor(g) { return g && !g.decided ? standingAnswer(g, readGates(this.stateDir), this.config.autoContinue ?? 0) : null; }
+  /** A technical stop parked with no gate of its own (the build's checks still fail) gets the one written between runs, when a standing answer could take it on. */
+  giveGate(e) {
+    if (!(this.config.autoContinue > 0) || readGates(this.stateDir).some((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight')) return;
+    for (const m of missingResumeGates(this.stateDir).filter((x) => x.gate.epic === e.id && !x.replaces)) writeJson(path.join(this.stateDir, 'gates', m.name), m.gate);
+  }
+
+  /**
+   * The next epic to run. One whose dependency is parked on a question waits while anything else can run: the answer may
+   * come in time. When nothing can, every epic whose dependencies can no longer be met in this run is BLOCKED.
+   */
   next() {
     const byId = new Map(this.state.queue.map((q) => [q.id, q]));
+    let waiting = new Set(this.state.queue.filter((q) => this.liveGate(q)).map((q) => q.id));
     const depState = (d) => {
       const q = byId.get(d);
-      if (q) return q.state === 'MERGED' ? 'met' : TERMINAL.has(q.state) ? 'dead' : 'pending';
+      if (q) return q.state === 'MERGED' ? 'met' : TERMINAL.has(q.state) && !waiting.has(d) ? 'dead' : 'pending';
       return this.pre.epics.find((p) => p.id === d)?.eligibility === 'complete' ? 'met' : 'dead';
     };
-    for (let changed = true; changed;) {
+    const block = () => { for (let changed = true; changed;) {
       changed = false;
       for (const e of this.state.queue.filter((q) => q.state === 'QUEUED')) {
         const dead = this.meta(e).deps.filter((d) => depState(d) === 'dead');
         if (dead.length) { this.finish(e, 'BLOCKED', `dependency not merged: ${dead.map((d) => `${d} (${byId.get(d)?.state ?? 'not queued and not Complete'})`).join(', ')}`); changed = true; }
       }
-    }
+    } };
+    block();
     const resumed = this.state.queue.find((q) => this.entry[q.id]);
     if (resumed) return resumed;
-    const ready = this.state.queue.find((q) => q.state === 'QUEUED' && this.meta(q).deps.every((d) => depState(d) === 'met'));
+    const can = this.state.queue.filter((q) => q.state === 'QUEUED' && this.meta(q).deps.every((d) => depState(d) === 'met'));
+    const ready = can.find((q) => q.pickedUp) ?? can[0];
+    if (!ready) { waiting = new Set(); block(); }
     if (!ready) for (const e of this.state.queue.filter((q) => q.state === 'QUEUED')) this.finish(e, 'BLOCKED', 'dependency cycle in the queue');
     return ready ?? null;
   }
@@ -4469,6 +4525,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
 
       while (!this.stopReason) {
         if (this.runStop()) break;
+        this.pickUp();
         const e = this.next();
         if (!e) break;
         const m = this.meta(e);
@@ -4496,7 +4553,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
           const { t, tries } = noTests ? { t: { pass: true, skips: null } } : this.baseCheck(e, integration);
           if (!t.pass) { this.stopReason = 'base red'; this.state.baseRed = { before: e.id, exit: t.code, timedOut: t.timedOut, couldNotRun: t.couldNotRun, ms: t.ms, sleptSec: t.sleptSec, tries, tail: t.tail }; this.log(`base red: \`${cfg.testCommand}\` fails on ${integration} (exit ${t.code}); stopping the run`); break; }
           this.state.baseSkips = t.skips;
-          e.startedAt = new Date().toISOString();
+          e.startedAt ??= new Date().toISOString();
         }
         const phase = entry ?? this.enter(e);
         this.save();

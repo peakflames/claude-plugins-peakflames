@@ -100,7 +100,8 @@ export function collectReport(runDir) {
     else if (outcome === 'PARKED' && mine.length) evidence = mine.at(-1).artifacts[0] ?? mine.at(-1).file;
     else if (outcome === 'MERGED' || /merge gate|CHECK_BUILD/.test(q.reason ?? '')) evidence = checks.at(-1)?.file ?? null;
     else if ((q.sessions ?? []).length && outcome !== 'SKIPPED' && outcome !== 'BLOCKED') evidence = `${rel}/${q.sessions.at(-1).name}/result.json`;
-    const elapsedMs = q.startedAt && q.endedAt ? Date.parse(q.endedAt) - Date.parse(q.startedAt) : q.wallMs ?? 0;
+    // Picked up again in the same run: the time between its two stretches was other epics', so its sessions' time is said.
+    const elapsedMs = q.startedAt && q.endedAt && !q.pickedUp ? Date.parse(q.endedAt) - Date.parse(q.startedAt) : q.wallMs ?? 0;
     return {
       id: q.id, label: q.label ?? q.id, outcome, reason: q.reason ?? null, evidence, checks, audit, gates: q.gates ?? [],
       costUsd: q.costUsd ?? 0, turns: q.turns ?? 0, wallMs: q.wallMs ?? 0, elapsedMs, sessions: q.sessions ?? [],

@@ -285,7 +285,6 @@ test('SKILL.md: one command, one session — Step 0 follows the driver\'s `next`
 
 test('the loop, end to end: launch, a technical stop, status says continue, the standing answer, a relaunch from status, merged, fetch', async (t) => {
   const p = makeProject(t);
-  git(p.project, 'config', 'user.name', 'Todd Schavey'); // the owner (the seed's epic is planned by them), as `decide` and `continue` record them
   const status = (...more) => driver('status', '--project', p.project, '--json', ...more).json();
   p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: buildActions(E1, { commit: false }), result: { subtype: 'error_max_turns', is_error: true } } });
 
@@ -294,6 +293,8 @@ test('the loop, end to end: launch, a technical stop, status says continue, the 
   const pre = preflight(p, '--allow-test-double');
   confirm(pre.launch, p.project, [E1.id], { allowTestDouble: true, endBy: null, autoContinue: 2, realSpend: true });
   await launchAndWait(pre.launch);
+  // Named only now: without a name to record, the run leaves the stop to `continue` (it would apply the answer itself).
+  git(p.project, 'config', 'user.name', 'Todd Schavey'); // the owner (the seed's epic is planned by them), as `decide` and `continue` record them
   // Step 3b's watch command, as SKILL.md words it, on the run that just ended.
   const watchLine = SKILL.split('\n').find((l) => l.includes('driver.mjs" watch ')).trim().replaceAll('${CLAUDE_PLUGIN_ROOT}', PLUGIN_DIR).replaceAll('<ws>', p.state).replaceAll('<run>', pre.launch.run);
   const watched = spawnSync('sh', ['-c', watchLine], { encoding: 'utf8' });
@@ -327,12 +328,12 @@ test('the loop, end to end: launch, a technical stop, status says continue, the 
 
 test('a relaunch asks about real money once when the chain never answered it and a key file is now copied in; never when the copy is empty', async (t) => {
   const p = makeProject(t);
-  git(p.project, 'config', 'user.name', 'Todd Schavey'); // who `continue` records
   const status = () => driver('status', '--project', p.project, '--json', '--queue', E1.id).json();
   p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: buildActions(E1, { commit: false }), result: { subtype: 'error_max_turns', is_error: true } } });
   const pre = preflight(p, '--allow-test-double');
   confirm(pre.launch, p.project, [E1.id], { allowTestDouble: true, autoContinue: 2, attended: true, mode: 'full' }); // money never asked: nothing was copied in
   await p.go({ run: pre.launch.run });
+  git(p.project, 'config', 'user.name', 'Todd Schavey'); // who `continue` records; named earlier, the run would have applied the answer itself
   assert.equal(driver('continue', '--workspace', p.state, '--json').status, 0);
   assert.deepEqual(status().relaunch.ask, [], 'no key file in the copy: nothing to ask');
   fs.writeFileSync(path.join(p.project, '.env'), 'KEY=1\n');
@@ -343,7 +344,9 @@ test('a relaunch asks about real money once when the chain never answered it and
   fs.mkdirSync(s.relaunch.runDir, { recursive: true });
   fs.writeFileSync(path.join(s.relaunch.runDir, 'config.json'), JSON.stringify({ ...s.relaunch.config, realSpend: false }, null, 2));
   p.scenario({ [`${E1.id}/build`]: { actions: buildActions(E1, { commit: false }), result: { subtype: 'error_max_turns', is_error: true } } });
+  git(p.project, 'config', '--unset', 'user.name');
   await p.go({ run: s.relaunch.run });
+  git(p.project, 'config', 'user.name', 'Todd Schavey');
   assert.equal(driver('continue', '--workspace', p.state, '--json').status, 0);
   const again = status();
   assert.deepEqual([again.relaunch.ask, again.relaunch.config.realSpend], [[], false]);
