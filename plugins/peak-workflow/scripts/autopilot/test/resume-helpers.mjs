@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DRIVER, addEpic, buildActions, buildScript, git, planScript, readJson } from './helpers.mjs';
+import { DRIVER, E1, addEpic, buildActions, buildScript, git, planScript, readJson } from './helpers.mjs';
 
 export const cli = (...args) => spawnSync(process.execPath, [DRIVER, ...args], { encoding: 'utf8' });
 export const gate = (p, id, n = 1) => readJson(path.join(p.state, 'gates', `${id}-${n}.json`));
@@ -57,5 +57,12 @@ export function addScreenEpic(p) {
   git(p.project, 'commit', '-qam', 'docs: the dashboard has a screen');
   const pictures = [{ do: 'exec', cmd: "mkdir -p .autopilot/look && printf 'PNG' > .autopilot/look/home.png" }, { do: 'exec', cmd: "printf '%s\\n' '- home.png — the home page — TOR-06-Lg6Scr1' > .autopilot/look/index.md" }];
   return { ui, build: { actions: [...buildActions(ui), ...pictures] } };
+}
+/** A run confirmed at launch with a standing answer for technical stops: its name, for `p.go({ run })`. */
+export function confirmed(p, autoContinue, name = '20261201-010203') {
+  git(p.project, 'config', 'user.name', 'Pat Owner'); // the standing answer is recorded in the owner's name
+  fs.mkdirSync(path.join(p.state, 'runs', name), { recursive: true });
+  fs.writeFileSync(path.join(p.state, 'runs', name, 'config.json'), JSON.stringify({ project: p.project, queue: [E1.id], explicit: [], endBy: null, runBudgetUsd: 80, allowTestDouble: true, autoContinue }));
+  return name;
 }
 export const setAutoContinue = (p, n) => { const f = path.join(p.runDir(), 'config.json'); fs.writeFileSync(f, JSON.stringify({ ...readJson(f), autoContinue: n })); };

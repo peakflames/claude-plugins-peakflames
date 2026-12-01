@@ -127,7 +127,7 @@ export function collectReport(runDir) {
 
   const report = {
     run: s.run, name: runName, ended: s.endedAt ?? null, status: s.status, stoppedBecause: s.stoppedBecause ?? null, integration: s.integration, workspace, clone, startSha: s.startSha ?? null,
-    spentUsd: s.spentUsd ?? 0, budgetUsd: s.runBudgetUsd ?? config.runBudgetUsd ?? null, testCommand: s.testCommand ?? config.testCommand ?? null, baseRed: s.baseRed ?? null, baseRetried: s.baseRetried ?? [], setupFailed: s.setupFailed ?? null,
+    spentUsd: s.spentUsd ?? 0, budgetUsd: s.runBudgetUsd ?? config.runBudgetUsd ?? null, testCommand: s.testCommand ?? config.testCommand ?? null, baseRed: s.baseRed ?? null, baseRetried: s.baseRetried ?? [], mergeRetried: s.mergeRetried ?? [], setupFailed: s.setupFailed ?? null,
     realSpend: typeof s.realSpend === 'boolean' ? s.realSpend : null, attended: typeof s.attended === 'boolean' ? s.attended : null, mode: isProvisional(s.mode) ? 'provisional' : 'full', driverVersion: s.driverVersion ?? null, sync: s.sync ?? null, leftovers: s.leftovers ?? [], stoppedOnPark: s.stoppedOnPark ?? null, epics, gates, referee,
   };
   // Sessions stopped before they wrote their result line: their cost is an estimate from the tokens their messages used.
@@ -332,6 +332,7 @@ export function renderReport(r) {
   if (setAside) L.push(`Autopilot set aside ${setAside} file(s) an earlier session left behind. Nothing is lost.`);
   for (const l of (r.leftovers ?? []).filter((x) => x.stash)) L.push(`A session put work in a stash and did not restore it (${l.why}); kept at \`${l.ref}\`. Nothing is lost.`);
   for (const b of r.baseRetried ?? []) L.push(`Your project's own tests failed once on \`${r.integration}\` before ${b.before} and passed when run again: a flaky test${sleptWords(b.tries) ? `, or ${sleptWords(b.tries)}` : ''}. It may stop a later run; whoever maintains the tests can make it steady.`);
+  for (const x of r.mergeRetried ?? []) L.push(`The tests failed once after ${x.epic} was merged and passed when run again${sleptWords(x.tries) ? `; ${sleptWords(x.tries)}` : ''}: a flaky test, or a rare fault in that epic's work. What the first try printed is in its \`check-verify\` file.`);
 
   L.push(`Real money on outside services: ${r.realSpend === true ? 'you allowed it when a check needs it' : r.realSpend === false ? 'you said not to spend any; what that left unproven is in each verify report under "Not proven for real"' : 'not decided at launch; a session that needs it asks you'}.`);
 

@@ -1445,6 +1445,9 @@ If you find none, say so in the plan, on a line of its own, exactly in this form
 \`Requirements checked for contradictions: none found (<n> requirements read).\`
 
 The plan is not accepted without that line.
+
+Do not write a \`Co-Authored-By:\` line or a model's name into the plan's commit steps: another
+model may build it, and the session that commits signs with its own.
 `;
 
 export const BUILD_RULES = `# Autopilot build rules
@@ -1567,7 +1570,7 @@ export function lookPictures(dir) {
  * files, and the system's picture viewer failed on them). The pictures are inside the page while they fit (`maxBytes`),
  * so it can be sent as one file; past that it shows the files beside it.
  */
-export function lookPage(dir, { label, question, checks = [], maxBytes = 20 * 1024 * 1024 }) {
+export function lookPage(dir, { label, question, checks = [], without = [], maxBytes = 20 * 1024 * 1024 }) {
   const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   // In the order of the build's own list: its captions lean on the one before ("the same, dark").
   let index = ''; try { index = fs.readFileSync(path.join(dir, 'index.md'), 'utf8'); } catch { /* no index */ }
@@ -1589,7 +1592,7 @@ img { max-width: 100%; border: 1px solid #8888; }
 <h1>${esc(label)}</h1>
 <p><b>${esc(question)}</b></p>
 <p>Answer in Claude Code; nothing on this page is sent.</p>
-${checks.length ? `<p>Not judged from these pictures, but seen for real:</p>\n<ul>${checks.map((c) => `<li>${esc(c.clause)} <small>${esc(c.tor)}</small></li>`).join('')}</ul>\n` : ''}${figures.join('\n')}
+${without.length ? `<p>Built without ${without.map(esc).join('; ')}: not merged yet, so ${without.length === 1 ? 'its changes are' : 'their changes are'} not in these pictures.</p>\n` : ''}${checks.length ? `<p>Not judged from these pictures, but seen for real:</p>\n<ul>${checks.map((c) => `<li>${esc(c.clause)} <small>${esc(c.tor)}</small></li>`).join('')}</ul>\n` : ''}${figures.join('\n')}
 </body></html>
 `;
 }
@@ -2316,6 +2319,24 @@ class Run {
     return { t, tries };
   }
 
+  /**
+   * The tests on the merged result, run once more before a red result undoes the merge (seen live: 612 of 612 tests passed
+   * and an intermittent warning failed the command). A pass the second time is listed in the report.
+   */
+  mergedTests(e) {
+    const first = this.runTests();
+    if (first.pass || first.couldNotRun) return { t: first };
+    this.log(`${e.id}: \`${this.config.testCommand}\` failed on the merge (exit ${first.code}${first.timedOut ? ', timed out' : ''}); running it once more before undoing the merge`);
+    const t = this.runTests();
+    const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
+    if (t.pass) {
+      this.state.mergeRetried = [...(this.state.mergeRetried ?? []), { epic: e.id, tries, tail: first.tail }];
+      this.log(`${e.id}: the tests passed when run again on the merge: a flaky test, or one the machine slept through`);
+      this.event('merge-retried', e, { tries });
+    }
+    return { t, retried: { tries, firstTail: first.tail } };
+  }
+
   /** One quality-gate command, run like the tests: in the clone, in a plain shell. Whatever it leaves that git would commit is listed and removed. */
   runGate(command) {
     const started = Date.now();
@@ -2537,14 +2558,17 @@ class Run {
 
   // ---- terminal transitions --------------------------------------------------------------------
 
+  /** A resumed gate is spent once its epic ends again, whether or not the session re-asked the question. */
+  spendResumed(e) {
+    if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note: (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again' } } } : g));
+  }
   finish(e, state, reason) {
     e.state = state; e.reason = reason; e.step = null; e.endedAt = new Date().toISOString();
     this.save();
     if (['PARKED', 'FAILED', 'MERGED'].includes(state) && this.metaById?.has(e.id)) {
       try {
         if (state !== 'MERGED') this.sealGates(e);
-        // A resumed gate is spent once its epic ends again, whether or not the session re-asked the question.
-        if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note: (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again' } } } : g));
+        this.spendResumed(e);
         if (e.sessions.length || e.resumed || state === 'MERGED') this.record(e);
       } catch (err) { this.log(`${e.id}: could not record the epic for the next run: ${err.message}`); }
     }
@@ -3415,6 +3439,17 @@ class Run {
   }
 
   /**
+   * The other epics whose work waits on a branch (parked), so this epic was built without it. Seen live: the second
+   * epic's pictures showed the old sidebar, and the owner asked why.
+   */
+  builtWithout(e) {
+    const line = this.state.integration; const mine = this.meta(e).branch;
+    return Object.entries(this.records()).filter(([id, r]) => id !== e.id && r.state === 'PARKED' && r.branch && this.branchTip(r.branch)
+      && ![line, mine].some((b) => gitOk(this.clone, 'merge-base', '--is-ancestor', r.branch, b))
+      && parseSidecar(gitShow(this.clone, line, `${PLAN_DIR}/status/epic-${id}.md`) ?? '').fields.status !== 'Complete').map(([id]) => labelOf(this.stateDir, id));
+  }
+
+  /**
    * What makes a look easy for someone who is not a developer: the files to open, by full path;
    * the build's checklist, as text; and the requirement's own Then lines to confirm one at a time
    * (`checks`). `skip` leaves out the lines an earlier look already confirmed. Pictures are shown on one page (`page`).
@@ -3427,7 +3462,7 @@ class Run {
     const pictures = lookPictures(this.lookStore(e)).map((p) => ({ path: path.join(this.lookStore(e), p.file), shows: p.shows }));
     let page = null;
     if (pictures.length) {
-      try { const file = path.join(this.lookStore(e), LOOK_PAGE); fs.writeFileSync(file, lookPage(this.lookStore(e), { label: m.label, question, checks })); page = file; }
+      try { const file = path.join(this.lookStore(e), LOOK_PAGE); fs.writeFileSync(file, lookPage(this.lookStore(e), { label: m.label, question, checks, without: this.builtWithout(e) })); page = file; }
       catch (err) { this.log(`${e.id}: the page for the look could not be written (${err.message}); the pictures are opened one by one`); }
     }
     const open = [...(page ? [page] : []), ...artifacts.filter((a) => !a.startsWith('clone:') && (/\/artifacts\/files\//.test(a) || (!page && a.startsWith('look/')))).map((a) => path.join(this.stateDir, a))];
@@ -3783,8 +3818,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {
-      const t = this.runTests();
-      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail });
+      const { t, retried } = this.mergedTests(e);
+      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
       if (t.pass && t.skips !== null) this.state.baseSkips = t.skips;
     } else add('tests-green-on-integration', false, `not run: the clone is not a clean checkout of ${dev}`);
@@ -3801,7 +3836,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     writeJson(path.join(this.epicDir(e), `check-verify-${n}.json`), r);
     const failed = r.checks.filter((c) => !c.pass).map((c) => c.name);
     e.checks.push({ file: `check-verify-${n}.json`, pass: r.pass, failed });
-    this.event('check', e, { name: 'verify', pass: r.pass, failed });
+    const verdict = r.checks.find((c) => c.name === 'verdict' && !c.pass);
+    const words = verdict ? verdictWords(verdict.evidence) : null;
+    this.event('check', e, { name: 'verify', pass: r.pass, failed, ...(words ? { verdict: words } : {}) });
     if (!r.pass) {
       // The merge is undone and the final check's work is kept; every failure asks (issue #35): check the merge
       // again, or run the final check again where its work cannot stand as it is.
@@ -3809,16 +3846,42 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       const reason = `merge gate failed (${failed.join(', ')}); ${this.state.integration} rolled back`;
       const verifyStep = e.lastStep ? this.rel(path.join(this.epicDir(e), e.lastStep)) : e.resumed?.verifyStep ?? null;
       const gate = mergeCheckGate(this.meta(e).label, r, smallFixLimits(this.config), { verifiedTip });
+      // Only a fix to allow is in the way: the one gate the standing answer settles with nothing run in between.
+      const asksToAllow = gate.phase === 'CHECK_VERIFY' && gate.approvesFix === true && failed.join() === 'verdict' && e.resumed?.phase !== 'CHECK_VERIFY';
       // The fix this final check made on the owner's answer stays allowed when only the merge is checked again.
       if (gate.phase === 'CHECK_VERIFY' && r.fixApprovedBy) gate.approvesFix = true;
-      this.writeGate(e, { ...gate, skillStep: 'autopilot driver', reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
+      const name = this.writeGate(e, { ...gate, skillStep: 'autopilot driver', reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
         ...(gate.phase === 'CHECK_VERIFY' ? { verifiedTip, verifyStep } : {}) });
+      if (asksToAllow && this.allowHere(e, name)) return 'RECHECK';
       return this.finish(e, 'PARKED', reason);
     }
     gitRun(this.clone, 'config', '--remove-section', `branch.${e.preVerify.branch}`); // stale entry left by the sandboxed `git branch -d`
     if (e.deferred?.length) this.handDeferred(e);
     this.noteUnconfirmed(e);
     return this.finish(e, 'MERGED', 'verify PASS, merge gate green');
+  }
+
+  /**
+   * The standing answer for technical stops, applied in the same run to a fix over the small-fix limits (seen live: the
+   * run stopped, and the next one allowed the same fix with nothing changed). The answer, the count and the guards are the
+   * ones `continue` and the next run would use. False when it does not cover the gate: the owner is asked.
+   */
+  allowHere(e, name) {
+    const g = { file: `gates/${name}`, ...readJson(this.gatePath(name)) };
+    const answer = standingAnswer(g, readGates(this.stateDir), this.config.autoContinue ?? 0);
+    if (answer !== ANSWERS.resume) return false;
+    let decided;
+    try { ({ decided } = decideGate(this.stateDir, name, answer, { standing: true })); }
+    catch (err) { this.log(`${e.id}: the standing answer could not be recorded on ${g.file} (${err.message}); the owner is asked`); return false; }
+    this.spendResumed(e);
+    this.markGate(name, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase: 'CHECK_VERIFY', date: new Date().toISOString() } } }));
+    this.supersedeGates(e, g.file);
+    e.resumed = { gate: g.file, kind: g.kind, answer, by: decided.by, phase: 'CHECK_VERIFY', branch: g.branch, branchTip: g.branchTip, fromRun: this.runName, approvesFix: true, verifiedTip: g.verifiedTip, verifyStep: g.verifyStep, standing: true, unasked: 'standing', behind: 0 };
+    e.recheck = { gate: g.file };
+    this.save();
+    this.log(`${e.id}: the fix the merge gate held back is allowed on the standing answer for technical stops (${g.file}); the kept work is merged and checked again in this run`);
+    this.event('allowed-fix', e, { gate: g.file });
+    return true;
   }
 
   /**
@@ -4268,6 +4331,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       if (e.state === 'PLAN') entry = again(e.state) ? e.state : null;
       else if (e.state === 'FIX_PLAN') entry = again(e.state) ? 'FIX_BUILD' : null;
       else if (e.state === 'BUILD' || e.state === 'FIX_BUILD') entry = 'CHECK_BUILD_INTERRUPTED';
+      // A re-check that has not merged yet: there is no merge to judge, so the kept work is merged first.
+      else if (e.state === 'CHECK_VERIFY' && e.recheck && e.resumed?.phase === 'CHECK_VERIFY' && e.preVerify && this.integrationSha() === e.preVerify.developSha) entry = 'RECHECK';
       else if (e.state === 'CHECK_BUILD' || e.state === 'AUDIT' || e.state === 'CHECK_VERIFY') entry = e.state;
       else if (e.state === 'CATCH_UP') {
         // What the catch-up session did is not trusted: the branch goes back to where it was and is brought up to date again.
@@ -4596,6 +4661,17 @@ export function verifyFailGate(label, reason, { artifacts = [] } = {}) {
 
 /** Where a failed merge check keeps the final check's work (issue #35). */
 export const verifiedRef = (id) => `refs/autopilot/verified/${id}`;
+
+/** Why the `verdict` check failed, for the watch line: what is wrong with a fix or a changed file, else null (the merge's own shape). */
+export function verdictWords(evidence) {
+  const all = [].concat(evidence ?? []).map(String);
+  // The files are in the report: this line is the owner's, so it names none.
+  const fix = all.filter((p) => p.startsWith(SMALL_FIX_PROBLEM)).map((p) => p.slice(SMALL_FIX_PROBLEM.length).replace(/ \((?!the limit)[^)]*\)/, '').replace(/: .*$/, ''));
+  return [
+    ...(fix.length ? [`the fix the final check made ${fix.join(', and ')}`] : []),
+    ...(all.some((p) => p.startsWith('commits added during verify')) ? ['the final check changed files outside docs/ that nobody allowed'] : []),
+  ].join('; ') || null;
+}
 
 /**
  * The gate for a failed merge check (`check` is the check-verify record; issue #35). Every failure asks, and the

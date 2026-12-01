@@ -49,7 +49,8 @@ run, what stops, and what comes next (`DRIVER status`) are the driver's answers,
    question, with its own options, and record exactly what the owner chose. Do not recommend an
    option, mark one as the default, or infer the answer from anything said earlier. One answer
    is given ahead of time, and it is the owner's own: the standing answer for technical stops,
-   agreed in the launch question (Step 2 item 3). Only `DRIVER continue` applies it, to the
+   agreed in the launch question (Step 2 item 3). Only `DRIVER continue` applies it (and a
+   running driver, to a final check's fix that only needs allowing), to the
    stops the driver says it covers, and the driver picks the answer (continue, repair, plan
    again, run the final check again, bring it up to date with the other finished work); you never record "resume" on a gate yourself. When
    that answer is used up, the driver's own question takes the gate's place: `Try again` or
@@ -444,11 +445,13 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    **Set up for you:** <one line: what item 5 saved, in plain words>. Autopilot's copy of your
    project builds and passes your tests.
 
+   **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
+
    **Connectors:** <only when `launch.connectors.list` is not empty> Sessions can use your connectors, read-only: <names, up to 5, then "and <N> more">. Browser tools work on your app's local pages, with your saved sign-ins.
 
    **Needs you:** <only when there is something: one line each>
 
-   Your project is not changed and nothing is pushed. Ask for "details" to see models and
+   Your project is not changed and nothing is pushed. Ask for "details" to see the
    limits, what autopilot answers for you, and the settings it uses.
    ```
 
@@ -470,6 +473,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
      overrides what the owner asked for; connectors that need a sign-in
      (`launch.connectors.list` entries with status `needs-sign-in`), as one line: "<names> need you to sign in before they can be used; they are skipped otherwise" (names up to 5, then
      "and <N> more"). Nothing else.
+   - "Models" is from `launch.caps`, on one line: `plan`, `build`, `audit` (say "review") and
+     `verify` (say "final check"), for example "plan sonnet (high), build opus (medium), …".
+     A `null` model is "your default model"; leave out a `null` effort.
    - "Connectors" names those with status `connected`, by name, never their tools: an
      owner may have dozens. When `launch.connectors` is null (they could not be listed), leave
      the line out; the warning says why.

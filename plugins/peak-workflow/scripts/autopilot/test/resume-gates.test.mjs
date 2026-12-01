@@ -722,6 +722,18 @@ test('pictures and no **Run:** command: the look says the pictures are ready (Pi
   assert.equal(g.question, 'This epic changed screens; pictures of them are ready. Does what was built look right?');
 });
 
+test('the look page names the parked epics this one was built without (Pilot Light v0.4.0)', async (t) => {
+  const p = makeProject(t);
+  const look = addLookEpic(p);
+  const { ui, build } = addScreenEpic(p);
+  p.scenario({ [`${look.id}/plan`]: planScript(look), [`${look.id}/build`]: buildWithManual(look), [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build });
+  await p.go({ queue: [look.id, ui.id] });
+  assert.equal(gate(p, look.id).kind, 'human-check', p.epic(look.id).reason);
+  const page = () => fs.readFileSync(gate(p, ui.id).page, 'utf8');
+  assert.match(page(), /<p>Built without Lg5Chr8 [^<]*Spending chart: not merged yet, so its changes are not in these pictures\.<\/p>/);
+  assert.doesNotMatch(page(), /Built without [^<]*Dashboard/, 'never itself');
+});
+
 test('lookPage: text is escaped, the operator-observed lines are listed, and pictures past the size are shown from beside it', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'look-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.writeFileSync(path.join(dir, 'a b.jpg'), 'JPG'); fs.writeFileSync(path.join(dir, 'index.md'), '- a b.jpg — <b>"home" & more</b>\n');
@@ -732,6 +744,8 @@ test('lookPage: text is escaped, the operator-observed lines are listed, and pic
   assert.match(html, /seen for real:<\/p>\n<ul><li>the lamp is on <small>TOR-01-Aaaaaaa<\/small>/);
   assert.match(html, /src="data:image\/jpeg;base64,/);
   assert.match(lookPage(dir, { ...opts, maxBytes: 1 }), /src="a%20b\.jpg"/);
+  assert.doesNotMatch(html, /Built without/);
+  assert.match(lookPage(dir, { ...opts, without: ['Lg1Csv7 <b>'] }), /<p>Built without Lg1Csv7 &lt;b&gt;: not merged yet, so its changes are not in these pictures\.<\/p>/);
   // The build's own order, not the files' names: "the same, dark" follows the light one. A picture it does not list is last.
   for (const f of ['aa-unlisted.png', 'run-dark.png', 'run-light.png']) fs.writeFileSync(path.join(dir, f), f);
   fs.writeFileSync(path.join(dir, 'index.md'), '- run-light.png — the run\n- run-dark.png — the same, dark\n- a b.jpg — home\n');

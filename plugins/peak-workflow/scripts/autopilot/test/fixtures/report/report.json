@@ -13,6 +13,7 @@
   "testCommand": "node --test",
   "baseRed": null,
   "baseRetried": [],
+  "mergeRetried": [],
   "setupFailed": null,
   "realSpend": null,
   "attended": false,

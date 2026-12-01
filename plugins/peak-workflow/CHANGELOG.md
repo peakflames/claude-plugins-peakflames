@@ -292,6 +292,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Test-change records no longer clash** — autopilot's clone keeps both epics' lines of `.autopilot/test-changes.jsonl`, so that file alone never parks an epic.
 - **One page per look** — all of a look's pictures, captions and the question are on one HTML page, opened instead of each picture file.
+- **A flaky test no longer undoes a merge** — a failed test command on the merged result runs once more first; one that then passes merges and is listed in the report.
+- **A fix over the small-fix limits no longer ends the run** — with a standing answer for technical stops, it is allowed and the merge checked again in the same run, still counted and guarded.
+- **The watch says why a fix was held back** — its size or what it changed, not "the merge was not made the expected way".
+- **The look page says what an epic was built without** — parked epics not merged yet are named, so missing screens are explained.
+- **Plans carry no commit signature** — the session that commits signs with its own model.
+- **The launch screen shows each step's model** — with its effort, on one line.
 - **"Fix on this branch" allows its fix** — a final check's fix of a failure that was there before now merges on that answer, also after a second question, a catch-up or a technical stop; a provisional run's own answer is held to the guards on tests and requirements.
 - **The look no longer says no pictures could be made** — with pictures but no `**Run:**` command, the question now says the pictures are ready.
 - **Autopilot plans skip the GitHub announce** — `start-epic`'s plan template writes `GitHub announce: SKIP — autopilot run`, so builds no longer try a `gh` call the referee refuses.
