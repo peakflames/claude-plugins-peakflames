@@ -256,6 +256,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 
 | Command | Purpose |
 |---|---|
+| `/doctor [NN \| S-NN]` | Read-only audit of requirements that fix UI copy, labels, or layout — prices converting each to the outcome form and plans copy-lift batches for `/quick-fix`, largest saving first |
 | `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
 
 ### Maintain

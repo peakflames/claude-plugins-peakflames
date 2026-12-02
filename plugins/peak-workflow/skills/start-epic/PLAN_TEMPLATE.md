@@ -111,7 +111,12 @@ Components. Each middle step must:
   comment on the test) — wrapup locates tests by grepping every directory in
   `<test-directories>` for the TOR ID and nothing else. If the Then names a quantity or
   boundary (e.g., 10,000 rows), the test's Given must construct it; a test that only checks a
-  flag is accepted does not mirror the Then.
+  flag is accepted does not mirror the Then. When the Then asserts what a screen's state or
+  control says (an outcome-form TOR — capture-requirements 3A.2a), the test asserts the exact
+  text from that screen's `ux/screens.md` States block and wireframe, and finds controls by role
+  plus that exact name; placeholders in that copy (`<folder>`) are filled with the Given's test
+  data. A paraphrase, a loose regex, or a visibility-only check does not mirror it. Where a TOR
+  itself quotes text, the TOR wins over `ux/screens.md` — note the difference in the handoff.
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.
@@ -279,7 +284,7 @@ Middle step example:
    - Modify `src/cli.py`: add `-v` / `--version` flag that writes "{name} {version}" to stdout
    - Modify `src/cli.py`: add `--help` flag that writes the full usage message
    - Write `tests/test_cli.py::test_version_flag`: Given tool is installed, When `-v` is passed,
-     Then stdout contains "Version:"
+     Then stdout matches /^myapp v\d+\.\d+\.\d+$/
    - Write `tests/test_cli.py::test_help_flag`: Given tool is installed, When `--help` is passed,
      Then stdout contains the usage synopsis
 ```

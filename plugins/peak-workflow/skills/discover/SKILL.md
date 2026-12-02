@@ -467,7 +467,7 @@ these documents. The requirements capture will run on the same `docs/` branch as
 session. After that, `/peak-workflow:plan-project` derives the implementation plan.
 [UI projects only (Web app / Desktop app / Hybrid with a UI):] Run `/peak-workflow:mockup`
 first — it derives the screen inventory, per-scenario flows, and grayscale wireframes and
-concretizes the ConOps steps with screen and control names — and then
+concretizes the ConOps steps with screen names and the actions taken there — and then
 `/peak-workflow:capture-requirements`.
 ```
 

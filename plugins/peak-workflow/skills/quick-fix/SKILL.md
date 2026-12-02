@@ -3,7 +3,8 @@ name: quick-fix
 description: |
   Lightweight path for trivial items — bugs, copy changes, small enhancements (~2 hours or less).
   Creates a `hotfix/` branch, plans and implements the fix with applicable quality gates (plus an
-  owner-approved amendment path for one wrong requirement), and
+  owner-approved amendment path for one wrong requirement, or a copy lift across every requirement
+  that quotes changed UI text), and
   ships via prompted solo mode (local merge) or team mode (push + `gh pr create`).
   Quick-fixes are commit-level records — they do NOT get epic IDs, do NOT update
   `implementation-plan/index.md`, and do NOT write epic handoff files.
@@ -33,11 +34,15 @@ Follow these steps exactly:
 
 1. Read `CLAUDE.md` at the repo root — extract the **Verification & Quality Gates** section (build, tests, lint, UI checks) that apply to this fix.
 2. Read `docs/architecture.md` for system context (if it exists).
-3. Interpret `$ARGUMENTS` (first strip a trailing `— amends <TOR-ID> (owner-approved)` — Step 1
+3. Interpret `$ARGUMENTS` (first strip a trailing `— amends <TOR-ID>[, <TOR-ID>…] (owner-approved)` — Step 1
    item 6 reads it):
    - If it parses as an integer or starts with `#`, treat it as a GitHub issue number. Run `gh issue view <N> --json title,body,labels,state` to fetch the title and body. Extract a **kebab-case slug** from the title: lowercase, alphanumerics and hyphens only, ≤ 40 characters, trailing punctuation stripped.
    - Otherwise, treat `$ARGUMENTS` as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
 4. Compose a **one-line summary** of the fix — this becomes the commit subject and (in team mode) the PR title.
+4a. **Size** (apply after item 5 has shown whether a requirement changes). When none does, the
+   fix must be about two hours or less, however mechanical; if it is not, stop before any branch
+   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches). Item
+   6 sizes a fix that does change one.
 5. **Requirements in play.** The helper is always called as
    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
    exit 2 or 3 from it is a data or install problem — print its output and stop. Run
@@ -59,9 +64,33 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
-6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>
-   (owner-approved)` (from `/peak-workflow:triage`), or when reading the code shows that a
-   requirement in play is itself wrong, not the code. Settle it here, before the branch:
+   - **Copy or layout only** (skip for a `/peak-workflow:doctor` batch — its copy does not
+     change) — the fix changes visible text, a control label, or layout. Find
+     what quotes the old text: `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'
+     docs/product-vision-planning/concept-of-operations.md docs/architecture.md
+     docs/design-notes.md` plus any other `docs/*.md` (any requirement it hits joins the requirements in play). A hit counts
+     only when it is this UI text in a title or step — not the same words used as test data or as
+     plain description. A layout change has no text to grep: read the scenarios that name the
+     screen's `S-NN` instead; one whose title or step fixes the position, order, or styling being
+     changed counts as a hit.
+     - Feature-file hits → a **copy lift**: take the amendment path (item 6) for every quoting
+       requirement together, proposing each in the outcome form (`capture-requirements` Step
+       3A.2a). Lift every quoted copy or control label in each block, not only the changed text —
+       the supersede costs the same.
+     - A ConOps hit → the plan rewrites that step to name the action instead (`mockup` Step 7).
+     - An architecture, design-notes, or other `docs/*.md` hit → the plan updates that line to
+       the new text.
+     - Then read the Then of each requirement the copy serves: if the new text no longer says
+       what that Then asserts (an empty state that now reads as "all checked out"), it is a
+       meaning change — take the amendment path.
+     - Otherwise no requirement changes: the plan updates the screen's `ux/screens.md` row and
+       States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
+6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
+   (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
+   copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
+   code. Settle it here, before the branch. Apply the rules below to **each** requirement; in a
+   copy lift, if any one of them stops, the whole fix stops with that requirement's line — the
+   new copy would break a requirement this path cannot change:
    - **Safety** (`safety: true`) — never amended here: stop with
      `/peak-workflow:capture-requirements <TOR>` (a `docs/` branch).
    - **Owning epic** (`states` row `epic`): **Complete**, or none → continue. **Not Started, In
@@ -77,15 +106,32 @@ Follow these steps exactly:
      message: `tor-lifecycle mark` refuses that sidecar, so the fix could not record its
      requirement change. The user corrects the line on a `docs/` branch, merges it, and re-runs.
    - **Size** — the requirement change plus the code fix must be about two hours or less; if
-     not, stop and recommend `/peak-workflow:triage <request>`.
+     not, stop and recommend `/peak-workflow:triage <request>`. A copy lift also needs at most
+     15 requirements (more → split by screen, then feature file, one quick-fix per batch). A
+     `/peak-workflow:doctor` batch of at most 15 is already sized — the two-hour rule does not
+     stop it, even one marked "expect a long session". When the
+     lift fits but the lift and the copy change together do not (the copy reaches many files
+     across packages), stop here — before any branch — and print, in order, for a fresh session
+     each: `/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends
+     <every quoting TOR> (owner-approved)` (one per batch of at most 15), then
+     `/peak-workflow:quick-fix <original request>`. Once the lift has merged, the copy change
+     changes no requirement and needs no reverify — a mechanical rename, sized on its own by item
+     4a.
 
    These are the **eligibility rules**; Step 4 item 5 reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
-     approval the record cites (`approved_by` is whoever answers it):
+     approval the record cites (`approved_by` is `git config user.name` — the person answering):
      - Question: `"<TOR> — <title> looks wrong: <why, one line>. Proposed: <new wording, one line>. Amend it with this fix?"`
      - Options: `["Amend <TOR> (owner approval)", "Fix the code only — the requirement stands", "Stop"]`
+     - A copy lift (item 5, or a `/peak-workflow:doctor` batch — args starting `Lift … to the
+       outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
+       wording>` above the question `"<N> requirements quote <old text>. Lift them to the outcome
+       form with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
+       and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one) — "Fix the code
+       only" would leave them quoting text the product no longer shows.
 
-     On **Amend**, run the decision test as `capture-requirements` states it once
+     On **Lift all**, every amendment is a supersede (the quoted text leaves the requirement) —
+     generate each successor ID as below. On **Amend**, run the decision test as `capture-requirements` states it once
      (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on the current block vs the proposed one: **reword-eligible** → the
      amendment is a **reword**; **meaning change** → a **supersede**. For a supersede, generate the
      successor ID now, in the same feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — so the plan's tests cite it from the
@@ -118,10 +164,10 @@ Remember the user's choice — Step 4 and Step 5 branch on it.
 Enter plan mode. The plan is the complete execution script for this fix — every step after plan approval must appear as an explicit numbered item. The plan must include these items in order:
 
 1. **Read affected source files** — enumerate the specific files the fix touches.
-1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 5a's citing tests are its evidence) — write or run a test that fails on the reported behavior. If it passes on the
+1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 2b's reverify, or item 5a's citing tests, is its evidence) — write or run a test that fails on the reported behavior. If it passes on the
    base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to
    proceed?"` — `["Add a regression test only", "Stop"]`.
-2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A test or
+2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
@@ -134,11 +180,15 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    - **Reword** (same ID): nothing here — the reword is item 5a, after the code commit, because
      its evidence must be the tree the citing tests ran against.
    - **Supersede** (new ID): write the successor's block in place of the old one (L5 choice 3),
-     the `supersede` record (old `text` and `fingerprint` from
+     the `supersede` record (a copy lift writes **one** record with one `[[changes]]` entry per
+     lifted requirement, each with its own successor; old `text` and `fingerprint` from
      `tor-lifecycle text <TOR> --rev <base-branch> --json`), and the tracing swap — delete the old
      entry (its sources go into `traced_to`) and add the successor's with the same `traces_to` and
      `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`. The fix's tests cite the
-     successor; retarget any test still citing the old ID. With no owning epic, the successor stays
+     successor; retarget any test still citing the old ID, and every other citation outside
+     `docs/requirements/` (`tor-lifecycle sweep <old ID>`: `tests/manual/` checklists,
+     `docs/architecture.md`, `docs/design-notes.md`) — renaming a checklist file named by the ID
+     with `git mv`. With no owning epic, the successor stays
      unassigned: Step 4 item 7 prints `/peak-workflow:add` for it. The successor's `rationale`
      keeps the old entry's rationale first when it still holds.
    - **Disputed** (the requirement has an open `pending` record): ask capture-requirements 3C step
@@ -147,19 +197,34 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    - **Vision and ConOps** (reword or supersede): if a vision or ConOps line states the detail
      this change replaced, rewrite it to the current state on this branch — no record — and list
      it in the commit body.
-2b. **Reverify the successor** (supersede with an owning epic only). Verification stays
+2b. **Reverify the successor** (supersede with an owning epic only; a copy lift runs one
+   sub-agent per owning epic, given all of that epic's successors). Verification stays
    independent: launch a fresh `general-purpose` sub-agent with the `Agent` tool (never a fork —
    it must not see this session). Give it only the successor's Scenario block
    (`tor-lifecycle text <successor>`), the repository root, the Test directories line and the test
    command wherever `CLAUDE.md` lists them, and this brief: *"Independently verify this
    requirement against the code in the working tree at <repo root>. Find its tests by grepping the
    test directories for the ID; run them; read the implementation. A test that passes without
-   exercising the Given/When/Then is a FAIL. Do not modify any file. Reply PASS, FAIL, or CANNOT
+   exercising the Given/When/Then is a FAIL. A Then about what UI text says passes only if the
+   test asserts the exact copy in docs/product-vision-planning/ux/screens.md or the screen's
+   wireframe — for an assertion this fix added or changed (the working tree against
+   <base-branch> — `git diff <base-branch>`, nothing is committed yet — by diff hunk; a hunk that only swaps TOR IDs does not count); an older assertion of a fragment
+   passes with a note. Do not modify any file. Reply PASS, FAIL, or CANNOT
    VERIFY with test file:line, implementation file:line, and one sentence of reasoning."* Then
    record the result and append the successor to the owning Complete epic in **one** call — the
    only change ever made to a Complete epic's `requirements:` (the old ID stays, now superseded),
    and never without a `verified:` or `unverified:` line beside it:
-   - **PASS** → `tor-lifecycle mark <epic> --append <successor> --pass <successor>`.
+   - **Operator-observed successor** (its block carries `# Verification: operator-observed`): its
+     check is a checklist in `tests/manual/` (or `tests/hil/`), not an automated test — give the
+     sub-agent those directories too, and ask the owner to perform the checklist now, as
+     `wrapup-epic` Step 1.2 item 7 does. A match is a PASS with the annotation
+     `operator-observed: <their words>`, carried on its `Reverified:` commit body line. When nobody
+     can look now, `--fail <successor> "NOT OBSERVED — <what a person must still do>"`: it shows
+     under Left for Later in `status`, not as a failure to fix.
+   - **PASS** → `tor-lifecycle mark <epic> --append <successor> --pass <successor>`. A copy lift
+     runs **one** `mark` per epic: every successor after `--append`, the passing ones after
+     `--pass`, and one `--fail <successor> "<reason>"` (NOT OBSERVED or otherwise) for each of the
+     rest.
    - **FAIL / CANNOT VERIFY** → ask: `"<successor> did not verify: <reason>. How to proceed?"`
      with `["Fix it and verify again", "Ship it marked unverified", "Stop"]`. **Ship it marked
      unverified** runs `tor-lifecycle mark <epic> --append <successor> --fail <successor> "<reason>"` (it then reads
@@ -202,10 +267,12 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    - Stage by specific file path (not `git add -A`) — on the amendment path, also the Change Record,
      the feature file, its tracing sidecar, and the epic's status sidecar.
    - Commit message subject: `fix: <one-line summary>` (on the regression-test-only path from item
-     1a: `test: <one-line summary>`, with no `Closes` trailer)
+     1a: `test: <one-line summary>`, with no `Closes` trailer; for a lift that changes no code —
+     a `/peak-workflow:doctor` batch, or the first command of a split rename —
+     `docs: <one-line summary>`)
    - If a GitHub issue number was provided, append a trailer line: `Closes #<N>`. If no issue number, omit the trailer.
    - For each requirement in play that is Verification failed, add the body line `Fixes: <TOR>` — `/peak-workflow:status` reads it to switch its nudge to the reverify.
-   - On a supersede, add the body lines `Amends: <old TOR> → <successor> (<CR-ID>)` and
+   - On a supersede, add the body lines (one pair per lifted requirement in a copy lift) `Amends: <old TOR> → <successor> (<CR-ID>)` and
      `Reverified: <successor> PASS` (or `Unverified: <successor> — <reason>`) — the record solo mode
      keeps. A reword adds its `Amends:` line to its own commit (item 5a).
 5a. **Reword <TOR>** (reword amendments only — omit otherwise). With no uncommitted change outside
@@ -231,7 +298,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 
    ### If ship mode is TEAM
    - `git push -u origin <hotfix-branch>`
-   - `gh pr create --base <base-branch> --title "<fix|test>: <one-line summary>" --body "<body>"`
+   - `gh pr create --base <base-branch> --title "<fix|test|docs>: <one-line summary>" --body "<body>"`
    - Body template (populate from the issue body, quality gate results, and the manual-verification value captured in Step 4):
 
      ```
@@ -258,7 +325,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
      | Record | Kind | Requirement | Approved by |
      |---|---|---|---|
      | CR-… | supersede | TOR-old → TOR-new — <successor title> | <approved_by> |
-     <one row per record the branch adds (`git diff --name-only --diff-filter=A <base-branch> -- docs/requirements/changes/`); titles from one `tor-lifecycle titles` run.
+     <one row per `[[changes]]` entry of each record the branch adds (`git diff --name-only --diff-filter=A <base-branch> -- docs/requirements/changes/`); titles from one `tor-lifecycle titles` run.
       Then, if any: `Reverified: <successor> PASS` (or `marked unverified — <reason>`), `Disputed: TOR-… (<CR-ID>, <N> days)`, and this branch's own D / E findings, one line each>
 
      🤖 Generated via /peak-workflow:quick-fix
@@ -300,7 +367,8 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** run `gh pr merge` in team mode.
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
-  one requirement, never a Safety one, with the owner's approval and a Change Record. A larger
+  one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval
+  and a Change Record. A larger
   requirements change is not a quick fix — re-triage it with `/peak-workflow:triage`.
 - Do **NOT** change a Complete epic's `status:` line, or remove anything from its `requirements:`
   line (the one exception: a non-ID entry `check` reports as finding C is corrected by hand on a
