@@ -59,6 +59,11 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
+   - **Copy or layout only** — the fix changes visible text, a control label, or layout. When no
+     requirement in play quotes it, no requirement changes: the plan updates the screen's
+     `ux/screens.md` row and wireframe in the same commit as the code and tests. When one does
+     quote it, take the amendment path (item 6) and propose the outcome form
+     (`capture-requirements` Step 3A.2a) as the new wording.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>
    (owner-approved)` (from `/peak-workflow:triage`), or when reading the code shows that a
    requirement in play is itself wrong, not the code. Settle it here, before the branch:

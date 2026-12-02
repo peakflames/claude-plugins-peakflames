@@ -65,6 +65,11 @@ Apply throughout when authoring Scenarios:
   correctly" but "the standard output contains the string 'Version:'", "the standard error
   matches /^unknown option:/", or "the log contains an Error with Id 6". Numbers, regex
   matches, exit codes, and named log entries beat prose.
+- **Specific is not literal.** Be exact where the detail *is* the requirement — business rules,
+  machine-read output, safety limits. For anything a person reads (UI copy, control labels,
+  layout, error wording), assert what it tells the user and keep the exact text in
+  `ux/screens.md` and the tests (`SKILL.md` Step 3A.2a). A quoted label is fixed until a Change
+  Record replaces it; an outcome survives a copy edit.
 - **One requirement per Scenario.** Do not split a single requirement across multiple
   Scenarios; do not bundle multiple requirements into one Scenario.
 
@@ -147,7 +152,7 @@ Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {requirement involving structur
 Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {negative-path or error-handling requirement}
     Given {precondition that sets up the error condition}
     When {action that triggers the error}
-    Then {observable error signal — message text, exit code, named log entry, UI state}
+    Then {observable error signal — what the message names, exit code, named log entry, UI state}
     And {additional observable outcome}
 ```
 

@@ -13,8 +13,9 @@ argument-hint: "[scenario title or blank for all scenarios]"
 
 You are producing low-fidelity UX mockups for the project's operational scenarios: a screen
 inventory (`ux/screens.md`), one screen flow per scenario, and one grayscale wireframe per
-screen. You then rewrite the ConOps scenario steps so each names the screen and the exact control
-it uses. Mockups are **planning artifacts** approved by the `docs/` branch merge — they are not
+screen. You then rewrite the ConOps scenario steps so each names the screen and the action taken
+there. Exact control text lives only in `ux/screens.md` and the wireframes, so a later copy change
+touches those files and the code, not the ConOps or a requirement. Mockups are **planning artifacts** approved by the `docs/` branch merge — they are not
 requirements and not code. Low fidelity is deliberate: no colors, no typefaces, no brand, no
 imagery. Aesthetic choices happen later, in the walking-skeleton epic that `/peak-workflow:plan-project`
 forms. Do **not** invoke the `frontend-design` skill from this skill.
@@ -450,8 +451,10 @@ Rewrite the ConOps Section 5 steps of every scenario in scope so the requirement
 cite named screens and controls. **Never change scenario intent** — only make each step
 concrete.
 
-1. **Rewrite each step** to name the screen (by name, with the ID in parentheses) and the exact
-   control text it uses. Split a step that touches two screens into two numbered steps.
+1. **Rewrite each step** to name the screen (by name, with the ID in parentheses) and the action
+   the user takes there — not the control's visible text, which stays in `ux/screens.md` and the
+   wireframe (`/peak-workflow:capture-requirements` Step 3A.2a). Split a step that touches two
+   screens into two numbered steps.
 
    Before:
    ```
@@ -459,10 +462,10 @@ concrete.
    ```
    After:
    ```
-   3. On the Orders List (S-01), user clicks the "New order" button; the Order Form (S-02) opens.
-   4. User fills the Customer and Quantity fields and clicks the "Save" button; the Order Detail (S-03) shows the new order.
+   3. On the Orders List (S-01), user starts a new order; the Order Form (S-02) opens.
+   4. User fills the Customer and Quantity fields and saves; the Order Detail (S-03) shows the new order.
    ```
-   State-dependent steps name the state: `…the Orders List (S-01) shows its empty state with the "Create first order" button`.
+   State-dependent steps name the state: `…the Orders List (S-01) shows its empty state, offering to create the first order`.
    **Brownfield:** never split or renumber a step a tracing sidecar cites (`grep -l '"S<N>"' docs/requirements/*.tracing.json`
    finds the scenario; check its `step` values) — name both screens in the one step instead.
    A step withdrawn by `/peak-workflow:discover` stays withdrawn; do not reintroduce it.
@@ -534,8 +537,8 @@ Before the self-check, verify:
   exempt).
 - [ ] Every data-bearing screen lists all four states in `ux/screens.md` **and** its wireframe
   has all four `section.state` blocks with matching copy.
-- [ ] Every primary action names a control with its visible text; the same text appears in the
-  wireframe and in the rewritten ConOps step.
+- [ ] Every primary action names a control with its visible text, and the same text appears in
+  the wireframe. The rewritten ConOps step names the action, not the text.
 - [ ] Every path in the `Wireframe` column of `ux/screens.md` exists under
   `docs/product-vision-planning/ux/` (`wireframes/S-NN-<kebab-name>.html`), and every file in
   `wireframes/` **except `index.html`** appears in that column. Only the Application menu and
@@ -615,8 +618,8 @@ internal scratch.
 
 **Rules:**
 - A step may map to multiple screens only when it was split in Step 7 — list both.
-- `Explicit? N` → gap. `Ambiguous? Y` → gap (the step names no control, or the control text
-  differs between screens.md, the wireframe, and the ConOps).
+- `Explicit? N` → gap. `Ambiguous? Y` → gap (the step names no screen or action, or the control
+  text differs between screens.md and the wireframe).
 - Steps with no UI: `n/a — no screen` with `Explicit? Y`, `Ambiguous? N`.
 - Steps withdrawn on this branch (their screen removed): `withdrawn — S-NN retired` with
   `Explicit? Y`, `Ambiguous? N`.
