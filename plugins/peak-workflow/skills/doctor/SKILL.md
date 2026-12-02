@@ -1,0 +1,157 @@
+---
+name: doctor
+description: |
+  Read-only audit of the requirements baseline for over-specification — TORs that quote UI copy,
+  name controls by their label, fix layout, or quote human-read diagnostic wording, so a copy
+  change costs a Change Record. Classifies every quoted or labelled detail against
+  capture-requirements Step 3A.2a, prices converting each one (successor, epic reverify, tests
+  to retarget), and groups the conversions into copy-lift batches for /peak-workflow:quick-fix,
+  largest saving first. Writes no files; on request it hands one batch to quick-fix.
+  Triggers on: "doctor", "audit requirements", "over-specified requirements", "requirements
+  health audit", "which requirements quote copy", "make copy changes cheaper".
+argument-hint: "[feature number(s) | S-NN | blank for the whole baseline]"
+---
+
+You are auditing a project's requirements baseline for **over-specification**: details fixed in
+a TOR that `capture-requirements` Step 3A.2a keeps out of requirements (UI copy, control labels,
+layout, the wording of human-read messages). Each one makes a later copy change cost a supersede,
+a reverify, and retargeted tests instead of a quick-fix. The audit finds them, prices converting
+them, and plans the conversion in batches the owner can run when it suits them.
+
+**This command is strictly read-only — do NOT modify any file and do NOT commit.** The only
+action that writes is the optional hand-off in Step 6, which runs `/peak-workflow:quick-fix` on
+its own `hotfix/` branch after the owner confirms.
+
+**The rules are not restated here.** What stays exact and what moves to the outcome form is
+defined once, in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md` Step 3A.2a (its
+table and "How to write the outcome form"). Read that section before Step 2 and classify against
+it. Requirement states and owning epics come only from `tor-lifecycle`; never derive them.
+
+**Epic references.** Name every epic as `<id> (<slug>) — <Name>`, never by ID alone.
+
+The scope: $ARGUMENTS
+
+## Format Guard
+
+**Before any other action:** run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" format`.
+On exit 0 (`verdict: current`), continue. On `verdict: new`, say there is no requirements
+baseline to audit and stop. On any other exit, print its output and stop — it names the fix
+(`/peak-workflow:upgrade`, a plugin update, or a Python install).
+
+The helper is always called as `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>`
+(written `tor-lifecycle` below); exit 2 or 3 from it is a data or install problem — print its
+output and stop.
+
+---
+
+## Step 1: Load Context
+
+1. Read `CLAUDE.md` at the repo root: the Project type, the `Test directories` line (or the
+   directory the Tests command names), and the `Tool Hygiene & Operability` and `UX Baseline`
+   sections — declared formats and platform conventions there are exact by 3A.2a.
+2. Read `docs/product-vision-planning/ux/screens.md` if it exists: each screen's `S-NN`, name,
+   primary actions with their control text, and its States copy. Absent (non-UI project, or no
+   `mockup` run) → classify from the feature files alone and say so in the report.
+3. Run `tor-lifecycle states --json` once. Keep each live requirement's `state`, `epic`, the
+   epic's status, and whether it sits under `# Safety`.
+4. **Scope.** Blank → every `docs/requirements/*.feature.md`. Feature numbers (`03 07`) → those
+   files. `S-NN` → the scenarios whose steps name that screen. Print the scope and the number of
+   live scenarios in it.
+
+## Step 2: Find and Classify
+
+Read each feature file in scope. With more than about 80 scenarios in scope, split the reading
+by feature file across `general-purpose` sub-agents launched together with the `Agent` tool, each
+given the 3A.2a section path, the `screens.md` path, the file to read, and the row format below,
+told to modify nothing.
+
+For each live `Scenario:` block, find every **candidate**:
+- a quoted string (`"…"` or `'…'`) in the title or any step;
+- a control named by its label without quotes (`with a Retry control`, `activates Close`) —
+  match against the primary-action control texts in `screens.md`;
+- a layout or styling detail (position, order of fields, colour, icon) in a Then.
+
+Classify each candidate against 3A.2a:
+
+| Class | Meaning | Examples |
+|---|---|---|
+| **Exact** | 3A.2a's left column — note which row | JSON key, test data the Given creates, machine enum, path, business-rule number, declared log format, screen name from the inventory, platform convention |
+| **Over-specified** | 3A.2a's right column — note the kind: `copy`, `label`, `layout`, or `diagnostic` | an empty-state sentence, a `"Retry"` control, a tooltip, an error message's words |
+| **Borderline** | 3A.2a does not settle it | text a regulation might fix but no source says so |
+
+A scenario is **over-specified** when it has at least one Over-specified candidate. Keep one row
+per over-specified scenario: `TOR | feature file | S-NN (if any) | candidates (quoted, with kind)
+| proposed outcome wording (one line, per 3A.2a)`.
+
+## Step 3: Route and Price Each Over-specified Requirement
+
+Route by the `states` row (first match):
+
+| Situation | Route |
+|---|---|
+| Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
+| Disputed, Changed since verified, or Edited without a record (a `check` finding A) | Settle first: `/peak-workflow:capture-requirements <TOR>` |
+| Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
+| Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
+| Not merged (created on an unmerged branch) | Edit in place on that branch — no record (capture-requirements L1) |
+| Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` |
+
+Price each batchable requirement: its owning epic, its citing test files
+(`git grep -l -w <TOR> -- <test directories>`), and its screens. The conversion is one supersede
+(a new ID in place), one reverify per owning epic, and every citing test retargeted to the
+successor. The tests keep asserting the same copy — the lift changes no behavior.
+
+## Step 4: Plan Batches
+
+Group the batchable requirements, in this order:
+1. **Shared text first.** Requirements that quote the same string (`"Retry"`, `"Open folder…"`)
+   form one batch — renaming that text later is the change the conversion makes cheap.
+2. **Then by screen** (`S-NN`), then by feature file, for the rest.
+3. **At most 15 requirements per batch** (quick-fix's copy-lift size); split larger groups by
+   screen.
+
+Order batches by size, largest first. Each batch gets its hand-off line:
+`/peak-workflow:quick-fix Lift <shared text or screen name> requirements to the outcome form — amends <TOR>, <TOR>, … (owner-approved)`.
+
+## Step 5: Report
+
+Print, in this order:
+
+```
+## Requirements Doctor — Over-specification
+
+TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> batchable ones takes
+<K> batches, <E> epic reverifies, and <T> test files retargeted. Largest saving: <shared text> (<n> requirements).
+
+### By Feature File
+| File | Live | Exact only | Over-specified | Borderline |
+|---|---|---|---|---|
+
+### Batches (run with /peak-workflow:quick-fix, one per session)
+| # | Shared text / screen | Requirements | Epics to reverify | Test files | Hand-off |
+|---|---|---|---|---|---|
+
+### Not Batchable
+| TOR | Why | Route |
+|---|---|---|
+
+### Borderline — decide before converting
+- <TOR> — "<text>": <why 3A.2a does not settle it>; recommended: <exact | outcome>, because <one clause>
+
+### Examples
+<three over-specified rows with their proposed outcome wording, and two Exact rows with the 3A.2a row that keeps them exact>
+```
+
+Omit a section with no rows. When nothing in scope is over-specified, print only the TL;DR line
+(`No requirement in scope fixes UI wording.`) and the By Feature File table.
+
+## Step 6: Hand-off
+
+If there is at least one batch, ask with `AskUserQuestion`:
+- Question: `"Run batch 1 (<shared text or screen>, <n> requirements, <e> epics to reverify) now with /peak-workflow:quick-fix?"`
+- Options: `["Run batch 1 now", "I'll run the batches later"]`
+
+On **Run batch 1 now**, invoke `Skill({ skill: "peak-workflow:quick-fix", args: "<batch 1's
+hand-off text, without the /peak-workflow:quick-fix prefix>" })`. quick-fix asks for the owner's
+approval of the lift itself; this question is not that approval. Otherwise end — the batch table
+is the plan, and re-running `/peak-workflow:doctor` later shows what is left.

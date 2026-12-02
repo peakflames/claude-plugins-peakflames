@@ -105,7 +105,8 @@ Follow these steps exactly:
      approval the record cites (`approved_by` is whoever answers it):
      - Question: `"<TOR> — <title> looks wrong: <why, one line>. Proposed: <new wording, one line>. Amend it with this fix?"`
      - Options: `["Amend <TOR> (owner approval)", "Fix the code only — the requirement stands", "Stop"]`
-     - A copy lift asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
+     - A copy lift (item 5, or a `/peak-workflow:doctor` batch — args starting `Lift … to the
+       outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
        wording>` above the question `"<N> requirements quote <old text>. Lift them to the outcome
        form with this fix?"` with `["Lift all <N> (owner approval)", "Stop"]` — "Fix the code
        only" would leave them quoting text the product no longer shows.
@@ -146,7 +147,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 5a's citing tests are its evidence) — write or run a test that fails on the reported behavior. If it passes on the
    base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to
    proceed?"` — `["Add a regression test only", "Stop"]`.
-2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A test or
+2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors (and adds any missing copy to `ux/screens.md`). A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as

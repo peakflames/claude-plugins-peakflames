@@ -10,6 +10,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`/doctor` skill** — read-only audit for requirements that fix UI copy, labels, layout, or
+  message wording; routes and prices converting each, and plans copy-lift batches for
+  `/quick-fix`, shared text first. Optionally hands batch 1 to `/quick-fix`.
 - **Autopilot run announcer** — chat lines now say which epic of how many is starting, what
   comes next after each step, and "n of m done (%)" over the confirmed queue across relaunches;
   the ten-minute "still working" line is relayed. One spend figure: chain total of the budget.
