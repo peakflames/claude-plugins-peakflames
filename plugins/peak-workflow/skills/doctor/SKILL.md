@@ -96,7 +96,7 @@ Route by the `states` row (first match):
 | Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first — quick-fix cannot record the lift there |
 | Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
-| Not merged (created on an unmerged branch) | Edit in place on that branch — no record (capture-requirements L1) |
+| Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch) | Edit in place on that branch — no record (capture-requirements L1) |
 | Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` |
 
 Price each batchable requirement: its owning epic, its citing test files
@@ -122,10 +122,12 @@ Group the batchable requirements, in this order:
    `"Open folder…"` — a text two or more requirements quote) form one batch — renaming that text
    later is the change the conversion makes cheap. A requirement that quotes two shared texts
    joins the larger group; equal sizes → the text whose first quoting requirement comes first in
-   file order.
+   file order. A text left with one requirement is no longer shared; that requirement groups by
+   rule 2.
 2. **Then one group per (screen, feature file) pair** for the rest.
-2a. **Split any group above 15 requirements** before merging — by screen, then feature file, then
-   in file order in runs of at most 15 — so every hand-off fits quick-fix's copy-lift size.
+2a. **Split any group above 15 requirements** before merging — sort it by screen, then feature
+   file, then file order, and cut it into runs of at most 15 — so every hand-off fits quick-fix's
+   copy-lift size.
 3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
    feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
    epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already

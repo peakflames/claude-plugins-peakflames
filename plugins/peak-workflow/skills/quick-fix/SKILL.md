@@ -68,7 +68,7 @@ Follow these steps exactly:
      change) — the fix changes visible text, a control label, or layout. Find
      what quotes the old text: `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'
      docs/product-vision-planning/concept-of-operations.md docs/architecture.md
-     docs/design-notes.md` (any requirement it hits joins the requirements in play). A hit counts
+     docs/design-notes.md` plus any other `docs/*.md` (any requirement it hits joins the requirements in play). A hit counts
      only when it is this UI text in a title or step — not the same words used as test data or as
      plain description.
      - Feature-file hits → a **copy lift**: take the amendment path (item 6) for every quoting
@@ -76,12 +76,13 @@ Follow these steps exactly:
        3A.2a). Lift every quoted copy or control label in each block, not only the changed text —
        the supersede costs the same.
      - A ConOps hit → the plan rewrites that step to name the action instead (`mockup` Step 7).
-     - An architecture or design-notes hit → the plan updates that line to the new text.
+     - An architecture, design-notes, or other `docs/*.md` hit → the plan updates that line to
+       the new text.
      - Then read the Then of each requirement the copy serves: if the new text no longer says
        what that Then asserts (an empty state that now reads as "all checked out"), it is a
        meaning change — take the amendment path.
      - Otherwise no requirement changes: the plan updates the screen's `ux/screens.md` row and
-       States block and its wireframe in the same commit as the code and tests (Step 4 item 2).
+       States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
@@ -123,7 +124,7 @@ Follow these steps exactly:
      - A copy lift (item 5, or a `/peak-workflow:doctor` batch — args starting `Lift … to the
        outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
        wording>` above the question `"<N> requirements quote <old text>. Lift them to the outcome
-       form with this fix?"` (a doctor batch: `"<N> requirements quote UI wording (<the texts
+       form with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
        and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
@@ -164,7 +165,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 2b's reverify, or item 5a's citing tests, is its evidence) — write or run a test that fails on the reported behavior. If it passes on the
    base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to
    proceed?"` — `["Add a regression test only", "Stop"]`.
-2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
+2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
