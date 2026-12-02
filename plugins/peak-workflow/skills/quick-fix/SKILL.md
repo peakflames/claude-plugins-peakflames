@@ -70,7 +70,9 @@ Follow these steps exactly:
      docs/product-vision-planning/concept-of-operations.md docs/architecture.md
      docs/design-notes.md` plus any other `docs/*.md` (any requirement it hits joins the requirements in play). A hit counts
      only when it is this UI text in a title or step — not the same words used as test data or as
-     plain description.
+     plain description. A layout change has no text to grep: read the scenarios that name the
+     screen's `S-NN` instead; one whose title or step fixes the position, order, or styling being
+     changed counts as a hit.
      - Feature-file hits → a **copy lift**: take the amendment path (item 6) for every quoting
        requirement together, proposing each in the outcome form (`capture-requirements` Step
        3A.2a). Lift every quoted copy or control label in each block, not only the changed text —
@@ -125,7 +127,7 @@ Follow these steps exactly:
        outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
        wording>` above the question `"<N> requirements quote <old text>. Lift them to the outcome
        form with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
-       and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` — "Fix the code
+       and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one) — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
      On **Lift all**, every amendment is a supersede (the quoted text leaves the requirement) —
@@ -205,8 +207,8 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    test directories for the ID; run them; read the implementation. A test that passes without
    exercising the Given/When/Then is a FAIL. A Then about what UI text says passes only if the
    test asserts the exact copy in docs/product-vision-planning/ux/screens.md or the screen's
-   wireframe — for an assertion this branch added or changed (<branch> against <base-branch>,
-   by diff hunk; a hunk that only swaps TOR IDs does not count); an older assertion of a fragment
+   wireframe — for an assertion this fix added or changed (the working tree against
+   <base-branch> — `git diff <base-branch>`, nothing is committed yet — by diff hunk; a hunk that only swaps TOR IDs does not count); an older assertion of a fragment
    passes with a note. Do not modify any file. Reply PASS, FAIL, or CANNOT
    VERIFY with test file:line, implementation file:line, and one sentence of reasoning."* Then
    record the result and append the successor to the owning Complete epic in **one** call — the

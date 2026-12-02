@@ -96,11 +96,11 @@ Route by the `states` row (first match):
 | Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first — quick-fix cannot record the lift there |
 | Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
-| Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch) | Edit in place on that branch — no record (capture-requirements L1) |
+| Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch; `<base>` is the first of `develop`, `main`, `master` that exists, and this row is skipped when that is the current branch) | Edit in place on that branch — no record (capture-requirements L1) |
 | Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` |
 
 Price each batchable requirement: its owning epic, its citing test files
-(`git grep -l -w <TOR> -- <test directories> tests/manual tests/hil`), the docs that cite it
+(the test files, helpers, and checklists among `git grep -l -w <TOR> -- . ':!docs/'`), the docs that cite it
 (`docs/architecture.md`, `docs/design-notes.md`), and its screens. Flag an
 operator-observed requirement (`# Verification: operator-observed`) `needs an observation`: its
 lift asks the owner to perform its checklist, or records it as not observed. The conversion is one supersede
