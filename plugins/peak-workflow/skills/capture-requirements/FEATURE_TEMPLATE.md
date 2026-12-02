@@ -240,7 +240,8 @@ A supersede successor is not appended: it takes its predecessor's place (below).
 
 New scenarios use the outcome form (`SKILL.md` Step 3A.2a) even when older scenarios in the same
 file quote copy or name controls by label. That mix is expected: an older scenario changes only
-through a Change Record, when it is next amended or converted with `/peak-workflow:doctor`.
+through a Change Record, when it is next amended, or converted in a `/peak-workflow:doctor` batch run by
+`/peak-workflow:quick-fix`.
 
 ---
 

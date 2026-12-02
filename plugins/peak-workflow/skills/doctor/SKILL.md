@@ -109,15 +109,20 @@ successor. The tests keep asserting the same copy — the lift changes no behavi
 
 ## Step 4: Plan Batches
 
-Batching is a plan, not a contract, but two runs over the same baseline should agree — apply
-these rules in order, breaking every tie as stated. A requirement's **screen** is the lowest
-`S-NN` its steps name; **file order** is feature number, then position in the file.
+Batching is an **advisory plan**, not a contract: any grouping that keeps the limits below is a
+valid plan, two runs may draw a boundary differently, and the plan is redrawn each time this
+skill runs after a batch merges. Say so in one line under the batch table. To keep runs close,
+apply these rules in order. A requirement's **screen** is the lowest `S-NN` its steps name (one
+naming no screen groups by feature file and sorts after every screen); a group's `S-NN`s are
+every `S-NN` any of its requirements names; **file order** is feature number, then position in
+the file.
 
 Group the batchable requirements, in this order:
-1. **Shared text first.** Requirements that quote the same string (`"Retry"`, `"Open folder…"`)
+1. **Shared text first.** Requirements that quote the same over-specified text (`"Retry"`, `"Open folder…"`)
    form one batch — renaming that text later is the change the conversion makes cheap.
-2. **Then by screen**, then by feature file, for the rest. A requirement that quotes two shared
-   texts joins the larger group; equal sizes → the text that appears first in file order.
+2. **Then one group per (screen, feature file) pair** for the rest. A requirement that quotes
+   two shared texts joins the larger group; equal sizes → the text whose first quoting
+   requirement comes first in file order.
 3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
    feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
    epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already
@@ -127,7 +132,8 @@ Group the batchable requirements, in this order:
    (`<e> reverifies — expect a long session`). Merge the smallest group first (ties: lowest
    screen, then first requirement in file order). It joins the allowed group that shares the
    most `S-NN`s with it, then one in the same feature file, then the smallest, then the lowest
-   screen. Repeat until no merge applies.
+   screen, then the group whose first requirement comes first in file order. Repeat until no
+   merge applies.
 4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
 
 Order batches by size, largest first. Each batch gets its hand-off line:
@@ -141,7 +147,7 @@ Print, in this order:
 ## Requirements Doctor — Over-specification
 
 TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> batchable ones takes
-<K> batches, <E> epic reverifies (summed per batch; <D> distinct epics), and <T> test files retargeted. Largest saving: <shared text> (<n> requirements).
+<K> batches, <E> epic reverifies (summed per batch; <D> distinct epics), and <T> distinct test files retargeted. Largest saving: <shared text> (<n> requirements).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |

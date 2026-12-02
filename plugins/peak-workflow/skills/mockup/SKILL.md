@@ -448,7 +448,7 @@ typefaces, or imagery. Do not wait on the canvas before continuing to Step 7. Do
 ## Step 7: Feed Back into ConOps
 
 Rewrite the ConOps Section 5 steps of every scenario in scope so the requirements capture can
-cite named screens and controls. **Never change scenario intent** — only make each step
+cite named screens and actions. **Never change scenario intent** — only make each step
 concrete.
 
 1. **Rewrite each step** to name the screen (by name, with the ID in parentheses) and the action

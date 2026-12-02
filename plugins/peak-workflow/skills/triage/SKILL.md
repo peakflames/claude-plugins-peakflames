@@ -97,7 +97,9 @@ number or rule an existing TOR already states. When the request leaves open what
 
 **A copy, label, or layout request** — run `git grep -n -F '<old text>' --
 'docs/requirements/*.feature.md'` and map each hit line to its enclosing `Scenario: [TOR-…]`
-(one requirement may hold several hits). No hit → no requirement changes (TRIVIAL). Hits → each
+(one requirement may hold several hits; a hit counts only when it is this UI text in a title
+or step, not the same words used as test data or plain description). No hit → no requirement
+changes (TRIVIAL). Hits → each
 quoting requirement is lifted to the outcome form (`capture-requirements` Step 3A.2a), however
 many there are: a **copy lift**, routed in 3.3.
 

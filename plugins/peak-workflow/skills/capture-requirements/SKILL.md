@@ -383,7 +383,8 @@ the outcome form (3A.2a) — lifting every quoted copy or label in the block, no
 text — and say *"one new ID now; later changes to this text need none."* Then name what still
 quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
 `none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
-owning epic is **Complete** and the code already does what the outcome form says, put
+owning epic is **Complete**, the requirement is not under `# Safety` (quick-fix never amends
+one), and the code already does what the outcome form says, put
 `Hand to quick-fix` first in the L5 question, in place of `Add alongside`: quick-fix appends the
 successor to that epic and reverifies it on the same branch, where this skill would leave the
 successor unassigned and need an `/add` epic only to retarget tests. On **Hand to quick-fix**,
