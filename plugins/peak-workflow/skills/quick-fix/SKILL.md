@@ -60,7 +60,8 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
-   - **Copy or layout only** — the fix changes visible text, a control label, or layout. Find
+   - **Copy or layout only** (skip for a `/peak-workflow:doctor` batch — its copy does not
+     change) — the fix changes visible text, a control label, or layout. Find
      what quotes the old text: `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'
      docs/product-vision-planning/concept-of-operations.md docs/architecture.md
      docs/design-notes.md` (any requirement it hits joins the requirements in play).
@@ -98,10 +99,11 @@ Follow these steps exactly:
    - **Size** — the requirement change plus the code fix must be about two hours or less; if
      not, stop and recommend `/peak-workflow:triage <request>`. A copy lift also needs at most
      15 requirements (more → split by screen or feature file, one quick-fix per batch). When the
-     lift fits but the copy change itself does not (it reaches many files across packages), run
-     the lift alone first — `/peak-workflow:doctor <S-NN or feature numbers>`, or this skill with
-     `Lift <text> requirements to the outcome form — amends …` — then the copy change as a plain
-     copy quick-fix, which then changes no requirement.
+     lift fits but the copy change itself does not (it reaches many files across packages), stop
+     here — before any branch — and print, in order, for a fresh session each:
+     `/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends <every
+     quoting TOR> (owner-approved)`, then `/peak-workflow:quick-fix <original request>` (which then
+     changes no requirement).
 
    These are the **eligibility rules**; Step 4 item 5 reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
@@ -168,7 +170,10 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
      `tor-lifecycle text <TOR> --rev <base-branch> --json`), and the tracing swap — delete the old
      entry (its sources go into `traced_to`) and add the successor's with the same `traces_to` and
      `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`. The fix's tests cite the
-     successor; retarget any test still citing the old ID. With no owning epic, the successor stays
+     successor; retarget any test still citing the old ID, and every other citation outside
+     `docs/requirements/` (`tor-lifecycle sweep <old ID>`: `tests/manual/` checklists,
+     `docs/architecture.md`, `docs/design-notes.md`) — renaming a checklist file named by the ID
+     with `git mv`. With no owning epic, the successor stays
      unassigned: Step 4 item 7 prints `/peak-workflow:add` for it. The successor's `rationale`
      keeps the old entry's rationale first when it still holds.
    - **Disputed** (the requirement has an open `pending` record): ask capture-requirements 3C step
@@ -194,6 +199,13 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    record the result and append the successor to the owning Complete epic in **one** call — the
    only change ever made to a Complete epic's `requirements:` (the old ID stays, now superseded),
    and never without a `verified:` or `unverified:` line beside it:
+   - **Operator-observed successor** (its block carries `# Verification: operator-observed`): its
+     check is a checklist in `tests/manual/` (or `tests/hil/`), not an automated test — give the
+     sub-agent those directories too, and ask the owner to perform the checklist now, as
+     `wrapup-epic` Step 1.2 item 7 does. A match is a PASS with the annotation
+     `operator-observed: <their words>`. When nobody can look now, run `tor-lifecycle mark <epic>
+     --append <successor> --fail <successor> "NOT OBSERVED — <what a person must still do>"`: it
+     shows under Left for Later in `status`, not as a failure.
    - **PASS** → `tor-lifecycle mark <epic> --append <successor> --pass <successor>` (a copy lift:
      one `mark` per epic, listing all of its passing successors after `--append` and `--pass`).
    - **FAIL / CANNOT VERIFY** → ask: `"<successor> did not verify: <reason>. How to proceed?"`

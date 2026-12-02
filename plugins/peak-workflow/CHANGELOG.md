@@ -276,6 +276,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Copy lift** — quick-fix's amendment path lifts every requirement quoting changed UI text in
   one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY. A large
   rename runs the lift first, then a plain copy fix.
+- **Observed requirements in a lift** — an operator-observed successor is checked by its owner,
+  or recorded as not observed (Left for Later), never Verification failed.
+- **Lift retargets everything** — docs and `tests/manual/` citations move to the successor,
+  including checklist file names.
 - **Copy reconciled on lift** — a lift corrects `ux/screens.md` and wireframe copy that differs
   from the app and tests, and adds missing alert titles.
 - **Hand to quick-fix** — capture-requirements offers it for a copy-only change to a

@@ -388,7 +388,8 @@ owning epic is **Complete** and the code already does what the outcome form says
 successor to that epic and reverifies it on the same branch, where this skill would leave the
 successor unassigned and need an `/add` epic only to retarget tests. On **Hand to quick-fix**,
 write nothing for that requirement and print `/peak-workflow:quick-fix <request> — amends
-<TOR-ID>[, …] (owner-approved)`. In TOR-ID mode that ends the run: if Step 0 created the branch
+<TOR-ID>, <every other requirement whose block quotes the changed text> (owner-approved)` (find
+them with `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'`). In TOR-ID mode that ends the run: if Step 0 created the branch
 and nothing else is on it, run `git checkout <base>` and `git branch -D` it, and skip Step 7. In a
 brownfield run, list the command in the summary's Next Step.
 

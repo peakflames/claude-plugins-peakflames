@@ -186,6 +186,12 @@ Use `AskUserQuestion` to offer the appropriate next step, then — if the user c
 For a bug on a requirement edited after verification (the reverify-first case), do not ask —
 print the reverify command for a fresh session, then the quick-fix command, and stop.
 
+For a copy lift whose copy change itself exceeds about two hours (it reaches many files across
+packages), do not ask — print, for a fresh session each, the lift
+(`/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends <every
+quoting TOR> (owner-approved)`), then the copy change (`/peak-workflow:quick-fix <request>`),
+and stop.
+
 Otherwise ask:
 - Question: `"Run /peak-workflow:quick-fix now?"`
 - Options: `["Run /peak-workflow:quick-fix now", "I'll run it manually"]`
