@@ -218,6 +218,11 @@ test('status.next: decide for a gate only the owner answers (a look, a finding t
   const s2 = st(p);
   assert.deepEqual([s2.next, s2.ready], ['decide', [`${e6.id} (${e6.slug}) — Tags`]]);
   assert.match(s2.why, /2 gate\(s\) need the owner; meanwhile 1 epic\(s\) can run \(`ready`\)/, 'said in `why`, which a session reads first');
+  // One that depends on a parked epic is not ready: it would only be blocked again (Pilot Light Jc6zg9k). One that
+  // depends on a ready epic is, as the run starts that one first.
+  addEpic(p.project, { id: 'Lg7Hld3', slug: 'held', name: 'Held', nn: '07', deps: [e5.id] });
+  const e8 = addEpic(p.project, { id: 'Lg8Aft2', slug: 'after', name: 'After tags', nn: '08', deps: [e6.id] });
+  assert.deepEqual(st(p).ready, [`${e6.id} (${e6.slug}) — Tags`, `${e8.id} (${e8.slug}) — After tags`]);
   const r = driver('continue', '--workspace', p.state, '--json', '--by', 'Pat Owner');
   assert.equal(r.status, 1);
   assert.deepEqual(r.json().left.map((l) => l.why), ['a question only the owner answers (audit)', 'a question only the owner answers (human-check)']);
@@ -839,4 +844,5 @@ test('leftLines: what the verifier saw wrong and left is read from "Seen but not
   assert.deepEqual(leftLines('Seen but not fixed yet:\n- not a list\n'), [], 'the defect question\'s opening is not the heading');
   assert.deepEqual(leftLines('## Seen but not fixed\n- Nothing\n\n## Other\n- a point'), [], 'nothing, and the next heading ends it');
   assert.deepEqual(leftLines('no such section\n- a point'), []);
+  assert.deepEqual(leftLines('## Seen but not fixed\n**This epic**\n- one\n\n**Earlier epics**\n- two\n\n## Not proven for real\n- not this'), ['one', 'two'], 'a bold group title does not end a # section');
 });

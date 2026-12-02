@@ -948,6 +948,7 @@ test('unprovenLines keeps a point\'s sub-points with it, and noteSubject files a
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^TOR-06-SDvIvsm — the Run screen is readable on a phone\. Recorded as .* What a person must still do: follow .* What it was checked against instead: the checklist matches the requirement; the automated 320 px test \(TOR-06-eiZECdC\) passes; the 320 px screenshots below look readable\. Commands when you're back: start the app with/);
   assert.deepEqual(unprovenLines('### Not proven for real\n- First\n  - its detail\n- Second\n'), ['First its detail', 'Second']);
+  assert.deepEqual(unprovenLines('## Not proven for real\n**On a Mac**\n- First\n\n**Packaged**\n- Second\n\n## Next\n- not this'), ['First', 'Second'], 'a bold group title does not end a # section');
 
   // Filed by its subject: a note that opens with a requirement already listed as not observed is not filed again,
   // even when it mentions another requirement in passing; one with no subject goes under the epic.

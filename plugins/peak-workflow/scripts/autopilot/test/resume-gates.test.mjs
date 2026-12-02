@@ -576,6 +576,9 @@ test('an epic without screens is told nothing about pictures and is not checked 
   assert.doesNotMatch(fs.readFileSync(p.dir(E1.id, 'verify-1', 'verify-rules.md'), 'utf8'), /The pictures of what was built/);
   assert.equal(readJson(p.dir(E1.id, 'check-build-1.json')).checks.some((c) => c.name === 'look-pictures'), false);
   assert.deepEqual(pictureLines('## What the pictures show\n- a.png: fine\n\n## Other\n- not this'), ['a.png: fine']);
+  // Grouped under bold titles (Pilot Light Jc6zg9k: the first title ended the list and all 51 lines were lost).
+  assert.deepEqual(pictureLines('## What the pictures show\nI opened all 3.\n\n**Board (TOR-05-x)**\n- a.png: fine\n\n**Overview**\n- b.png: fine\n\n## Seen but not fixed\n- not this'), ['a.png: fine', 'b.png: fine']);
+  assert.deepEqual(pictureLines('**What the pictures show**\n- a.png: fine\n**Other**\n- not this'), ['a.png: fine'], 'a bold heading still ends at the next bold one');
 });
 
 test('a look that does not settle the requirement goes back to the owner with the verifier\'s reason; no repair session, no fix round used', async (t) => {

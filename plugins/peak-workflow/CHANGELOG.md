@@ -294,6 +294,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **One page per look** — all of a look's pictures, captions and the question are on one HTML page, opened instead of each picture file.
 - **An answered question is used in the same run** — a parked epic goes on after the epic being worked on, and the epics that depend on it wait for it instead of being blocked.
 - **The standing answer applies while the run goes on** — a technical stop it covers is continued in the same run, with the same count per epic.
+- **`status` no longer offers an epic held by a parked dependency** — `ready` names only epics whose dependencies are complete or ready themselves.
+- **The look opens on Windows from Git Bash** — the skill opens pages with PowerShell's `Start-Process`; `cmd.exe /c` opened only a bare prompt.
+- **Grouped verifier lists are kept** — bold group titles inside a "What the pictures show", "Seen but not fixed" or "Not proven for real" section no longer end it.
 - **A flaky test no longer undoes a merge** — a failed test command on the merged result runs once more first; one that then passes merges and is listed in the report.
 - **A fix over the small-fix limits no longer ends the run** — with a standing answer for technical stops, it is allowed and the merge checked again in the same run, still counted and guarded.
 - **The watch says why a fix was held back** — its size or what it changed, not "the merge was not made the expected way".

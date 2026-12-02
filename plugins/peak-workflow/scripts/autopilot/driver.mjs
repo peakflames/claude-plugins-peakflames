@@ -5152,9 +5152,18 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
 
   const interrupted = launch?.lastRun?.status === 'interrupted';
   const held = new Set(open.map((g) => g.epic));
-  const runnable = (pre?.epics ?? []).filter((e) => e.eligibility === 'eligible' && !held.has(e.id) && (!queue || queue.includes(e.id)));
+  let runnable = (pre?.epics ?? []).filter((e) => e.eligibility === 'eligible' && !held.has(e.id) && (!queue || queue.includes(e.id)));
   // Skipped only because it is paused or someone else's: readiness may offer it to be queued explicitly. Never once a queue is confirmed.
-  const askable = queue ? [] : (pre?.epics ?? []).filter((e) => e.eligibility === 'skip' && !held.has(e.id) && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).length > 0 && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).every((r) => /queue it explicitly/.test(r)));
+  let askable = queue ? [] : (pre?.epics ?? []).filter((e) => e.eligibility === 'skip' && !held.has(e.id) && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).length > 0 && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).every((r) => /queue it explicitly/.test(r)));
+  // An epic runs only once each dependency is Complete or runs before it; one held by a parked dependency would only be
+  // blocked again (Pilot Light Jc6zg9k: offered as ready while fBjNYiO waited on its look).
+  const complete = new Set((pre?.epics ?? []).filter((e) => e.eligibility === 'complete').map((e) => e.id));
+  for (let changed = true; changed;) {
+    const can = new Set([...complete, ...runnable.map((e) => e.id), ...askable.map((e) => e.id)]);
+    const ok = (e) => (e.deps ?? []).every((d) => can.has(d));
+    changed = !runnable.every(ok) || !askable.every(ok);
+    runnable = runnable.filter(ok); askable = askable.filter(ok);
+  }
 
   // A decided gate waits to be used: the run that continues the last one, exactly as the owner confirmed it.
   if (pre && launch && state && !interrupted && !out.refuse.length) {

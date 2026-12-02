@@ -91,6 +91,13 @@ export function atLimitAsk(gate, gates, n, label) {
   return { question: `${label ?? gate.epic} ${stopped}. ${lim.answer === ANSWERS.startOver ? 'Its one repair is used, so trying again means planning and building it again from the start, which costs the most. Try again, or leave it for now?' : 'Try again, which costs more, or leave it for now?'}`, options: [TRY_AGAIN, LEAVE_IT], ...lim };
 }
 
+/**
+ * Whether `line` ends a report section that opened with `opener`. A section under a `#` heading ends only at the next
+ * `#` heading: a bold line inside it is a group title (Pilot Light Jc6zg9k: the verifier grouped 51 pictures under bold
+ * titles, and the first one ended the list before any was read). One opened by a bold line ends at either.
+ */
+const sectionEnds = (opener, line) => (/^#/.test(opener) ? /^#+\s/ : /^(#+\s|\*\*[^*]+\*\*:?\s*$)/).test(line);
+
 /** Reviewer findings that say the work was not exercised for real, whatever their severity. */
 export const UNPROVEN_CATEGORIES = ['never-ran-real', 'stand-in', 'cannot-fail'];
 /**
@@ -104,11 +111,11 @@ export function unprovenLines(text) {
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     const indent = raw.match(/^\s*/)[0].replace(/\t/g, '    ').length;
-    if (/^(#+\s*|\*\*)?not proven for real\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = true; continue; }
+    if (/^(#+\s*|\*\*)?not proven for real\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = line; continue; }
     const notRun = clean(line).match(/^not run\s*[:—–-]\s*(.+)$/i);
     if (notRun) { out.push(notRun[1].trim()); continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; } // the next heading ends the section
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line) || /^[-*•]?\s*(none|nothing)\b/i.test(clean(line))) continue;
     // A sub-point is part of the point above it (seen live: "What it was checked against instead:" and its three
     // sub-points were each written into the project as a note of their own).
@@ -132,9 +139,9 @@ export function leftLines(text) {
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (LEFT_HEADING(line)) { under = true; continue; }
+    if (LEFT_HEADING(line)) { under = line; continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; }
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) { if (line && out.length && /^\s/.test(raw)) out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
     if (/^(none|nothing)\b/i.test(clean(line))) continue;
     if (/^\s{2,}/.test(raw) && out.length) { out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
@@ -152,9 +159,9 @@ export function pictureLines(text) {
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^(#+\s*|\*\*)?what the pictures show\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = true; continue; }
+    if (/^(#+\s*|\*\*)?what the pictures show\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = line; continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; }
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) out.push(clean(line));
   }
   return [...new Set(out)].map((t) => oneLine(t, 400));

@@ -878,8 +878,9 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
       **For a `human-check` gate, do the opening for them.** Many owners are not developers.
       For each path in the gate's `open` list (a built page, a chart), run the system's opener
-      yourself — macOS `open "<path>"`, Windows `cmd.exe /c start "" "<path>"`, Linux
-      `xdg-open "<path>"` — and say: "I've opened `<file name>` for you; it should be in front
+      yourself — macOS `open "<path>"`, Windows `powershell.exe -NoProfile -Command
+      "Start-Process '<path>'"` (a `'` in the path written twice; never `cmd.exe /c`, which Git
+      Bash turns into a bare prompt that opens nothing), Linux `xdg-open "<path>"` — and say: "I've opened `<file name>` for you; it should be in front
       of you now." Then give the full path on its own line in case nothing appeared. If `open`
       is empty, say there is nothing to open and show `run-output.txt` in the chat instead.
       Then print each entry of `checklists` (the steps the build wrote for looking at it) as a
@@ -903,7 +904,7 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       opened one page with the <n> pictures." A gate without one (an older gate): open them all
       in the system's picture viewer with one command, so they can be paged through and zoomed —
       macOS `open -a Preview "<path>" "<path>" …` (one Preview window), Windows
-      `cmd.exe /c start "" "<path>"` for each, Linux `xdg-open "<path>"` for each — and say "I've
+      the `Start-Process` command above for each, Linux `xdg-open "<path>"` for each — and say "I've
       opened the <n> pictures in <Preview / your picture viewer>." When the `SendUserFile` tool
       exists, also send them in one call with the captions, for an owner on another device. Then
       list them, one line each: "<n>. <shows>". Say that the final check will look at the same
