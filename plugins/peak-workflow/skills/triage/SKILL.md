@@ -172,7 +172,7 @@ Output this block:
 
 **Requirement health:** <omit when 3.1 found nothing relevant; otherwise one line each: `TOR-… edited without a change record (commit <sha of the edit: git log -1 --format=%h -- <feature file>>)`, `TOR-… changed since epic <id> verified it`, `TOR-… is disputed (<CR-ID>, <N> days)`, `<idea> was <retired / superseded / recorded as pending> in <CR-ID> (<date>): <reason>`>
 
-**Recommended next command:** <the exact slash command to run — for the reverify-first case, the reverify command, then "then" and the quick-fix command>
+**Recommended next command:** <the exact slash command to run — for the reverify-first case, the reverify command, then "then" and the quick-fix command; for a split copy lift, each lift command, then "then" and the copy-change command>
 ```
 
 Do **not** recommend or hint at a ship mode (solo vs team). That choice belongs to the user at ship time and will be asked explicitly by `/peak-workflow:quick-fix` or `/peak-workflow:wrapup-epic`.
@@ -186,11 +186,12 @@ Use `AskUserQuestion` to offer the appropriate next step, then — if the user c
 For a bug on a requirement edited after verification (the reverify-first case), do not ask —
 print the reverify command for a fresh session, then the quick-fix command, and stop.
 
-For a copy lift whose copy change itself exceeds about two hours (it reaches many files across
-packages), do not ask — print, for a fresh session each, the lift
-(`/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends <every
-quoting TOR> (owner-approved)`), then the copy change (`/peak-workflow:quick-fix <request>`),
-and stop.
+For a copy lift of more than 15 requirements, or one where the lift and the copy change together
+exceed about two hours (the copy reaches many files across packages), do not ask — print, for a
+fresh session each, the lift (`/peak-workflow:quick-fix Lift <old text> requirements to the
+outcome form — amends <quoting TORs> (owner-approved)`, one command per batch of at most 15, split
+by screen), then the copy change (`/peak-workflow:quick-fix <request>`), and stop. Once the lift
+has merged, the copy change changes no requirement — quick-fix sizes it as a mechanical rename.
 
 Otherwise ask:
 - Question: `"Run /peak-workflow:quick-fix now?"`

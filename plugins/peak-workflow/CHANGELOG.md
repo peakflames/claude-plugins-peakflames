@@ -280,6 +280,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   or recorded as not observed (Left for Later), never Verification failed.
 - **Lift retargets everything** — docs and `tests/manual/` citations move to the successor,
   including checklist file names.
+- **Split renames** — a copy lift over 15 requirements, or too big with its copy change, prints
+  lift commands then a rename sized on its own; a no-code lift commits as `docs:`.
 - **Copy reconciled on lift** — a lift corrects `ux/screens.md` and wireframe copy that differs
   from the app and tests, and adds missing alert titles.
 - **Hand to quick-fix** — capture-requirements offers it for a copy-only change to a

@@ -98,7 +98,8 @@ Route by the `states` row (first match):
 | Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` |
 
 Price each batchable requirement: its owning epic, its citing test files
-(`git grep -l -w <TOR> -- <test directories> tests/manual tests/hil`), and its screens. Flag an
+(`git grep -l -w <TOR> -- <test directories> tests/manual tests/hil`), the docs that cite it
+(`docs/architecture.md`, `docs/design-notes.md`), and its screens. Flag an
 operator-observed requirement (`# Verification: operator-observed`) `needs an observation`: its
 lift asks the owner to perform its checklist, or records it as not observed. The conversion is one supersede
 (a new ID in place), one reverify per owning epic, and every citing test retargeted to the
@@ -113,8 +114,9 @@ Group the batchable requirements, in this order:
    two shared texts joins the larger group.
 3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
    feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
-   epics** (one quick-fix session's lift and reverify load). A shared-text group merges into
-   another only on the same screen. It keeps all its epics — that is the batch's point — and is
+   epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already
+   over 4 epics. A shared-text group merges into another only on the same screen — the two share
+   at least one `S-NN`. It keeps all its epics — that is the batch's point — and is
    split by screen only above 15 requirements; a batch over 4 epics says so in its row
    (`<e> reverifies — expect a long session`).
 4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
@@ -137,8 +139,8 @@ TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> 
 |---|---|---|---|---|
 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
-| # | Shared text / screen | Requirements | Epics to reverify | Test files | Hand-off |
-|---|---|---|---|---|---|
+| # | Shared text / screen | Requirements | Epics to reverify | Test files | Needs an observation | Hand-off |
+|---|---|---|---|---|---|---|
 
 ### Not Batchable
 | TOR | Why | Route |

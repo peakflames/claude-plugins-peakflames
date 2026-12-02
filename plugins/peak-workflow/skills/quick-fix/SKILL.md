@@ -99,11 +99,13 @@ Follow these steps exactly:
    - **Size** — the requirement change plus the code fix must be about two hours or less; if
      not, stop and recommend `/peak-workflow:triage <request>`. A copy lift also needs at most
      15 requirements (more → split by screen or feature file, one quick-fix per batch). When the
-     lift fits but the copy change itself does not (it reaches many files across packages), stop
-     here — before any branch — and print, in order, for a fresh session each:
-     `/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends <every
-     quoting TOR> (owner-approved)`, then `/peak-workflow:quick-fix <original request>` (which then
-     changes no requirement).
+     lift fits but the lift and the copy change together do not (the copy reaches many files
+     across packages), stop here — before any branch — and print, in order, for a fresh session
+     each: `/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends
+     <every quoting TOR> (owner-approved)` (one per batch of at most 15), then
+     `/peak-workflow:quick-fix <original request>`. Once the lift has merged, the copy change
+     changes no requirement and needs no reverify — a mechanical rename, sized on its own; if even
+     that exceeds about two hours, plan it as an epic with `/peak-workflow:add` instead.
 
    These are the **eligibility rules**; Step 4 item 5 reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
@@ -203,11 +205,13 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
      check is a checklist in `tests/manual/` (or `tests/hil/`), not an automated test — give the
      sub-agent those directories too, and ask the owner to perform the checklist now, as
      `wrapup-epic` Step 1.2 item 7 does. A match is a PASS with the annotation
-     `operator-observed: <their words>`. When nobody can look now, run `tor-lifecycle mark <epic>
-     --append <successor> --fail <successor> "NOT OBSERVED — <what a person must still do>"`: it
-     shows under Left for Later in `status`, not as a failure.
-   - **PASS** → `tor-lifecycle mark <epic> --append <successor> --pass <successor>` (a copy lift:
-     one `mark` per epic, listing all of its passing successors after `--append` and `--pass`).
+     `operator-observed: <their words>`, carried on its `Reverified:` commit body line. When nobody
+     can look now, `--fail <successor> "NOT OBSERVED — <what a person must still do>"`: it shows
+     under Left for Later in `status`, not as a failure to fix.
+   - **PASS** → `tor-lifecycle mark <epic> --append <successor> --pass <successor>`. A copy lift
+     runs **one** `mark` per epic: every successor after `--append`, the passing ones after
+     `--pass`, and one `--fail <successor> "<reason>"` (NOT OBSERVED or otherwise) for each of the
+     rest.
    - **FAIL / CANNOT VERIFY** → ask: `"<successor> did not verify: <reason>. How to proceed?"`
      with `["Fix it and verify again", "Ship it marked unverified", "Stop"]`. **Ship it marked
      unverified** runs `tor-lifecycle mark <epic> --append <successor> --fail <successor> "<reason>"` (it then reads
@@ -250,7 +254,9 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    - Stage by specific file path (not `git add -A`) — on the amendment path, also the Change Record,
      the feature file, its tracing sidecar, and the epic's status sidecar.
    - Commit message subject: `fix: <one-line summary>` (on the regression-test-only path from item
-     1a: `test: <one-line summary>`, with no `Closes` trailer)
+     1a: `test: <one-line summary>`, with no `Closes` trailer; for a lift that changes no code —
+     a `/peak-workflow:doctor` batch, or the first command of a split rename —
+     `docs: <one-line summary>`)
    - If a GitHub issue number was provided, append a trailer line: `Closes #<N>`. If no issue number, omit the trailer.
    - For each requirement in play that is Verification failed, add the body line `Fixes: <TOR>` — `/peak-workflow:status` reads it to switch its nudge to the reverify.
    - On a supersede, add the body lines (one pair per lifted requirement in a copy lift) `Amends: <old TOR> → <successor> (<CR-ID>)` and
