@@ -190,8 +190,9 @@ For a copy lift of more than 15 requirements, or one where the lift and the copy
 exceed about two hours (the copy reaches many files across packages), do not ask — print, for a
 fresh session each, the lift (`/peak-workflow:quick-fix Lift <old text> requirements to the
 outcome form — amends <quoting TORs> (owner-approved)`, one command per batch of at most 15, split
-by screen), then the copy change (`/peak-workflow:quick-fix <request>`), and stop. Once the lift
-has merged, the copy change changes no requirement — quick-fix sizes it as a mechanical rename.
+by screen, then feature file), then the copy change (`/peak-workflow:quick-fix <request>`), and stop. Once the lift
+has merged, the copy change changes no requirement — quick-fix sizes it on its own (its Step 1
+item 4a) and sends it to `/peak-workflow:add` if it is still over about two hours.
 
 Otherwise ask:
 - Question: `"Run /peak-workflow:quick-fix now?"`

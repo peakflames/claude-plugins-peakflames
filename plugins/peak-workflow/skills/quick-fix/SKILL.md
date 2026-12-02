@@ -39,6 +39,9 @@ Follow these steps exactly:
    - If it parses as an integer or starts with `#`, treat it as a GitHub issue number. Run `gh issue view <N> --json title,body,labels,state` to fetch the title and body. Extract a **kebab-case slug** from the title: lowercase, alphanumerics and hyphens only, ≤ 40 characters, trailing punctuation stripped.
    - Otherwise, treat `$ARGUMENTS` as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
 4. Compose a **one-line summary** of the fix — this becomes the commit subject and (in team mode) the PR title.
+4a. **Size.** A fix that changes no requirement must be about two hours or less, however
+   mechanical; if it is not, stop before any branch and recommend `/peak-workflow:add <request>`
+   (an epic over the requirements it touches). Item 6 sizes a fix that does change one.
 5. **Requirements in play.** The helper is always called as
    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
    exit 2 or 3 from it is a data or install problem — print its output and stop. Run
@@ -98,14 +101,14 @@ Follow these steps exactly:
      requirement change. The user corrects the line on a `docs/` branch, merges it, and re-runs.
    - **Size** — the requirement change plus the code fix must be about two hours or less; if
      not, stop and recommend `/peak-workflow:triage <request>`. A copy lift also needs at most
-     15 requirements (more → split by screen or feature file, one quick-fix per batch). When the
+     15 requirements (more → split by screen, then feature file, one quick-fix per batch). When the
      lift fits but the lift and the copy change together do not (the copy reaches many files
      across packages), stop here — before any branch — and print, in order, for a fresh session
      each: `/peak-workflow:quick-fix Lift <old text> requirements to the outcome form — amends
      <every quoting TOR> (owner-approved)` (one per batch of at most 15), then
      `/peak-workflow:quick-fix <original request>`. Once the lift has merged, the copy change
-     changes no requirement and needs no reverify — a mechanical rename, sized on its own; if even
-     that exceeds about two hours, plan it as an epic with `/peak-workflow:add` instead.
+     changes no requirement and needs no reverify — a mechanical rename, sized on its own by item
+     4a.
 
    These are the **eligibility rules**; Step 4 item 5 reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
@@ -285,7 +288,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 
    ### If ship mode is TEAM
    - `git push -u origin <hotfix-branch>`
-   - `gh pr create --base <base-branch> --title "<fix|test>: <one-line summary>" --body "<body>"`
+   - `gh pr create --base <base-branch> --title "<fix|test|docs>: <one-line summary>" --body "<body>"`
    - Body template (populate from the issue body, quality gate results, and the manual-verification value captured in Step 4):
 
      ```

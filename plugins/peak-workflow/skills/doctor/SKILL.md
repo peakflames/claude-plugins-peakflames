@@ -52,7 +52,8 @@ output and stop.
 2. Read `docs/product-vision-planning/ux/screens.md` if it exists: each screen's `S-NN`, name,
    primary actions with their control text, and its States copy. Absent (non-UI project, or no
    `mockup` run) → classify from the feature files alone and say so in the report.
-3. Run `tor-lifecycle states --json` once. Keep each live requirement's `state`, its `epic`, and
+3. Run `tor-lifecycle states --json` and `tor-lifecycle check --json` once each (Step 3 routes on
+   findings A and C). Keep each live requirement's `state`, its `epic`, and
    whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
    line (`docs/implementation-plan/status/epic-<id>.md`).
 4. **Scope.** Blank → every `docs/requirements/*.feature.md`. Feature numbers (`03 07`) → those
@@ -91,7 +92,8 @@ Route by the `states` row (first match):
 | Situation | Route |
 |---|---|
 | Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
-| Disputed, Changed since verified, or Edited without a record (a `check` finding A) | Settle first: `/peak-workflow:capture-requirements <TOR>` |
+| Disputed, Changed since verified, Edited without a record (a `check` finding A), or its `states` row has `historical_records` | Settle first: `/peak-workflow:capture-requirements <TOR>` |
+| Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first — quick-fix cannot record the lift there |
 | Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
 | Not merged (created on an unmerged branch) | Edit in place on that branch — no record (capture-requirements L1) |
@@ -107,18 +109,25 @@ successor. The tests keep asserting the same copy — the lift changes no behavi
 
 ## Step 4: Plan Batches
 
+Batching is a plan, not a contract, but two runs over the same baseline should agree — apply
+these rules in order, breaking every tie as stated. A requirement's **screen** is the lowest
+`S-NN` its steps name; **file order** is feature number, then position in the file.
+
 Group the batchable requirements, in this order:
 1. **Shared text first.** Requirements that quote the same string (`"Retry"`, `"Open folder…"`)
    form one batch — renaming that text later is the change the conversion makes cheap.
-2. **Then by screen** (`S-NN`), then by feature file, for the rest. A requirement that quotes
-   two shared texts joins the larger group.
+2. **Then by screen**, then by feature file, for the rest. A requirement that quotes two shared
+   texts joins the larger group; equal sizes → the text that appears first in file order.
 3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
    feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
    epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already
    over 4 epics. A shared-text group merges into another only on the same screen — the two share
    at least one `S-NN`. It keeps all its epics — that is the batch's point — and is
    split by screen only above 15 requirements; a batch over 4 epics says so in its row
-   (`<e> reverifies — expect a long session`).
+   (`<e> reverifies — expect a long session`). Merge the smallest group first (ties: lowest
+   screen, then first requirement in file order). It joins the allowed group that shares the
+   most `S-NN`s with it, then one in the same feature file, then the smallest, then the lowest
+   screen. Repeat until no merge applies.
 4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
 
 Order batches by size, largest first. Each batch gets its hand-off line:
@@ -132,15 +141,15 @@ Print, in this order:
 ## Requirements Doctor — Over-specification
 
 TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> batchable ones takes
-<K> batches, <E> epic reverifies, and <T> test files retargeted. Largest saving: <shared text> (<n> requirements).
+<K> batches, <E> epic reverifies (summed per batch; <D> distinct epics), and <T> test files retargeted. Largest saving: <shared text> (<n> requirements).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |
 |---|---|---|---|---|
 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
-| # | Shared text / screen | Requirements | Epics to reverify | Test files | Needs an observation | Hand-off |
-|---|---|---|---|---|---|---|
+| # | Shared text / screen | Requirements | Epics to reverify | Test files | Docs to update | Needs an observation | Hand-off |
+|---|---|---|---|---|---|---|---|
 
 ### Not Batchable
 | TOR | Why | Route |

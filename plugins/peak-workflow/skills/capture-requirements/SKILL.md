@@ -1073,8 +1073,9 @@ internal scratch.
   no check ("fast", "intuitive", "appropriate", "user-friendly") is ambiguous: replace it with a
   number from `CLAUDE.md` or the vision, or with an observable outcome.
 - **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out (quoted copy, a control label,
-  layout, the wording of an error or hint) and no source makes that detail the requirement (a
-  business rule, machine-read interface, quality floor, or owner- or regulation-fixed text).
+  layout, the wording of an error or hint) and no row of 3A.2a's left column makes that detail the
+  requirement (a business rule, machine-read interface, quality floor, screen name, platform
+  convention, display format, command name, test data, owner- or regulation-fixed text).
 
 **Input sources to enumerate (be granular — one ConOps step that says "X and Y" is two rows):**
 - Every numbered step in every ConOps Section 5 scenario
@@ -1200,8 +1201,8 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen
   before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch.
 - [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless
-  3A.2a's left column puts the detail there (a business rule, machine-read interface, quality
-  floor, or text an owner or regulation fixes).
+  any row of 3A.2a's left column puts the detail there (e.g. a business rule, machine-read
+  interface, quality floor, screen name, platform convention, or owner-fixed text).
 
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
   line), a change marker, a version tag, or a dated banner (`FEATURE_TEMPLATE.md` "Lifecycle
