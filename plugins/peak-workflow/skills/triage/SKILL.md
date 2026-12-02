@@ -95,6 +95,11 @@ screen content (a due date, an overdue flag); it is an **amendment** only when i
 number or rule an existing TOR already states. When the request leaves open what is enforced
 (blocked, warned, or flagged), ask one `AskUserQuestion` before the verdict.
 
+**A copy, label, or layout request** — run `git grep -n -F '<old text>' --
+'docs/requirements/*.feature.md'`. No hit → no requirement changes (TRIVIAL). Hits → each
+quoting requirement is lifted to the outcome form (`capture-requirements` Step 3A.2a), however
+many there are: a **copy lift**, routed in 3.3.
+
 ### 3.3: Verdict
 
 Apply this rubric — pick exactly one verdict:
@@ -104,7 +109,7 @@ Apply this rubric — pick exactly one verdict:
 | **HEAVY** | The request requires **new TOR requirements**, or changes the product vision or ConOps — new feature files, new capabilities, or changes that invalidate several existing requirements at once. Examples: new user group, new top-level capability class, scope expansion, withdrawing a capability, strategy pivot, new functional area with no existing TOR IDs. HEAVY work goes through `discover → capture-requirements → plan-project` on a `docs/` branch. |
 | **AMEND** | The request changes **one existing requirement** (3.2) — a meaning change or a reword — with **no impact on the vision or ConOps**: no goal, scenario, role, or scope boundary changes (a vision or ConOps line that merely states the detail being changed — a number, a sort key — is rewritten by capture-requirements and is not an impact). Not when the owner wants it shipped with a small code fix to a built requirement (TRIVIAL's amendment path). Goes through `/peak-workflow:capture-requirements <TOR-ID> <description>`, which writes the Change Record on its own `docs/` branch and offers `/add` for a successor. |
 | **EPIC** | The request can be fully expressed using **existing TOR IDs** — either: (a) there are unplanned TOR IDs that cover this capability and they need to be grouped into an epic for implementation, or (b) the request implements a well-defined set of already-approved TOR requirements. No new requirements are needed. Needs an epic spec via `/peak-workflow:add`. |
-| **TRIVIAL** | A bug fix, copy change, or small correction to an **already-implemented TOR** where the TOR requirement itself is correct and the implementation just needs to be fixed. The requirement doesn't change — only the code does. A change to UI copy, labels, or layout that no TOR quotes is TRIVIAL (the quick-fix updates `ux/screens.md` and the wireframe too). Roughly two hours or less; does not warrant a full epic spec. Goes through `/peak-workflow:quick-fix`. |
+| **TRIVIAL** | A bug fix, copy change, or small correction to an **already-implemented TOR** where the TOR requirement itself is correct and the implementation just needs to be fixed. The requirement doesn't change — only the code does. A change to UI copy, labels, or layout is TRIVIAL — with no requirement change when no TOR quotes it (the quick-fix updates `ux/screens.md` and the wireframe too), or as a **copy lift** through the amendment path when TORs quote it, however many (3.2). Roughly two hours or less; does not warrant a full epic spec. Goes through `/peak-workflow:quick-fix`. |
 
 **TOR-awareness check (applies before finalizing any verdict):**
 - If the request adds new user behavior not covered by any existing TOR ID → **HEAVY** (needs requirements capture).
@@ -112,7 +117,9 @@ Apply this rubric — pick exactly one verdict:
 - If the request fixes broken implementation of a correctly-specified TOR → **TRIVIAL**.
 - If the request changes one existing TOR's Given/When/Then (3.2) and the vision and ConOps
   still hold → **AMEND**. If it changes the vision or ConOps, or several requirements across
-  capabilities → **HEAVY**.
+  capabilities → **HEAVY** — except a **copy lift** (3.2): one copy, label, or layout change
+  that several TORs quote, with the vision and ConOps intent unchanged, is **TRIVIAL** through
+  the amendment path, all quoting TORs together.
 - **Amendment with a small code fix** — the requirement's owning epic is Complete (or it has
   none but the code exists), the owner approves changing it, and the code change is about two
   hours or less → **TRIVIAL**, routed to quick-fix's **amendment path** (the requirement change
@@ -193,7 +200,8 @@ Constructing `<args>`:
 - **Otherwise** (free-text triage), pass the description verbatim with no prefix.
 - **Amendment path** (TOR-awareness check — an owner-approved requirement change with a small
   code fix): append ` — amends <TOR-ID> (owner-approved)` to the args, so `/quick-fix` takes its
-  amendment path and writes the Change Record with the code.
+  amendment path and writes the Change Record with the code. A copy lift lists every quoting TOR:
+  ` — amends <TOR-ID>, <TOR-ID>, … (owner-approved)`.
 
 ### If verdict is AMEND
 

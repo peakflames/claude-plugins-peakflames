@@ -114,8 +114,9 @@ Components. Each middle step must:
   flag is accepted does not mirror the Then. When the Then asserts what a screen's state or
   control says (an outcome-form TOR — capture-requirements 3A.2a), the test asserts the exact
   text from that screen's `ux/screens.md` States block and wireframe, and finds controls by role
-  plus that exact name. A paraphrase, a loose regex, or a visibility-only check does not mirror
-  it.
+  plus that exact name; placeholders in that copy (`<folder>`) are filled with the Given's test
+  data. A paraphrase, a loose regex, or a visibility-only check does not mirror it. Where a TOR
+  itself quotes text, the TOR wins over `ux/screens.md` — note the difference in the handoff.
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.

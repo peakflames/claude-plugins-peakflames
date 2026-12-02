@@ -379,8 +379,14 @@ requirement the removal does not actually touch; name it in the summary with the
 
 **A requirement that quotes UI copy** (written before 3A.2a, or by hand): when the change is only
 to that copy, a control label, or layout, recommend **Supersede** with the successor written in
-the outcome form (3A.2a), and say *"one new ID now; later copy changes to this screen need
-none."* The new text goes into `ux/screens.md` and the wireframe in the same change.
+the outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
+text — and say *"one new ID now; later changes to this text need none."* Then name what still
+quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
+`none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
+owning epic is **Complete** and the code already does what the outcome form says, recommend
+`/peak-workflow:quick-fix <request> — amends <TOR-ID>[, …] (owner-approved)` instead: it appends
+the successor to that epic and reverifies it on the same branch, where this skill would leave the
+successor unassigned and need an `/add` epic only to retarget tests.
 
 ---
 
@@ -509,8 +515,14 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Measurable quality floors from `CLAUDE.md` — contrast ratios, viewport width, timing budgets | |
 | Text an owner or regulation fixes — a legal notice, a mandated label; name the source in the tracing `rationale` | |
 | Platform conventions `CLAUDE.md` declares — standard menu roles and placement (Help > About), accelerators, native dialogs | |
+| Screen names from the inventory, used as window title, H1, or navigation item (`Overview`) — as stable as the `S-NN` | Text taken from another product or document (a tagline, another tool's message) — assert that it is shown; the text lives in `ux/screens.md` |
+| Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
+| Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
 
 How to write the outcome form:
+- **Unquoted labels count too.** A title or step that names a control by its label without
+  quotes ("with a Retry control") fixes the label just as a quote does: write "a control that
+  retries the load".
 - **Name the action, not the control.** `When the user creates a project`, `When the user starts
   to delete "Q3 Report"` — not `activates the "Create" button`. Screens are still named by
   `S-NN`: a screen is the user's place in the product and changes far less often than its copy.
@@ -1101,9 +1113,9 @@ internal scratch.
   the record ID(s) the L5 answer wrote (or `Keep unchanged — <reason>`).
 - **Brownfield:** an input this run's delta does not touch may be marked
   `N/A — predates this branch` (count them in the summary); fix only gaps this branch's inputs
-  open. Pre-existing gaps are listed, not silently tightened — an over-specified merged TOR is
-  listed as a candidate for the outcome-form supersede (the L5 note on requirements that quote
-  UI copy), not changed.
+  open. Pre-existing gaps are listed, not silently tightened. Over-specified merged TORs are
+  assessed only in feature files this run edits, listed in Step 7 as `Outcome-form candidates
+  (predating): <IDs>`, and not changed — a project-wide audit is `/peak-workflow:doctor`'s.
 
 ### 4.2: Health Check of This Branch
 
@@ -1175,6 +1187,10 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   states whose meaning changed on this branch; list the rest as predating): every data-bearing
   screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
   `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
+- [ ] Every state, message, or control an outcome-form Then this run wrote has its exact text in
+  that screen's `ux/screens.md` row or States block (the tests assert it there). If it does not —
+  common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen
+  before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch.
 - [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless
   3A.2a's left column puts the detail there (a business rule, machine-read interface, quality
   floor, or text an owner or regulation fixes).
@@ -1230,6 +1246,9 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 - Tracing gaps resolved: {M}
 - Change Records: {R} ({n} reword, {n} supersede, {n} retire, {n} pending, {n} uphold) [omit when 0]
 - Health check (`check --base <base>`): 0 own-branch findings; {k} expected from this run's records (pending, removal epic, citations to retarget); {P} predate this branch
+
+[Brownfield, when any:] Outcome-form candidates (predating): <IDs in feature files this run edited
+that quote UI copy> — convert with /peak-workflow:quick-fix or audit all with /peak-workflow:doctor.
 
 ### Coverage Gaps (explicitly deferred)
 [List any out-of-scope deferrals with rationale, or "None"]

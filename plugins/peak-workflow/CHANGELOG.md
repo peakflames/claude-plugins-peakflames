@@ -269,6 +269,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   asserts the exact copy.
 - **Platform conventions stay exact** — standard menu roles, accelerators, and native dialogs
   declared in `CLAUDE.md` may be named in TORs.
+- **Copy lift** — quick-fix's amendment path lifts every requirement quoting changed UI text in
+  one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY.
+- **Exact-copy rule scoped to changed tests** — wrapup and quick-fix reverify count a paraphrasing
+  test as a gap only when the work under review changed it.
+- **More exact categories** — screen names, display formats, enum labels, and typed command names
+  stay exact; borrowed text, undeclared log lines, and grammar checks use the outcome form.
+- **Brownfield outcome checks** — new outcome-form text must exist in `ux/screens.md`; predating
+  copy-quoting TORs in edited files are listed as candidates.
 - **`mockup` ConOps steps** — name the screen and action, not control text.
 - **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
   `ux/screens.md` and the wireframe with the code.
@@ -437,6 +445,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot verifier no longer rejects a look for an unmentioned line** — "Looks right" is the
   owner's answer to the whole requirement; the verifier sends it back only when the record
   contradicts a line or says it was not checked.
+- **`check` skips autopilot logs** — `.autopilot/` is treated as history, and an ID cited twice on
+  one line is one E finding.
 - **Stale copy-quoting examples** — `FEATURE_TEMPLATE.md` CLI examples, the `start-epic` plan
   example, and `SCREENS_TEMPLATE.md`'s brownfield note no longer quote human-read text.
 

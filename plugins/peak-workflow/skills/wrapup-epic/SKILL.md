@@ -402,7 +402,11 @@ implement this epic. Do not trust the implementer's self-assessment.
    - When → test performs the described action
    - Then → test asserts the described observable outcome. A Then about what UI text says
      (outcome form) is mirrored only by an assertion of the exact copy in that screen's
-     `ux/screens.md` States block or wireframe; a paraphrase or visibility-only check is a gap.
+     `ux/screens.md` States block or wireframe (placeholders filled with the Given's test data);
+     where the TOR itself quotes text, the TOR wins. This exact-copy rule is a **gap** only for a
+     test file the work under review changed — the epic branch's diff against the base, or, in
+     reverify mode, commits after the epic's last `verified:` change. An older, unchanged test that
+     asserts a fragment or paraphrase is a Code Review finding, not a gap.
    A test that does not faithfully mirror the Gherkin is a gap regardless of whether it passes.
 4. **Run the test** yourself: the test command CLAUDE.md lists for that directory, followed by
    the specific test. The test must pass — a skipped, xfail, or xpass result is not a pass
