@@ -12,7 +12,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **`/doctor` skill** — read-only audit for requirements that fix UI copy, labels, layout, or
   message wording; routes and prices converting each, and plans copy-lift batches for
-  `/quick-fix`, shared text first. Optionally hands batch 1 to `/quick-fix`.
+  `/quick-fix`, shared text first, merging small groups (≤ 15 requirements, ≤ 4 epics).
+  Optionally hands batch 1 to `/quick-fix`.
 - **Autopilot run announcer** — chat lines now say which epic of how many is starting, what
   comes next after each step, and "n of m done (%)" over the confirmed queue across relaunches;
   the ten-minute "still working" line is relayed. One spend figure: chain total of the budget.
@@ -273,9 +274,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Platform conventions stay exact** — standard menu roles, accelerators, and native dialogs
   declared in `CLAUDE.md` may be named in TORs.
 - **Copy lift** — quick-fix's amendment path lifts every requirement quoting changed UI text in
-  one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY.
-- **Exact-copy rule scoped to changed tests** — wrapup and quick-fix reverify count a paraphrasing
-  test as a gap only when the work under review changed it.
+  one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY. A large
+  rename runs the lift first, then a plain copy fix.
+- **Copy reconciled on lift** — a lift corrects `ux/screens.md` and wireframe copy that differs
+  from the app and tests, and adds missing alert titles.
+- **Hand to quick-fix** — capture-requirements offers it for a copy-only change to a
+  Complete-owned requirement, and removes its own empty `docs/` branch.
+- **Exact-copy rule scoped to changed assertions** — wrapup and quick-fix reverify count a
+  paraphrasing assertion as a gap only when the work under review added or changed it; ID-only
+  retargets do not count.
 - **More exact categories** — screen names, display formats, enum labels, and typed command names
   stay exact; borrowed text, undeclared log lines, and grammar checks use the outcome form.
 - **Brownfield outcome checks** — new outcome-form text must exist in `ux/screens.md`; predating

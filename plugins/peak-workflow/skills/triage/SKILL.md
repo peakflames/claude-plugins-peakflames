@@ -96,7 +96,8 @@ number or rule an existing TOR already states. When the request leaves open what
 (blocked, warned, or flagged), ask one `AskUserQuestion` before the verdict.
 
 **A copy, label, or layout request** — run `git grep -n -F '<old text>' --
-'docs/requirements/*.feature.md'`. No hit → no requirement changes (TRIVIAL). Hits → each
+'docs/requirements/*.feature.md'` and map each hit line to its enclosing `Scenario: [TOR-…]`
+(one requirement may hold several hits). No hit → no requirement changes (TRIVIAL). Hits → each
 quoting requirement is lifted to the outcome form (`capture-requirements` Step 3A.2a), however
 many there are: a **copy lift**, routed in 3.3.
 
@@ -152,7 +153,7 @@ Apply this rubric — pick exactly one verdict:
   its date, and its reason in the Rationale; the verdict stands, and the user decides whether to
   reopen it.
 
-**Cross-layer override (applies to TRIVIAL candidates only):** If accepting the request requires updating more than one independently-owned layer (e.g., frontend + domain logic + integration + tests), apply EPIC regardless of how small any single layer's change appears. A sparse issue body can hide a cascade. When in doubt, pick EPIC. Tests that follow the changed code, and the `ux/screens.md` and wireframe update for a copy or layout change, are not separate layers.
+**Cross-layer override (applies to TRIVIAL candidates only):** If accepting the request requires updating more than one independently-owned layer (e.g., frontend + domain logic + integration + tests), apply EPIC regardless of how small any single layer's change appears. A sparse issue body can hide a cascade. When in doubt, pick EPIC. Tests that follow the changed code, the `ux/screens.md` and wireframe update for a copy or layout change, and messages in other packages that name the changed control are the same change, not separate layers. Size a copy change by quick-fix's two-hour rule instead.
 
 Cite the TOR ID(s) the request lines up against (or diverges from) to justify the verdict. One to two sentences is enough.
 

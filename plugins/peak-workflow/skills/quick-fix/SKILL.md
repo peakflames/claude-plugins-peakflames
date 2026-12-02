@@ -96,13 +96,16 @@ Follow these steps exactly:
      message: `tor-lifecycle mark` refuses that sidecar, so the fix could not record its
      requirement change. The user corrects the line on a `docs/` branch, merges it, and re-runs.
    - **Size** — the requirement change plus the code fix must be about two hours or less; if
-     not, stop and recommend `/peak-workflow:triage <request>`. A copy lift counts its
-     requirements, not their epics: up to 15 fit; more → split by screen or feature file and run
-     one quick-fix per batch.
+     not, stop and recommend `/peak-workflow:triage <request>`. A copy lift also needs at most
+     15 requirements (more → split by screen or feature file, one quick-fix per batch). When the
+     lift fits but the copy change itself does not (it reaches many files across packages), run
+     the lift alone first — `/peak-workflow:doctor <S-NN or feature numbers>`, or this skill with
+     `Lift <text> requirements to the outcome form — amends …` — then the copy change as a plain
+     copy quick-fix, which then changes no requirement.
 
    These are the **eligibility rules**; Step 4 item 5 reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
-     approval the record cites (`approved_by` is whoever answers it):
+     approval the record cites (`approved_by` is `git config user.name` — the person answering):
      - Question: `"<TOR> — <title> looks wrong: <why, one line>. Proposed: <new wording, one line>. Amend it with this fix?"`
      - Options: `["Amend <TOR> (owner approval)", "Fix the code only — the requirement stands", "Stop"]`
      - A copy lift (item 5, or a `/peak-workflow:doctor` batch — args starting `Lift … to the
@@ -147,7 +150,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 5a's citing tests are its evidence) — write or run a test that fails on the reported behavior. If it passes on the
    base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to
    proceed?"` — `["Add a regression test only", "Stop"]`.
-2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors (and adds any missing copy to `ux/screens.md`). A test or
+2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A `/peak-workflow:doctor` batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
@@ -184,8 +187,9 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
    test directories for the ID; run them; read the implementation. A test that passes without
    exercising the Given/When/Then is a FAIL. A Then about what UI text says passes only if the
    test asserts the exact copy in docs/product-vision-planning/ux/screens.md or the screen's
-   wireframe — for a test file changed on this branch (<branch>, against <base-branch>); an
-   unchanged older test that asserts a fragment passes with a note. Do not modify any file. Reply PASS, FAIL, or CANNOT
+   wireframe — for an assertion this branch added or changed (<branch> against <base-branch>,
+   by diff hunk; a hunk that only swaps TOR IDs does not count); an older assertion of a fragment
+   passes with a note. Do not modify any file. Reply PASS, FAIL, or CANNOT
    VERIFY with test file:line, implementation file:line, and one sentence of reasoning."* Then
    record the result and append the successor to the owning Complete epic in **one** call — the
    only change ever made to a Complete epic's `requirements:` (the old ID stays, now superseded),
@@ -332,7 +336,8 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** run `gh pr merge` in team mode.
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
-  one requirement, never a Safety one, with the owner's approval and a Change Record. A larger
+  one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval
+  and a Change Record. A larger
   requirements change is not a quick fix — re-triage it with `/peak-workflow:triage`.
 - Do **NOT** change a Complete epic's `status:` line, or remove anything from its `requirements:`
   line (the one exception: a non-ID entry `check` reports as finding C is corrected by hand on a

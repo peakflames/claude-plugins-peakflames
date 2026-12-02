@@ -383,10 +383,14 @@ the outcome form (3A.2a) — lifting every quoted copy or label in the block, no
 text — and say *"one new ID now; later changes to this text need none."* Then name what still
 quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
 `none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
-owning epic is **Complete** and the code already does what the outcome form says, recommend
-`/peak-workflow:quick-fix <request> — amends <TOR-ID>[, …] (owner-approved)` instead: it appends
-the successor to that epic and reverifies it on the same branch, where this skill would leave the
-successor unassigned and need an `/add` epic only to retarget tests.
+owning epic is **Complete** and the code already does what the outcome form says, put
+`Hand to quick-fix` first in the L5 question, in place of `Add alongside`: quick-fix appends the
+successor to that epic and reverifies it on the same branch, where this skill would leave the
+successor unassigned and need an `/add` epic only to retarget tests. On **Hand to quick-fix**,
+write nothing for that requirement and print `/peak-workflow:quick-fix <request> — amends
+<TOR-ID>[, …] (owner-approved)`. In TOR-ID mode that ends the run: if Step 0 created the branch
+and nothing else is on it, run `git checkout <base>` and `git branch -D` it, and skip Step 7. In a
+brownfield run, list the command in the summary's Next Step.
 
 ---
 
@@ -518,6 +522,7 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Screen names from the inventory, used as window title, H1, or navigation item (`Overview`) — as stable as the `S-NN` | Text taken from another product or document (a tagline, another tool's message) — assert that it is shown; the text lives in `ux/screens.md` |
 | Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
 | Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
+| | A marker the app derives for display (not a recorded value), and heading text other than the inventory's screen name |
 
 How to write the outcome form:
 - **Unquoted labels count too.** A title or step that names a control by its label without
@@ -1154,7 +1159,8 @@ epic's spec or sidecar to make a finding go away.
 ## Step 5: Quality Checks
 
 Before presenting the summary, verify (in TOR-ID mode only the ID-format, Lifecycle Rules,
-tracing-sidecar, and `validate` / `check` items apply — nothing new was derived):
+tracing-sidecar, and `validate` / `check` items apply — nothing new was derived — plus the
+`ux/screens.md` copy item when a successor is in the outcome form):
 
 - [ ] Every TOR ID follows the format `TOR-{NN}-{XXXXXXX}` where `{NN}` matches the feature
   file's numeric prefix.

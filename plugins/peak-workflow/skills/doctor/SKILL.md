@@ -52,8 +52,9 @@ output and stop.
 2. Read `docs/product-vision-planning/ux/screens.md` if it exists: each screen's `S-NN`, name,
    primary actions with their control text, and its States copy. Absent (non-UI project, or no
    `mockup` run) → classify from the feature files alone and say so in the report.
-3. Run `tor-lifecycle states --json` once. Keep each live requirement's `state`, `epic`, the
-   epic's status, and whether it sits under `# Safety`.
+3. Run `tor-lifecycle states --json` once. Keep each live requirement's `state`, its `epic`, and
+   whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
+   line (`docs/implementation-plan/status/epic-<id>.md`).
 4. **Scope.** Blank → every `docs/requirements/*.feature.md`. Feature numbers (`03 07`) → those
    files. `S-NN` → the scenarios whose steps name that screen. Print the scope and the number of
    live scenarios in it.
@@ -68,7 +69,7 @@ told to modify nothing.
 For each live `Scenario:` block, find every **candidate**:
 - a quoted string (`"…"` or `'…'`) in the title or any step;
 - a control named by its label without quotes (`with a Retry control`, `activates Close`) —
-  match against the primary-action control texts in `screens.md`;
+  match against the control texts in `screens.md`'s primary actions **and** its States blocks;
 - a layout or styling detail (position, order of fields, colour, icon) in a Then.
 
 Classify each candidate against 3A.2a:
@@ -106,9 +107,13 @@ successor. The tests keep asserting the same copy — the lift changes no behavi
 Group the batchable requirements, in this order:
 1. **Shared text first.** Requirements that quote the same string (`"Retry"`, `"Open folder…"`)
    form one batch — renaming that text later is the change the conversion makes cheap.
-2. **Then by screen** (`S-NN`), then by feature file, for the rest.
-3. **At most 15 requirements per batch** (quick-fix's copy-lift size); split larger groups by
-   screen.
+2. **Then by screen** (`S-NN`), then by feature file, for the rest. A requirement that quotes
+   two shared texts joins the larger group.
+3. **Merge small groups** — on the same screen, then in the same feature file, then any — while a
+   merged batch stays at **most 15 requirements and 4 owning epics** (one quick-fix session's lift
+   and reverify load). A shared-text group keeps all its epics — that is the batch's point — and
+   is split by screen only above 15 requirements.
+4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
 
 Order batches by size, largest first. Each batch gets its hand-off line:
 `/peak-workflow:quick-fix Lift <shared text or screen name> requirements to the outcome form — amends <TOR>, <TOR>, … (owner-approved)`.
@@ -124,7 +129,7 @@ TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> 
 <K> batches, <E> epic reverifies, and <T> test files retargeted. Largest saving: <shared text> (<n> requirements).
 
 ### By Feature File
-| File | Live | Exact only | Over-specified | Borderline |
+| File | Live | No over-specification | Over-specified | Borderline |
 |---|---|---|---|---|
 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
