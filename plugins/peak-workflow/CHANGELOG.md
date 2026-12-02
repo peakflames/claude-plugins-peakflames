@@ -14,6 +14,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
   itself, fixes made without asking, the look, and what its checks left. It arrives with the
   fetch; the closing screen names it.
+- **Design choices the requirements didn't dictate** — the final check lists each choice the
+  code makes that no requirement decides (where it is, the requirement it serves), in its report
+  and the `-complete.md` handoff. Autopilot puts them in the epic's record and counts them on the
+  closing screen; they never stop an epic.
 - **`driver.mjs record`** — writes the decision record of epics merged before records existed
   (`--epic` or `--all`) as one commit in autopilot's copy; up-to-date records are left alone,
   and it refuses while a run is going.

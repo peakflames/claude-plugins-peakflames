@@ -55,6 +55,11 @@ What the verifier saw in the pictures (its own words):
 
 Not proven for real: 1 note, written into `docs/implementation-plan/status/epic-Lg5Chr8.md` as `unconfirmed-` lines; the project's status lists them until a person confirms them.
 
+## Design choices the requirements didn't dictate
+The final check's list: each choice the code makes that no requirement decides, where it is, and the requirement it serves. For review; none of it stopped the epic.
+
+- A month with no spending draws no bar — src/chart.js:31 — serves TOR-05-Lg5Chr8
+
 ## Merge
 - The tests failed once after the merge in run 20261202-090000 and passed when run again: a flaky test, or a rare fault in this epic's work.
 

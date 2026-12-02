@@ -1083,6 +1083,7 @@ Leave out a part that has nothing to say.
 
 **Finished and merged:** <each label in `merged`>
 **What autopilot decided, kept with the work:** <only when `merged` has entries> `docs/implementation-plan/session-handoffs/epic-<id>-autopilot.md` for each
+**Design choices no requirement dictated:** <only when `derived` has entries> <the sum of each entry's `count`>, listed in each epic's record
 **Waiting for you:** <each gate in `waiting`: the epic's label and, in a few plain words, what is asked>
 **Not finished:** <each epic of `epics` that is not merged and has no waiting question, with why in plain words>
 **Spent:** $<spentUsd> of $<runBudgetUsd>
@@ -1128,6 +1129,11 @@ Leave out a part that has nothing to say.
   `DRIVER record --workspace "<ws>" --all --json`, which writes them into autopilot's copy only
   (never the project), say in one line which epics it wrote, and go to Step 0, which then
   offers to bring them in. Refused because a run is going: try again when it has ended.
+- **Design choices no requirement dictated** comes from `derived`: per merged epic, how many
+  choices the final check found the code making that no requirement decides (a timeout, how a
+  partial failure is handled, a source of truth). Give the total in one line and say they are
+  listed in the epic's record, for a person to review; none of them stopped anything. Never
+  list them here.
 - **What the verifier saw in the pictures** comes from `seen`: for an epic with screens, the
   final check opens the build's screenshots itself and says what is in each. These are its
   words; give them as written, and never drop a line that says a picture did not match.

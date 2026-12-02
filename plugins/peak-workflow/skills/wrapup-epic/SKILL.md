@@ -811,8 +811,19 @@ Design skills used: <copied from the implementer handoff's Key Decisions line> (
 ## Seen but not fixed
 - [each defect left as is or not this epic's, one line with where it is, or "none"]
 
+## Design choices the requirements didn't dictate
+- [each one line: <the choice> — <where in the code, path:line> — serves <TOR ID>; or "none"]
+
 ## Verdict: PASS / FAIL
 ```
+
+**Design choices the requirements didn't dictate.** List each choice the code makes that no
+requirement's Given/When/Then decides and a reader would want to know was a choice: a timeout or
+limit, how a partial failure is handled, which source of truth wins, a default, an order, a
+retry. One line each: the choice, where it is in the code (`path:line`), and the requirement it
+serves. Do not judge them and do not ask about them: this is a list for a person to review, and
+it never changes a verdict. A choice the implementer's handoff names under Key Decisions is
+listed too. Write `none` when the requirements decide everything the code does.
 
 **Design line (UI epics only).** Copy the handoff's `Design skills used:` line verbatim (write
 `not recorded` if the handoff has none). It is not a gate. If it says `none installed` but this

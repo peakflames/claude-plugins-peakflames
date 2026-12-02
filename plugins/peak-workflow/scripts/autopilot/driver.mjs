@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
+import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
 import { fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
@@ -3578,6 +3578,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     this.unproven(e, leftLines(s.result?.result).map((text) => ({ source: 'verifier', kind: 'left', step: s.name, text })));
     // What the verifier says it saw in the pictures, in its own words, for the closing screen.
     if (this.hasScreens(e)) { e.seen = pictureLines(s.result?.result); if (e.seen.length) this.log(`${e.id}: the verifier described ${e.seen.length} picture(s)`); }
+    // The design choices no requirement dictated, as the final check lists them: for review, never a reason to stop.
+    e.derived = derivedLines(s.result?.result);
     this.save();
     if (this.integrationSha() !== e.preVerify.developSha) return 'CHECK_VERIFY';
     // No merge and no gate: the verdict was FAIL (policy answers "Stop — epic FAILs").
@@ -5075,6 +5077,8 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const merged = new Map(chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').map((q) => [q.id, q.label ?? q.id])));
   // What the merged work leaves not proven for real: the reviewer's findings of that kind and the verifier's own "not run" lines.
   const seen = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.seen ?? []).length).map((q) => ({ epic: q.id, label: q.label ?? q.id, lines: q.seen })));
+  // The design choices the final check listed for each merged epic: counted on the closing screen, listed in the record.
+  const derived = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.derived ?? []).length).map((q) => ({ epic: q.id, label: q.label ?? q.id, count: q.derived.length, record: q.record ?? null })));
   const unprovenAll = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').flatMap((q) => (q.unproven ?? []).map((u) => ({ epic: q.id, label: q.label ?? q.id, source: u.source, kind: u.kind ?? null, text: u.text }))));
   // What the final check saw wrong and left: a known defect, not something unproven, so it has its own list.
   const left = unprovenAll.filter((u) => u.kind === 'left').map(({ kind, source, ...u }) => u);
@@ -5118,7 +5122,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     next: 'nothing', why: null, project: root, workspace: ws, run, runDir, running: pid ? { pid } : null, integration: state?.integration ?? null,
     epics, spentUsd, runBudgetUsd, endBy: lastCfg.endBy ?? null, autoContinueLimit: n, realSpend: typeof lastCfg.realSpend === 'boolean' ? lastCfg.realSpend : null, attended: typeof lastCfg.attended === 'boolean' ? lastCfg.attended : null, mode: MODES.includes(lastCfg.mode) ? lastCfg.mode : null,
     inFlight: inFlight ? { description: inFlight.description, minutes: inFlight.minutes, needsYou: inFlight.needsYou } : null,
-    waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou, merged: [...merged.values()], unproven, left, seen, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
+    waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou, merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
   };
   const say = () => {
     const word = { MERGED: 'finished and merged', PARKED: 'stopped, waiting', FAILED: 'did not pass', BLOCKED: 'not started', SKIPPED: 'skipped', QUEUED: pid ? 'waiting its turn' : 'not started' };

@@ -115,6 +115,7 @@ export function collectReport(runDir) {
       prototype: q.prototype ?? [], unobserved: (q.unobserved ?? []).map((u) => ({ ...u, check: `/peak-workflow:wrapup-epic ${q.id} reverify ${u.tor}` })), deferred: q.deferred ?? [],
       // The epic's decision record in the project (`recordEpic`), or why it could not be written.
       ...(q.mergeSha ? { mergeSha: q.mergeSha } : {}), ...(q.record ? { record: q.record } : {}), ...(q.recordFailed ? { recordFailed: q.recordFailed } : {}),
+      ...((q.derived ?? []).length ? { derived: q.derived } : {}),
     };
   });
 
@@ -357,6 +358,7 @@ export function amendedLines(e) {
 export const seenLines = (e) => ((e.seen ?? []).length ? ['', 'What the verifier saw in the pictures (its own words):', ...e.seen.map((x) => `- ${x}`)] : []);
 export const unprovenLines = (e) => ((e.unproven ?? []).length ? ['', 'Not proven for real (said by the reviewer or the verifier; nothing here stopped the epic):', ...e.unproven.map((u) => `- ${u.source === 'reviewer' ? `Reviewer${u.id ? ` ${u.id}` : ''}` : 'Verifier'}: ${cell(u.text)}`)] : []);
 export const leftAsIsLines = (e) => ((e.left ?? []).length ? ['', 'Seen wrong and left as is (said by the final check; each is a known defect in what merged or in what it stands on):', ...e.left.map((u) => `- ${cell(u.text)}`)] : []);
+export const derivedChoiceLines = (e) => ((e.derived ?? []).length ? ['', 'Design choices the requirements didn\'t dictate (the final check\'s list, for review; nothing here stopped the epic):', ...e.derived.map((x) => `- ${cell(x)}`)] : []);
 export const testChangeLines = (e) => ((e.testChanges ?? []).length ? ['', 'Existing tests changed:', ...e.testChanges.map((t) => `- \`${t.path}\` — ${t.reason ?? 'NO REASON RECORDED'}`)] : []);
 
 export function renderReport(r) {
@@ -459,7 +461,7 @@ export function renderReport(r) {
         if (g.decided?.observations?.length) L.push(`  Confirmed line by line: ${g.decided.observations.map((o) => `${o.answer} — ${o.clause}`).join('; ')}`);
       }
     }
-    L.push(...unprovenLines(e), ...leftAsIsLines(e), ...testChangeLines(e));
+    L.push(...unprovenLines(e), ...leftAsIsLines(e), ...derivedChoiceLines(e), ...testChangeLines(e));
     if (e.record) L.push('', `What autopilot decided for this epic is recorded in the project, beside its handoffs: \`${e.record}\`.`);
     if (e.recordFailed) L.push('', `What autopilot decided for this epic could not be written into the project (${e.recordFailed}). It is all in this report; \`/peak-workflow:autopilot\` can write it later.`);
     for (const ref2 of e.rejected) L.push('', `A rejected merge is kept in the clone at \`${ref2}\`.`);
@@ -554,7 +556,7 @@ export function epicRecord(workspace, epicId) {
     gates, testChanges,
     // What the last run said about the work as it merged (or as it stands, when it has not).
     final: {
-      id: epicId, look: per.findLast((x) => x.e.look)?.e.look ?? null, unlooked: final.unlooked, seen: final.seen, left: final.left, unproven: final.unproven,
+      id: epicId, look: per.findLast((x) => x.e.look)?.e.look ?? null, unlooked: final.unlooked, seen: final.seen, left: final.left, unproven: final.unproven, derived: final.derived ?? [],
       amended: [...new Set(per.flatMap((x) => x.e.amended))], amendedUnseen: [...new Set(per.flatMap((x) => x.e.amendedUnseen ?? []))],
       deferred: [...new Set([...final.deferred, ...gates.filter((g) => g.kind === 'deferral' && g.tor && !g.fate && /^\W*defer\b/i.test(g.answer ?? '')).map((g) => g.tor)])],
     },
@@ -612,6 +614,8 @@ export function renderEpicRecord(rec) {
   checks.push(...leftAsIsLines(f), ...seenLines(f));
   if ((f.unproven ?? []).length) checks.push('', `Not proven for real: ${plural(f.unproven.length, 'note')}, written into \`${sidecarPath(rec.id)}\` as \`unconfirmed-\` lines; the project's status lists them until a person confirms them.`);
   section('What the checks said', checks);
+
+  section('Design choices the requirements didn\'t dictate', (f.derived ?? []).length ? ['The final check\'s list: each choice the code makes that no requirement decides, where it is, and the requirement it serves. For review; none of it stopped the epic.', '', ...f.derived.map((x) => `- ${flat(x)}`)] : []);
 
   section('Merge', rec.runs.filter((r) => r.mergeRetried).map((r) => `- The tests failed once after the merge in run ${r.name} and passed when run again: a flaky test, or a rare fault in this epic's work.`));
 

@@ -189,7 +189,7 @@ test('a fix bigger than the standing answer allows is not merged: rolled back, t
   assert.ok(!fs.existsSync(p.dir(E1.id, 'verify-1')), 'no new final check');
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
-  assert.equal(git(p.clone, 'rev-parse', 'develop^2'), g.verifiedTip);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
   assert.deepEqual([e.fixedAtWrapup.files.length, e.fixedAtWrapup.approvedBy], [6, `gates/${E1.id}-1.json`]);
 });
 
@@ -202,7 +202,7 @@ test('a fix over the small-fix limits, with a standing answer for technical stop
   assert.deepEqual(p.steps().filter((s) => /verify/.test(s)), [`${E1.id}/verify-1`], 'no second final check');
   const g = gate(p, E1.id);
   assert.deepEqual([g.decided.answer, g.decided.standing, g.decided.used.run, g.decided.used.phase], [ANSWERS.resume, true, path.basename(p.runDir()), 'CHECK_VERIFY']);
-  assert.equal(git(p.clone, 'rev-parse', 'develop^2'), g.verifiedTip);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
   assert.deepEqual([e.fixedAtWrapup.files.length, e.fixedAtWrapup.approvedBy, e.fixedAtWrapup.auto.question], [6, `gates/${E1.id}-1.json`, g.question]);
   assert.deepEqual(['check-verify-1.json', 'check-verify-2.json'].map((f) => readJson(p.dir(E1.id, f)).pass), [false, true]);
   const events = fs.readFileSync(path.join(p.runDir(), 'events.jsonl'), 'utf8');
@@ -244,7 +244,7 @@ test('a driver killed after it allowed the fix and before the merge: the kept wo
   const before = p.steps().length;
   await p.go({ run, resume: true });
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.equal(git(p.clone, 'rev-parse', 'develop^2'), g.verifiedTip);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
   assert.equal(p.steps().length, before, 'no session');
 });
 
@@ -420,7 +420,7 @@ test('a provisional run: tests red once the final check\'s work is merged keep t
   const r = await again(p);
   assert.deepEqual(r.steps, [], 'no session');
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.equal(git(p.clone, 'rev-parse', 'develop^2'), g.verifiedTip);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
 });
 
 test('the integration line moved before the re-check: the kept work merges onto the new tip', async (t) => {

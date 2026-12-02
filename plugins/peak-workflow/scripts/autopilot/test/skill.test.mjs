@@ -38,6 +38,14 @@ function confirm(launch, project, queue, extra = {}) {
 }
 const preflight = (p, ...more) => driver('preflight', '--project', p.project, '--json', ...more).json();
 
+test('wrapup-epic lists the design choices the requirements did not dictate, in its report and the handoff, without judging them', () => {
+  const wrapup = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'SKILL.md'), 'utf8');
+  const handoff = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'HANDOFF_TEMPLATE.md'), 'utf8');
+  assert.match(wrapup, /^## Design choices the requirements didn't dictate$/m);
+  assert.match(wrapup.replace(/\s+/g, ' '), /Do not judge them and do not ask about them: this is a list for a person to review, and it never changes a verdict\./);
+  assert.match(handoff, /^## Design choices the requirements didn't dictate$/m);
+});
+
 // Issue 41, I6: the owner is not a developer. Nothing they read offers a by-hand path or another skill to run.
 test('SKILL.md and a rendered report offer the owner no by-hand path', () => {
   assert.ok(!/by hand/i.test(SKILL), SKILL.split('\n').filter((l) => /by hand/i.test(l)).join('\n'));

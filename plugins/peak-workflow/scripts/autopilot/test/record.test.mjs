@@ -37,6 +37,7 @@ const REC = {
     id: 'Lg5Chr8', unlooked: null, seen: ['chart.png — the chart, as captioned'], left: [{ kind: 'left', text: 'The empty state shows "NaN" for a month with no spending' }], unproven: [{ source: 'verifier', text: 'the export to PDF never ran' }],
     look: { gate: 'gates/Lg5Chr8-2.json', by: 'Pat Owner', date: '2026-12-02', artifacts: ['look/Lg5Chr8/chart.png', 'clone:tests/manual/TOR-05-Lg5Chr8.md'], observations: [{ tor: 'TOR-05-Lg5Chr8', clause: 'one bar per category', answer: 'yes', how: 'live' }] },
     amended: ['TOR-05-Aa1Bb2C'], amendedUnseen: [], deferred: ['TOR-05-Zz9Yy8X'],
+    derived: ['A month with no spending draws no bar — src/chart.js:31 — serves TOR-05-Lg5Chr8'],
   },
 };
 
@@ -49,7 +50,7 @@ test('renderEpicRecord: every section, in the report\'s own words, exactly as th
 test('renderEpicRecord leaves out a section with nothing to say', () => {
   const bare = { ...REC, gates: [], testChanges: [], merged: { ...REC.merged, sha: null },
     runs: [{ ...REC.runs[1], fix: null, mergeRetried: false, planApprovedBy: 'lint, not a person' }],
-    final: { id: REC.id, look: null, unlooked: null, seen: [], left: [], unproven: [], amended: [], amendedUnseen: [], deferred: [] } };
+    final: { id: REC.id, look: null, unlooked: null, seen: [], left: [], unproven: [], amended: [], amendedUnseen: [], deferred: [], derived: [] } };
   const text = renderEpicRecord(bare);
   assert.deepEqual(text.split('\n').filter((l) => l.startsWith('## ')), ['## Summary', '## Evidence']);
   assert.match(text, /^- \*\*Merged:\*\* into `develop` on 2026-12-02 09:40, in run 20261202-090000\.$/m);

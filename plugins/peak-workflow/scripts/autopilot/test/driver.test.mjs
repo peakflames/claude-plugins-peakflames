@@ -907,7 +907,7 @@ test('not proven for real: a reviewer finding that never parks and the verifier\
     // A low one stays in the report only: it reaches neither the owner's list nor the project's status file.
     { category: 'never-ran-real', severity: 'low', evidence: 'src/open.js:3', explanation: 'The real file picker never ran; the spec allows the seam and the handoff says so.' },
   ];
-  const verdict = '## Verdict: PASS\n\n- **Live gateway:** signed in, tools listed.\n- **Not run:** a real synthesis, to avoid spending the shared credit.\n\n**Not proven for real**\n- The cost lookup: checked against the fake only\n- None of the rest\n\n**What changed**\n- docs only\n';
+  const verdict = '## Verdict: PASS\n\n- **Live gateway:** signed in, tools listed.\n- **Not run:** a real synthesis, to avoid spending the shared credit.\n\n**Not proven for real**\n- The cost lookup: checked against the fake only\n- None of the rest\n\n**What changed**\n- docs only\n\n## Design choices the requirements didn\'t dictate\n- Imports stop at the first bad row — src/import.js:40 — serves TOR-01-Kq7Rm2x\n';
   p.scenario({ ...happy(E1), [`${E1.id}/audit`]: { result: { structured_output: { findings, recommend: 'proceed', summary: 'canned' } } }, [`${E1.id}/verify`]: { ...wrapupScript(E1), result: { total_cost_usd: 1.3, result: verdict } } });
   await go(p);
 
@@ -931,7 +931,13 @@ test('not proven for real: a reviewer finding that never parks and the verifier\
   assert.match(side, new RegExp(`^unconfirmed-epic: \\d{4}-\\d{2}-\\d{2} the reviewer: The cost path is tested only against a fake .* \\| \\d{4}-\\d{2}-\\d{2} the final check: a real synthesis, .* \\| \\d{4}-\\d{2}-\\d{2} the final check: The cost lookup: checked against the fake only$`, 'm'));
   assert.match(git(p.clone, 'log', '-1', '--format=%s', 'develop'), new RegExp(`^docs\\(epic-${E1.id}\\): record what autopilot decided and what a person should confirm$`));
   assert.deepEqual(git(p.clone, 'diff', '--name-only', 'develop~1', 'develop').split('\n').sort(), [`docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`, `docs/implementation-plan/status/epic-${E1.id}.md`], 'one commit: the notes and the record');
-  assert.match(git(p.clone, 'show', `develop:docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`), /Not proven for real: 3 notes, written into `docs\/implementation-plan\/status\/epic-Lg1Csv7\.md`/);
+  const rec = git(p.clone, 'show', `develop:docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`);
+  assert.match(rec, /Not proven for real: 3 notes, written into `docs\/implementation-plan\/status\/epic-Lg1Csv7\.md`/);
+  // The design choices no requirement dictated: kept on the epic, listed in the record, counted for the closing screen; nothing stopped.
+  assert.deepEqual(e.derived, ['Imports stop at the first bad row — src/import.js:40 — serves TOR-01-Kq7Rm2x']);
+  assert.match(rec, /## Design choices the requirements didn't dictate\n.*\n\n- Imports stop at the first bad row — src\/import\.js:40 — serves TOR-01-Kq7Rm2x\n/);
+  assert.deepEqual(status.derived.map((d) => [d.epic, d.count]), [[E1.id, 1]]);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Design choices the requirements didn't dictate \(the final check's list, for review; nothing here stopped the epic\):\n- Imports stop at the first bad row/);
   assert.equal(git(p.clone, 'status', '--porcelain'), '');
   assert.match(side, /^status: Complete$/m);
   // The wording the parser accepts, and what it leaves alone.

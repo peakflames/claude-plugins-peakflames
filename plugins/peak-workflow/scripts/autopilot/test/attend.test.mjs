@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ANSWERS, atLimit, localDate, ensureResumeGates, gateReason, newRunName, standingAnswer, standingCovers, strayProcesses } from '../driver.mjs';
-import { chainOf, eventLine, leftLines, progressLine, queueLine, snapshotLine, testsOutcomeKnown, unansweredNeeds } from '../attend.mjs';
+import { chainOf, derivedLines, eventLine, leftLines, progressLine, queueLine, snapshotLine, testsOutcomeKnown, unansweredNeeds } from '../attend.mjs';
 import { DRIVER, E1, addEpic, alive, withSweep, buildActions, buildScript, git, happy, makeProject, planScript, quick, readJson, waitFor, wrapupScript } from './helpers.mjs';
 
 const driver = (...args) => { const r = spawnSync(process.execPath, [DRIVER, ...args], { encoding: 'utf8' }); return { ...r, lines: () => r.stdout.trim().split('\n'), json: () => JSON.parse(r.stdout) }; };
@@ -824,6 +824,23 @@ test('a final check that still fails after its repair is repaired once more with
   const s2 = st(p);
   assert.deepEqual(s2.waiting.map((g) => [g.file, g.options, g.atLimit]), [[`gates/${E1.id}-3.json`, TRY, { stops: 3 }]]);
   assert.match(s2.waiting[0].question, /has stopped 3 times for technical reasons \(autopilot answered 1, you answered 1\)\. This time: /);
+});
+
+test('derivedLines: the design choices no requirement dictated are read from their heading; none, other sections and a wrapped line are handled', () => {
+  const report = [
+    '## Seen but not fixed', '- none', '',
+    "## Design choices the requirements didn't dictate",
+    '- Rates are cached for 10 minutes — src/rates.js:12 — serves TOR-04-Rt5Yu7I',
+    '- A partial import keeps the rows before the bad one',
+    '  and reports the line — src/import.js:40 — serves TOR-01-Kq7Rm2x',
+    '', '## Verdict: PASS', '- not a choice',
+  ].join('\n');
+  assert.deepEqual(derivedLines(report), [
+    'Rates are cached for 10 minutes — src/rates.js:12 — serves TOR-04-Rt5Yu7I',
+    'A partial import keeps the rows before the bad one and reports the line — src/import.js:40 — serves TOR-01-Kq7Rm2x',
+  ]);
+  assert.deepEqual(derivedLines('**Design choices the requirements did not dictate**\n- None\n'), []);
+  assert.deepEqual(derivedLines('Verdict: PASS. Everything ran.'), []);
 });
 
 test('leftLines: what the verifier saw wrong and left is read from "Seen but not fixed"; none, other sections and a sub-point are handled (Pilot Light, 2026-11-22)', () => {

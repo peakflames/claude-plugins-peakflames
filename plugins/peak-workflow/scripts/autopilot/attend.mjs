@@ -151,6 +151,28 @@ export function leftLines(text) {
 }
 
 /**
+ * What the final check lists under "Design choices the requirements didn't dictate": the choices the code makes that no
+ * requirement decides (a timeout, how a partial failure is handled, a source of truth), one line each with where it
+ * is and the requirement it serves. Pure; "none" is no entry. For a person's review: nothing here stops an epic.
+ */
+const DERIVED_HEADING = (line) => /^(#+\s*|\*\*)?design choices (that )?the requirements? (didn['’]?t|did not|don['’]?t|do not) dictate\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''));
+export function derivedLines(text) {
+  const out = []; let under = false;
+  const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (DERIVED_HEADING(line)) { under = line; continue; }
+    if (!under) continue;
+    if (sectionEnds(under, line)) { under = false; continue; }
+    if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) { if (line && out.length && /^\s/.test(raw)) out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
+    if (/^(none|nothing)\b/i.test(clean(line))) continue;
+    if (/^\s{2,}/.test(raw) && out.length) { out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
+    out.push(clean(line));
+  }
+  return [...new Set(out)].map((t) => oneLine(t, 500));
+}
+
+/**
  * What a verifier's final report says it saw in the pictures of an epic with screens: the bullets
  * under a "What the pictures show" heading. Pure, and quoted to the owner as the verifier's words.
  */
