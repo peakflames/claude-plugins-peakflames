@@ -163,9 +163,15 @@ rename them.
 
 **Mockups are planning artifacts:** `mockup` writes `docs/product-vision-planning/ux/` (screens.md
 with stable, append-only `S-NN` IDs; grayscale `wireframes/*.html`) and rewrites ConOps Section 5
-steps to name screens and controls. Screen IDs are referenced by ConOps steps, TOR Given/When/Then,
+steps to name screens and actions. Screen IDs are referenced by ConOps steps, TOR Given/When/Then,
 and epic `## Screens` tables — never renumbered. Wireframes carry no colors or typefaces; visual
 design lands in the walking-skeleton epic. `mockup` never invokes `frontend-design`.
+
+**Requirements state outcomes, not wording:** a TOR is exact only where the detail is the
+requirement — business rules, safety limits, access rules, machine-read interfaces, quality
+floors, owner- or regulation-fixed text (`capture-requirements` 3A.2a). UI copy, control labels,
+and layout live in `ux/screens.md`, wireframes, and tests, so changing them is a quick-fix with no
+Change Record.
 
 **Companion skills:** `setup` recommends `frontend-design@claude-plugins-official` for UI
 projects and `playwright-cli` for web UIs (desktop apps verify through a Playwright Electron

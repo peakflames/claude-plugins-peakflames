@@ -8,6 +8,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.1.0] — UNDER DEVELOPMENT
 
+### Changed
+
+- **Outcome-level requirements** — `capture-requirements` Step 3A.2a keeps UI copy, control
+  labels, and layout out of TORs; they live in `ux/screens.md`, wireframes, and tests, so a copy
+  change is a quick-fix with no Change Record.
+- **Baseline examples rewritten** — UX and exit-code example TORs assert what text tells the user,
+  not its exact words; a new quality check flags quoted copy.
+- **Copy-quoting requirements** — a copy-only change to one recommends Supersede to the outcome
+  form, so later copy changes need no new ID.
+- **`mockup` ConOps steps** — name the screen and action, not control text.
+- **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
+  `ux/screens.md` and the wireframe with the code.
+
 ## [3.0.1] — 2026-11-05
 
 ### Fixed

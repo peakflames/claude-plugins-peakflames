@@ -377,6 +377,11 @@ recorded as pending — decide it on this branch, or keep it unchanged."* `Keep 
 created, and end (skip Step 7). On a Removed row it is for a
 requirement the removal does not actually touch; name it in the summary with the reason.
 
+**A requirement that quotes UI copy** (written before 3A.2a, or by hand): when the change is only
+to that copy, a control label, or layout, recommend **Supersede** with the successor written in
+the outcome form (3A.2a), and say *"one new ID now; later copy changes to this screen need
+none."* The new text goes into `ux/screens.md` and the wireframe in the same change.
+
 ---
 
 ## Step 3A: Greenfield — Full Derivation
@@ -469,6 +474,8 @@ requirement must be:
   legitimate implicit user expectation surfaced by the PM persona.
 - **Not an idea already decided against** — run the re-litigation check (L4) once per
   functional area before writing its requirements.
+- **At the outcome level** — exact only where the detail is the requirement (3A.2a). UI copy,
+  control labels, and layout stay out of the TOR.
 
 One ConOps scenario step often yields **multiple requirements**:
 - The positive/happy path
@@ -477,12 +484,45 @@ One ConOps scenario step often yields **multiple requirements**:
 - Error handling and user feedback (what the system communicates when things go wrong)
 - Accessibility and usability expectations (where applicable)
 
-When `screens_present = true`, Givens and Whens name screens and controls exactly as the
-inventory does — `the Orders List (S-01)`, `the "Save" button` — never a paraphrase, so the
-wireframe, the ConOps step, and the TOR agree on one name. Each data-bearing screen's empty
-and error states (from the inventory's `## States`) are explicit negative-path requirements,
-one TOR each, asserting the visible text and the call-to-action or retry control — except the
-reference screen(s), whose empty and error states are already the 3A.2.2 Screen states TORs.
+When `screens_present = true`, Givens and Whens name screens exactly as the inventory does —
+`the Orders List (S-01)` — never a paraphrase, so the wireframe, the ConOps step, and the TOR
+agree on one name. Actions are named by what they do, not by their control's text (3A.2a). Each
+data-bearing screen's empty and error states (from the inventory's `## States`) are explicit
+negative-path requirements, one TOR each, asserting what the state tells the user and that it
+offers the call-to-action or retry — the state's visible text stays in `ux/screens.md` — except
+the reference screen(s), whose empty and error states are already the 3A.2.2 Screen states TORs.
+
+### 3A.2a: Specify the Outcome, Not the Wording
+
+A TOR is both the requirement and its acceptance test, so every detail written into it is fixed
+until a Change Record replaces it — L3 counts a changed literal string as a meaning change. Put a
+detail in the TOR only when changing it would change what the product does for its user. Put the
+rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where a
+`/peak-workflow:quick-fix` can change it without a new ID.
+
+| Exact in the TOR | Outcome in the TOR; the detail lives in `ux/screens.md`, the wireframe, and the tests |
+|---|---|
+| Business rules and their numbers — limits, thresholds, page sizes, retention | Visible copy — headings, empty- and error-state text, button and menu labels, tooltips, toasts |
+| Safety limits and timings (`# Safety`) | Which control performs an action (button, menu item, link) and where it sits |
+| Access rules — who may see or do what | Layout, field order, styling, icons |
+| Machine-read interfaces — API paths and payload shape, status codes, exit codes, stdout a script parses, file formats | Human-read diagnostics — the wording of an error, hint, or log message (assert that it names the problem and the next action, not its words) |
+| Measurable quality floors from `CLAUDE.md` — contrast ratios, viewport width, timing budgets | |
+| Text an owner or regulation fixes — a legal notice, a mandated label; name the source in the tracing `rationale` | |
+
+How to write the outcome form:
+- **Name the action, not the control.** `When the user creates a project`, `When the user starts
+  to delete "Q3 Report"` — not `activates the "Create" button`. Screens are still named by
+  `S-NN`: a screen is the user's place in the product and changes far less often than its copy.
+- **Assert what the text means, not the text.** `Then the main content region should show an
+  empty state saying the user has no projects` — not `should contain visible text "No projects
+  yet"`. Assert on roles and structure where they carry the meaning (role `dialog`, focus on the
+  cancel control, `aria-invalid`).
+- **Test data is not copy.** A value the Given creates (`a project named "Q3 Report"`) may appear
+  in the Then — the test controls it.
+- **The tests carry the exact text.** `start-epic` writes test assertions from the TOR *and* the
+  screen's `ux/screens.md` row and wireframe (its layout contract), and `wrapup-epic` checks
+  control texts against the wireframe. Changing that text later is a quick-fix: code, test,
+  `ux/screens.md` row, and wireframe together — no Change Record.
 
 ### 3A.2.1: Baseline Tool Hygiene TORs
 
@@ -554,7 +594,7 @@ Scenario: [TOR-NN-{XXXXXXX}] The tool shall exit with code 2 on invalid invocati
     Given the user passes the commandline args '--bogus-flag'
     When the Tool is Run
     Then the exit code should be 2
-    And the standard error should contain the string "Try 'myapp --help' for usage."
+    And the standard error should name the unrecognized flag and point the user to '--help'
 ```
 
 The exit-code baseline TOR proves code 2 only; code 0 is proven by the `--version` TOR, and code 1
@@ -636,7 +676,9 @@ semicolon-separated clauses yield one TOR per clause.
 Error-message wording is covered by the Tool Hygiene **Error message standard** TOR in
 3A.2.1 — do not derive a second TOR for it here.
 
-For each baseline UX TOR, write a concrete, observable Given/When/Then. Examples:
+For each baseline UX TOR, write a concrete, observable Given/When/Then at the outcome level
+(3A.2a) — the reference screens' exact copy lives in `ux/screens.md` and the skeleton's tests.
+Examples:
 
 ```gherkin
 # Note: reference screens — Projects List (S-01), Project Form (S-02)
@@ -644,28 +686,28 @@ For each baseline UX TOR, write a concrete, observable Given/When/Then. Examples
 Scenario: [TOR-01-{XXXXXXX}] The application shall render an explicit empty state when a list screen has no items
     Given the user is authenticated and owns zero projects
     When the user navigates to the Projects List (S-01)
-    Then the main content region should contain visible text "No projects yet"
-    And the main content region should contain a "Create project" button
+    Then the main content region should show an empty state saying the user has no projects
+    And the empty state should offer a control that creates a project
     And no element with role "progressbar" should be visible
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall render an explicit error state when a data-bearing screen fails to load
     Given the test fault switch forces the data source to fail
     When the user navigates to the Projects List (S-01)
-    Then the main content region should contain visible text "Could not load projects"
-    And the main content region should contain a "Retry" button
+    Then the main content region should show an error state saying the projects could not be loaded
+    And the error state should offer a control that retries the load
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall identify an invalid form field in text that names the problem and the correction
     Given the Project Form (S-02) is open
-    When the user leaves the Name field empty and activates the "Create" button
+    When the user submits the form with the Name field empty
     Then the Name field should have aria-invalid="true"
-    And an element referenced by the Name field's aria-describedby should contain text "Enter a project name"
+    And the text referenced by the Name field's aria-describedby should say a name is required
     And focus should be on the Name field
 
-Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before deleting a record, with Cancel as the safe default
+Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before deleting a record, with cancel as the safe default
     Given the Projects List (S-01) lists a project named "Q3 Report"
-    When the user activates the "Delete" button for "Q3 Report"
-    Then a dialog with role "dialog" and aria-modal="true" should be visible containing the text "Delete Q3 Report?"
-    And document.activeElement should be the Cancel button
+    When the user starts to delete "Q3 Report"
+    Then a dialog with role "dialog" and aria-modal="true" should be visible asking to confirm deleting "Q3 Report"
+    And focus should be on the dialog's cancel control
     When the user presses Escape
     Then the dialog should not be visible and "Q3 Report" should still be listed
 
@@ -1090,8 +1132,11 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   Step 4 trace table with the source `CLAUDE.md UX Baseline: {line label}` and `Explicit? = Y`.
 - [ ] If `screens_present = true` (brownfield: only screens Added in this run's UX Changes, or
   states whose copy changed on this branch; list the rest as predating): every data-bearing
-  screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by `S-NN` and cites the state's
-  visible text and control from `ux/screens.md`.
+  screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
+  `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
+- [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless
+  3A.2a's left column puts the detail there (a business rule, machine-read interface, quality
+  floor, or text an owner or regulation fixes).
 
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
   line), a change marker, a version tag, or a dated banner (`FEATURE_TEMPLATE.md` "Lifecycle
