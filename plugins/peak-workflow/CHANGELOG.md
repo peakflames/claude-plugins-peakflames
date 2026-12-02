@@ -255,6 +255,27 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   gives one, and the run budget is the ceiling.
 - **Autopilot `report` and `stop`** — now shortcuts into the same loop; the skill no longer ends
   with a `tail -f` line or a command to run next.
+- **Outcome-level requirements** — `capture-requirements` Step 3A.2a keeps UI copy, control
+  labels, and layout out of TORs; they live in `ux/screens.md`, wireframes, and tests, so a copy
+  change is a quick-fix with no Change Record.
+- **Baseline examples rewritten** — UX and exit-code example TORs assert what text tells the user,
+  not its exact words; a new quality check flags quoted copy.
+- **Copy-quoting requirements** — a copy-only change to one recommends Supersede to the outcome
+  form, so later copy changes need no new ID.
+- **Self-check pulls both ways** — the Step 4 trace table defines Ambiguous as differing user
+  outcomes, not wording, and adds an Over-specified column; gaps are tightened at the outcome level.
+- **Exact copy enforced in tests** — `start-epic` loads each screen's `ux/screens.md` States
+  block; the plan template and `wrapup-epic` accept an outcome-form UI Then only when the test
+  asserts the exact copy.
+- **Platform conventions stay exact** — standard menu roles, accelerators, and native dialogs
+  declared in `CLAUDE.md` may be named in TORs.
+- **`mockup` ConOps steps** — name the screen and action, not control text.
+- **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
+  `ux/screens.md` and the wireframe with the code.
+- **`quick-fix` copy check** — greps requirements and ConOps for the old text, and takes the
+  amendment path when new copy no longer says what a requirement's Then asserts.
+- **`triage` routing** — tests and screens.md updates no longer count as extra layers; a new rule
+  adding a state or field is HEAVY, and an unclear rule gets one question.
 
 ### Fixed
 
@@ -416,6 +437,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot verifier no longer rejects a look for an unmentioned line** — "Looks right" is the
   owner's answer to the whole requirement; the verifier sends it back only when the record
   contradicts a line or says it was not checked.
+- **Stale copy-quoting examples** — `FEATURE_TEMPLATE.md` CLI examples, the `start-epic` plan
+  example, and `SCREENS_TEMPLATE.md`'s brownfield note no longer quote human-read text.
 
 ## [3.0.1] — 2026-11-05
 
