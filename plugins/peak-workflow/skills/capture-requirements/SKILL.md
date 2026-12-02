@@ -508,6 +508,7 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Machine-read interfaces — API paths and payload shape, status codes, exit codes, stdout a script parses, file formats | Human-read diagnostics — the wording of an error, hint, or log message (assert that it names the problem and the next action, not its words) |
 | Measurable quality floors from `CLAUDE.md` — contrast ratios, viewport width, timing budgets | |
 | Text an owner or regulation fixes — a legal notice, a mandated label; name the source in the tracing `rationale` | |
+| Platform conventions `CLAUDE.md` declares — standard menu roles and placement (Help > About), accelerators, native dialogs | |
 
 How to write the outcome form:
 - **Name the action, not the control.** `When the user creates a project`, `When the user starts
@@ -519,10 +520,12 @@ How to write the outcome form:
   cancel control, `aria-invalid`).
 - **Test data is not copy.** A value the Given creates (`a project named "Q3 Report"`) may appear
   in the Then — the test controls it.
-- **The tests carry the exact text.** `start-epic` writes test assertions from the TOR *and* the
-  screen's `ux/screens.md` row and wireframe (its layout contract), and `wrapup-epic` checks
-  control texts against the wireframe. Changing that text later is a quick-fix: code, test,
-  `ux/screens.md` row, and wireframe together — no Change Record.
+- **The tests carry the exact text.** `start-epic`'s plan asserts the exact copy from the
+  screen's `ux/screens.md` row and States block and its wireframe, and finds controls by role and
+  that exact name; `wrapup-epic` fails a test that paraphrases it. Changing that text later is a
+  quick-fix: code, test, `ux/screens.md`, and wireframe together — no Change Record.
+- **The action verb is domain vocabulary; the label may differ.** A TOR says "checks out the
+  item" while the button reads "Borrow" — `ux/screens.md` maps each action to its control.
 
 ### 3A.2.1: Baseline Tool Hygiene TORs
 
@@ -631,8 +634,8 @@ Order Form (S-02)` — and every Given names one of them. If the user asked for 
 the 3A.1b grouping gate, write them to `docs/requirements/NN-ux-baseline.feature.md` instead.
 Baseline UX TORs precede domain TORs, exactly like the tool-hygiene TORs.
 
-Baseline UX TORs are **black-box and Playwright-observable**: assert on roles, visible text,
-`document.activeElement`, computed styles, viewport size, and document title — never on
+Baseline UX TORs are **black-box and Playwright-observable**: assert on roles, what visible text
+says (the exact copy is in the tests — 3A.2a), `document.activeElement`, computed styles, viewport size, and document title — never on
 component internals. Anchor every baseline UX TOR's Given on **one reference screen**: the
 thinnest entity list in ConOps Scenario 1, with its create form and its delete action (the
 Application menu / Window stands in for Desktop conventions). When `screens_present = true`,
@@ -656,7 +659,7 @@ semicolon-separated clauses yield one TOR per clause.
 
 | UX Baseline line | Default TOR shall-statement form (Web app) | Default TOR shall-statement form (Desktop app) |
 |---|---|---|
-| **Screen states** | The application shall render an explicit loading, empty, error, and populated state on every data-bearing screen, each distinguishable by visible text | (same) |
+| **Screen states** | The application shall render an explicit loading, empty, error, and populated state on every data-bearing screen, each distinguishable to the user in text | (same) |
 | **Keyboard & focus** | The application shall allow every interactive control to be reached and operated by keyboard alone with no keyboard trap; shall display a visible focus indicator on the focused control that is not obscured by sticky UI; and shall move focus into a modal dialog on open, keep Tab within it, and return focus to the invoking control on close | (same) |
 | **Forms** | The application shall associate a label with every form field, shall identify each invalid field in text next to it naming the problem and the fix, and shall move focus to the first invalid field on a failed submission | (same) |
 | **Destructive actions** | The application shall require an explicit confirmation before every irreversible action, with the safe option as the default and Escape cancelling | (same) |
@@ -1073,8 +1076,9 @@ internal scratch.
   one baseline UX TOR generated in Step 3A.2.2. **Design system** is not a row.
 - **Every data-bearing screen's empty and error states, and every primary action, in
   `ux/screens.md`, if `screens_present = true`.** Cite each as
-  `UX screens: S-NN <state|control text>` (e.g., `UX screens: S-01 empty`,
-  `UX screens: S-02 "Save" button`). A screen's loading and populated rows are not inputs of
+  `UX screens: S-NN <state|action>` (e.g., `UX screens: S-01 empty`,
+  `UX screens: S-02 action — save the order`) — by the action, not the control text, so a label
+  change leaves the row valid. A screen's loading and populated rows are not inputs of
   their own — they map to the 3A.2.2 Screen states TOR and to the domain TOR that renders the
   screen. The Application menu and Window rows trace through the Desktop conventions rows
   above, not here.
@@ -1168,7 +1172,7 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   TOR, placed under the `# UX Baseline` banner before any domain TOR. The trace appears in the
   Step 4 trace table with the source `CLAUDE.md UX Baseline: {line label}` and `Explicit? = Y`.
 - [ ] If `screens_present = true` (brownfield: only screens Added in this run's UX Changes, or
-  states whose copy changed on this branch; list the rest as predating): every data-bearing
+  states whose meaning changed on this branch; list the rest as predating): every data-bearing
   screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
   `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
 - [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless

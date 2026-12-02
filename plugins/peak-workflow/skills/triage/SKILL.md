@@ -90,6 +90,11 @@ the requirement and decide what kind of change it is:
 
 Both are amendments, not new requirements. Route them in 3.3.
 
+A new rule on an existing action is **new behavior** (HEAVY) when it adds a state, field, or
+screen content (a due date, an overdue flag); it is an **amendment** only when it changes a
+number or rule an existing TOR already states. When the request leaves open what is enforced
+(blocked, warned, or flagged), ask one `AskUserQuestion` before the verdict.
+
 ### 3.3: Verdict
 
 Apply this rubric — pick exactly one verdict:
@@ -140,7 +145,7 @@ Apply this rubric — pick exactly one verdict:
   its date, and its reason in the Rationale; the verdict stands, and the user decides whether to
   reopen it.
 
-**Cross-layer override (applies to TRIVIAL candidates only):** If accepting the request requires updating more than one independently-owned layer (e.g., frontend + domain logic + integration + tests), apply EPIC regardless of how small any single layer's change appears. A sparse issue body can hide a cascade. When in doubt, pick EPIC.
+**Cross-layer override (applies to TRIVIAL candidates only):** If accepting the request requires updating more than one independently-owned layer (e.g., frontend + domain logic + integration + tests), apply EPIC regardless of how small any single layer's change appears. A sparse issue body can hide a cascade. When in doubt, pick EPIC. Tests that follow the changed code, and the `ux/screens.md` and wireframe update for a copy or layout change, are not separate layers.
 
 Cite the TOR ID(s) the request lines up against (or diverges from) to justify the verdict. One to two sentences is enough.
 

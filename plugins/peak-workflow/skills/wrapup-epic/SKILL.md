@@ -400,7 +400,9 @@ implement this epic. Do not trust the implementer's self-assessment.
 3. **Verify the test mirrors the Gherkin structure:**
    - Given → test arranges the described preconditions
    - When → test performs the described action
-   - Then → test asserts the described observable outcome
+   - Then → test asserts the described observable outcome. A Then about what UI text says
+     (outcome form) is mirrored only by an assertion of the exact copy in that screen's
+     `ux/screens.md` States block or wireframe; a paraphrase or visibility-only check is a gap.
    A test that does not faithfully mirror the Gherkin is a gap regardless of whether it passes.
 4. **Run the test** yourself: the test command CLAUDE.md lists for that directory, followed by
    the specific test. The test must pass — a skipped, xfail, or xpass result is not a pass

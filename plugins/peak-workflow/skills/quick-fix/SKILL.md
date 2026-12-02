@@ -59,11 +59,18 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
-   - **Copy or layout only** — the fix changes visible text, a control label, or layout. When no
-     requirement in play quotes it, no requirement changes: the plan updates the screen's
-     `ux/screens.md` row and wireframe in the same commit as the code and tests. When one does
-     quote it, take the amendment path (item 6) and propose the outcome form
-     (`capture-requirements` Step 3A.2a) as the new wording.
+   - **Copy or layout only** — the fix changes visible text, a control label, or layout. Find
+     what quotes the old text: `git grep -n -F '<old text>' -- docs/requirements/
+     docs/product-vision-planning/concept-of-operations.md` (any requirement it hits joins the
+     requirements in play).
+     - A feature-file hit → take the amendment path (item 6) and propose the outcome form
+       (`capture-requirements` Step 3A.2a) as the new wording.
+     - A ConOps hit → the plan rewrites that step to name the action instead (`mockup` Step 7).
+     - Then read the Then of each requirement the copy serves: if the new text no longer says
+       what that Then asserts (an empty state that now reads as "all checked out"), it is a
+       meaning change — take the amendment path.
+     - Otherwise no requirement changes: the plan updates the screen's `ux/screens.md` row and
+       States block and its wireframe in the same commit as the code and tests (Step 4 item 2).
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>
    (owner-approved)` (from `/peak-workflow:triage`), or when reading the code shows that a
    requirement in play is itself wrong, not the code. Settle it here, before the branch:
@@ -126,7 +133,7 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 1a. **Reproduce** (omit on an amendment-path fix that changes no behavior — item 5a's citing tests are its evidence) — write or run a test that fails on the reported behavior. If it passes on the
    base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to
    proceed?"` — `["Add a regression test only", "Stop"]`.
-2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A test or
+2. **Implement the fix** — name the specific files being modified and what changes (on item 1a's regression-test-only path, this item is the test alone — no source change). A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe, and the tests that assert the old text. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as

@@ -3,7 +3,7 @@ name: mockup
 description: |
   Low-fidelity UX prototyping on the docs/ branch. Turns ConOps operational scenarios into a
   screen inventory, per-scenario screen flows, and grayscale HTML wireframes, then feeds the
-  screen and control names back into the ConOps steps so /peak-workflow:capture-requirements
+  screen names and the actions taken there back into the ConOps steps so /peak-workflow:capture-requirements
   derives TORs against named screens and states. Web app, Desktop app, and UI-bearing Hybrid
   projects only. Run after /peak-workflow:discover and before /peak-workflow:capture-requirements.
   Triggers on: "mockup", "wireframe", "prototype the screens", "sketch the UI",
