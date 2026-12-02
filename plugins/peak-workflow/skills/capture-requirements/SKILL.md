@@ -522,6 +522,7 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Measurable quality floors from `CLAUDE.md` — contrast ratios, viewport width, timing budgets | |
 | Text an owner or regulation fixes — a legal notice, a mandated label; name the source in the tracing `rationale` | |
 | Platform conventions `CLAUDE.md` declares — standard menu roles and placement (Help > About), accelerators, native dialogs | |
+| Formats `CLAUDE.md`'s Tool Hygiene section declares — the version line, the log record format | |
 | Screen names from the inventory, used as window title, H1, or navigation item (`Overview`) — as stable as the `S-NN` | Text taken from another product or document (a tagline, another tool's message) — assert that it is shown; the text lives in `ux/screens.md` |
 | Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
 | Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
@@ -1076,7 +1077,8 @@ internal scratch.
 - **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out (quoted copy, a control label,
   layout, the wording of an error or hint) and no row of 3A.2a's left column makes that detail the
   requirement (a business rule, machine-read interface, quality floor, screen name, platform
-  convention, display format, command name, test data, owner- or regulation-fixed text).
+  convention, declared format, display format, command name, test data, owner- or
+  regulation-fixed text).
 
 **Input sources to enumerate (be granular — one ConOps step that says "X and Y" is two rows):**
 - Every numbered step in every ConOps Section 5 scenario
@@ -1111,9 +1113,10 @@ internal scratch.
 - **Tighten at the outcome level.** Resolve an Ambiguous gap by stating the missing rule,
   number, actor, or outcome — never by quoting copy or naming a control. If the open question is
   only which words or which control, the row is not ambiguous: the answer belongs in
-  `ux/screens.md` and the wireframe (or a `/peak-workflow:mockup` run). Resolve an Over-specified
+  `ux/screens.md` and the wireframe (or a `/peak-workflow:mockup` run) — in the tests alone on a
+  project with no screens. Resolve an Over-specified
   gap by lifting the TOR to the outcome form (3A.2a) and making sure the detail is in
-  `ux/screens.md` or the wireframe. The two checks pull against each other on purpose: a row
+  `ux/screens.md` or the wireframe (when the project has them). The two checks pull against each other on purpose: a row
   passes when the TOR pins every outcome and nothing else.
 - For every gap: add or tighten the requirement, then re-run the affected row. A TOR added here after 3A.5 is traced by re-running the sub-agent on that one feature file, as in 3B.4. Tightening a
   merged requirement is a change like any other (L1 → L3 → L5). Do not present the summary with
@@ -1197,7 +1200,9 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   states whose meaning changed on this branch; list the rest as predating): every data-bearing
   screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
   `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
-- [ ] Every state, message, or control an outcome-form Then this run wrote has its exact text in
+- [ ] If `screens_present = true` (with no `ux/screens.md` — CLI, Service, Library, Embedded —
+  the tests alone carry the exact text; skip this item): every state, message, or control an
+  outcome-form Then this run wrote has its exact text in
   that screen's `ux/screens.md` row or States block (the tests assert it there). If it does not —
   common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen
   before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch.

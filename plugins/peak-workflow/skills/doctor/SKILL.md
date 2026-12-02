@@ -118,11 +118,14 @@ every `S-NN` any of its requirements names; **file order** is feature number, th
 the file.
 
 Group the batchable requirements, in this order:
-1. **Shared text first.** Requirements that quote the same over-specified text (`"Retry"`, `"Open folder…"`)
-   form one batch — renaming that text later is the change the conversion makes cheap.
-2. **Then one group per (screen, feature file) pair** for the rest. A requirement that quotes
-   two shared texts joins the larger group; equal sizes → the text whose first quoting
-   requirement comes first in file order.
+1. **Shared text first.** Requirements that quote the same over-specified text (`"Retry"`,
+   `"Open folder…"` — a text two or more requirements quote) form one batch — renaming that text
+   later is the change the conversion makes cheap. A requirement that quotes two shared texts
+   joins the larger group; equal sizes → the text whose first quoting requirement comes first in
+   file order.
+2. **Then one group per (screen, feature file) pair** for the rest.
+2a. **Split any group above 15 requirements** before merging — by screen, then feature file, then
+   in file order in runs of at most 15 — so every hand-off fits quick-fix's copy-lift size.
 3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
    feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
    epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already
@@ -137,7 +140,7 @@ Group the batchable requirements, in this order:
 4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
 
 Order batches by size, largest first. Each batch gets its hand-off line:
-`/peak-workflow:quick-fix Lift <every shared text and screen name in the batch> requirements to the outcome form — amends <TOR>, <TOR>, … (owner-approved)`.
+`/peak-workflow:quick-fix Lift <every shared text and screen name in the batch — the feature-file name for a group that names no screen> requirements to the outcome form — amends <TOR>, <TOR>, … (owner-approved)`.
 
 ## Step 5: Report
 
@@ -156,6 +159,7 @@ TL;DR: <N> of <M> live requirements in scope fix UI wording; converting the <B> 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
 | # | Shared text / screen | Requirements | Epics to reverify | Test files | Docs to update | Needs an observation | Hand-off |
 |---|---|---|---|---|---|---|---|
+Advisory plan: any grouping within 15 requirements / 4 epics is valid; a re-run may draw boundaries differently.
 
 ### Not Batchable
 | TOR | Why | Route |
