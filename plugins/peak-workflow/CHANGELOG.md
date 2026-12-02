@@ -17,6 +17,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   not its exact words; a new quality check flags quoted copy.
 - **Copy-quoting requirements** — a copy-only change to one recommends Supersede to the outcome
   form, so later copy changes need no new ID.
+- **Self-check pulls both ways** — the Step 4 trace table defines Ambiguous as differing user
+  outcomes, not wording, and adds an Over-specified column; gaps are tightened at the outcome level.
 - **`mockup` ConOps steps** — name the screen and action, not control text.
 - **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
   `ux/screens.md` and the wireframe with the code.

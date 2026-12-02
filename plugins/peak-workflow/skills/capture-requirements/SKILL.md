@@ -1019,12 +1019,25 @@ internal scratch.
 ```
 ## Self-Check: Input → TOR Trace
 
-| # | Input (source:reference) | Captured as TOR ID(s) | Feature file | Explicit? (Y/N) | Ambiguous? (Y/N) |
-|---|--------------------------|------------------------|--------------|-----------------|-------------------|
-| 1 | ConOps S1.3: "map loads ~3,000 suppliers as clustered pins" | TOR-03-Afs657G, TOR-03-Bcd2345 | 03-supplier-map.feature.md | Y | N |
-| 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y |
-| 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N |
+| # | Input (source:reference) | Captured as TOR ID(s) | Feature file | Explicit? (Y/N) | Ambiguous? (Y/N) | Over-specified? (Y/N) |
+|---|--------------------------|------------------------|--------------|-----------------|-------------------|-----------------------|
+| 1 | ConOps S1.3: "map loads ~3,000 suppliers as clustered pins" | TOR-03-Afs657G, TOR-03-Bcd2345 | 03-supplier-map.feature.md | Y | N | N |
+| 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y | — |
+| 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N | N |
+| 4 | UX screens: S-01 empty | TOR-03-Ghk8812 | 03-supplier-map.feature.md | Y | N | Y — Then quotes "No suppliers yet" |
 ```
+
+**What the columns mean:**
+- **Explicit? Y** — a TOR's title or Then states the input's behavior; nothing is inferred.
+- **Ambiguous? Y** — two engineers could build different **user outcomes** from the TOR and
+  both pass it: different data, rules, numbers, who may act, what the user learns or can do
+  next, or what a machine reads. Different wording, labels, control choice, or layout is **not**
+  ambiguity — `ux/screens.md` and the wireframe settle those (3A.2a). A vague quality word with
+  no check ("fast", "intuitive", "appropriate", "user-friendly") is ambiguous: replace it with a
+  number from `CLAUDE.md` or the vision, or with an observable outcome.
+- **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out (quoted copy, a control label,
+  layout, the wording of an error or hint) and no source makes that detail the requirement (a
+  business rule, machine-read interface, quality floor, or owner- or regulation-fixed text).
 
 **Input sources to enumerate (be granular — one ConOps step that says "X and Y" is two rows):**
 - Every numbered step in every ConOps Section 5 scenario
@@ -1053,8 +1066,15 @@ internal scratch.
 
 **Rules:**
 - An input may map to multiple TOR IDs — list all.
-- `Explicit? N` → gap. `Ambiguous? Y` → gap.
+- `Explicit? N` → gap. `Ambiguous? Y` → gap. `Over-specified? Y` → gap.
 - Out-of-scope items: mark `N/A — deferred: {rationale}` in the Ambiguous column.
+- **Tighten at the outcome level.** Resolve an Ambiguous gap by stating the missing rule,
+  number, actor, or outcome — never by quoting copy or naming a control. If the open question is
+  only which words or which control, the row is not ambiguous: the answer belongs in
+  `ux/screens.md` and the wireframe (or a `/peak-workflow:mockup` run). Resolve an Over-specified
+  gap by lifting the TOR to the outcome form (3A.2a) and making sure the detail is in
+  `ux/screens.md` or the wireframe. The two checks pull against each other on purpose: a row
+  passes when the TOR pins every outcome and nothing else.
 - For every gap: add or tighten the requirement, then re-run the affected row. A TOR added here after 3A.5 is traced by re-running the sub-agent on that one feature file, as in 3B.4. Tightening a
   merged requirement is a change like any other (L1 → L3 → L5). Do not present the summary with
   unresolved gaps (only explicit deferrals are acceptable).
@@ -1062,7 +1082,9 @@ internal scratch.
   the record ID(s) the L5 answer wrote (or `Keep unchanged — <reason>`).
 - **Brownfield:** an input this run's delta does not touch may be marked
   `N/A — predates this branch` (count them in the summary); fix only gaps this branch's inputs
-  open. Pre-existing gaps are listed, not silently tightened.
+  open. Pre-existing gaps are listed, not silently tightened — an over-specified merged TOR is
+  listed as a candidate for the outcome-form supersede (the L5 note on requirements that quote
+  UI copy), not changed.
 
 ### 4.2: Health Check of This Branch
 
@@ -1194,8 +1216,8 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 [List any out-of-scope deferrals with rationale, or "None"]
 
 ### Self-Check (final passing table)
-[Paste the full trace table from Step 4 here — every row must show Explicit=Y and Ambiguous=N,
-or have an explicit N/A deferral]
+[Paste the full trace table from Step 4 here — every row must show Explicit=Y, Ambiguous=N, and
+Over-specified=N, or have an explicit N/A deferral]
 
 ### Next Step
 [Greenfield / Brownfield:]
