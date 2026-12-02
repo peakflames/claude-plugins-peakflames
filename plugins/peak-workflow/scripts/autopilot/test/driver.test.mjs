@@ -66,10 +66,15 @@ test('happy path: plan captured, build gets prompt.md with ${CLAUDE_PLUGIN_ROOT}
   assert.equal(answer.response.response.behavior, 'deny');
   assert.equal(readJson(path.join(dir, 'build-1', 'control-requests.json'))[0].tool_name, 'Bash');
 
-  // Checks and merge are recorded; the merge is a --no-ff merge on the clone's develop.
+  // Checks and merge are recorded; the merge is a --no-ff merge on the clone's develop, and the epic's decision record
+  // is one commit on top of it.
   assert.equal(readJson(path.join(dir, 'check-build-1.json')).pass, true);
   assert.equal(readJson(path.join(dir, 'check-verify-1.json')).pass, true);
-  assert.equal(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop').split(' ').length, 3);
+  assert.equal(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop~1').split(' ').length, 3);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1'), p.epic(E1.id).mergeSha);
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop'), `docs(epic-${E1.id}): record what autopilot decided and what a person should confirm`);
+  assert.equal(git(p.clone, 'diff', '--name-only', 'develop~1', 'develop'), `docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`);
+  assert.equal(git(p.clone, 'status', '--porcelain'), '');
   assert.equal(git(p.clone, 'branch', '--list', E1.branch), '');
   assert.equal(git(p.clone, 'remote'), '');
 
@@ -924,7 +929,9 @@ test('not proven for real: a reviewer finding that never parks and the verifier\
   // note, under the requirement it names or under the epic, and the project's own status reads it from there.
   const side = git(p.clone, 'show', `develop:docs/implementation-plan/status/epic-${E1.id}.md`);
   assert.match(side, new RegExp(`^unconfirmed-epic: \\d{4}-\\d{2}-\\d{2} the reviewer: The cost path is tested only against a fake .* \\| \\d{4}-\\d{2}-\\d{2} the final check: a real synthesis, .* \\| \\d{4}-\\d{2}-\\d{2} the final check: The cost lookup: checked against the fake only$`, 'm'));
-  assert.match(git(p.clone, 'log', '-1', '--format=%s', 'develop'), new RegExp(`^docs\\(epic-${E1.id}\\): note what a person should still confirm$`));
+  assert.match(git(p.clone, 'log', '-1', '--format=%s', 'develop'), new RegExp(`^docs\\(epic-${E1.id}\\): record what autopilot decided and what a person should confirm$`));
+  assert.deepEqual(git(p.clone, 'diff', '--name-only', 'develop~1', 'develop').split('\n').sort(), [`docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`, `docs/implementation-plan/status/epic-${E1.id}.md`], 'one commit: the notes and the record');
+  assert.match(git(p.clone, 'show', `develop:docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`), /Not proven for real: 3 notes, written into `docs\/implementation-plan\/status\/epic-Lg1Csv7\.md`/);
   assert.equal(git(p.clone, 'status', '--porcelain'), '');
   assert.match(side, /^status: Complete$/m);
   // The wording the parser accepts, and what it leaves alone.

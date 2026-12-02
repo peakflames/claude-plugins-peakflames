@@ -1082,6 +1082,7 @@ Leave out a part that has nothing to say.
 ## Autopilot is done for now
 
 **Finished and merged:** <each label in `merged`>
+**What autopilot decided, kept with the work:** <only when `merged` has entries> `docs/implementation-plan/session-handoffs/epic-<id>-autopilot.md` for each
 **Waiting for you:** <each gate in `waiting`: the epic's label and, in a few plain words, what is asked>
 **Not finished:** <each epic of `epics` that is not merged and has no waiting question, with why in plain words>
 **Spent:** $<spentUsd> of $<runBudgetUsd>
@@ -1119,6 +1120,14 @@ Leave out a part that has nothing to say.
 **Do this next:** <exactly one thing>
 ```
 
+- **What autopilot decided, kept with the work**: when an epic merges, autopilot writes its
+  decision record beside the epic's handoffs (the questions it asked and who answered, what it
+  decided itself, what it changed without asking, the look, and what its checks left), and it
+  comes into the project with the work. Say it in one line, naming the file per merged epic. An
+  epic merged before records existed has none: when the owner asks for one, run
+  `DRIVER record --workspace "<ws>" --all --json`, which writes them into autopilot's copy only
+  (never the project), say in one line which epics it wrote, and go to Step 0, which then
+  offers to bring them in. Refused because a run is going: try again when it has ended.
 - **What the verifier saw in the pictures** comes from `seen`: for an epic with screens, the
   final check opens the build's screenshots itself and says what is in each. These are its
   words; give them as written, and never drop a line that says a picture did not match.

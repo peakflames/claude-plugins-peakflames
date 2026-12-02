@@ -27,8 +27,8 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
-import { fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
-import { epicConnectorUse, writeReport } from './report.mjs';
+import { fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
+import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
 
 export { ANSWERS, atLimit, eventLine, gateEntry, gateLive, gateReason, lintPlan, parseSidecar, standingAnswer, unprovenLines, watch };
 
@@ -3859,8 +3859,41 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     }
     gitRun(this.clone, 'config', '--remove-section', `branch.${e.preVerify.branch}`); // stale entry left by the sandboxed `git branch -d`
     if (e.deferred?.length) this.handDeferred(e);
-    this.noteUnconfirmed(e);
-    return this.finish(e, 'MERGED', 'verify PASS, merge gate green');
+    e.mergeSha = this.integrationSha();
+    const notes = this.noteUnconfirmed(e);
+    this.finish(e, 'MERGED', 'verify PASS, merge gate green');
+    this.recordEpic(e, notes);
+    return null;
+  }
+
+  /**
+   * The epic's decision record (`epicRecord` in report.mjs): what autopilot asked, was told, decided itself, changed
+   * without asking and left for a person, written into the project beside the epic's handoffs on the integration line
+   * and committed with the "not proven" notes `noteUnconfirmed` wrote, as one commit after the merge. Never fails the
+   * epic: a record that cannot be written is logged and named in the report (`recordFailed`); the notes still commit.
+   */
+  recordEpic(e, notes = 0) {
+    const dev = this.state.integration; const m = this.meta(e); const rel = recordPath(e.id);
+    const failed = (why) => { e.recordFailed = why; this.save(); this.log(`${e.id}: its decision record was not written into the project (${why}); it is in this run's report`); };
+    try {
+      if (this.currentBranch() !== dev) return failed(`the clone is on ${this.currentBranch() || 'no branch'}, not ${dev}`);
+      const changed = this.porcelain().map((l) => l.replace(/^\S{1,2}\s+/, '').replace(/^"|"$/g, ''));
+      if (changed.some((f) => !(notes && f === m.sidecar))) return failed('the clone is not clean');
+      let why = null;
+      try {
+        const text = renderEpicRecord(epicRecord(this.stateDir, e.id));
+        fs.mkdirSync(path.dirname(path.join(this.clone, rel)), { recursive: true });
+        fs.writeFileSync(path.join(this.clone, rel), text);
+        this.g('add', '--', rel);
+      } catch (err) { why = err.message.split('\n')[0]; }
+      if (notes) this.g('add', '--', m.sidecar);
+      if (gitRun(this.clone, 'diff', '--cached', '--quiet').code === 0) return why ? failed(why) : undefined;
+      this.g('commit', '--no-verify', '-q', '-m', why ? `docs(epic-${e.id}): note what a person should still confirm` : `docs(epic-${e.id}): record what autopilot decided and what a person should confirm`);
+      if (notes) this.log(`${e.id}: ${notes} "not proven" note(s) written into ${m.sidecar} on ${dev}, for the project's status to list`);
+      if (why) return failed(why);
+      e.record = rel; this.save();
+      this.log(`${e.id}: what autopilot decided is recorded in ${rel} on ${dev}`);
+    } catch (err) { failed(err.message.split('\n')[0]); }
   }
 
   /**
@@ -3889,18 +3922,19 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
   /**
    * What the reviewer and the final check said is not proven for real stopped nothing, and until now lived only in
    * this run's files. After the merge each note is written into the epic's status file on the integration line
-   * (`tor-lifecycle mark --unconfirmed`, under the requirement it names, else under the epic) and committed, so the
-   * project's own status lists it for whoever opens it later. Never fails the epic: a note that cannot be written is logged.
+   * (`tor-lifecycle mark --unconfirmed`, under the requirement it names, else under the epic), so the project's own
+   * status lists it for whoever opens it later. `recordEpic` commits it with the epic's decision record. Returns how
+   * many notes were written. Never fails the epic: a note that cannot be written is logged.
    */
   noteUnconfirmed(e) {
     // Also what a provisional run (or `look: "after"`) merged without the owner's look: the screens, and a changed CLAUDE.md.
     const items = [...(e.unproven ?? []),
       ...(e.unlooked?.pictures?.length ? [{ source: 'autopilot', text: `its screens were merged without a person's look (${e.unlooked.pictures.length} picture(s) were taken; the final check judged them). Open the app and look at each screen this epic built or changed` }] : []),
       ...(e.unlooked?.claudeMd ? [{ source: 'autopilot', text: `it changed the project's instructions file (CLAUDE.md), in ${e.unlooked.claudeMd.sections.join(', ')}, and nobody read the change; every later session follows that file` }] : [])];
-    if (!items.length) return;
+    if (!items.length) return 0;
     try {
       const dev = this.state.integration; const m = this.meta(e);
-      if (this.currentBranch() !== dev || this.dirty()) { this.log(`${e.id}: ${items.length} "not proven" note(s) were not written into the project (the clone is ${this.dirty() ? 'not clean' : `on ${this.currentBranch() || 'no branch'}`}); they are in this run's report`); return; }
+      if (this.currentBranch() !== dev || this.dirty()) { this.log(`${e.id}: ${items.length} "not proven" note(s) were not written into the project (the clone is ${this.dirty() ? 'not clean' : `on ${this.currentBranch() || 'no branch'}`}); they are in this run's report`); return 0; }
       const sc = parseSidecar(gitShow(this.clone, dev, m.sidecar));
       const all = this.anchorsFor(e, sc);
       const listed = (t) => (e.unobserved ?? []).some((u) => u.tor === t) || (e.deferred ?? []).includes(t); // those two are listed in their own right
@@ -3913,11 +3947,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
         const r = torLifecycle(this.pluginDir, this.clone, 'mark', e.id, '--unconfirmed', about, `${who[u.source] ?? 'the final check'}: ${String(u.text).replace(/\s+/g, ' ').trim()}`);
         if (r.code === 0) wrote += 1; else this.log(`${e.id}: a "not proven" note could not be written into the project (${(r.err || r.out).split('\n')[0]})`);
       }
-      if (!wrote || !this.dirty()) return;
-      this.g('add', m.sidecar);
-      this.g('commit', '--no-verify', '-q', '-m', `docs(epic-${e.id}): note what a person should still confirm`);
-      this.log(`${e.id}: ${wrote} "not proven" note(s) written into ${m.sidecar} on ${dev}, for the project's status to list`);
-    } catch (err) { this.log(`${e.id}: the "not proven" notes were not written into the project (${err.message}); they are in this run's report`); }
+      return wrote && this.dirty() ? wrote : 0;
+    } catch (err) { this.log(`${e.id}: the "not proven" notes were not written into the project (${err.message}); they are in this run's report`); return 0; }
   }
 
   /** Parks on the conflict gate (`restartGate`): a technical stop that "Resume" settles with a catch-up session. `then`: the gate whose answer it carries on. */
@@ -4927,34 +4958,7 @@ function missingResumeGates(workspace) {
  * is `standingAnswer` in lib.mjs (which gates, which answer, one count of `n` per epic).
  */
 export const standingCovers = (gate, gates, n) => !!standingAnswer(gate, gates, n);
-/** What autopilot did when it answered a technical stop itself, in the owner's words: for the `continue` line and the closing screen. */
-function standingDid(gate, answer) {
-  if (gate.mergeIn) return 'brought it up to date with the other finished work';
-  if (gate.restart === 'moved') return 'checked it again from where its branch is now';
-  if (answer === ANSWERS.replan) return 'had it planned again';
-  if (answer === ANSWERS.auditReal) return 'had what the reviewer found repaired';
-  if (gate.phase === 'CHECK_VERIFY') return gate.approvesFix ? 'allowed the final check\'s fix and checked its merge again' : 'checked the final check\'s merge again';
-  if (gate.approvesFix) return 'let the final check make its own fix and ran it again';
-  if (gate.phase === 'FIX_BUILD' && /FAIL after the fix round/.test(gate.reason ?? '')) return 'had it repaired once more';
-  if (gate.phase === 'VERIFY') return 'ran the final check again';
-  return 'continued it from where it stopped';
-}
-/** What a provisional run did when it answered a session's question itself, in the owner's words. */
-export function prototypeDid(gate) {
-  const a = gate.decided?.answer ?? ''; const tor = gate.tor ?? 'a requirement';
-  if (gate.restart === 'gone') return 'started it over from scratch: its branch was gone';
-  if (gate.kind === 'amendment') return `took the proposed correction to ${tor}`;
-  if (gate.kind === 'thin-review') return `went on after a thin review: read ${gate.read ?? '?'} of ${gate.of ?? '?'} changed files`;
-  if (/^\W*defer\b/i.test(a)) return `deferred ${tor} to a later epic, as the builder recommended`;
-  if (gate.kind === 'pre-existing') {
-    const m = String(gate.question ?? '').match(/failed on (.+?), which this epic did not change, and they fail the same way on ([^:]+):/);
-    const [tests, base] = m ? [m[1], m[2].trim()] : ['a failing check', 'the base'];
-    return /^\W*fix\b/i.test(a) ? `had ${tests}, already failing on ${base}, fixed on the epic's branch` : `accepted ${tests} as already failing on ${base}`;
-  }
-  if (gate.kind === 'defect') return `left a defect as is: ${String(gate.question ?? '').replace(/^\W*Seen but not fixed yet:\s*/, '').replace(/\s*Recommendation:[\s\S]*$/, '').replace(/[\s.]+$/, '') || 'what the final check saw'}`;
-  if (/^\W*fix now\b/i.test(a)) return `had ${tor} fixed in the same build, as the builder recommended`;
-  return `answered "${a}" about ${tor}`;
-}
+export { prototypeDid };
 /** What re-checks one requirement of a finished epic with a person there: the command for the owner (or whoever helps them) to run in the project. */
 export const reverifyCommand = (epicId, tor) => `/peak-workflow:wrapup-epic ${epicId} reverify ${tor}`;
 /**
@@ -5305,6 +5309,46 @@ export async function run({ project, workspace, stateDir, run: runName, queue, e
   return new Run({ workspace: ws, runName: name, config, pluginDir, verbose, loadArgs: { project: root, run: name, overrides } }).run({ resume });
 }
 
+/**
+ * `record`: writes the decision record (`recordEpic`) of epics merged by an earlier run, into the clone's integration
+ * line, as one commit; the project gets it with the next fetch. `epics`: the ids to write; `all`: every epic merged in
+ * any run of the workspace. A record already up to date is left alone, so a second call commits nothing. Refused while
+ * a driver runs, and unless the clone is a clean checkout of the integration line.
+ */
+export function recordEpics(workspace, { epics = [], all = false } = {}) {
+  const ws = path.resolve(workspace);
+  const lock = tryJson(path.join(ws, 'lock'));
+  if (lock?.pid && pidAlive(lock.pid)) throw new Error(`a driver is running in ${ws} (pid ${lock.pid}); try again when it has finished`);
+  const clone = path.join(ws, 'clone');
+  if (!exists(clone)) throw new Error(`${ws} has no clone: no run has merged anything`);
+  const runsDir = path.join(ws, 'runs');
+  const states = (exists(runsDir) ? fs.readdirSync(runsDir) : []).map((n) => tryJson(path.join(runsDir, n, 'state.json'))).filter(Boolean)
+    .sort((a, b) => String(a.run ?? '').localeCompare(String(b.run ?? '')));
+  const integration = states.at(-1)?.integration;
+  if (!integration) throw new Error(`${ws} holds no run`);
+  const on = gitRun(clone, 'branch', '--show-current').out;
+  if (on !== integration) throw new Error(`the clone is on ${on || 'no branch'}, not ${integration}`);
+  if (gitRun(clone, 'status', '--porcelain').out) throw new Error('the clone is not clean');
+  const merged = new Set(states.flatMap((s) => (s.queue ?? []).filter((q) => q.state === 'MERGED').map((q) => q.id)));
+  const want = all ? [...merged] : epics;
+  const result = { integration, written: [], unchanged: [], skipped: [], commit: null };
+  for (const id of want) {
+    if (!merged.has(id)) { result.skipped.push({ epic: id, why: 'no run merged it' }); continue; }
+    const rel = recordPath(id); const file = path.join(clone, rel);
+    const text = renderEpicRecord(epicRecord(ws, id));
+    if (exists(file) && fs.readFileSync(file, 'utf8') === text) { result.unchanged.push({ epic: id, file: rel }); continue; }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    git(clone, 'add', '--', rel);
+    result.written.push({ epic: id, file: rel });
+  }
+  if (result.written.length) {
+    git(clone, 'commit', '--no-verify', '-q', '-m', `docs(autopilot): record what autopilot decided (${result.written.length} epic(s))`);
+    result.commit = git(clone, 'rev-parse', 'HEAD');
+  }
+  return result;
+}
+
 // ---------------------------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------------------------
@@ -5315,7 +5359,8 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const key = a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    if (['dryRun', 'resume', 'json', 'verbose', 'help', 'allowTestDouble', 'probe', 'once', 'replay'].includes(key)) o[key] = true;
+    if (key === 'all') o.allEpics = true; // `o.all` is every value of a repeated flag
+    else if (['dryRun', 'resume', 'json', 'verbose', 'help', 'allowTestDouble', 'probe', 'once', 'replay'].includes(key)) o[key] = true;
     else { o[key] = argv[++i]; (o.all[key] = o.all[key] ?? []).push(o[key]); } // `all`: every value of a flag given more than once (--gate, --budget)
   }
   return o;
@@ -5324,7 +5369,7 @@ function parseArgs(argv) {
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
-  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
+  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
   if (o.help || !cmd) { console.log(usage); return 0; }
   const wsArg = o.workspace ?? o.state;
   if (cmd === 'preflight') {
@@ -5374,7 +5419,7 @@ async function main(argv) {
     console.log(o.json ? JSON.stringify(s, null, 2) : [...s.say, `next: ${s.next} (${s.why})`].join('\n'));
     return 0;
   }
-  if (!wsArg && ['stop', 'report', 'decide', 'watch', 'continue'].includes(cmd)) throw new Error(`${cmd} needs --workspace`);
+  if (!wsArg && ['stop', 'report', 'decide', 'watch', 'continue', 'record'].includes(cmd)) throw new Error(`${cmd} needs --workspace`);
   const ws = path.resolve(wsArg ?? '.');
   if (cmd === 'continue') {
     const r = continueRun(ws, { by: o.by });
@@ -5404,6 +5449,12 @@ async function main(argv) {
     if (!tryJson(path.join(ws, 'lock'))?.pid || !pidAlive(tryJson(path.join(ws, 'lock')).pid)) ensureResumeGates(ws); // never while a run is going
     const r = writeReport(runDirOf(ws, name));
     console.log(`${path.join(runDirOf(ws, name), 'report.md')} (${r.epics.length} epic(s); ${r.stoppedBecause ?? 'still running'})`);
+    return 0;
+  }
+  if (cmd === 'record') {
+    if (!o.allEpics && !o.epic) throw new Error('record needs --epic id,id or --all');
+    const r = recordEpics(ws, { all: !!o.allEpics, epics: o.epic ? String(o.epic).split(',').filter(Boolean) : [] });
+    console.log(o.json ? JSON.stringify(r, null, 2) : [...r.written.map((x) => `wrote ${x.file}`), ...r.unchanged.map((x) => `up to date: ${x.file}`), ...r.skipped.map((x) => `skipped ${x.epic}: ${x.why}`), r.commit ? `committed on ${r.integration}: ${r.commit.slice(0, 9)}` : 'nothing to commit'].join('\n'));
     return 0;
   }
   if (cmd === 'decide') {

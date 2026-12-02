@@ -167,7 +167,7 @@ test('P3.5 Part 1: one workspace — two runs share one clone and one gates/, ea
   const found = preflight(p, '--allow-test-double').launch;
   assert.deepEqual([found.lastRun.runDir, found.lastRun.status, found.runs.length], [run1, 'DONE', 1]);
   assert.deepEqual(found.openGates.map((g) => [g.file, g.epic, g.kind]), [[`gates/${e2.id}-1.json`, e2.id, 'deferral']]);
-  assert.deepEqual([found.sync.state, found.sync.waiting.length], ['clone-ahead', 1]); // E1's merge, not fetched yet
+  assert.deepEqual([found.sync.state, found.sync.waiting.length], ['clone-ahead', 2]); // E1's merge and its decision record, not fetched yet
   assert.equal(found.workspace, p.state, 'the next run uses the same workspace');
   assert.notEqual(found.runDir, run1);
   assert.equal(driver('report', '--workspace', p.state).status, 0);

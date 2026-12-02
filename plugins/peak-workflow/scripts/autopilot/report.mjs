@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { RULES, atLimitAsk, chainOf } from './attend.mjs';
-import { connectorLine, connectorUse, failingTests, gateEntry, isProvisional, mergeConnectorUse } from './lib.mjs';
+import { connectorLine, connectorUse, failingTests, gateEntry, isProvisional, mergeConnectorUse, prototypeDid, standingDid } from './lib.mjs';
 
 const TERMINAL = new Set(['MERGED', 'PARKED', 'FAILED', 'SKIPPED', 'BLOCKED']);
 
@@ -113,6 +113,8 @@ export function collectReport(runDir) {
       // A provisional run: the questions it answered with a session's own recommendation, and what nobody observed.
       connectors: epicConnectorUse(dir, (q.sessions ?? []).map((x) => x.name)),
       prototype: q.prototype ?? [], unobserved: (q.unobserved ?? []).map((u) => ({ ...u, check: `/peak-workflow:wrapup-epic ${q.id} reverify ${u.tor}` })), deferred: q.deferred ?? [],
+      // The epic's decision record in the project (`recordEpic`), or why it could not be written.
+      ...(q.mergeSha ? { mergeSha: q.mergeSha } : {}), ...(q.record ? { record: q.record } : {}), ...(q.recordFailed ? { recordFailed: q.recordFailed } : {}),
     };
   });
 
@@ -318,6 +320,45 @@ export function prototypeSection(r) {
   return L;
 }
 
+// ---- per-epic sentences, shared by report.md's "Per epic" and the epic's decision record -----------------------------
+// Each returns the lines to add, a blank line first, or nothing.
+
+/** The fix the final check made without a separate review, and on whose word; null when it made none. */
+export function fixedLine(e) {
+  const f = e.fixedAtWrapup; const files = f?.files?.join(', ') || 'no code file';
+  if (f?.standing) return `Fixed during verification, on your standing answer for small fixes: ${files}. What the verifier asked: ${f.standing.map((x) => `"${x.question}"`).join('; ')}.${f.standing.some((x) => x.testOnly) ? ` A test was added for a requirement the build left untested: ${f.standing.filter((x) => x.testOnly).map((x) => x.tor).join(', ')}.` : ''} The verifier checked its own fix; no separate audit ran on it.`;
+  if (f?.auto) return `Fixed during the final check without asking you, on your standing answer for technical stops (\`${f.approvedBy}\`): ${files}. Only the verifier checked this fix; no second reviewer judged it.`;
+  if (f?.provisional) return `Fixed during verification, on this provisional run's own answer (\`${f.approvedBy}\`): ${files}. Only the verifier checked this fix; no second reviewer judged it.`;
+  if (f?.approvedBy) return `Fixed during verification, on your answer to fix it (\`${f.approvedBy}\`): ${files}. The verifier checked its own fix; no separate audit ran on it.`;
+  return null;
+}
+/** The owner's look: who, when, the pictures, and each line with how it was seen. */
+export function lookLines(e) {
+  if (!e.look) return [];
+  const pics = (e.look.artifacts ?? []).filter((a) => a.startsWith('look/')).length;
+  const live = (e.look.observations ?? []).filter((o) => o.how === 'live').length;
+  return ['', `Human check: ${e.look.by} looked on ${e.look.date} and answered "Looks right" (\`${e.look.gate}\`)${pics ? `, with ${pics} picture(s) of the screens` : ''}${live ? `; ${live} line(s) seen for real, on the running build` : ''}; wrapup's manual-verification question was answered with that.${e.look.kept ? ` The look was kept across a repair that changed no screen file (${e.look.kept.files.join(', ') || 'no files'}).` : ''}`,
+    ...(e.look.observations ?? []).map((o) => `- ${o.tor}: "${o.clause}" — ${o.answer}${o.how ? ` (${o.how === 'live' ? 'seen for real' : 'from pictures'})` : ''}`)];
+}
+/** Merged with no look from the owner. */
+export function unlookedLines(e) {
+  if (e.unlooked?.prototype) return ['', `Not stopped for your look (provisional run): ${e.unlooked.pictures.length} picture(s) of its screens are kept in \`look/${e.id}/\`${e.unlooked.claudeMd ? `, and it changed the project's instructions file (CLAUDE.md) in ${e.unlooked.claudeMd.sections.join(', ')}` : ''}. See "Decided for you in this provisional run".`];
+  if (e.unlooked) return ['', `Merged without your look ("look": "after"): ${e.unlooked.pictures.length} picture(s) of its screens are kept in \`look/${e.id}/\` for you to review. The verifier judged them; its words are below.`];
+  return [];
+}
+/** Requirements the build rewrote, with the owner's approval or (provisional) without it. */
+export function amendedLines(e) {
+  const L = []; const unseen = e.amendedUnseen ?? [];
+  const yours = (e.amended ?? []).filter((t) => !unseen.includes(t));
+  if (yours.length) L.push('', `Requirement amended with your approval: ${yours.join(', ')}. The build rewrote it in your name and the checks followed the amended text.`);
+  if (unseen.length) L.push('', `Requirement amended without your approval, on a session's proposal (provisional run): ${unseen.join(', ')}. The checks followed the amended text. See "Decided for you in this provisional run".`);
+  return L;
+}
+export const seenLines = (e) => ((e.seen ?? []).length ? ['', 'What the verifier saw in the pictures (its own words):', ...e.seen.map((x) => `- ${x}`)] : []);
+export const unprovenLines = (e) => ((e.unproven ?? []).length ? ['', 'Not proven for real (said by the reviewer or the verifier; nothing here stopped the epic):', ...e.unproven.map((u) => `- ${u.source === 'reviewer' ? `Reviewer${u.id ? ` ${u.id}` : ''}` : 'Verifier'}: ${cell(u.text)}`)] : []);
+export const leftAsIsLines = (e) => ((e.left ?? []).length ? ['', 'Seen wrong and left as is (said by the final check; each is a known defect in what merged or in what it stands on):', ...e.left.map((u) => `- ${cell(u.text)}`)] : []);
+export const testChangeLines = (e) => ((e.testChanges ?? []).length ? ['', 'Existing tests changed:', ...e.testChanges.map((t) => `- \`${t.path}\` — ${t.reason ?? 'NO REASON RECORDED'}`)] : []);
+
 export function renderReport(r) {
   const L = [];
   L.push(`# Autopilot — ${stamp(r.run)} → ${r.ended ? stamp(r.ended) : 'still running'} (stopped: ${r.stoppedBecause ?? 'not yet'})`);
@@ -378,23 +419,9 @@ export function renderReport(r) {
     if (e.resumed) L.push('', e.resumed.fresh ? `Started over: ${e.resumed.by} answered "${e.resumed.answer}" on \`${e.resumed.gate}\`.` : `Resumed at ${e.resumed.phase} on \`${e.resumed.branch}\` (${String(e.resumed.branchTip).slice(0, 9)}, left by run ${e.resumed.fromRun ?? '?'}): ${e.resumed.by} answered "${e.resumed.answer}" on \`${e.resumed.gate}\`. No earlier session was run again.${e.resumed.behind ? ` The branch was ${plural(e.resumed.behind, 'commit')} behind \`${r.integration}\` and merged cleanly in a trial merge.` : ''}`);
     if (e.voided) L.push('', `Your decision "${e.voided.answer}" on \`${e.voided.gate}\` could not be used — ${e.voided.why}. ${e.voided.startedOver ? `Nothing was left to continue from, so this provisional run started the epic over from scratch (\`${e.voided.asked}\`); it is listed under what was decided for you.` : e.voided.asked ? `You are asked how to go on: \`${e.voided.asked}\`.` : 'The epic was planned again from scratch.'}`);
     for (const ref of e.superseded) L.push('', `The earlier branch is kept in the clone at \`${ref}\`.`);
-    if (e.fixedAtWrapup?.standing) L.push('', `Fixed during verification, on your standing answer for small fixes: ${e.fixedAtWrapup.files.join(', ') || 'no code file'}. What the verifier asked: ${e.fixedAtWrapup.standing.map((x) => `"${x.question}"`).join('; ')}.${e.fixedAtWrapup.standing.some((x) => x.testOnly) ? ` A test was added for a requirement the build left untested: ${e.fixedAtWrapup.standing.filter((x) => x.testOnly).map((x) => x.tor).join(', ')}.` : ''} The verifier checked its own fix; no separate audit ran on it.`);
-    else if (e.fixedAtWrapup?.auto) L.push('', `Fixed during the final check without asking you, on your standing answer for technical stops (\`${e.fixedAtWrapup.approvedBy}\`): ${e.fixedAtWrapup.files.join(', ') || 'no code file'}. Only the verifier checked this fix; no second reviewer judged it.`);
-    else if (e.fixedAtWrapup?.provisional) L.push('', `Fixed during verification, on this provisional run's own answer (\`${e.fixedAtWrapup.approvedBy}\`): ${e.fixedAtWrapup.files.join(', ') || 'no code file'}. Only the verifier checked this fix; no second reviewer judged it.`);
-    else if (e.fixedAtWrapup?.approvedBy) L.push('', `Fixed during verification, on your answer to fix it (\`${e.fixedAtWrapup.approvedBy}\`): ${e.fixedAtWrapup.files.join(', ') || 'no code file'}. The verifier checked its own fix; no separate audit ran on it.`);
+    if (fixedLine(e)) L.push('', fixedLine(e));
     if (e.auditOverruled) L.push('', `Verified as built: ${e.auditOverruled.by} judged the auditor's findings not real (\`${e.auditOverruled.gate}\`).`);
-    if (e.look) {
-      const pics = (e.look.artifacts ?? []).filter((a) => a.startsWith('look/')).length;
-      const live = (e.look.observations ?? []).filter((o) => o.how === 'live').length;
-      L.push('', `Human check: ${e.look.by} looked on ${e.look.date} and answered "Looks right" (\`${e.look.gate}\`)${pics ? `, with ${pics} picture(s) of the screens` : ''}${live ? `; ${live} line(s) seen for real, on the running build` : ''}; wrapup's manual-verification question was answered with that.${e.look.kept ? ` The look was kept across a repair that changed no screen file (${e.look.kept.files.join(', ') || 'no files'}).` : ''}`);
-      for (const o of e.look.observations ?? []) L.push(`- ${o.tor}: "${o.clause}" — ${o.answer}${o.how ? ` (${o.how === 'live' ? 'seen for real' : 'from pictures'})` : ''}`);
-    }
-    if (e.unlooked?.prototype) L.push('', `Not stopped for your look (provisional run): ${e.unlooked.pictures.length} picture(s) of its screens are kept in \`look/${e.id}/\`${e.unlooked.claudeMd ? `, and it changed the project's instructions file (CLAUDE.md) in ${e.unlooked.claudeMd.sections.join(', ')}` : ''}. See "Decided for you in this provisional run".`);
-    else if (e.unlooked) L.push('', `Merged without your look ("look": "after"): ${e.unlooked.pictures.length} picture(s) of its screens are kept in \`look/${e.id}/\` for you to review. The verifier judged them; its words are below.`);
-    const yours = e.amended.filter((t) => !(e.amendedUnseen ?? []).includes(t));
-    if (yours.length) L.push('', `Requirement amended with your approval: ${yours.join(', ')}. The build rewrote it in your name and the checks followed the amended text.`);
-    if ((e.amendedUnseen ?? []).length) L.push('', `Requirement amended without your approval, on a session's proposal (provisional run): ${e.amendedUnseen.join(', ')}. The checks followed the amended text. See "Decided for you in this provisional run".`);
-    if (e.seen.length) L.push('', 'What the verifier saw in the pictures (its own words):', ...e.seen.map((x) => `- ${x}`));
+    L.push(...lookLines(e), ...unlookedLines(e), ...amendedLines(e), ...seenLines(e));
     if (e.unanswered.length) L.push('', 'Waited for you and nobody came:', ...e.unanswered.map((u) => `- ${u.step ? `${u.step}: ` : ''}${u.description}`), 'Run autopilot when you are at the computer and it will take you through them.');
     const use = connectorLine(e.connectors);
     if (use) L.push('', `Connector use: ${use}.`);
@@ -432,18 +459,9 @@ export function renderReport(r) {
         if (g.decided?.observations?.length) L.push(`  Confirmed line by line: ${g.decided.observations.map((o) => `${o.answer} — ${o.clause}`).join('; ')}`);
       }
     }
-    if (e.unproven.length) {
-      L.push('', 'Not proven for real (said by the reviewer or the verifier; nothing here stopped the epic):');
-      for (const u of e.unproven) L.push(`- ${u.source === 'reviewer' ? `Reviewer${u.id ? ` ${u.id}` : ''}` : 'Verifier'}: ${cell(u.text)}`);
-    }
-    if (e.left.length) {
-      L.push('', 'Seen wrong and left as is (said by the final check; each is a known defect in what merged or in what it stands on):');
-      for (const u of e.left) L.push(`- ${cell(u.text)}`);
-    }
-    if (e.testChanges.length) {
-      L.push('', 'Existing tests changed:');
-      for (const t of e.testChanges) L.push(`- \`${t.path}\` — ${t.reason ?? 'NO REASON RECORDED'}`);
-    }
+    L.push(...unprovenLines(e), ...leftAsIsLines(e), ...testChangeLines(e));
+    if (e.record) L.push('', `What autopilot decided for this epic is recorded in the project, beside its handoffs: \`${e.record}\`.`);
+    if (e.recordFailed) L.push('', `What autopilot decided for this epic could not be written into the project (${e.recordFailed}). It is all in this report; \`/peak-workflow:autopilot\` can write it later.`);
     for (const ref2 of e.rejected) L.push('', `A rejected merge is kept in the clone at \`${ref2}\`.`);
     if (e.verifiedKept) L.push('', `The merge was undone; the final check's work is kept in the clone at \`${e.verifiedKept}\`.`);
   }
@@ -463,4 +481,140 @@ export function writeReport(runDir) {
   writeAtomic(path.join(runDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   writeAtomic(path.join(runDir, 'report.md'), renderReport(report));
   return report;
+}
+
+// ---- the epic's decision record: what autopilot decided and asked, kept in the project ------------------------------
+
+/** Text on one line, for a list item (no table escaping). */
+const flat = (s) => String(s ?? '—').replace(/\s*\n\s*/g, ' ');
+/** Where an epic's decision record lives in the project: beside its session handoffs. */
+export const recordPath = (id) => `docs/implementation-plan/session-handoffs/epic-${id}-autopilot.md`;
+/** The epic's status file, where the "not proven" notes are written as `unconfirmed-` lines. */
+const sidecarPath = (id) => `docs/implementation-plan/status/epic-${id}.md`;
+
+/** Who answered a gate, in the record's words. */
+function answeredBy(d) {
+  if (d.prototype) return "autopilot, with the session's own recommendation (a provisional run; nobody was asked)";
+  if (d.standing) return `autopilot, on ${d.by}'s standing answer for technical stops`;
+  return `${d.by}${d.asked ? ` (asked "${d.asked}" and said yes)` : ''}`;
+}
+/** Why a gate's answer was never used, or null. */
+const fateOf = (g) => (g.void ? String(g.void.why ?? 'its branch had changed') : g.superseded ? 'the epic started over' : g.cleared ? 'it no longer applied' : null);
+
+/**
+ * Everything autopilot decided, asked and left for one epic, across every run whose queue held it, in run order. Read
+ * only: each run's data comes from `collectReport`, the questions from the workspace's gate files. Throws when no run
+ * queued the epic. `renderEpicRecord` turns it into the markdown written into the project.
+ */
+export function epicRecord(workspace, epicId) {
+  const runsDir = path.join(workspace, 'runs');
+  const runs = (fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : [])
+    .map((name) => ({ name, dir: path.join(runsDir, name), s: readJson(path.join(runsDir, name, 'state.json')) }))
+    .filter((x) => (x.s?.queue ?? []).some((q) => q.id === epicId))
+    .sort((a, b) => String(a.s.run ?? '').localeCompare(String(b.s.run ?? '')) || a.name.localeCompare(b.name));
+  if (!runs.length) throw new Error(`no run in ${workspace} queued ${epicId}`);
+  const per = runs.map(({ name, dir, s }) => {
+    const rep = collectReport(dir); const e = rep.epics.find((x) => x.id === epicId); const q = s.queue.find((x) => x.id === epicId);
+    const steps = e.sessions.map((x) => { const j = readJson(path.join(dir, 'epics', epicId, x.name, 'step.json'), {}); return { name: x.name, model: j.model ?? null, effort: j.effort ?? null }; });
+    return { rep, e, q, steps, name };
+  });
+  const merging = per.findLast((x) => x.e.outcome === 'MERGED') ?? null;
+  const last = merging ?? per.at(-1);
+  const integration = last.rep.integration;
+  // The merge commit: recorded at the merge since 3.1.0; before that, the first-parent merge of the epic's branch.
+  let sha = merging?.q.mergeSha ?? null;
+  if (merging && !sha && fs.existsSync(path.join(workspace, 'clone'))) {
+    const out = spawnSync('git', ['log', '--first-parent', '--merges', '--format=%H%x09%s', integration], { cwd: path.join(workspace, 'clone'), encoding: 'utf8' }).stdout ?? '';
+    sha = out.split('\n').map((l) => l.split('\t')).find(([, subject]) => new RegExp(`epic-${epicId}\\b`).test(subject ?? ''))?.[0] ?? null;
+  }
+  const gateDir = path.join(workspace, 'gates');
+  const gates = (fs.existsSync(gateDir) ? fs.readdirSync(gateDir).filter((f) => f.endsWith('.json')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) : [])
+    .map((file) => ({ file: `gates/${file}`, g: readJson(path.join(gateDir, file)) })).filter(({ g }) => g?.epic === epicId)
+    .map(({ file, g }) => {
+      const d = g.decided ?? null;
+      const how = d ? (d.prototype ? 'provisional' : d.standing ? 'standing' : 'owner') : null;
+      return {
+        file, kind: g.kind ?? null, run: g.run ?? null, tor: g.tor ?? null, question: g.question ?? null,
+        answer: d?.answer ?? null, by: d ? answeredBy(d) : null, how, date: d?.date ?? null, note: d?.note ?? null,
+        observations: d?.observations ?? [], fate: fateOf(g), approvesFix: !!g.approvesFix,
+        did: how === 'standing' ? standingDid(g, d.answer) : how === 'provisional' ? prototypeDid(g) : null,
+      };
+    });
+  const final = last.e;
+  const testChanges = []; const seenChange = new Set();
+  for (const t of per.flatMap((x) => x.e.testChanges)) { const k = `${t.path}\t${t.reason}`; if (!seenChange.has(k)) { seenChange.add(k); testChanges.push(t); } }
+  return {
+    id: epicId, label: final.label, integration, workspace,
+    merged: merging ? { run: merging.name, sha, date: merging.q.endedAt ?? null } : null,
+    runs: per.map(({ name, rep, e, steps }) => ({
+      name, mode: rep.mode, outcome: e.outcome, reason: e.reason, costUsd: e.costUsd, wallMs: e.wallMs, planApprovedBy: e.planApprovedBy, steps,
+      fix: fixedLine(e), mergeRetried: (rep.mergeRetried ?? []).some((x) => x.epic === epicId),
+      findings: (e.audit?.findings ?? []).filter((f) => !f.parks).map((f) => ({ id: f.id ?? null, step: f.step ?? null, severity: f.severity, category: f.category, evidence: f.evidence ?? null, explanation: f.explanation })),
+    })),
+    gates, testChanges,
+    // What the last run said about the work as it merged (or as it stands, when it has not).
+    final: {
+      id: epicId, look: per.findLast((x) => x.e.look)?.e.look ?? null, unlooked: final.unlooked, seen: final.seen, left: final.left, unproven: final.unproven,
+      amended: [...new Set(per.flatMap((x) => x.e.amended))], amendedUnseen: [...new Set(per.flatMap((x) => x.e.amendedUnseen ?? []))],
+      deferred: [...new Set([...final.deferred, ...gates.filter((g) => g.kind === 'deferral' && g.tor && !g.fate && /^\W*defer\b/i.test(g.answer ?? '')).map((g) => g.tor)])],
+    },
+  };
+}
+
+/** The record as markdown, for `recordPath(id)` in the project. Sections with nothing to say are left out. */
+export function renderEpicRecord(rec) {
+  const L = [`# What autopilot decided — ${rec.label}`, '',
+    'Written by autopilot when this epic merged. It holds the questions autopilot asked, the answers it was given or took itself, what it changed without asking, and what its checks left for a person. The build plan and the session handoffs are beside it.'];
+  const section = (title, lines) => { if (lines.some((l) => l !== '')) L.push('', `## ${title}`, ...(lines[0] === '' ? lines.slice(1) : lines)); };
+  const steps = (r) => r.steps.map((x) => `${x.name}${x.model ? ` ${x.model}` : ''}${x.effort ? `, effort ${x.effort}` : ''}`).join('; ');
+  const cost = rec.runs.reduce((n, r) => n + (r.costUsd ?? 0), 0); const ms = rec.runs.reduce((n, r) => n + (r.wallMs ?? 0), 0);
+  const approved = rec.runs.findLast((r) => r.planApprovedBy)?.planApprovedBy ?? null;
+  const provisional = rec.runs.filter((r) => r.mode === 'provisional').map((r) => r.name);
+  section('Summary', [
+    rec.merged ? `- **Merged:** into \`${rec.integration}\`${rec.merged.sha ? ` at \`${String(rec.merged.sha).slice(0, 9)}\`` : ''}${rec.merged.date ? ` on ${stamp(rec.merged.date)}` : ''}, in run ${rec.merged.run}.` : '- **Merged:** not yet.',
+    `- **Runs:** ${rec.runs.length}.`,
+    ...rec.runs.map((r) => `  - ${r.name}: ${String(r.outcome).toLowerCase()}${r.reason ? ` — ${flat(r.reason)}` : ''}${r.steps.length ? `. Sessions: ${steps(r)}` : ''}.`),
+    `- **Cost and time:** ${usd(cost)}, ${mins(ms)} of sessions.`,
+    ...(approved ? [`- **Plan approved by:** ${approved}.`] : []),
+    `- **How careful:** ${provisional.length ? `provisional (the AI decided where a full run would have asked) in run ${provisional.join(', ')}; what it decided is under "Decided for you"` : 'full runs: autopilot stopped and asked whenever a requirement, a deferral or a look needed a person'}.`,
+  ]);
+
+  const qa = [];
+  for (const g of rec.gates) {
+    qa.push(`- \`${g.file}\` (${g.kind}${g.run ? `, run ${g.run}` : ''}) — ${flat(g.question)}`);
+    qa.push(g.answer ? `  - Answer: "${g.answer}", by ${g.by}${g.date ? `, on ${g.date}` : ''}.` : '  - Not answered.');
+    if (g.note) qa.push(`  - Note: ${flat(g.note)}`);
+    for (const o of g.observations) qa.push(`  - ${o.answer === 'yes' ? 'Yes' : 'No'}: ${flat(o.clause)}${o.tor ? ` (${o.tor})` : ''}${o.how ? `, ${o.how === 'live' ? 'seen for real' : 'from pictures'}` : ''}${o.note ? ` — ${flat(o.note)}` : ''}`);
+    if (g.fate) qa.push(`  - Not used: ${g.fate}.`);
+  }
+  section('Questions and answers', qa);
+
+  section('Decided for you', rec.gates.filter((g) => g.did).map((g) => `- Autopilot ${g.did}, on ${g.how === 'standing' ? "the owner's standing answer for technical stops" : "the session's own recommendation, in a provisional run"} (\`${g.file}\`)${g.fate ? `; later not used: ${g.fate}` : ''}.`));
+
+  const f = rec.final;
+  const changes = [...amendedLines(f)];
+  if (f.deferred.length) changes.push('', `Left for a later epic: ${f.deferred.join(', ')}. The epic's status file lists each as \`waived:\`, and the project's status lists them under Left for Later.`);
+  if (changes.length) changes.push('', 'Every requirement change has its change record in `docs/requirements/changes/`.');
+  section('Requirement changes', changes);
+
+  const code = [];
+  for (const r of rec.runs) if (r.fix) code.push('', `${rec.runs.length > 1 ? `Run ${r.name}: ` : ''}${r.fix}`);
+  for (const g of rec.gates.filter((x) => x.approvesFix && x.answer && !x.fate)) code.push('', `A fix by the final check, over the limit for small fixes, was allowed by ${g.by} (\`${g.file}\`).`);
+  const tests = testChangeLines({ testChanges: rec.testChanges });
+  if (tests.length) code.push(...tests, 'Each reason is also in `.autopilot/test-changes.jsonl`.');
+  section('Code changed without asking', code);
+
+  section('The look', [...lookLines(f), ...(f.look ? [] : unlookedLines(f))]);
+
+  const checks = [];
+  const findings = rec.runs.flatMap((r) => r.findings);
+  if (findings.length) checks.push('', 'What the independent reviewer found that did not stop the epic:', ...findings.map((x) => `- ${x.id ?? '—'} (${x.severity}, ${x.category}${x.step ? `, ${x.step}` : ''}): ${flat(x.explanation)}${x.evidence ? ` — \`${flat(x.evidence)}\`` : ''}`));
+  checks.push(...leftAsIsLines(f), ...seenLines(f));
+  if ((f.unproven ?? []).length) checks.push('', `Not proven for real: ${plural(f.unproven.length, 'note')}, written into \`${sidecarPath(rec.id)}\` as \`unconfirmed-\` lines; the project's status lists them until a person confirms them.`);
+  section('What the checks said', checks);
+
+  section('Merge', rec.runs.filter((r) => r.mergeRetried).map((r) => `- The tests failed once after the merge in run ${r.name} and passed when run again: a flaky test, or a rare fault in this epic's work.`));
+
+  L.push('', '## Evidence', `Every session's log, prompt and picture stays in autopilot's workspace while it exists: \`${rec.workspace}\`, run ${rec.runs.map((r) => r.name).join(', ')}. Nothing from it is copied here.`);
+  return L.join('\n') + '\n';
 }

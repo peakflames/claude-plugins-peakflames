@@ -10,6 +10,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Autopilot decision record per merged epic** — at the merge, autopilot commits
+  `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
+  itself, fixes made without asking, the look, and what its checks left. It arrives with the
+  fetch; the closing screen names it.
+- **`driver.mjs record`** — writes the decision record of epics merged before records existed
+  (`--epic` or `--all`) as one commit in autopilot's copy; up-to-date records are left alone,
+  and it refuses while a run is going.
 - **`setup` pins line endings to LF** — a missing `* text=auto eol=lf` rule is listed in the confirmation and added to `.gitattributes`, so a Windows checkout no longer fails its formatter or lint on CRLF (#41, seen on Pilot Light: 194 Biome errors).
 - **Windows launch note** — on Windows the launch screen says autopilot is not yet proven there, and to send the run's report and `hooks.jsonl` to the maintainer (#41) when a run breaks.
 - **Autopilot run announcer** — chat lines now say which epic of how many is starting, what

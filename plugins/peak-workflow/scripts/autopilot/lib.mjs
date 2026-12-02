@@ -571,3 +571,32 @@ export function parseMcpList(text) {
   }
   return out;
 }
+
+/** What autopilot did when it answered a technical stop itself, in the owner's words: for the `continue` line and the closing screen. */
+export function standingDid(gate, answer) {
+  if (gate.mergeIn) return 'brought it up to date with the other finished work';
+  if (gate.restart === 'moved') return 'checked it again from where its branch is now';
+  if (answer === ANSWERS.replan) return 'had it planned again';
+  if (answer === ANSWERS.auditReal) return 'had what the reviewer found repaired';
+  if (gate.phase === 'CHECK_VERIFY') return gate.approvesFix ? 'allowed the final check\'s fix and checked its merge again' : 'checked the final check\'s merge again';
+  if (gate.approvesFix) return 'let the final check make its own fix and ran it again';
+  if (gate.phase === 'FIX_BUILD' && /FAIL after the fix round/.test(gate.reason ?? '')) return 'had it repaired once more';
+  if (gate.phase === 'VERIFY') return 'ran the final check again';
+  return 'continued it from where it stopped';
+}
+/** What a provisional run did when it answered a session's question itself, in the owner's words. */
+export function prototypeDid(gate) {
+  const a = gate.decided?.answer ?? ''; const tor = gate.tor ?? 'a requirement';
+  if (gate.restart === 'gone') return 'started it over from scratch: its branch was gone';
+  if (gate.kind === 'amendment') return `took the proposed correction to ${tor}`;
+  if (gate.kind === 'thin-review') return `went on after a thin review: read ${gate.read ?? '?'} of ${gate.of ?? '?'} changed files`;
+  if (/^\W*defer\b/i.test(a)) return `deferred ${tor} to a later epic, as the builder recommended`;
+  if (gate.kind === 'pre-existing') {
+    const m = String(gate.question ?? '').match(/failed on (.+?), which this epic did not change, and they fail the same way on ([^:]+):/);
+    const [tests, base] = m ? [m[1], m[2].trim()] : ['a failing check', 'the base'];
+    return /^\W*fix\b/i.test(a) ? `had ${tests}, already failing on ${base}, fixed on the epic's branch` : `accepted ${tests} as already failing on ${base}`;
+  }
+  if (gate.kind === 'defect') return `left a defect as is: ${String(gate.question ?? '').replace(/^\W*Seen but not fixed yet:\s*/, '').replace(/\s*Recommendation:[\s\S]*$/, '').replace(/[\s.]+$/, '') || 'what the final check saw'}`;
+  if (/^\W*fix now\b/i.test(a)) return `had ${tor} fixed in the same build, as the builder recommended`;
+  return `answered "${a}" about ${tor}`;
+}

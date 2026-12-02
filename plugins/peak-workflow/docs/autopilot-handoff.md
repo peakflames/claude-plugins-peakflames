@@ -5,6 +5,15 @@ For a fresh session, on any machine. Everything is on `feature/peak-workflow-aut
 
 ## Where things stand
 
+- **2026-12-02, decision records.** Each merged epic now gets
+  `docs/implementation-plan/session-handoffs/epic-<id>-autopilot.md` on the clone's integration
+  line, committed with the "not proven" notes as one commit after the merge
+  (`docs(epic-<id>): record what autopilot decided and what a person should confirm`): the
+  questions and who answered, what autopilot decided itself, fixes made without asking, test
+  changes, the look, and what the checks left. With `.autopilot/test-changes.jsonl` and the
+  status file's `unconfirmed-` notes, that is everything the driver writes into the project.
+  `driver.mjs record --all` writes it for epics merged earlier. Tested against the fake
+  `claude` only; not yet run on Pilot Light.
 - **2026-11-27, first suites on Windows** (owner's Windows 11 PC, i3-10100, Git Bash, Node 26,
   Python 3.15 via `py -3`). The driver suite flooded the machine with console windows and hung;
   the causes and fixes are in "Windows, 2026-11-27" below. All three suites run there now. The

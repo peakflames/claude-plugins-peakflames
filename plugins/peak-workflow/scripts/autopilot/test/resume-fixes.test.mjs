@@ -386,8 +386,8 @@ test('tests red only once the final check\'s work is merged: a technical gate; t
   assert.deepEqual(r.steps, [], 'no session');
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
-  assert.equal(git(p.clone, 'rev-parse', 'develop^2'), g.verifiedTip);
-  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop'), `Merge branch '${E1.branch}' into develop`);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop~1'), `Merge branch '${E1.branch}' into develop`);
 });
 
 test('tests that fail once on the merge and pass when run again: merged, listed, and nothing undone (Pilot Light eMVpUZs)', async (t) => {
@@ -437,7 +437,7 @@ test('the integration line moved before the re-check: the kept work merges onto 
   const r = await again(p);
   assert.deepEqual(r.steps, []);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.deepEqual(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop').split(' ').slice(1), [moved, gate(p, E1.id).verifiedTip]);
+  assert.deepEqual(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop~1').split(' ').slice(1), [moved, gate(p, E1.id).verifiedTip]);
 });
 
 test('the kept work no longer merges at the re-check: the epic parks with a gate to run the final check again, nothing merged', async (t) => {
