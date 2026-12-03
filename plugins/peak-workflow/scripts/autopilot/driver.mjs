@@ -4324,7 +4324,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (marked.length) out.push(`conflict markers are left in ${marked.join(', ')}`);
     // Every file that did not clash must be what git's own merge of the two sides makes of it: nothing dropped from either
     // side (a `merge -s ours` or `-X ours` names no file, so only this sees it), nothing added. Only the clash is the session's.
-    const auto = gitRun(this.clone, 'merge-tree', '--write-tree', '--no-messages', dev, from).out.split('\n')[0];
+    // The branch first, as the session's `git merge <integration>` on the branch has it: a union-merged file keeps both
+    // sides in that order (seen live, Pilot Light hTO7PZa: the other order put the same changelog lines the other way
+    // round, and a correct catch-up was undone).
+    const auto = gitRun(this.clone, 'merge-tree', '--write-tree', '--no-messages', from, dev).out.split('\n')[0];
     const differs = /^[0-9a-f]{40,64}$/.test(auto) ? names(auto, tip).filter((x) => !files.includes(x) && x !== '.autopilot/test-changes.jsonl') : null;
     if (!differs) out.push('git could not make its own merge of the two sides to compare with');
     else if (differs.length) out.push(`${differs.join(', ')} ${differs.length === 1 ? 'is' : 'are'} not what the merge of the two sides makes ${differs.length === 1 ? 'it' : 'them'}: only the clashing lines may be settled by hand`);

@@ -440,6 +440,25 @@ test('two epics that both add a changelog entry and a design note do not clash: 
   for (const e of [E1, d]) { assert.ok(log.includes(`- ${e.slug} added`), log); assert.ok(notes.includes(`## 2. ${e.slug}`), notes); }
 });
 
+test('a catch-up that settles a real clash while the shared files merge by themselves is accepted (live: hTO7PZa catch-up undone over changelog line order)', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, CFG);
+  fs.writeFileSync(path.join(p.project, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n');
+  git(p.project, 'add', '-A'); git(p.project, 'commit', '-q', '-m', 'changelog');
+  const both = (e, text) => ({ actions: [...buildActions(e, { commit: false }), clash(text), { do: 'exec', cmd: `printf -- '- ${e.slug} added\\n' >> CHANGELOG.md` }, { do: 'commit', message: `feat(epic-${e.id}): implement ${e.slug}` }] });
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: both(E1, 'export const mode = "a";\n'), [`${E1.id}/audit`]: audit([finding('stand-in')]), ...happy(d), [`${d.id}/build`]: both(d, 'export const mode = "b";\n') });
+  await p.go({ queue: [E1.id, d.id] });
+  decide(p, E1.id, ANSWERS.auditNotReal);
+  setAutoContinue(p, 1);
+  continueRun(p.state, { by: 'Pat Owner' });
+  p.scenario({ [`${E1.id}/catchup`]: settle('src/shared.js', 'export const mode = "a";\nexport const other = "b";\n'), [`${E1.id}/verify`]: wrapupScript(E1) });
+  const r = await again(p, { queue: [E1.id] });
+  assert.deepEqual(r.steps, [`${E1.id}/catchup-1`, `${E1.id}/verify-1`], `${r.steps.join(' ')} | ${p.epic(E1.id).reason}`);
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  const log = git(p.clone, 'show', 'develop:CHANGELOG.md');
+  for (const e of [E1, d]) assert.ok(log.includes(`- ${e.slug} added`), log);
+});
+
 test('an epic whose plan names code a parked epic changed waits for it instead of being built beside it; it is built on that work once it merges (Pilot Light lPVkB6F / hTO7PZa)', async (t) => {
   const p = makeProject(t);
   const d = addEpic(p.project, CFG);

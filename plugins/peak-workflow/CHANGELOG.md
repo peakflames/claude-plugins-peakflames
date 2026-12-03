@@ -352,6 +352,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`decide` flags only real files in a note** — a bare file name the note mentions (such as the look page) is offered for `--allow-fix` only when the branch has that file.
 - **A rejected catch-up is not pinned as parked work** — its commits stay under `refs/autopilot/rejected/` only; `parked/` holds a final check's work.
 - **Shared files no longer clash** — `CHANGELOG.md` and `docs/design-notes.md` merge keeping both epics' entries, so two epics built side by side no longer need a catch-up for them.
+- **A catch-up is judged against the same merge it made** — the check builds git's merge in the session's order (branch first), so union-merged files no longer differ in line order and a correct catch-up is kept.
 - **Overlapping epics wait instead of clashing** — an epic whose plan names code a parked epic's branch changed is held after its plan and built once that epic merges; BLOCKED, naming the files, if the run ends first.
 - **A retried catch-up is told why the last was undone** — the rejection reason is in its prompt, so it does not repeat the same change.
 - **"Away" is asked again on a stale relaunch** — a relaunch more than an hour after the last run ended asks whether the owner is there, instead of carrying the old answer.
