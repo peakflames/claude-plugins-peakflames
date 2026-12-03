@@ -349,6 +349,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.
 - **A continued session is told the truth about its branch** — the continue lead mentions a `wip(autopilot)` commit only when the branch has one.
+- **`decide` flags only real files in a note** — a bare file name the note mentions (such as the look page) is offered for `--allow-fix` only when the branch has that file.
 - **A parked final check's work is kept** — before any undo the driver pins what a session left, committed or not, under `refs/autopilot/parked/`; nothing a session wrote is reset or cleaned away first.
 - **A parked final check's work comes back, and is judged** — the next final check finds it on the branch, and the merge gate judges it as that check's own; a check that ended without merging no longer leaves unjudged code as the next check's base.
 - **The resume message says what happened to the work** — which commits were put back, or where the work is kept and why, instead of "may have been put back".

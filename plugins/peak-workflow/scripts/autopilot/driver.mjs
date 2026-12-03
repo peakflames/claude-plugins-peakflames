@@ -5627,7 +5627,12 @@ export function decideGate(workspace, gateName, answer, { by, note, observations
   const enters = entry?.fresh ? 'PLAN (from scratch, on a fresh branch)' : entry?.phase ? resumePhase(workspace, gate, entry.phase) : null;
   // The files a note asks to change outside docs/, when no allowance was given: the skill asks the owner once whether
   // the final check may change them (a hint only: the note itself is never permission).
-  const asks = gate.decided.note && !allows && !standing ? asksChange(gate.decided.note) : [];
+  // A bare file name counts only when the branch has a file by that name (seen live: "I reviewed the look.html" named
+  // the review page, not a file to change).
+  const tree = () => { const out = gitRun(path.join(workspace, 'clone'), 'ls-tree', '-r', '--name-only', gate.branchTip || gate.branch || 'HEAD'); return out.code !== 0 ? null : out.out.split('\n'); };
+  let files;
+  const asks = (gate.decided.note && !allows && !standing ? asksChange(gate.decided.note) : [])
+    .filter((w) => w.includes('/') || (files ??= tree()) === null || files.some((f) => f === w || f.endsWith(`/${w}`)));
   return {
     gate: path.basename(file), epic: gate.epic, kind: gate.kind, decided: gate.decided, effect: 'resume',
     enters,

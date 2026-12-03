@@ -364,6 +364,16 @@ test('T15: a later note withdraws an earlier one: both reach the next final chec
   assert.throws(() => git(p.clone, 'cat-file', '-e', 'develop:src/legend.js'));
 });
 
+test('asksChange at decide: a bare file name counts only when the branch has that file (live: "I reviewed the look.html")', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await p.go();
+  const real = git(p.clone, 'ls-tree', '-r', '--name-only', gate(p, E1.id).branchTip).split('\n').find((f) => f.includes('/') && !f.startsWith('docs/') && /\.[a-z]+$/.test(f));
+  const name = path.basename(real);
+  const out = decideCli(p, 1, ANSWERS.resume, '--note', `I have reviewed the look.html. Please also tidy ${name}.`);
+  assert.deepEqual(out.asksChange, [name], `look.html is not on the branch; ${real} is`);
+});
+
 test('T16: --allow-fix records the owner\'s permission with the answer: the allowed file merges, approved by that gate; another file is still refused', async (t) => {
   for (const extra of [false, true]) {
     const p = makeProject(t);
