@@ -377,6 +377,24 @@ recorded as pending — decide it on this branch, or keep it unchanged."* `Keep 
 created, and end (skip Step 7). On a Removed row it is for a
 requirement the removal does not actually touch; name it in the summary with the reason.
 
+**A requirement that quotes UI copy** (written before 3A.2a, or by hand): when the change is only
+to that copy, a control label, or layout, recommend **Supersede** with the successor written in
+the outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
+text — and say *"one new ID now; later changes to this text need none."* Then name what still
+quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
+`none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
+owning epic is **Complete**, the requirement is not under `# Safety` (quick-fix never amends
+one), and the code already does what the outcome form says, put
+`Hand to quick-fix` first in the L5 question, in place of `Add alongside`: quick-fix appends the
+successor to that epic and reverifies it on the same branch, where this skill would leave the
+successor unassigned and need an `/add` epic only to retarget tests. On **Hand to quick-fix**,
+write nothing for that requirement and print `/peak-workflow:quick-fix <request> — amends
+<TOR-ID>, <every other requirement whose block quotes the changed text> (owner-approved)` (find
+them with `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'`). The owner approved
+only `<TOR-ID>` here; quick-fix asks about every listed requirement before changing any. In TOR-ID mode that ends the run: if Step 0 created the branch
+and nothing else is on it, run `git checkout <base>` and `git branch -D` it, and skip Step 7. In a
+brownfield run, list the command in the summary's Next Step.
+
 ---
 
 ## Step 3A: Greenfield — Full Derivation
@@ -469,6 +487,8 @@ requirement must be:
   legitimate implicit user expectation surfaced by the PM persona.
 - **Not an idea already decided against** — run the re-litigation check (L4) once per
   functional area before writing its requirements.
+- **At the outcome level** — exact only where the detail is the requirement (3A.2a). UI copy,
+  control labels, and layout stay out of the TOR.
 
 One ConOps scenario step often yields **multiple requirements**:
 - The positive/happy path
@@ -477,12 +497,56 @@ One ConOps scenario step often yields **multiple requirements**:
 - Error handling and user feedback (what the system communicates when things go wrong)
 - Accessibility and usability expectations (where applicable)
 
-When `screens_present = true`, Givens and Whens name screens and controls exactly as the
-inventory does — `the Orders List (S-01)`, `the "Save" button` — never a paraphrase, so the
-wireframe, the ConOps step, and the TOR agree on one name. Each data-bearing screen's empty
-and error states (from the inventory's `## States`) are explicit negative-path requirements,
-one TOR each, asserting the visible text and the call-to-action or retry control — except the
-reference screen(s), whose empty and error states are already the 3A.2.2 Screen states TORs.
+When `screens_present = true`, Givens and Whens name screens exactly as the inventory does —
+`the Orders List (S-01)` — never a paraphrase, so the wireframe, the ConOps step, and the TOR
+agree on one name. Actions are named by what they do, not by their control's text (3A.2a). Each
+data-bearing screen's empty and error states (from the inventory's `## States`) are explicit
+negative-path requirements, one TOR each, asserting what the state tells the user and that it
+offers the call-to-action or retry — the state's visible text stays in `ux/screens.md` — except
+the reference screen(s), whose empty and error states are already the 3A.2.2 Screen states TORs.
+
+### 3A.2a: Specify the Outcome, Not the Wording
+
+A TOR is both the requirement and its acceptance test, so every detail written into it is fixed
+until a Change Record replaces it — L3 counts a changed literal string as a meaning change. Put a
+detail in the TOR only when changing it would change what the product does for its user. Put the
+rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where a
+`/peak-workflow:quick-fix` can change it without a new ID.
+
+| Exact in the TOR | Outcome in the TOR; the detail lives in `ux/screens.md`, the wireframe, and the tests |
+|---|---|
+| Business rules and their numbers — limits, thresholds, page sizes, retention | Visible copy — headings, empty- and error-state text, button and menu labels, tooltips, toasts |
+| Safety limits and timings (`# Safety`) | Which control performs an action (button, menu item, link) and where it sits |
+| Access rules — who may see or do what | Layout, field order, styling, icons |
+| Machine-read interfaces — API paths and payload shape, status codes, exit codes, stdout a script parses, file formats | Human-read diagnostics — the wording of an error, hint, or log message (assert that it names the problem and the next action, not its words) |
+| Measurable quality floors from `CLAUDE.md` — contrast ratios, viewport width, timing budgets | |
+| Text an owner or regulation fixes — a legal notice, a mandated label; name the source in the tracing `rationale` | |
+| Platform conventions `CLAUDE.md` declares — standard menu roles and placement (Help > About), accelerators, native dialogs | |
+| Formats `CLAUDE.md`'s Tool Hygiene section declares — the version line, the log record format | |
+| Screen names from the inventory, used as window title, H1, or navigation item (`Overview`) — as stable as the `S-NN` | Text taken from another product or document (a tagline, another tool's message) — assert that it is shown; the text lives in `ux/screens.md` |
+| Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
+| Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
+| | A marker the app derives for display (not a recorded value), and heading text other than the inventory's screen name |
+
+How to write the outcome form:
+- **Unquoted labels count too.** A title or step that names a control by its label without
+  quotes ("with a Retry control") fixes the label just as a quote does: write "a control that
+  retries the load".
+- **Name the action, not the control.** `When the user creates a project`, `When the user starts
+  to delete "Q3 Report"` — not `activates the "Create" button`. Screens are still named by
+  `S-NN`: a screen is the user's place in the product and changes far less often than its copy.
+- **Assert what the text means, not the text.** `Then the main content region should show an
+  empty state saying the user has no projects` — not `should contain visible text "No projects
+  yet"`. Assert on roles and structure where they carry the meaning (role `dialog`, focus on the
+  cancel control, `aria-invalid`).
+- **Test data is not copy.** A value the Given creates (`a project named "Q3 Report"`) may appear
+  in the Then — the test controls it.
+- **The tests carry the exact text.** `start-epic`'s plan asserts the exact copy from the
+  screen's `ux/screens.md` row and States block and its wireframe, and finds controls by role and
+  that exact name; `wrapup-epic` fails a test that paraphrases it. Changing that text later is a
+  quick-fix: code, test, `ux/screens.md`, and wireframe together — no Change Record.
+- **The action verb is domain vocabulary; the label may differ.** A TOR says "checks out the
+  item" while the button reads "Borrow" — `ux/screens.md` maps each action to its control.
 
 ### 3A.2.1: Baseline Tool Hygiene TORs
 
@@ -554,7 +618,7 @@ Scenario: [TOR-NN-{XXXXXXX}] The tool shall exit with code 2 on invalid invocati
     Given the user passes the commandline args '--bogus-flag'
     When the Tool is Run
     Then the exit code should be 2
-    And the standard error should contain the string "Try 'myapp --help' for usage."
+    And the standard error should name the unrecognized flag and point the user to '--help'
 ```
 
 The exit-code baseline TOR proves code 2 only; code 0 is proven by the `--version` TOR, and code 1
@@ -591,8 +655,8 @@ Order Form (S-02)` — and every Given names one of them. If the user asked for 
 the 3A.1b grouping gate, write them to `docs/requirements/NN-ux-baseline.feature.md` instead.
 Baseline UX TORs precede domain TORs, exactly like the tool-hygiene TORs.
 
-Baseline UX TORs are **black-box and Playwright-observable**: assert on roles, visible text,
-`document.activeElement`, computed styles, viewport size, and document title — never on
+Baseline UX TORs are **black-box and Playwright-observable**: assert on roles, what visible text
+says (the exact copy is in the tests — 3A.2a), `document.activeElement`, computed styles, viewport size, and document title — never on
 component internals. Anchor every baseline UX TOR's Given on **one reference screen**: the
 thinnest entity list in ConOps Scenario 1, with its create form and its delete action (the
 Application menu / Window stands in for Desktop conventions). When `screens_present = true`,
@@ -616,7 +680,7 @@ semicolon-separated clauses yield one TOR per clause.
 
 | UX Baseline line | Default TOR shall-statement form (Web app) | Default TOR shall-statement form (Desktop app) |
 |---|---|---|
-| **Screen states** | The application shall render an explicit loading, empty, error, and populated state on every data-bearing screen, each distinguishable by visible text | (same) |
+| **Screen states** | The application shall render an explicit loading, empty, error, and populated state on every data-bearing screen, each distinguishable to the user in text | (same) |
 | **Keyboard & focus** | The application shall allow every interactive control to be reached and operated by keyboard alone with no keyboard trap; shall display a visible focus indicator on the focused control that is not obscured by sticky UI; and shall move focus into a modal dialog on open, keep Tab within it, and return focus to the invoking control on close | (same) |
 | **Forms** | The application shall associate a label with every form field, shall identify each invalid field in text next to it naming the problem and the fix, and shall move focus to the first invalid field on a failed submission | (same) |
 | **Destructive actions** | The application shall require an explicit confirmation before every irreversible action, with the safe option as the default and Escape cancelling | (same) |
@@ -636,7 +700,9 @@ semicolon-separated clauses yield one TOR per clause.
 Error-message wording is covered by the Tool Hygiene **Error message standard** TOR in
 3A.2.1 — do not derive a second TOR for it here.
 
-For each baseline UX TOR, write a concrete, observable Given/When/Then. Examples:
+For each baseline UX TOR, write a concrete, observable Given/When/Then at the outcome level
+(3A.2a) — the reference screens' exact copy lives in `ux/screens.md` and the skeleton's tests.
+Examples:
 
 ```gherkin
 # Note: reference screens — Projects List (S-01), Project Form (S-02)
@@ -644,28 +710,28 @@ For each baseline UX TOR, write a concrete, observable Given/When/Then. Examples
 Scenario: [TOR-01-{XXXXXXX}] The application shall render an explicit empty state when a list screen has no items
     Given the user is authenticated and owns zero projects
     When the user navigates to the Projects List (S-01)
-    Then the main content region should contain visible text "No projects yet"
-    And the main content region should contain a "Create project" button
+    Then the main content region should show an empty state saying the user has no projects
+    And the empty state should offer a control that creates a project
     And no element with role "progressbar" should be visible
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall render an explicit error state when a data-bearing screen fails to load
     Given the test fault switch forces the data source to fail
     When the user navigates to the Projects List (S-01)
-    Then the main content region should contain visible text "Could not load projects"
-    And the main content region should contain a "Retry" button
+    Then the main content region should show an error state saying the projects could not be loaded
+    And the error state should offer a control that retries the load
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall identify an invalid form field in text that names the problem and the correction
     Given the Project Form (S-02) is open
-    When the user leaves the Name field empty and activates the "Create" button
+    When the user submits the form with the Name field empty
     Then the Name field should have aria-invalid="true"
-    And an element referenced by the Name field's aria-describedby should contain text "Enter a project name"
+    And the text referenced by the Name field's aria-describedby should say a name is required
     And focus should be on the Name field
 
-Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before deleting a record, with Cancel as the safe default
+Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before deleting a record, with cancel as the safe default
     Given the Projects List (S-01) lists a project named "Q3 Report"
-    When the user activates the "Delete" button for "Q3 Report"
-    Then a dialog with role "dialog" and aria-modal="true" should be visible containing the text "Delete Q3 Report?"
-    And document.activeElement should be the Cancel button
+    When the user starts to delete "Q3 Report"
+    Then a dialog with role "dialog" and aria-modal="true" should be visible asking to confirm deleting "Q3 Report"
+    And focus should be on the dialog's cancel control
     When the user presses Escape
     Then the dialog should not be visible and "Q3 Report" should still be listed
 
@@ -992,12 +1058,27 @@ internal scratch.
 ```
 ## Self-Check: Input → TOR Trace
 
-| # | Input (source:reference) | Captured as TOR ID(s) | Feature file | Explicit? (Y/N) | Ambiguous? (Y/N) |
-|---|--------------------------|------------------------|--------------|-----------------|-------------------|
-| 1 | ConOps S1.3: "map loads ~3,000 suppliers as clustered pins" | TOR-03-Afs657G, TOR-03-Bcd2345 | 03-supplier-map.feature.md | Y | N |
-| 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y |
-| 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N |
+| # | Input (source:reference) | Captured as TOR ID(s) | Feature file | Explicit? (Y/N) | Ambiguous? (Y/N) | Over-specified? (Y/N) |
+|---|--------------------------|------------------------|--------------|-----------------|-------------------|-----------------------|
+| 1 | ConOps S1.3: "map loads ~3,000 suppliers as clustered pins" | TOR-03-Afs657G, TOR-03-Bcd2345 | 03-supplier-map.feature.md | Y | N | N |
+| 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y | — |
+| 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N | N |
+| 4 | UX screens: S-01 empty | TOR-03-Ghk8812 | 03-supplier-map.feature.md | Y | N | Y — Then quotes "No suppliers yet" |
 ```
+
+**What the columns mean:**
+- **Explicit? Y** — a TOR's title or Then states the input's behavior; nothing is inferred.
+- **Ambiguous? Y** — two engineers could build different **user outcomes** from the TOR and
+  both pass it: different data, rules, numbers, who may act, what the user learns or can do
+  next, or what a machine reads. Different wording, labels, control choice, or layout is **not**
+  ambiguity — `ux/screens.md` and the wireframe settle those (3A.2a). A vague quality word with
+  no check ("fast", "intuitive", "appropriate", "user-friendly") is ambiguous: replace it with a
+  number from `CLAUDE.md` or the vision, or with an observable outcome.
+- **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out (quoted copy, a control label,
+  layout, the wording of an error or hint) and no row of 3A.2a's left column makes that detail the
+  requirement (a business rule, machine-read interface, quality floor, screen name, platform
+  convention, declared format, display format, command name, test data, owner- or
+  regulation-fixed text).
 
 **Input sources to enumerate (be granular — one ConOps step that says "X and Y" is two rows):**
 - Every numbered step in every ConOps Section 5 scenario
@@ -1018,16 +1099,25 @@ internal scratch.
   one baseline UX TOR generated in Step 3A.2.2. **Design system** is not a row.
 - **Every data-bearing screen's empty and error states, and every primary action, in
   `ux/screens.md`, if `screens_present = true`.** Cite each as
-  `UX screens: S-NN <state|control text>` (e.g., `UX screens: S-01 empty`,
-  `UX screens: S-02 "Save" button`). A screen's loading and populated rows are not inputs of
+  `UX screens: S-NN <state|action>` (e.g., `UX screens: S-01 empty`,
+  `UX screens: S-02 action — save the order`) — by the action, not the control text, so a label
+  change leaves the row valid. A screen's loading and populated rows are not inputs of
   their own — they map to the 3A.2.2 Screen states TOR and to the domain TOR that renders the
   screen. The Application menu and Window rows trace through the Desktop conventions rows
   above, not here.
 
 **Rules:**
 - An input may map to multiple TOR IDs — list all.
-- `Explicit? N` → gap. `Ambiguous? Y` → gap.
+- `Explicit? N` → gap. `Ambiguous? Y` → gap. `Over-specified? Y` → gap.
 - Out-of-scope items: mark `N/A — deferred: {rationale}` in the Ambiguous column.
+- **Tighten at the outcome level.** Resolve an Ambiguous gap by stating the missing rule,
+  number, actor, or outcome — never by quoting copy or naming a control. If the open question is
+  only which words or which control, the row is not ambiguous: the answer belongs in
+  `ux/screens.md` and the wireframe (or a `/peak-workflow:mockup` run) — in the tests alone on a
+  project with no screens. Resolve an Over-specified
+  gap by lifting the TOR to the outcome form (3A.2a) and making sure the detail is in
+  `ux/screens.md` or the wireframe (when the project has them). The two checks pull against each other on purpose: a row
+  passes when the TOR pins every outcome and nothing else.
 - For every gap: add or tighten the requirement, then re-run the affected row. A TOR added here after 3A.5 is traced by re-running the sub-agent on that one feature file, as in 3B.4. Tightening a
   merged requirement is a change like any other (L1 → L3 → L5). Do not present the summary with
   unresolved gaps (only explicit deferrals are acceptable).
@@ -1035,7 +1125,9 @@ internal scratch.
   the record ID(s) the L5 answer wrote (or `Keep unchanged — <reason>`).
 - **Brownfield:** an input this run's delta does not touch may be marked
   `N/A — predates this branch` (count them in the summary); fix only gaps this branch's inputs
-  open. Pre-existing gaps are listed, not silently tightened.
+  open. Pre-existing gaps are listed, not silently tightened. Over-specified merged TORs are
+  assessed only in feature files this run edits, listed in Step 7 as `Outcome-form candidates
+  (predating): <IDs>`, and not changed — a project-wide audit is `/peak-workflow:doctor`'s.
 
 ### 4.2: Health Check of This Branch
 
@@ -1074,7 +1166,8 @@ epic's spec or sidecar to make a finding go away.
 ## Step 5: Quality Checks
 
 Before presenting the summary, verify (in TOR-ID mode only the ID-format, Lifecycle Rules,
-tracing-sidecar, and `validate` / `check` items apply — nothing new was derived):
+tracing-sidecar, and `validate` / `check` items apply — nothing new was derived — plus the
+`ux/screens.md` copy item when a successor is in the outcome form):
 
 - [ ] Every TOR ID follows the format `TOR-{NN}-{XXXXXXX}` where `{NN}` matches the feature
   file's numeric prefix.
@@ -1104,9 +1197,18 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   TOR, placed under the `# UX Baseline` banner before any domain TOR. The trace appears in the
   Step 4 trace table with the source `CLAUDE.md UX Baseline: {line label}` and `Explicit? = Y`.
 - [ ] If `screens_present = true` (brownfield: only screens Added in this run's UX Changes, or
-  states whose copy changed on this branch; list the rest as predating): every data-bearing
-  screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by `S-NN` and cites the state's
-  visible text and control from `ux/screens.md`.
+  states whose meaning changed on this branch; list the rest as predating): every data-bearing
+  screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
+  `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
+- [ ] If `screens_present = true` (with no `ux/screens.md` — CLI, Service, Library, Embedded —
+  the tests alone carry the exact text; skip this item): every state, message, or control an
+  outcome-form Then this run wrote has its exact text in
+  that screen's `ux/screens.md` row or States block (the tests assert it there). If it does not —
+  common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen
+  before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch.
+- [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless
+  any row of 3A.2a's left column puts the detail there (e.g. a business rule, machine-read
+  interface, quality floor, screen name, platform convention, or owner-fixed text).
 
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
   line), a change marker, a version tag, or a dated banner (`FEATURE_TEMPLATE.md` "Lifecycle
@@ -1160,12 +1262,15 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 - Change Records: {R} ({n} reword, {n} supersede, {n} retire, {n} pending, {n} uphold) [omit when 0]
 - Health check (`check --base <base>`): 0 own-branch findings; {k} expected from this run's records (pending, removal epic, citations to retarget); {P} predate this branch
 
+[Brownfield, when any:] Outcome-form candidates (predating): <IDs in feature files this run edited
+that quote UI copy> — convert with /peak-workflow:quick-fix or audit all with /peak-workflow:doctor.
+
 ### Coverage Gaps (explicitly deferred)
 [List any out-of-scope deferrals with rationale, or "None"]
 
 ### Self-Check (final passing table)
-[Paste the full trace table from Step 4 here — every row must show Explicit=Y and Ambiguous=N,
-or have an explicit N/A deferral]
+[Paste the full trace table from Step 4 here — every row must show Explicit=Y, Ambiguous=N, and
+Over-specified=N, or have an explicit N/A deferral]
 
 ### Next Step
 [Greenfield / Brownfield:]

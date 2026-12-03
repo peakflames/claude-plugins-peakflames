@@ -266,6 +266,16 @@ class FindingE(CheckCase):
         self.assertTrue(found["src/help.py"]["own_branch"])
         self.assertFalse(found["src/help.py"]["blocking"])
 
+    def test_autopilot_log_is_history(self):
+        self.repo.write(".autopilot/test-changes.jsonl", '{"path":"tests/test_help.py","reason":"{A2}"}\n'.replace("{A2}", A2))
+        paths = [f["path"] for f in letters(self.repo.check(), "E")]
+        self.assertEqual(paths, ["tests/test_help.py"])
+
+    def test_same_id_twice_on_a_line_is_one_finding(self):
+        self.repo.write("src/help.py", f"# {A2} and again {A2}\n")
+        paths = [f["path"] for f in letters(self.repo.check(), "E")]
+        self.assertEqual(sorted(paths), ["src/help.py", "tests/test_help.py"])
+
 
 class FindingF(CheckCase):
     def kinds(self, found):

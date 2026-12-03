@@ -23,6 +23,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   and it refuses while a run is going.
 - **`setup` pins line endings to LF** — a missing `* text=auto eol=lf` rule is listed in the confirmation and added to `.gitattributes`, so a Windows checkout no longer fails its formatter or lint on CRLF (#41, seen on Pilot Light: 194 Biome errors).
 - **Windows launch note** — on Windows the launch screen says autopilot is not yet proven there, and to send the run's report and `hooks.jsonl` to the maintainer (#41) when a run breaks.
+- **`/doctor` skill** — read-only audit for requirements that fix UI copy, labels, layout, or
+  message wording; routes and prices converting each, and plans copy-lift batches for
+  `/quick-fix`, shared text first, merging small groups (≤ 15 requirements, ≤ 4 epics).
+  Optionally hands batch 1 to `/quick-fix`.
 - **Autopilot run announcer** — chat lines now say which epic of how many is starting, what
   comes next after each step, and "n of m done (%)" over the confirmed queue across relaunches;
   the ten-minute "still working" line is relayed. One spend figure: chain total of the budget.
@@ -298,6 +302,47 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Every independent review is told which files to open** — the changed code files are listed
   by name at the end of its prompt, with the minimum it must open, so a first review is not
   thin and run again.
+- **Outcome-level requirements** — `capture-requirements` Step 3A.2a keeps UI copy, control
+  labels, and layout out of TORs; they live in `ux/screens.md`, wireframes, and tests, so a copy
+  change is a quick-fix with no Change Record.
+- **Baseline examples rewritten** — UX and exit-code example TORs assert what text tells the user,
+  not its exact words; a new quality check flags quoted copy.
+- **Copy-quoting requirements** — a copy-only change to one recommends Supersede to the outcome
+  form, so later copy changes need no new ID.
+- **Self-check pulls both ways** — the Step 4 trace table defines Ambiguous as differing user
+  outcomes, not wording, and adds an Over-specified column; gaps are tightened at the outcome level.
+- **Exact copy enforced in tests** — `start-epic` loads each screen's `ux/screens.md` States
+  block; the plan template and `wrapup-epic` accept an outcome-form UI Then only when the test
+  asserts the exact copy.
+- **Platform conventions stay exact** — standard menu roles, accelerators, and native dialogs
+  declared in `CLAUDE.md` may be named in TORs.
+- **Copy lift** — quick-fix's amendment path lifts every requirement quoting changed UI text in
+  one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY. A large
+  rename runs the lift first, then a plain copy fix.
+- **Observed requirements in a lift** — an operator-observed successor is checked by its owner,
+  or recorded as not observed (Left for Later), never Verification failed.
+- **Lift retargets everything** — docs and `tests/manual/` citations move to the successor,
+  including checklist file names.
+- **Split renames** — a copy lift over 15 requirements, or too big with its copy change, prints
+  lift commands then a rename sized on its own; a no-code lift commits as `docs:`.
+- **Copy reconciled on lift** — a lift corrects `ux/screens.md` and wireframe copy that differs
+  from the app and tests, and adds missing alert titles.
+- **Hand to quick-fix** — capture-requirements offers it for a copy-only change to a
+  Complete-owned requirement, and removes its own empty `docs/` branch.
+- **Exact-copy rule scoped to changed assertions** — wrapup and quick-fix reverify count a
+  paraphrasing assertion as a gap only when the work under review added or changed it; ID-only
+  retargets do not count.
+- **More exact categories** — screen names, display formats, enum labels, and typed command names
+  stay exact; borrowed text, undeclared log lines, and grammar checks use the outcome form.
+- **Brownfield outcome checks** — new outcome-form text must exist in `ux/screens.md`; predating
+  copy-quoting TORs in edited files are listed as candidates.
+- **`mockup` ConOps steps** — name the screen and action, not control text.
+- **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
+  `ux/screens.md` and the wireframe with the code.
+- **`quick-fix` copy check** — greps requirements and ConOps for the old text, and takes the
+  amendment path when new copy no longer says what a requirement's Then asserts.
+- **`triage` routing** — tests and screens.md updates no longer count as extra layers; a new rule
+  adding a state or field is HEAVY, and an unclear rule gets one question.
 
 ### Fixed
 
@@ -546,6 +591,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **An approved amendment reaches the reviewer, the repair and the look** — the reviewer reads the
   current requirement and an `amendments.md` naming the approval; the repair is told to keep it;
   the look gate quotes the new requirement and its Then lines.
+- **`check` skips autopilot logs** — `.autopilot/` is treated as history, and an ID cited twice on
+  one line is one E finding.
+- **Stale copy-quoting examples** — `FEATURE_TEMPLATE.md` CLI examples, the `start-epic` plan
+  example, and `SCREENS_TEMPLATE.md`'s brownfield note no longer quote human-read text.
 
 ## [3.0.1] — 2026-11-05
 

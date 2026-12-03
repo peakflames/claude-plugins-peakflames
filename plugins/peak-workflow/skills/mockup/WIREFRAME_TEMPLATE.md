@@ -22,7 +22,7 @@ even if it is perfectly grayscale.
 | `{entry points}` | The `Entry points` column, in prose |
 | `{Region}` | A layout area — Page header, Filters, Order table, Form, Confirm dialog … |
 | `{Component}` | The design-system primitive the region becomes — see the table below |
-| `{control text}` | Exact visible text of a control — must match `ux/screens.md` and the ConOps step |
+| `{control text}` | Exact visible text of a control — must match `ux/screens.md`; the ConOps step names the action, not this text |
 | `{state copy}` | The visible text for the empty or error state, from `## States` |
 | `{linked screens}` | Screens this one navigates to, `S-NN Name` each |
 

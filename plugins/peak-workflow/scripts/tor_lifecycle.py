@@ -676,7 +676,8 @@ def load_sidecars(root: Path, lenient: bool = False) -> dict[str, Sidecar]:
 # --------------------------------------------------------------------------------------------
 
 TRUNK_CANDIDATES = ("develop", "main", "master")
-HISTORY_PREFIXES = ("docs/requirements/changes/", "docs/implementation-plan/session-handoffs/")
+HISTORY_PREFIXES = ("docs/requirements/changes/", "docs/implementation-plan/session-handoffs/",
+                    ".autopilot/")  # autopilot's append-only logs (test-changes.jsonl) are history
 PLANNING_PREFIXES = ("docs/requirements/", "docs/implementation-plan/", "docs/product-vision-planning/")
 STATUS_ORDER = {"Not Started": 0, "Paused": 1, "In Progress": 2, "Implemented": 3, "Complete": 4}
 STATUS_STATE = {"Not Started": "Planned", "Paused": "Paused", "In Progress": "In Progress",
@@ -742,7 +743,8 @@ def grep_citations(root: Path, rev: str | None = None) -> list[Citation]:
     proc = _run_git(root, args)
     if proc.returncode not in (0, 1):
         raise DataError(f"git grep: {proc.stderr.strip()}")
-    out = []
+    out: list[Citation] = []
+    seen: set[Citation] = set()
     prefix = f"{rev}:" if rev else ""
     for row in proc.stdout.splitlines():
         parts = row.split("\0")
@@ -751,7 +753,11 @@ def grep_citations(root: Path, rev: str | None = None) -> list[Citation]:
         path = parts[0][len(prefix):] if prefix and parts[0].startswith(prefix) else parts[0]
         if is_history(path):
             continue
-        out.append(Citation(path, int(parts[1]), parts[2]))
+        cite = Citation(path, int(parts[1]), parts[2])
+        if cite in seen:  # one line naming the same ID twice is one citation
+            continue
+        seen.add(cite)
+        out.append(cite)
     return out
 
 

@@ -400,7 +400,15 @@ implement this epic. Do not trust the implementer's self-assessment.
 3. **Verify the test mirrors the Gherkin structure:**
    - Given → test arranges the described preconditions
    - When → test performs the described action
-   - Then → test asserts the described observable outcome
+   - Then → test asserts the described observable outcome. A Then about what UI text says
+     (outcome form) is mirrored only by an assertion of the exact copy in that screen's
+     `ux/screens.md` States block or wireframe (placeholders filled with the Given's test data);
+     where the TOR itself quotes text, the TOR wins. This exact-copy rule is a **gap** only for an
+     assertion the work under review added or changed — by diff hunk in the epic branch's diff
+     against the base, or, in reverify mode, in commits after the epic's last `verified:` change; a
+     hunk that only swaps TOR IDs does not count. An older assertion of a fragment or paraphrase
+     is a Code Review finding, not a gap (in reverify mode, which runs no code review, note it
+     beside that requirement's evidence).
    A test that does not faithfully mirror the Gherkin is a gap regardless of whether it passes.
 4. **Run the test** yourself: the test command CLAUDE.md lists for that directory, followed by
    the specific test. The test must pass — a skipped, xfail, or xpass result is not a pass
