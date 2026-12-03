@@ -1863,23 +1863,29 @@ ${ANSWER_RULES}
 }
 
 /** `prompt.md` for a build session: Claude Code's clear-context handoff, minus the transcript pointer. */
-export function buildPrompt(plan, pluginDir = PLUGIN_DIR, { continuing = false } = {}) {
-  return (continuing ? CONTINUE_LEAD : '') + 'Implement the following plan:\n\n' + plan.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginDir);
+export function buildPrompt(plan, pluginDir = PLUGIN_DIR, { continuing = false, lead = continuing ? CONTINUE_LEAD : '' } = {}) {
+  return lead + 'Implement the following plan:\n\n' + plan.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginDir);
 }
 
 /** What a session is told first when it takes over a build or a repair that was cut short. */
-export const CONTINUE_LEAD = `An earlier session started this work and was stopped before it finished. Nothing is wrong with what
-it did: it ran out of time or the run was stopped. Its work is on the branch, and whatever it had
-not committed is there as a commit named \`wip(autopilot): uncommitted work at park\`.
+export const CONTINUE_LEAD = continueLead({ wip: true });
+
+/** The lead says a `wip(autopilot)` commit is there only when the branch has one (a session stopped before it wrote anything has none). */
+export function continueLead({ wip }) {
+  return `An earlier session started this work and was stopped before it finished. Nothing is wrong with what
+it did: it ran out of time or the run was stopped. ${wip ? `Its work is on the branch, and whatever it had
+not committed is there as a commit named \`wip(autopilot): uncommitted work at park\`.` : `It left nothing uncommitted: whatever it
+did is in the branch's commits, and it may have done nothing at all.`}
 
 Before you change anything: read everything below, then find out what is already done — \`git log\`
 on the branch, the files, the tests, the status sidecar. Continue from the first item that is not
 done. Do not redo an item that is finished, and do not start over. Treat a half-written file as
 unfinished: read it, finish it, and run the tests before you rely on it. "Execute every item in
-order" applies to the items that are left. Close out exactly as written below; your last commit
-is the normal one, on top of the \`wip(autopilot)\` commit.
+order" applies to the items that are left. Close out exactly as written below${wip ? `; your last commit
+is the normal one, on top of the \`wip(autopilot)\` commit` : ''}.
 
 `;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Dry run
@@ -3259,9 +3265,11 @@ class Run {
     if ((e.caughtUp ?? null) !== caught) { e.resumeSession = null; this.save(); } // the branch now holds other epics' work: a session that remembers the old branch is not resumed
     const brief = path.join(this.epicDir(e), 'fix-brief.md');
     const continuing = !!e.continuing; // set by `enter` when this session takes over one that was cut short
+    const wip = continuing && gitRun(this.clone, 'log', '--format=%s', `${this.state.integration}..${this.meta(e).branch}`).out.split('\n').some((l) => l.startsWith('wip(autopilot)'));
+    const lead = continuing ? continueLead({ wip }) : '';
     const s = await this.step(e, fix ? 'fix' : 'build', (stepDir) => {
       (e.buildSteps = e.buildSteps ?? []).push({ name: path.basename(stepDir), dir: this.rel(stepDir), ...(continuing ? { continues: e.continuing } : {}) }); // what the next audit reads, in this run or a later one
-      fs.writeFileSync(path.join(stepDir, 'prompt.md'), fix ? (continuing ? CONTINUE_LEAD : '') + fixPrompt(this.meta(e), read(brief)) : buildPrompt(read(path.join(this.stateDir, e.plan)), this.pluginDir, { continuing }));
+      fs.writeFileSync(path.join(stepDir, 'prompt.md'), fix ? lead + fixPrompt(this.meta(e), read(brief)) : buildPrompt(read(path.join(this.stateDir, e.plan)), this.pluginDir, { lead }));
       if (!fix && !continuing && !(e.answers ?? []).length) fs.rmSync(path.join(this.clone, LOOK_DIR), { recursive: true, force: true }); // a build from the top: no other epic's pictures, no stale ones
       fs.writeFileSync(path.join(stepDir, 'build-rules.md'), (fix ? FIX_RULES : BUILD_RULES) + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + amendmentRule(this.amendedPairs(e)) + (this.hasScreens(e) ? LOOK_RULE : ''));
       return { prompt: read(path.join(stepDir, 'prompt.md')), appendFiles: [path.join(stepDir, 'build-rules.md')] };

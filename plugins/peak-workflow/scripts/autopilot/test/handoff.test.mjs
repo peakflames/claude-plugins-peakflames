@@ -32,6 +32,7 @@ async function lookSaysNotRight(t, opts = {}) {
 async function resumesTheRepair(p, e, { n = 2 } = {}) {
   const g = gate(p, e.id, n);
   assert.deepEqual([g.kind, g.decided], ['resume', null], p.epic(e.id).reason);
+  const wip = git(p.clone, 'log', '--format=%s', `develop..${e.branch}`).split('\n').some((l) => l.startsWith('wip(autopilot)'));
   assert.equal(decide(p, e.id, ANSWERS.resume, { n }).enters, 'FIX_BUILD');
   p.scenario({ [`${e.id}/fix`]: repairDone(e) });
   const r = await again(p, { queue: [e.id] });
@@ -39,6 +40,8 @@ async function resumesTheRepair(p, e, { n = 2 } = {}) {
   assert.ok(r.steps.includes(`${e.id}/audit-1`), r.steps.join(' '));
   const [fix] = r.calls;
   assert.match(fix.prompt, /^An earlier session started this work and was stopped before it finished/);
+  // Live (lPVkB6F): the lead promised a wip commit the stopped repair never left.
+  assert.equal(fix.prompt.includes('wip(autopilot)'), wip, `the lead mentions a wip commit only when there is one (${wip})`);
   assert.ok(fix.prompt.includes(NOTE), 'the owner\'s look note is in the repair\'s brief');
   assert.equal(p.epic(e.id).fixRounds, 1, 'the continued repair keeps its round');
   assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /resuming at FIX_BUILD/);
