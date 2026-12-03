@@ -591,21 +591,33 @@ export function restartGate(kind, { label, old = null, files = [], why = '', bra
  * commit, or the sidecar on the branch is not `Implemented`, and the last build session did not
  * end by itself, the epic re-enters the build (or the repair) and a session continues the work.
  * Judged from files and git only, so a gate written by an earlier driver follows the same rule.
+ *
+ * A repair that was cut off is still owed whatever the branch looks like: a repair of a finished build (the owner's
+ * look said "Not right") always finds the sidecar `Implemented`, so checking the branch would skip it (seen live:
+ * Pilot Light lPVkB6F, the five look fixes were dropped and the epic went on to the audit). So when the last build
+ * step is a repair that did not end by itself and its brief is kept, a `resume` gate at the build check or any later
+ * phase before the merge re-enters the repair. A repair that finished is always a newer build step, so this holds
+ * only while the repair is owed.
  */
+const REPAIR_OWED_AT = new Set(['CHECK_BUILD', 'AUDIT', 'VERIFY']);
 export function resumePhase(workspace, g, phase) {
-  if (phase !== 'CHECK_BUILD' || g.kind !== 'resume' || !g.branch || !g.epic) return phase;
-  const clone = path.join(workspace, 'clone'); const ref = `refs/heads/${g.branch}`;
-  const subject = gitRun(clone, 'log', '-1', '--format=%s', ref);
-  if (subject.code !== 0) return phase;
-  const sidecar = parseSidecar(gitShow(clone, ref, path.posix.join(PLAN_DIR, 'status', `epic-${g.epic}.md`)));
-  if (!subject.out.startsWith('wip(autopilot)') && sidecar.fields.status === 'Implemented') return phase;
+  if (g.kind !== 'resume' || !g.branch || !g.epic) return phase;
+  if (phase !== 'CHECK_BUILD' && !REPAIR_OWED_AT.has(phase)) return phase;
   const rec = tryJson(path.join(workspace, 'epics.json'), {})?.[g.epic] ?? {};
   const last = (rec.buildSteps ?? []).at(-1);
   const result = last ? tryJson(path.join(workspace, last.dir, 'result.json')) : null;
   // `hook_stopped` is the referee ending the session (the STOP file): a success line, and still not the session's own end.
   // An error result (the usage limit, an API error) is a success line too, and the session was cut off all the same.
-  if (result?.subtype === 'success' && !result.is_error && result.terminal_reason !== 'hook_stopped') return phase;
-  return /^fix-/.test(last?.name ?? '') && rec.fixBrief ? 'FIX_BUILD' : 'BUILD';
+  const cutOff = !(result?.subtype === 'success' && !result.is_error && result.terminal_reason !== 'hook_stopped');
+  const repair = /^fix-/.test(last?.name ?? '') && !!rec.fixBrief;
+  if (cutOff && repair) return 'FIX_BUILD';
+  if (phase !== 'CHECK_BUILD') return phase;
+  const clone = path.join(workspace, 'clone'); const ref = `refs/heads/${g.branch}`;
+  const subject = gitRun(clone, 'log', '-1', '--format=%s', ref);
+  if (subject.code !== 0) return phase;
+  const sidecar = parseSidecar(gitShow(clone, ref, path.posix.join(PLAN_DIR, 'status', `epic-${g.epic}.md`)));
+  if (!subject.out.startsWith('wip(autopilot)') && sidecar.fields.status === 'Implemented') return phase;
+  return cutOff ? 'BUILD' : phase;
 }
 
 /**
@@ -4367,6 +4379,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       let entry;
       if (e.state === 'PLAN') entry = again(e.state) ? e.state : null;
       else if (e.state === 'FIX_PLAN') entry = again(e.state) ? 'FIX_BUILD' : null;
+      // A repair is owed until a repair session ends by itself: checking a finished build would pass and drop its brief.
+      else if (e.state === 'FIX_BUILD' && exists(path.join(this.epicDir(e), 'fix-brief.md')) && again('FIX_BUILD')) { entry = 'FIX_BUILD'; e.continuing = st?.name ?? (e.buildSteps ?? []).at(-1)?.name ?? 'an earlier session'; }
       else if (e.state === 'BUILD' || e.state === 'FIX_BUILD') entry = 'CHECK_BUILD_INTERRUPTED';
       // A re-check that has not merged yet: there is no merge to judge, so the kept work is merged first.
       else if (e.state === 'CHECK_VERIFY' && e.recheck && e.resumed?.phase === 'CHECK_VERIFY' && e.preVerify && this.integrationSha() === e.preVerify.developSha) entry = 'RECHECK';
