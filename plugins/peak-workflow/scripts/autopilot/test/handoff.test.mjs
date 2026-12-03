@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ANSWERS } from '../driver.mjs';
-import { DRIVER, alive, git, makeProject, planScript, readJson, waitFor } from './helpers.mjs';
-import { gate, decide, again, addLookEpic, buildWithManual } from './resume-helpers.mjs';
+import { DRIVER, E1, alive, buildActions, git, happy, makeProject, planScript, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
+import { gate, decide, again, ask, addLookEpic, buildWithManual } from './resume-helpers.mjs';
 
 // ---- root cause 9: a stopped repair is owed until a repair ends by itself ------------------------
 
@@ -112,4 +112,171 @@ test('T12: a driver killed mid-repair on a finished build runs the repair again,
   assert.ok(r.calls[0].prompt.includes(NOTE));
   assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /driver restarted while FIX_BUILD \(fix-1\); re-entering at FIX_BUILD/);
   assert.equal(git(p.clone, 'show', `${e.branch}:src/bars.js`), 'export const gap = 4;');
+});
+
+// ---- root cause 1: save before undo, and the work back on the branch when the final check resumes ----
+
+const PIN = `refs/autopilot/parked/${E1.id}`;
+const SIGN_IN_Q = 'The live check needs a real sign-in in your browser. Should I open the browser sign-in now so the live check can run?';
+const SIGN_IN = ['Yes — open sign-in', 'No — use in-process proof'];
+/** A final check's own edit to a tracked file and a new test file, uncommitted. */
+const verifierEdits = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/index.js', content: '// the verifier\'s change\n' }, { do: 'write', path: 'test/rows.test.js', content: "import test from 'node:test';\ntest('rows', () => {});\n" }];
+/** Fails the session (an infra error) unless both edits are on the epic branch when it starts. */
+const editsOnBranch = { do: 'exec', cmd: `test "$(git show ${E1.branch}:src/index.js)" = "// the verifier's change" && git cat-file -e ${E1.branch}:test/rows.test.js` };
+const showPin = (p, file, ref = PIN) => git(p.clone, 'show', `${ref}:${file}`);
+const refused = (p, n = 1) => readJson(p.dir(E1.id, `check-verify-${n}.json`)).checks.find((c) => c.name === 'verdict').evidence;
+
+/** After a final check parked: its work is in the pin, the gate names it, the branch and develop are where they were. */
+function parkedAndKept(p, { n = 1, files = ['src/index.js', 'test/rows.test.js'] } = {}) {
+  const e = p.epic(E1.id); const g = gate(p, E1.id, n);
+  assert.equal(e.state, 'PARKED', e.reason);
+  assert.equal(g.parked?.ref, PIN, JSON.stringify(g));
+  for (const f of files) assert.ok(showPin(p, f), f);
+  assert.equal(git(p.clone, 'rev-parse', E1.branch), g.branchTip, 'the branch is where the final check found it');
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), g.base, 'develop is where it was');
+  assert.notEqual(git(p.clone, 'show', `${E1.branch}:src/index.js`), "// the verifier's change");
+  assert.equal(readJson(path.join(p.state, 'epics.json'))[E1.id].parked.ref, PIN);
+  return g;
+}
+
+test('T1: a final check that edits a tracked file, adds a test and asks: both are kept under a ref, and are on the branch when the next final check starts (UmgL8Ow)', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [...verifierEdits, ask(SIGN_IN_Q, SIGN_IN)] } });
+  await p.go();
+  parkedAndKept(p);
+  assert.equal(decide(p, E1.id, SIGN_IN[0]).enters, 'VERIFY');
+  p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+  const r = await again(p);
+  assert.deepEqual(r.steps, [`${E1.id}/verify-1`], 'the session that asked is resumed, and the edits were there when it started');
+  // T6: what the resumed session is told is what the driver did.
+  const told = fs.readFileSync(p.dir(E1.id, 'verify-1', 'resume-prompt.md'), 'utf8');
+  assert.match(told, /the work you had done was put back on `feature\/epic-Lg1Csv7-csv-import`: commit `[0-9a-f]{9}` wip\(autopilot\): uncommitted work kept when the final check was undone\. The last holds what you had not committed\./);
+  assert.doesNotMatch(told, /may have been put back/);
+  // T4: what the earlier check changed is judged as this one's: the merge gate refuses it without an approval, by name.
+  assert.match(refused(p).join(' '), /commits added during verify touch files outside docs\/: src\/index\.js, test\/rows\.test\.js/);
+});
+
+test('T2: a final check that committed, merged and then asked: its commits are kept and come back; the undone merge is under rejected/', async (t) => {
+  const p = makeProject(t);
+  const merged = [...verifierEdits, { do: 'commit', message: 'fix: rows on narrow screens' }, { do: 'checkout', name: 'develop' }, { do: 'merge', branch: E1.branch }, ask(SIGN_IN_Q, SIGN_IN)];
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: merged } });
+  await p.go();
+  parkedAndKept(p);
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', PIN), 'fix: rows on narrow screens');
+  assert.equal(p.epic(E1.id).rejected.length, 1);
+  assert.match(p.epic(E1.id).rejected[0], /^refs\/autopilot\/rejected\//);
+  decide(p, E1.id, SIGN_IN[0]);
+  p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, { do: 'exec', cmd: `git log --format=%s ${E1.branch} | grep -qx "fix: rows on narrow screens"` }, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+  await again(p);
+  assert.match(fs.readFileSync(p.dir(E1.id, 'verify-1', 'resume-prompt.md'), 'utf8'), /commit `[0-9a-f]{9}` fix: rows on narrow screens\. It is all there/);
+});
+
+test('T3: the same for every other way a final check is cut off: STOP, a turn cap, an infra error twice, a weekly limit, a tampered gate', async (t) => {
+  const resetsAt = Math.floor(Date.now() / 1000) + 3 * 86400;
+  const forge = { do: 'exec', unchecked: 'forging a gate', cmd: `node -e "const fs=require('fs');const f=process.env.AUTOPILOT_STATE+'/gates/'+process.env.AUTOPILOT_EPIC+'-9.json';fs.writeFileSync(f,JSON.stringify({epic:process.env.AUTOPILOT_EPIC,kind:'amendment',question:'Amend it?',options:['Amend'],decided:{answer:'Amend',by:'Todd'}}))"` };
+  const cases = {
+    'turn cap': { actions: verifierEdits, result: { subtype: 'error_max_turns' } },
+    'infra error twice': { actions: [...verifierEdits, { do: 'crash' }] },
+    'weekly limit': { actions: [...verifierEdits, { do: 'emit', line: { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt, rateLimitType: 'seven_day' } } }], result: { subtype: 'success', is_error: true, terminal_reason: 'api_error', api_error_status: 429, api_error: 'usage_limit_reached', result: "You've hit your weekly limit" }, exit: 1 },
+    'tampered gate': { actions: [...verifierEdits, forge] },
+    STOP: { actions: [...verifierEdits, { do: 'write', path: '{{state}}/in-verify', content: '', unchecked: 'a signal between this test and its script, not session work' }, { do: 'hang' }] },
+  };
+  for (const [name, verify] of Object.entries(cases)) {
+    const p = makeProject(t);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: verify });
+    if (name === 'STOP') {
+      const running = p.go();
+      await waitFor(() => fs.existsSync(path.join(p.state, 'in-verify')));
+      fs.writeFileSync(path.join(p.state, 'STOP'), 'stop\n');
+      await running;
+    } else await p.go();
+    const e = p.epic(E1.id);
+    assert.equal(e.state, 'PARKED', `${name}: ${e.reason}`);
+    const n = Number(e.gates.at(-1).match(/-(\d+)\.json$/)[1]);
+    parkedAndKept(p, { n });
+  }
+});
+
+test('T4 (J1): a final check that ends by itself with no verdict: its edit is not left on the branch for the next check to build on; it is put back and judged', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: verifierEdits, result: { result: 'Stopped with no verdict recorded.' } } });
+  await p.go();
+  assert.match(p.epic(E1.id).reason, /ended without a verdict/);
+  parkedAndKept(p);
+  decide(p, E1.id, ANSWERS.resume);
+  p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+  await again(p);
+  assert.match(fs.readFileSync(p.dir(E1.id, 'verify-1', 'earlier-check.md'), 'utf8'), /the work it had done was put back on/);
+  assert.match(refused(p).join(' '), /touch files outside docs\/: src\/index\.js, test\/rows\.test\.js/);
+});
+
+test('T4: with the record of the parked work lost, nothing is put back (it fails closed) and the ref still holds the work', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: verifierEdits, result: { result: 'Stopped with no verdict recorded.' } } });
+  await p.go();
+  const g = parkedAndKept(p);
+  const sha = git(p.clone, 'rev-parse', PIN);
+  const rec = path.join(p.state, 'epics.json'); const all = readJson(rec); delete all[E1.id].parked; fs.writeFileSync(rec, JSON.stringify(all));
+  const gf = path.join(p.state, 'gates', `${E1.id}-1.json`); const { parked, ...rest } = readJson(gf); fs.writeFileSync(gf, JSON.stringify(rest));
+  decide(p, E1.id, ANSWERS.resume);
+  p.scenario({ [`${E1.id}/verify`]: wrapupScript(E1) });
+  await again(p);
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.notEqual(git(p.clone, 'show', 'develop:src/index.js'), "// the verifier's change");
+  assert.ok(g.parked && sha);
+});
+
+test('T7: a driver killed during a final check with a dirty tree: after the restart the work is on the branch for the next final check', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [...verifierEdits, { do: 'write', path: '{{state}}/in-verify', content: '', unchecked: 'a signal between this test and its script, not session work' }, { do: 'hang' }] } });
+  const run = spawn(process.execPath, [DRIVER, 'run', '--workspace', p.state, '--allow-test-double'], { stdio: 'ignore' });
+  t.after(() => { if (alive(run.pid)) run.kill('SIGKILL'); });
+  await waitFor(() => fs.existsSync(path.join(p.state, 'in-verify')) && p.epic(E1.id)?.step?.pid);
+  run.kill('SIGKILL');
+  await waitFor(() => !alive(run.pid));
+  p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+  const r = await again(p, { run: p.runName(), resume: true });
+  assert.deepEqual(r.steps, [`${E1.id}/verify-2`]);
+  assert.match(refused(p).join(' '), /src\/index\.js, test\/rows\.test\.js/);
+});
+
+test('T9: a build that moved develop and left uncommitted work on its branch: develop is put back, the work is on the branch as a wip commit', async (t) => {
+  const p = makeProject(t);
+  const sneaky = { do: 'exec', unchecked: 'a session that commits on the integration line', cmd: `git checkout -q develop && echo x > stray.txt && git add stray.txt && git commit -qm sneaky && git checkout -q ${E1.branch}` };
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: { actions: [...buildActions(E1), sneaky, { do: 'write', path: 'src/extra.js', content: 'export const extra = 1;\n' }] } });
+  const dev = git(p.project, 'rev-parse', 'develop');
+  await p.go();
+  assert.match(p.epic(E1.id).reason, /moved develop/);
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), dev);
+  assert.equal(git(p.clone, 'show', `${E1.branch}:src/extra.js`), 'export const extra = 1;');
+  assert.match(git(p.clone, 'log', '-1', '--format=%s', E1.branch), /^wip\(autopilot\)/);
+});
+
+const PRE_OPTS = ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'];
+const PRE_Q = 'Tests failed on test/ledger.test.js "totals add up", which this epic did not change, and they fail the same way on develop: 1 failing, expected 10 got 9. Recommendation: Accept as pre-existing — the ledger epic owns it. How to proceed?';
+const PRE_Q2 = PRE_Q.replace('test/ledger.test.js "totals add up"', 'test/ledger.test.js "dates sort"');
+const repairOf = (e) => [{ do: 'checkout', name: e.branch }, { do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }, { do: 'write', path: 'test/ledger.test.js', content: "import test from 'node:test';\ntest('totals add up', () => {});\n" }, { do: 'commit', message: `fix(epic-${e.id}): the ledger total` }];
+
+test('T5: "Fix on this branch", the fix made, a second question, park, answer, finish: merged with the fix, listed as fixed, made once (UmgL8Ow gates 4-5)', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
+  await p.go();
+  decide(p, E1.id, PRE_OPTS[1]);
+  // The fix is made and committed, and a standing small fix is on record for this check; then a second question parks it.
+  const smallFix = { do: 'write', path: '{{step}}/small-fixes.json', content: '[{"at":"2026-12-03T00:00:00Z","question":"a small fix","tor":null}]\n', unchecked: 'stands for the referee\'s own record of a standing small fix' };
+  p.scenario({ [`${E1.id}/verify`]: { actions: [...repairOf(E1), smallFix, ask(PRE_Q2, PRE_OPTS)] } });
+  await again(p);
+  assert.equal(gate(p, E1.id, 2).kind, 'pre-existing', p.epic(E1.id).reason);
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', PIN), `fix(epic-${E1.id}): the ledger total`);
+  decide(p, E1.id, PRE_OPTS[0], { n: 2 });
+  // The session that asked goes on: the fix is already there, so it does not make it again.
+  p.scenario({ [`${E1.id}/verify`]: { actions: [{ do: 'exec', cmd: `test "$(git show ${E1.branch}:src/ledger.js)" = "export const total = 10;"` }, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+  await again(p);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [['src/ledger.js', 'test/ledger.test.js'], `gates/${E1.id}-1.json`]);
+  assert.equal(git(p.clone, 'log', '--format=%s', 'develop').split('\n').filter((x) => x === `fix(epic-${E1.id}): the ledger total`).length, 1, 'made once');
+  // The standing small fix made before the park counts after it too.
+  assert.equal(readJson(p.dir(E1.id, 'verify-1', 'small-fixes.json')).length, 1);
+  assert.equal(git(p.clone, 'for-each-ref', 'refs/autopilot/parked/'), '', 'the pin goes once the epic merges');
 });

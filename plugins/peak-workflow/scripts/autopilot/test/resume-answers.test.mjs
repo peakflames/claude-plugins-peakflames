@@ -125,7 +125,9 @@ test('an answered question is not asked twice: the verify session that asked is 
   assert.deepEqual(verify.argv.slice(verify.argv.indexOf('--resume'), verify.argv.indexOf('--resume') + 3), ['--resume', asked, '--fork-session']);
   assert.ok(verify.prompt.includes(`**Asked:** "${q1}"`) && verify.prompt.includes('"Yes — open sign-in" — Pat Owner'));
   assert.match(verify.prompt, /If the answer needs something only a person can do \(a sign-in in a browser, a look\s+at a screen\), the owner chose it knowing that: start it, give them time, and carry on\./);
-  assert.match(verify.prompt, /may have been put back to how it was when you started/);
+  // It changed nothing before it asked, and it is told so: what it is told is what the driver did.
+  assert.match(verify.prompt, /The working copy \(branch `feature\/epic-Lg1Csv7-csv-import`\) is as you left it/);
+  assert.doesNotMatch(verify.prompt, /may have been put back/);
   const [reworded] = tools(p, E1.id, 'verify-1');
   assert.equal(reworded.hookSpecificOutput.permissionDecision, 'deny');
   assert.match(reworded.hookSpecificOutput.permissionDecisionReason, /They have already answered 1 question\(s\) for this step: \(1\) asked "The live check needs .*" — the owner answered "Yes — open sign-in"/);

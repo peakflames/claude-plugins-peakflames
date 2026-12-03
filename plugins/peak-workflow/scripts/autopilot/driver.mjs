@@ -1776,8 +1776,25 @@ ${answerList(answers)}
 ${ANSWER_RULES}
 `;
 }
-/** The one message a stopped session is resumed with: the owner's answer, and what may have changed while it waited. */
-export function resumeMessage(answers, { branch }) {
+/**
+ * What became of a stopped session's work, as the driver did it (hand-off rule 4: tell the truth about the tree).
+ * `work`: `{kind: 'put-back', commits: [{sha, subject}], uncommitted, ref}`, `{kind: 'not-put-back', why, ref}`,
+ * `{kind: 'wip', sha}` (its uncommitted work is the branch's last commit), or `{kind: 'as-left'}`.
+ */
+export function earlierCheckText(work, { branch, earlier = false } = {}) {
+  // `earlier`: told to a new final check about the one before it, not to the session itself.
+  const [you, your, had] = earlier ? ['it', 'its', 'it had'] : ['you', 'your', 'you had'];
+  const on = branch ? ` \`${branch}\`` : ` ${your} branch`;
+  if (work?.kind === 'put-back') {
+    const list = work.commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${c.subject}`).join('; ');
+    return `The working copy was put back to how it was when ${you} started, and then the work ${had} done was put back on${on}: ${work.commits.length === 1 ? 'commit' : 'commits'} ${list}${work.uncommitted ? `. The last holds what ${had} not committed` : ''}. It is all there${earlier ? '' : ': check with `git log` if you need to, and do not redo it'}.`;
+  }
+  if (work?.kind === 'not-put-back') return `The working copy was put back to how it was when ${you} started. The work ${had} done could not be put back on${on} (${work.why}): it is kept at \`${work.ref}\`. Look at it with \`git show ${work.ref} --stat\` and redo only what you still need.`;
+  if (work?.kind === 'wip') return `What ${had} not committed is the last commit on${on}, \`${work.sha.slice(0, 9)}\` (\`wip(autopilot): …\`), made by autopilot when ${you} stopped. Everything ${you} committed is there too.`;
+  return `The working copy${branch ? ` (branch \`${branch}\`)` : ''} is as ${you} left it: ${you} had changed nothing that needed keeping, or everything ${you} changed is committed on it.`;
+}
+/** The one message a stopped session is resumed with: the owner's answer, and what became of its work while it waited. */
+export function resumeMessage(answers, { branch, work = null }) {
   return `You were stopped while the project's owner was asked your question. They have answered.
 
 ${answerList(answers)}
@@ -1785,12 +1802,9 @@ ${answerList(answers)}
 Continue from exactly where you stopped. Do not start the step over, and do not repeat work you
 have finished: what you read, ran and concluded earlier in this session still stands.
 
-Two things may have changed while you waited:
+While you waited:
 
-- The working copy${branch ? ` (branch \`${branch}\`)` : ''} may have been put back to how it was when you started. Before you rely on a
-  file you changed or a commit you made earlier in this session, check it is still there
-  (\`git status\`, \`git log -3\`) and redo only what is missing. A commit named
-  \`wip(autopilot): uncommitted work at park\` is your own uncommitted work, kept for you.
+- ${earlierCheckText(work, { branch })}
 - Anything you left running (a server, a watcher) has been stopped. Start it again if you need it.
 
 ${ANSWER_RULES}
@@ -2136,11 +2150,74 @@ class Run {
     return args;
   }
 
+  /**
+   * Save before undo (hand-off rule 1): what a session left, committed or not, is pinned under refs/autopilot/parked/
+   * before the driver checks out, resets, cleans or moves a branch. Works in any state the session left (on its
+   * branch, on the integration line, detached, mid-merge) and moves no branch and no file: a temporary index takes
+   * the working tree (`add -A`), `commit-tree` makes the commit, `update-ref` names it.
+   *
+   * The pin is the epic branch's line of work: HEAD when the session is on the branch or detached, else the branch
+   * tip; what is uncommitted rides on top as one `wip(autopilot)` commit when the working tree was made from that
+   * same tree (a verifier's merge of the branch has the branch's tree). Uncommitted work on any other tree is kept
+   * apart under refs/autopilot/leftover/. `base` is where the branch is put back to; nothing beyond it, no pin.
+   * An existing pin is replaced only by a commit that builds on it; otherwise the new one gets a dated name.
+   * Returns `{ref, sha, base, commits, uncommitted, step, date}` or null. Throws when it could not save: the undo
+   * that follows must not run, and the run ends as interrupted, so `--resume` tries again (`recover`).
+   */
+  snapshot(e, why, { base = null } = {}) {
+    const b = this.meta(e).branch; const cur = this.currentBranch();
+    const head = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}').out || null;
+    const tip = this.branchTip(b);
+    const start = cur === b || (!cur && head) ? head : tip;
+    const from = base ?? tip;
+    if (!start || !head) return null;
+    const must = (...args) => { const r = gitRun(this.clone, ...args); if (r.code !== 0) throw new Error(`could not save ${e.id}'s work before undoing it (git ${args[0]} failed: ${r.err || r.out}); nothing was undone`); return r.out; };
+    const idx = path.join(this.stateDir, `.snapshot-index-${process.pid}`);
+    let tree;
+    try {
+      const env = childEnv({ GIT_INDEX_FILE: idx });
+      const run = (...args) => { const r = sh('git', args, { cwd: this.clone, env }); if (r.code !== 0) throw new Error(`could not save ${e.id}'s work before undoing it (git ${args.at(-1) === '-A' ? 'add' : args[0]} failed: ${r.err || r.out}); nothing was undone`); return r.out; };
+      run('read-tree', head);
+      run(...this.branchIgnores(), 'add', '-A');
+      tree = run('write-tree');
+    } finally { fs.rmSync(idx, { force: true }); }
+    const headTree = must('rev-parse', `${head}^{tree}`);
+    const dirty = tree !== headTree;
+    const msg = `wip(autopilot): uncommitted work kept when ${why}`;
+    let pin = start; let uncommitted = false;
+    if (dirty && must('rev-parse', `${start}^{tree}`) === headTree) { pin = must('commit-tree', tree, '-p', start, '-m', msg); uncommitted = true; }
+    else if (dirty) {
+      const left = must('commit-tree', tree, '-p', head, '-m', msg);
+      const ref = `refs/autopilot/leftover/${e.id}-${Date.now()}`;
+      must('update-ref', ref, left);
+      const files = gitRun(this.clone, 'diff', '--name-only', head, left).out.split('\n').filter(Boolean);
+      if (this.state) this.state.leftovers = [...(this.state.leftovers ?? []), { branch: cur || 'detached', ref, files: files.slice(0, 50), ...(files.length > 50 ? { count: files.length } : {}), why, date: new Date().toISOString() }];
+      this.log(`${e.id}: ${files.length} file(s) left uncommitted on ${cur || 'a detached HEAD'} kept at ${ref} (${why})`);
+    }
+    if (from && pin === from) return null;
+    const name = parkedRef(e.id);
+    const old = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', name).out || null;
+    const ref = old && old !== pin && !gitOk(this.clone, 'merge-base', '--is-ancestor', old, pin) ? `${name}-${Date.now()}` : name;
+    must('update-ref', ref, pin);
+    const commits = (from ? gitRun(this.clone, 'rev-list', '--reverse', `${from}..${pin}`).out : pin).split('\n').filter(Boolean);
+    const saved = { ref, sha: pin, base: from, commits, uncommitted, step: e.lastStep ?? null, stepDir: e.lastStep ? this.rel(path.join(this.epicDir(e), e.lastStep)) : null, date: new Date().toISOString() };
+    this.log(`${e.id}: kept ${e.lastStep ?? 'the session'}'s work at ${ref} (${commits.length} commit(s)${uncommitted ? ', the last holds what was uncommitted' : ''}) before ${why}`);
+    return saved;
+  }
+  /** A snapshot only when the clone holds something a forced checkout or a clean would lose: a dirty tree, a half-done merge, a detached HEAD. */
+  keepBefore(e, why) {
+    const detached = !this.currentBranch() && gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'HEAD');
+    if (!this.dirty() && !detached && !gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) return null;
+    const tip = this.branchTip(this.meta(e).branch);
+    return this.snapshot(e, why, { base: tip });
+  }
+
   /** Commits whatever a parked session left uncommitted on the epic branch. One of the driver's few git writes. */
   wipCommit(e) {
     if (this.currentBranch() !== this.meta(e).branch) return false;
-    // A catch-up session stopped mid-merge: a half-settled merge is not work to keep. The branch stays where it was.
-    if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) { gitRun(this.clone, 'merge', '--abort'); this.log(`${e.id}: an unfinished merge on ${this.meta(e).branch} was undone at park`); }
+    // A catch-up session stopped mid-merge: a half-settled merge is not work to keep. The branch stays where it was;
+    // the files as the session left them (conflict markers and all) are kept under a ref first.
+    if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) { this.keepBefore(e, 'an unfinished merge was undone at park'); gitRun(this.clone, 'merge', '--abort'); this.log(`${e.id}: an unfinished merge on ${this.meta(e).branch} was undone at park`); }
     if (!this.dirty()) return false;
     this.g('add', '-A');
     this.g('commit', '--no-verify', '-q', '-m', 'wip(autopilot): uncommitted work at park');
@@ -2256,9 +2333,14 @@ class Run {
     return bad;
   }
 
-  /** Puts the integration line back at `sha`; a discarded tip stays reachable under refs/autopilot/rejected/. */
-  resetIntegration(e, sha) {
+  /**
+   * Puts the integration line back at `sha`; a discarded tip stays reachable under refs/autopilot/rejected/. What the
+   * session left uncommitted is saved first (`save`, off for `rollback`, which saves its own): on the epic's branch
+   * it goes back on that branch as a wip commit, as a park would have made it; anywhere else it stays under its ref.
+   */
+  resetIntegration(e, sha, { save = true } = {}) {
     const dev = this.state.integration;
+    const saved = save ? this.keepBefore(e, `${dev} was put back`) : null;
     const cur = this.integrationSha();
     if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
     if (cur !== sha) {
@@ -2270,6 +2352,12 @@ class Run {
     this.g('checkout', '-q', '-f', dev);
     this.g('reset', '-q', '--hard', sha);
     this.clean(); // untracked leftovers of the undone session; ignored files (dependencies) stay
+    const b = this.meta(e).branch;
+    if (saved?.uncommitted && saved.commits.length === 1 && saved.base === this.branchTip(b) && b !== dev) {
+      this.g('branch', '-f', b, saved.sha);
+      gitRun(this.clone, 'update-ref', '-d', saved.ref);
+      this.log(`${e.id}: the work left uncommitted on ${b} is on it as ${saved.sha.slice(0, 9)} (wip)`);
+    }
   }
 
   /**
@@ -2280,14 +2368,47 @@ class Run {
    */
   rollback(e, { keep = false } = {}) {
     const pre = e.preVerify; let kept = null;
+    // Save before undo: everything the final check left, committed on its branch or not, is pinned first. A final check
+    // that was cut off or asked has its work put back when the next one starts (`putBack`); the merge gate's own
+    // refusal keeps it only (its merge waits at refs/autopilot/verified/, and "without them" means without them).
+    const saved = this.snapshot(e, keep ? 'the merge gate undid the final check\'s merge' : 'the final check was undone', { base: pre.branchTip });
     if (keep && this.integrationSha() !== pre.developSha) { // nothing was merged: there is no work of the final check's to keep
       const p2 = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', `${this.state.integration}^2`).out || null;
       if (p2 && gitOk(this.clone, 'merge-base', '--is-ancestor', pre.branchTip, p2)) { kept = p2; this.g('update-ref', verifiedRef(e.id), p2); e.verifiedKept = verifiedRef(e.id); }
     }
-    this.resetIntegration(e, pre.developSha);
+    this.resetIntegration(e, pre.developSha, { save: false });
     if (this.branchTip(pre.branch) !== pre.branchTip) this.g('branch', '-f', pre.branch, pre.branchTip);
     if (kept) this.log(`${e.id}: the final check's work (${kept.slice(0, 9)}) is kept at ${verifiedRef(e.id)}`);
+    if (saved && !keep) e.parked = saved;
     return kept;
+  }
+
+  /**
+   * Hand-off rule 3: a parked final check's work, pinned by `snapshot`, goes back on the epic branch when the next final
+   * check starts, after the merge gate's base (`preVerify`) is recorded, so the merge gate judges it as that check's
+   * own. Only when the branch is still at the pin's base, or at the driver's own catch-up merge of it: fast-forward,
+   * else a merge; a conflict is aborted and the work stays under its ref. Without the record (`e.parked`) nothing is
+   * put back. Returns what the next session is told (`e.putBack`), or null when nothing was waiting.
+   */
+  putBack(e) {
+    const p = e.parked; if (!p?.ref) return null;
+    const b = this.meta(e).branch; const tip = this.branchTip(b);
+    e.parked = null;
+    const done = (r) => { e.putBack = { ref: p.ref, commits: p.commits ?? [], uncommitted: !!p.uncommitted, step: p.step ?? null, stepDir: p.stepDir ?? null, ...r }; this.save(); return e.putBack; };
+    const fail = (why) => { this.log(`${e.id}: the work ${p.step ?? 'an earlier final check'} left was not put back on ${b} (${why}); it is still at ${p.ref}`); return done({ done: false, why }); };
+    const sha = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', p.ref).out || null;
+    if (!sha || sha !== p.sha) return fail(`${p.ref} no longer holds it`);
+    const caught = !!e.caughtUp && e.caughtUp.from === p.base && e.caughtUp.to === tip;
+    if (!tip || (tip !== p.base && !caught)) return fail(`${b} has moved since that check (it is at ${String(tip).slice(0, 9)}, not ${String(p.base).slice(0, 9)})`);
+    if (this.dirty()) return fail('the clone has uncommitted changes');
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
+    if (tip === p.base) this.g('merge', '-q', '--ff-only', sha);
+    else {
+      const r = gitRun(this.clone, 'merge', '--no-ff', '--no-edit', '-m', `Merge the work ${p.step ?? 'a parked final check'} left back into ${b} (autopilot)`, sha);
+      if (r.code !== 0) { gitRun(this.clone, 'merge', '--abort'); return fail(`it does not merge cleanly with ${b} as it now is`); }
+    }
+    this.log(`${e.id}: the work ${p.step ?? 'an earlier final check'} left is back on ${b} (${(p.commits ?? []).length} commit(s) from ${p.ref}); the merge gate judges it with this final check`);
+    return done({ done: true });
   }
 
   /**
@@ -2428,7 +2549,10 @@ class Run {
     // The tree setup last ran on against the tip itself: that tree may be another epic's branch, not an ancestor.
     const changed = gitRun(this.clone, 'diff', '--name-only', known ? this.envSha : this.integrationSha(), tip).out.split('\n').filter((f) => f && (MANIFEST_FILE.test(f) || LOCKFILE.test(f)));
     if (!changed.length) return null;
-    if (this.currentBranch() !== b) { if (this.dirty()) return null; this.g('checkout', '-q', b); } // a dirty clone fails the checks on its own
+    // A dirty clone is a session's work: setup is not run over it (what setup rewrites is reset away, and would take that
+    // work with it). It fails the checks on its own.
+    if (this.dirty()) { this.log(`${e.id}: ${b} changed ${changed.join(', ')}, but the clone holds uncommitted work: setup is not run over it`); return null; }
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
     this.log(`${e.id}: ${b} changed ${changed.join(', ')}: running setup on it`);
     const env = this.prepareEnv();
     // What setup rewrote or left (a lockfile it updated, an egg-info folder) is not the build's: the branch stays as committed.
@@ -2551,7 +2675,8 @@ class Run {
   /** At park, every gate this run wrote for the epic gets the branch as it now is (after the WIP commit) and the base. */
   sealGates(e) {
     const m = this.meta(e); const tip = this.branchTip(m.branch);
-    for (const name of e.gates) this.markGate(name, (g) => (g.decided ? g : { ...g, branch: m.branch, branchTip: tip, base: this.integrationSha() }));
+    const parked = e.parked ? { ref: e.parked.ref, base: e.parked.base, commits: e.parked.commits.length } : null;
+    for (const name of e.gates) this.markGate(name, (g) => (g.decided ? g : { ...g, branch: m.branch, branchTip: tip, base: this.integrationSha(), ...(parked ? { parked } : {}) }));
   }
 
   // ---- what an epic carries from one run to the next (workspace `epics.json`) -----------------
@@ -2564,7 +2689,9 @@ class Run {
       const brief = path.join(this.epicDir(e), 'fix-brief.md');
       all[e.id] = { run: this.runName, state: e.state, reason: e.reason, branch: this.meta(e).branch, fixRounds: e.fixRounds, verifyFixRounds: e.verifyFixRounds ?? 0, plan: e.plan ?? null, planApprovedBy: e.planApprovedBy ?? null, buildSteps: e.buildSteps ?? [], audits: e.audits ?? [], unproven: e.unproven ?? [], fixBrief: exists(brief) ? read(brief) : null,
         // A provisional run: what it answered for the owner, and what went on without their look, for the run that finishes the epic.
-        ...(e.prototype?.length ? { prototype: e.prototype } : {}), ...(e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(e.unlooked?.prototype ? { unlooked: e.unlooked } : {}), ...(e.skippedLook ? { skippedLook: true } : {}), ...(e.amended?.length ? { amended: e.amended } : {}), ...(e.amendedUnseen?.length ? { amendedUnseen: e.amendedUnseen } : {}), ...(e.catchUpAfter ? { catchUpAfter: e.catchUpAfter } : {}), ...(e.catchUpThen ? { catchUpThen: e.catchUpThen } : {}) };
+        ...(e.prototype?.length ? { prototype: e.prototype } : {}), ...(e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(e.unlooked?.prototype ? { unlooked: e.unlooked } : {}), ...(e.skippedLook ? { skippedLook: true } : {}), ...(e.amended?.length ? { amended: e.amended } : {}), ...(e.amendedUnseen?.length ? { amendedUnseen: e.amendedUnseen } : {}), ...(e.catchUpAfter ? { catchUpAfter: e.catchUpAfter } : {}), ...(e.catchUpThen ? { catchUpThen: e.catchUpThen } : {}),
+        // A parked final check's work, waiting under its ref for the next final check (`putBack`).
+        ...(e.parked ? { parked: e.parked } : {}) };
     }
     writeJson(path.join(this.stateDir, 'epics.json'), all);
   }
@@ -2599,6 +2726,8 @@ class Run {
     try {
       // Off the epic's branch (a session left the clone on the integration line), nothing is committed there: what is
       // uncommitted is set aside instead, so the next session neither finds it nor builds on it.
+      // A detached HEAD's commits are reachable from nothing: pinned before anything else moves.
+      if (!this.currentBranch()) this.keepBefore(e, `${e.id} parked on a detached HEAD`);
       if (!this.wipCommit(e) && this.currentBranch() !== this.meta(e).branch && this.dirty()) this.setAside(`when ${e.id} parked off its branch`);
     } catch (err) { this.log(`${e.id}: could not keep uncommitted work: ${err.message}`); }
     return this.finish(e, 'PARKED', reason);
@@ -2694,6 +2823,19 @@ class Run {
     this.event('settings-changed', null, { changes });
   }
 
+  /** What became of this epic's last session's work, for `earlierCheckText`: from what the driver did, never assumed. */
+  workFacts(e, kind) {
+    const b = this.meta(e).branch;
+    if (kind === 'verify' && e.putBack) {
+      if (!e.putBack.done) return { kind: 'not-put-back', why: e.putBack.why, ref: e.putBack.ref };
+      const subjects = e.putBack.commits.map((sha) => ({ sha, subject: gitRun(this.clone, 'log', '-1', '--format=%s', sha).out }));
+      return { kind: 'put-back', commits: subjects, uncommitted: e.putBack.uncommitted, ref: e.putBack.ref };
+    }
+    const tip = this.branchTip(b);
+    if (tip && kind !== 'verify' && gitRun(this.clone, 'log', '-1', '--format=%s', tip).out.startsWith('wip(autopilot)')) return { kind: 'wip', sha: tip };
+    return { kind: 'as-left' };
+  }
+
   async launch(e, kind, prepare, { noResume = false, afterLimit = null } = {}) {
     this.refreshBudgets();
     const cfg = this.config; const k = KINDS[kind];
@@ -2724,11 +2866,17 @@ class Run {
       // A session stopped at its question before it reported its cost was booked at an estimate (cost-estimate.json).
       const fromDir = path.join(runDirOf(this.stateDir, from.run), 'epics', e.id, from.step);
       costBefore = (tryJson(path.join(fromDir, 'result.json')) ?? tryJson(path.join(fromDir, 'cost-estimate.json')))?.total_cost_usd ?? 0;
-      prompt = resumeMessage(answers, { branch: this.meta(e).branch });
+      prompt = resumeMessage(answers, { branch: this.meta(e).branch, work: this.workFacts(e, kind) });
       fs.writeFileSync(path.join(stepDir, 'resume-prompt.md'), prompt);
     } else if (answers.length) {
       const file = path.join(stepDir, 'owner-answers.md');
       fs.writeFileSync(file, ownerAnswersText(answers));
+      appendFiles.push(file);
+    }
+    // A fresh final check after one that was cut off or asked: told what became of that check's work, as a resumed one is.
+    if (kind === 'verify' && e.putBack && !resume) {
+      const file = path.join(stepDir, 'earlier-check.md');
+      fs.writeFileSync(file, `# The final check before this one\n\nAn earlier final check of this epic stopped before it finished. ${earlierCheckText(this.workFacts(e, kind), { branch: this.meta(e).branch, earlier: true })}\n\nJudge that work as you judge your own: nobody has judged it yet, and the merge gate judges it with yours.\n`);
       appendFiles.push(file);
     }
     const scratch = kind === 'audit' ? null : scratchDir(stepDir);
@@ -3503,7 +3651,8 @@ class Run {
     if (!manual.length && !pictures.length) notes.push('the build wrote no tests/manual/<TOR>.md file for this epic');
     const cmd = this.config.humanCheck?.[e.id] ?? this.config.humanCheck?.['*'] ?? readProjectFacts(this.clone).runCommand;
     if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes, pictures: pictures.length }; }
-    if (this.currentBranch() !== b) { if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes, pictures: pictures.length }; } this.g('checkout', '-q', b); }
+    if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes, pictures: pictures.length }; }
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
     const dir = path.join(this.epicDir(e), 'artifacts');
     fs.mkdirSync(dir, { recursive: true });
     const r = sh(cmd, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: Math.min(this.config.budgets.testRunMin, 2) * 60000, killSignal: 'SIGKILL' });
@@ -3563,8 +3712,17 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if ((e.caughtUp ?? null) !== before) e.resumeSession = null; // the branch now holds other epics' work: a session that remembers the old branch is not resumed
     e.preVerify = { developSha: this.integrationSha(), branchTip: this.branchTip(m.branch), branch: m.branch };
     this.save();
+    // A parked final check's work goes back on the branch now, after the merge gate's base is recorded: the merge gate
+    // judges it as this check's own (hand-off rule 3). `startTip` is where this check starts.
+    e.putBack = null;
+    this.putBack(e);
+    e.preVerify.startTip = this.branchTip(m.branch);
+    this.save();
     const s = await this.step(e, 'verify', (stepDir) => {
       const rules = path.join(stepDir, 'verify-rules.md');
+      // The small fixes the earlier check made on the standing answer came back with its work: they count here too, for
+      // the referee's per-epic count and the merge gate's limits.
+      if (e.putBack?.done && e.putBack.stepDir) { const earlier = tryJson(path.join(this.stateDir, e.putBack.stepDir, SMALL_FIX_FILE), []) ?? []; if (earlier.length) writeJson(path.join(stepDir, SMALL_FIX_FILE), earlier); }
       const pictures = this.hasScreens(e) ? this.restoreLook(e) : [];
       const suites = suitesRun(this.stateDir, e.id, gitRun(this.clone, 'rev-parse', `${m.branch}^{tree}`).out.trim() || null, scratchDir(stepDir));
       fs.writeFileSync(rules, verifyRules(smallFixLimits(this.config)) + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + (pictures.length ? LOOK_VERIFY_RULE : '') + (suites ? `\n${suites}` : ''));
@@ -3596,14 +3754,24 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (this.integrationSha() !== e.preVerify.developSha) return 'CHECK_VERIFY';
     // No merge and no gate: the verdict was FAIL (policy answers "Stop — epic FAILs").
     const verdict = (s.result?.result ?? '').trim() || '(the verify session gave no result text)';
-    const untouched = this.branchTip(m.branch) === e.preVerify.branchTip;
-    this.wipCommit(e);
+    const untouched = this.branchTip(m.branch) === (e.preVerify.startTip ?? e.preVerify.branchTip);
+    // The branch as this check left it, read before it is put back.
+    const sc = parseSidecar(gitShow(this.clone, m.branch, m.sidecar));
+    // A final check that ended by itself without merging leaves the branch where it found it: what it changed is pinned
+    // and, when it parks, put back by the next final check, so the merge gate judges it (J1: kept on the branch as a wip
+    // commit, it became the next check's base and was never judged). A FAIL's work is kept only: a repair follows.
+    const setBack = (parks) => {
+      const saved = this.snapshot(e, parks ? `${s.name} parked` : `${s.name} returned FAIL`, { base: e.preVerify.branchTip });
+      this.g('checkout', '-q', '-f', m.branch); this.g('reset', '-q', '--hard', e.preVerify.branchTip); this.clean();
+      if (parks && saved) e.parked = saved;
+    };
     // The verifier could not judge an operator-observed requirement from the owner's recorded look
     // (seen live: the note covered the labels and said nothing of the bar heights). No code is
     // wrong, so this is not a repair: the missing observation is the owner's to give. Ask again,
     // with the verifier's reason, and leave the fix round unused.
     const unsettled = e.look ? this.unsettledLook(e, s) : [];
     if (unsettled.length) {
+      setBack(true);
       const look = e.look; e.look = null;
       const question = `The verifier could not judge ${unsettled.map((u) => u.tor).join(', ')} from what you recorded. ${unsettled.map((u) => u.reason).join(' ')} Look again with that in mind: does what was built look right?`;
       this.writeGate(e, {
@@ -3622,8 +3790,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // Verified but not merged (seen live: the merge into the integration line hit a conflict, the
     // verifier settled it on the branch and stopped). Nothing failed and nothing needs repair: the
     // branch says Complete with every anchor verified. Park it for the owner; never call it FAIL.
-    const sc = parseSidecar(gitShow(this.clone, m.branch, m.sidecar));
     if (sc.fields.status === 'Complete' && m.anchors.length > 0 && this.anchorsFor(e, sc).every((t) => sc.verified[t])) {
+      setBack(true);
       const reason = `${s.name} verified every requirement and marked the epic Complete on ${m.branch}, but did not merge it into ${this.state.integration}`;
       this.writeGate(e, {
         kind: 'resume', skillStep: 'wrapup-epic Step 5', phase: 'VERIFY', reason, technical: true,
@@ -3638,6 +3806,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // Ended without judging anything (seen live: the owner put a sign-in off, the session stopped as
     // told). Nothing failed and no code is wrong: the check is run again later, not repaired now.
     if (untouched && NO_VERDICT.test(verdict) && !/\bverdict\W{0,4}\s*FAIL\b/i.test(verdict)) {
+      setBack(true);
       const reason = `${s.name} ended without a verdict: nothing was recorded or committed`;
       this.writeGate(e, {
         kind: 'resume', skillStep: 'wrapup-epic', phase: 'VERIFY', reason, technical: true,
@@ -3653,11 +3822,13 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // false alarm in the build check used the round, and the next missing test meant building the epic again).
     if ((e.verifyFixRounds ?? 0) >= 1) {
       // Still not met after its repair: the owner is asked, and the branch and the verifier's report are kept.
+      setBack(false);
       const reason = `${s.name} FAIL after the fix round: ${verdict.split('\n')[0].slice(0, 200)}`;
       this.writeFixBrief(e, 'The independent verifier returned FAIL again, after the repair that followed its first report. Its final report:', [verdict], 'a further repair, which the owner asked for after the final check');
       this.writeGate(e, verifyFailGate(m.label, reason, { artifacts: [this.rel(path.join(s.stepDir, 'result.json'))] }));
       return this.park(e, reason);
     }
+    setBack(false);
     e.verifyFixRounds = 1;
     this.writeFixBrief(e, 'The independent verifier returned FAIL. Its final report:', [verdict], 'the one fix round after the final check');
     this.log(`${e.id}: ${s.name} verdict FAIL; starting the final check's one fix round`);
@@ -3872,6 +4043,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       return this.finish(e, 'PARKED', reason);
     }
     gitRun(this.clone, 'config', '--remove-section', `branch.${e.preVerify.branch}`); // stale entry left by the sandboxed `git branch -d`
+    // Merged: a parked final check's work is in, or was judged; its pins go (a start over leaves them, as superseded branches are left).
+    for (const ref of gitRun(this.clone, 'for-each-ref', '--format=%(refname)', parkedRef(e.id), `${parkedRef(e.id)}-*`).out.split('\n').filter(Boolean)) gitRun(this.clone, 'update-ref', '-d', ref);
+    e.parked = null;
     if (e.deferred?.length) this.handDeferred(e);
     e.mergeSha = this.integrationSha();
     const notes = this.noteUnconfirmed(e);
@@ -4002,6 +4176,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (!s) return parked();
     const problems = this.catchUpProblems(e, { from, files: stuck.conflicts });
     if (problems.length) {
+      this.snapshot(e, 'the catch-up was undone', { base: from }); // what it left uncommitted too, not only its commits
       if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
       const tip = this.branchTip(b);
       if (tip && tip !== from) { const ref = `refs/autopilot/rejected/${e.id}-catchup-${Date.now()}`; this.g('update-ref', ref, tip); e.catchUpRejected = [...(e.catchUpRejected ?? []), ref]; }
@@ -4131,7 +4306,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
   supersedeBranch(e) {
     const b = this.meta(e).branch; const tip = this.branchTip(b);
     if (!tip) return;
-    if (this.currentBranch() === b) this.g('checkout', '-q', '-f', this.state.integration);
+    if (this.currentBranch() === b) { this.keepBefore(e, 'the epic started over'); this.g('checkout', '-q', '-f', this.state.integration); }
     const ref = `refs/autopilot/superseded/${e.id}-${Date.now()}`;
     this.g('update-ref', ref, tip);
     this.g('branch', '-q', '-D', b);
@@ -4169,6 +4344,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     };
     if (!tip || !gitOk(this.clone, 'cat-file', '-e', `${tip}^{commit}`)) return toVerify('it is no longer in the private clone');
     if (!gitOk(this.clone, 'merge-base', '--is-ancestor', g.branchTip, tip)) return toVerify(`it does not build on ${m.branch} as the branch now is`);
+    this.keepBefore(e, 'the kept work was merged again');
     if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
     this.g('checkout', '-q', '-f', dev);
     this.clean();
@@ -4214,7 +4390,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       const to = resumePhase(this.stateDir, g, phase);
       const fixBrief = rec.fixBrief ?? null;
       if (to !== phase && (to === 'BUILD' ? rec.plan && exists(path.join(this.stateDir, rec.plan)) : fixBrief)) { phase = to; e.continuing = (rec.buildSteps ?? []).at(-1)?.name ?? 'an earlier session'; }
-      Object.assign(e, { fixRounds: rec.fixRounds ?? 0, verifyFixRounds: rec.verifyFixRounds ?? 0, plan: rec.plan ?? null, planApprovedBy: rec.planApprovedBy ?? null, buildSteps: rec.buildSteps ?? [], audits: rec.audits ?? [], unproven: (rec.unproven ?? []).filter((u) => u.source !== 'verifier') }); // a verifier's "not run" is of that verify session; the next one says its own
+      Object.assign(e, { parked: rec.parked ?? null, fixRounds: rec.fixRounds ?? 0, verifyFixRounds: rec.verifyFixRounds ?? 0, plan: rec.plan ?? null, planApprovedBy: rec.planApprovedBy ?? null, buildSteps: rec.buildSteps ?? [], audits: rec.audits ?? [], unproven: (rec.unproven ?? []).filter((u) => u.source !== 'verifier') }); // a verifier's "not run" is of that verify session; the next one says its own
       if (rec.fixBrief) fs.writeFileSync(path.join(this.epicDir(e), 'fix-brief.md'), rec.fixBrief);
       if (rec.prototype?.length) e.prototype = rec.prototype;
       if (rec.skippedLook) e.skippedLook = true;
@@ -4387,16 +4563,19 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       else if (e.state === 'CHECK_BUILD' || e.state === 'AUDIT' || e.state === 'CHECK_VERIFY') entry = e.state;
       else if (e.state === 'CATCH_UP') {
         // What the catch-up session did is not trusted: the branch goes back to where it was and is brought up to date again.
+        // Its files as it left them (conflict markers and all) are kept under a ref first.
         const b = this.meta(e).branch;
-        if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
-        if (e.catchUpFrom && this.branchTip(b) && this.branchTip(b) !== e.catchUpFrom) { if (this.currentBranch() !== b) this.g('checkout', '-q', '-f', b); this.g('reset', '-q', '--hard', e.catchUpFrom); this.clean(); }
+        const mid = gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD');
+        if (e.catchUpFrom && this.branchTip(b) && (mid || this.dirty() || this.branchTip(b) !== e.catchUpFrom)) this.snapshot(e, 'the driver restarted during a catch-up', { base: e.catchUpFrom });
+        if (mid) gitRun(this.clone, 'merge', '--abort');
+        if (e.catchUpFrom && this.branchTip(b) && (this.branchTip(b) !== e.catchUpFrom || this.dirty())) { if (this.currentBranch() !== b) this.g('checkout', '-q', '-f', b); this.g('reset', '-q', '--hard', e.catchUpFrom); this.clean(); }
         if (again('CATCH_UP')) { e.mergeIn = { gate: null, then: e.catchUpThen ?? null, fixRounds: e.fixRounds }; entry = e.catchUpAfter ?? 'VERIFY'; }
         else { e.step = null; this.parkCatchUp(e, `interrupted twice while bringing ${b} up to date`, e.catchUpConflicts ?? [], e.catchUpAfter ?? 'VERIFY', e.catchUpThen ?? null); continue; }
       }
       else if (e.state === 'VERIFY') {
         if (e.preVerify && this.integrationSha() !== e.preVerify.developSha) entry = 'CHECK_VERIFY';
         else if (again('VERIFY')) { if (e.preVerify) this.rollback(e); entry = 'VERIFY'; }
-        else entry = null;
+        else { if (e.preVerify) this.rollback(e); entry = null; } // parked below: its work waits under its ref, off the branch
       }
       this.log(`${e.id}: driver restarted while ${e.state}${st ? ` (${st.name})` : ''}; ${entry ? `re-entering at ${entry}` : 'already re-run once — parking'}`);
       e.step = null;
@@ -4765,6 +4944,8 @@ export function verifyFailGate(label, reason, { artifacts = [] } = {}) {
 
 /** Where a failed merge check keeps the final check's work (issue #35). */
 export const verifiedRef = (id) => `refs/autopilot/verified/${id}`;
+/** Where a parked session's work waits (`snapshot`) until the next final check puts it back on the branch. */
+export const parkedRef = (id) => `refs/autopilot/parked/${id}`;
 
 /** Why the `verdict` check failed, for the watch line: what is wrong with a fix or a changed file, else null (the merge's own shape). */
 export function verdictWords(evidence) {
