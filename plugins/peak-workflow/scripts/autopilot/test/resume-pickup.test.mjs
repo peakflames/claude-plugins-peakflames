@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { ANSWERS, gateFacts } from '../driver.mjs';
 import { E1, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, readJson, waitFor, wrapupScript } from './helpers.mjs';
-import { addLookEpic, ask, buildWithManual, cli, confirmed, decide, gate, settle } from './resume-helpers.mjs';
+import { addLookEpic, again, ask, buildWithManual, cli, confirmed, decide, gate, settle } from './resume-helpers.mjs';
 
 const look = (e) => ({ [`${e.id}/plan`]: planScript(e), [`${e.id}/build`]: buildWithManual(e), [`${e.id}/verify`]: wrapupScript(e) });
 const parked = (p, id) => { try { return p.epic(id).state === 'PARKED'; } catch { return false; } };
@@ -105,6 +105,21 @@ test('an answer given while the other epic merged work that clashes: brought up 
   const s = await during(p, E1.id, () => decide(p, E1.id, gate(p, E1.id).options[0]), { run: (() => { const name = confirmed(p, 1); const f = path.join(p.state, 'runs', name, 'config.json'); fs.writeFileSync(f, JSON.stringify({ ...readJson(f), queue: [E1.id, d.id] })); return name; })() });
   assert.deepEqual(s.queue.map((q) => q.state), ['MERGED', 'MERGED'], s.queue.map((q) => q.reason).join(' | '));
   assert.deepEqual(order(p, E1.id), ['plan-1', 'build-1', 'audit-1', 'verify-1', 'catchup-1', 'verify-2']);
+});
+
+test('an answer the epic stopped on before any session ran (the other epic merged first in this run, and they clash): the record says no session ran (Pilot Light hTO7PZa-2)', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, { id: 'Lg7Cfg2', slug: 'config', name: 'Config file', nn: '07' });
+  const PRE_Q = 'Gate failed: "npm test" fails on test/ledger.test.js "totals add up", which this epic did not change, and they fail the same way on develop: assert. Recommendation: Accept as pre-existing — old. How to proceed?';
+  const clashing = (e, content) => { const a = buildActions(e); return { actions: [...a.slice(0, -1), { do: 'write', path: 'src/shared.js', content }, a.at(-1)], result: { total_cost_usd: 0.3 } }; };
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: clashing(E1, 'export const mode = "a";\n'), [`${E1.id}/verify-1`]: { actions: [ask(PRE_Q, ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'])] } });
+  await p.go({ queue: [E1.id] });
+  decide(p, E1.id, 'Accept as pre-existing');
+  // The next run merges the other epic first; it changed the same lines, so E1 stops on the clash before its final check runs.
+  p.scenario({ ...happy(d), [`${d.id}/build`]: clashing(d, 'export const other = "b";\n') });
+  await again(p, { queue: [d.id, E1.id] });
+  assert.match(p.epic(E1.id).reason, /does not merge cleanly/, p.epic(E1.id).reason);
+  assert.match(gate(p, E1.id, 1).decided.used.note, /^no session ran before the epic stopped again/);
 });
 
 test('a driver killed after it picked an epic up: the resumed run goes on from the answer', async (t) => {

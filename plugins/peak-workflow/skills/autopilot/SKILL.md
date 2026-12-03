@@ -705,7 +705,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    technical stop was continued in this session). The owner already confirmed this queue: ask
    nothing again — except what `relaunch.ask` names. It lists the launch questions this chain
    of runs never put to the owner: `attended` (whether they will be at the computer),
-   `realSpend` (real money) and `mode` (how careful the run is). When it is not empty, ask
+   `realSpend` (real money) and `mode` (how careful the run is). `attended` is also listed when
+   the last run ended more than an hour ago: whether they are here is about now, not about
+   the night before. When it is not empty, ask
    exactly those, in one `AskUserQuestion` call, in the Step 2 wording, and add each answer to
    the config under that key (`true` or `false`; for `mode`, `"full"` or `"provisional"`) before
    writing it; every later relaunch then carries it. When it is empty, ask

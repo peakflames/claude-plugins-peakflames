@@ -10,7 +10,7 @@ import test from 'node:test';
 import { ANSWERS, continueRun, ensureResumeGates, gateFacts, preflight, status } from '../driver.mjs';
 import { LEAVE_IT, PROVISIONAL_BY, TRY_AGAIN, prototypeReasked } from '../lib.mjs';
 import { plainReason } from '../attend.mjs';
-import { E1, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
+import { E1, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, planText, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
 import { cli, gate, decide, again, ask, tools, finding, audit, roundSpent, merged, settle, DEFERRAL, addLookEpic, buildWithManual, setAutoContinue } from './resume-helpers.mjs';
 
 // ---- resume (budget, infra, STOP, auditor outage) ----------------------------------------------
@@ -391,6 +391,14 @@ test('a catch-up session that leaves conflict markers: its work is undone and th
   const st = status(p.project, p.state);
   assert.deepEqual(st.waiting.map((w) => [w.file, w.options]), [[`gates/${E1.id}-3.json`, [TRY_AGAIN, LEAVE_IT]]]);
   assert.ok(!p.steps().some((s) => s === `${E1.id}/plan-2`), 'never planned again');
+  assert.ok(!r.calls[0].prompt.includes('An earlier catch-up'), 'the first catch-up has nothing to be told');
+
+  // "Try again": the next catch-up is told why the last one was undone (live, hTO7PZa: two identical rejected catch-ups).
+  decide(p, E1.id, TRY_AGAIN, { n: 3 });
+  p.scenario({ [`${E1.id}/catchup`]: settle('src/shared.js', 'export const mode = "a";\nexport const other = "b";\n'), [`${E1.id}/verify`]: wrapupScript(E1) });
+  const r2 = await again(p, { queue: [E1.id] });
+  assert.equal(r2.steps[0], `${E1.id}/catchup-1`, r2.steps.join(' '));
+  assert.match(r2.calls[0].prompt, /An earlier catch-up of this branch was undone: conflict markers are left in src\/shared\.js\. Do not do that again\./);
 });
 
 test('two epics that both add to the test-change record do not clash: no conflict gate, no catch-up session, both lines kept (Pilot Light Rn6orG5-3, 2026-11-30)', async (t) => {
@@ -408,6 +416,55 @@ test('two epics that both add to the test-change record do not clash: no conflic
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
   const record = git(p.clone, 'show', 'develop:.autopilot/test-changes.jsonl').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l).reason).sort();
   assert.deepEqual(record, [`why ${E1.slug}`, `why ${d.slug}`].sort());
+});
+
+test('two epics that both add a changelog entry and a design note do not clash: no catch-up, both entries kept (Pilot Light hTO7PZa after lPVkB6F, 2026-12-03)', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, CFG);
+  // Both files exist on develop, as in a peak-workflow project; each epic adds its entry at the same place.
+  fs.writeFileSync(path.join(p.project, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n');
+  fs.mkdirSync(path.join(p.project, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(p.project, 'docs', 'design-notes.md'), '# Design notes\n\n## 1. First\n');
+  git(p.project, 'add', '-A'); git(p.project, 'commit', '-q', '-m', 'shared files');
+  const noting = (e) => ({ actions: [...buildActions(e, { commit: false }), { do: 'exec', cmd: `printf -- '- ${e.slug} added\\n' >> CHANGELOG.md && printf '\\n## 2. ${e.slug}\\n' >> docs/design-notes.md` }, { do: 'commit', message: `feat(epic-${e.id}): implement ${e.slug}` }] });
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: noting(E1), [`${E1.id}/audit`]: audit([finding('stand-in')]), ...happy(d), [`${d.id}/build`]: noting(d) });
+  const s = await p.go({ queue: [E1.id, d.id] });
+  assert.deepEqual(s.queue.map((q) => q.state), ['PARKED', 'MERGED'], s.queue.map((q) => q.reason).join(' | '));
+  decide(p, E1.id, ANSWERS.auditNotReal);
+  assert.deepEqual(ensureResumeGates(p.state), [], 'the trial merge is clean');
+  p.scenario({ [`${E1.id}/verify`]: wrapupScript(E1) });
+  const r = await again(p, { queue: [E1.id] });
+  assert.deepEqual(r.steps, [`${E1.id}/verify-1`], 'no catch-up session');
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  const log = git(p.clone, 'show', 'develop:CHANGELOG.md'); const notes = git(p.clone, 'show', 'develop:docs/design-notes.md');
+  for (const e of [E1, d]) { assert.ok(log.includes(`- ${e.slug} added`), log); assert.ok(notes.includes(`## 2. ${e.slug}`), notes); }
+});
+
+test('an epic whose plan names code a parked epic changed waits for it instead of being built beside it; it is built on that work once it merges (Pilot Light lPVkB6F / hTO7PZa)', async (t) => {
+  const p = makeProject(t);
+  const d = addEpic(p.project, CFG);
+  const names = (e) => ({ actions: [{ do: 'branch', name: e.branch }, { do: 'plan', text: `${planText(e)}\nChanges \`src/shared.js\` and \`docs/architecture.md\`.\n` }], result: { terminal_reason: 'hook_stopped', total_cost_usd: 0.4 } });
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: building(E1, 'export const mode = "a";\n'), [`${E1.id}/audit`]: audit([finding('stand-in')]), ...happy(d), [`${d.id}/plan`]: names(d), [`${d.id}/build`]: building(d, 'export const mode = "a";\nexport const other = "b";\n') });
+  // The owner is away: E1 parks on its audit question, and nothing else can run.
+  const s = await p.go({ queue: [E1.id, d.id] });
+  assert.deepEqual(s.queue.map((q) => q.state), ['PARKED', 'BLOCKED'], s.queue.map((q) => q.reason).join(' | '));
+  assert.match(p.epic(d.id).reason, new RegExp(`^waits for ${E1.id}, which waits for the owner \\(both change src/shared\\.js\\)`));
+  assert.deepEqual(p.steps().filter((x) => x.startsWith(d.id)), [`${d.id}/plan-1`], 'planned, never built beside it');
+
+  // Answered while the run goes on: E1 merges first, then the held epic is built on it, plan kept, no clash and no catch-up.
+  const q = makeProject(t);
+  const d2 = addEpic(q.project, CFG);
+  // An unrelated epic keeps the run going while the owner answers.
+  const other = addEpic(q.project, { id: 'Lg2Cat4', slug: 'categorize', name: 'Categorization rules', nn: '02' });
+  q.scenario({ ...happy(E1), [`${E1.id}/build`]: building(E1, 'export const mode = "a";\n'), [`${E1.id}/audit`]: audit([finding('stand-in')]), ...happy(d2), [`${d2.id}/plan`]: names(d2), [`${d2.id}/build`]: building(d2, 'export const mode = "a";\nexport const other = "b";\n'), ...happy(other) });
+  const done = q.go({ queue: [E1.id, d2.id, other.id] });
+  await waitFor(() => { try { return q.epic(d2.id).heldBy?.length; } catch { return false; } });
+  decide(q, E1.id, ANSWERS.auditNotReal);
+  const r = await done;
+  assert.deepEqual(r.queue.map((x) => x.state), ['MERGED', 'MERGED', 'MERGED'], r.queue.map((x) => x.reason).join(' | '));
+  const steps = q.steps();
+  assert.ok(steps.indexOf(`${E1.id}/verify-1`) < steps.indexOf(`${d2.id}/build-1`), steps.join(' '));
+  assert.deepEqual(steps.filter((x) => x.startsWith(d2.id)), ['plan-1', 'build-1', 'audit-1', 'verify-1'].map((x) => `${d2.id}/${x}`), 'planned once; no catch-up');
 });
 
 test('a catch-up that keeps only its own side (`git merge -s ours`) throws away the other epics\' work: undone, and asked again', async (t) => {

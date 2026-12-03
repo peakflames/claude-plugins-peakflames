@@ -334,6 +334,23 @@ test('the loop, end to end: launch, a technical stop, status says continue, the 
   assert.equal(git(p.project, 'status', '--porcelain'), '', 'the project is never written by the loop');
 });
 
+test('a relaunch asks again whether the owner is there once the last run ended over an hour ago (live: one "away" rode a dozen relaunches)', async (t) => {
+  const p = makeProject(t);
+  const status = () => driver('status', '--project', p.project, '--json', '--queue', E1.id).json();
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: buildActions(E1, { commit: false }), result: { subtype: 'error_max_turns', is_error: true } } });
+  const pre = preflight(p, '--allow-test-double');
+  confirm(pre.launch, p.project, [E1.id], { allowTestDouble: true, autoContinue: 2, attended: false, mode: 'full' });
+  await p.go({ run: pre.launch.run });
+  git(p.project, 'config', 'user.name', 'Todd Schavey');
+  assert.equal(driver('continue', '--workspace', p.state, '--json').status, 0);
+  const fresh = status();
+  assert.deepEqual([fresh.relaunch.ask, fresh.relaunch.config.attended], [[], false], 'just ended: the answer stands');
+  const file = path.join(p.runDir(), 'state.json');
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), endedAt: new Date(Date.now() - 2 * 3600e3).toISOString() }));
+  const old = status();
+  assert.deepEqual([old.relaunch.ask, 'attended' in old.relaunch.config], [['attended'], false], 'two hours later: asked again, not carried');
+});
+
 test('a relaunch asks about real money once when the chain never answered it and a key file is now copied in; never when the copy is empty', async (t) => {
   const p = makeProject(t);
   const status = () => driver('status', '--project', p.project, '--json', '--queue', E1.id).json();

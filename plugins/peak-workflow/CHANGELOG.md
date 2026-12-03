@@ -351,6 +351,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A continued session is told the truth about its branch** — the continue lead mentions a `wip(autopilot)` commit only when the branch has one.
 - **`decide` flags only real files in a note** — a bare file name the note mentions (such as the look page) is offered for `--allow-fix` only when the branch has that file.
 - **A rejected catch-up is not pinned as parked work** — its commits stay under `refs/autopilot/rejected/` only; `parked/` holds a final check's work.
+- **Shared files no longer clash** — `CHANGELOG.md` and `docs/design-notes.md` merge keeping both epics' entries, so two epics built side by side no longer need a catch-up for them.
+- **Overlapping epics wait instead of clashing** — an epic whose plan names code a parked epic's branch changed is held after its plan and built once that epic merges; BLOCKED, naming the files, if the run ends first.
+- **A retried catch-up is told why the last was undone** — the rejection reason is in its prompt, so it does not repeat the same change.
+- **"Away" is asked again on a stale relaunch** — a relaunch more than an hour after the last run ended asks whether the owner is there, instead of carrying the old answer.
+- **An answer's record says when no session ran** — an epic that stopped before any session used the answer no longer claims a session was told it.
 - **A parked final check's work is kept** — before any undo the driver pins what a session left, committed or not, under `refs/autopilot/parked/`; nothing a session wrote is reset or cleaned away first.
 - **A parked final check's work comes back, and is judged** — the next final check finds it on the branch, and the merge gate judges it as that check's own; a check that ended without merging no longer leaves unjudged code as the next check's base.
 - **The resume message says what happened to the work** — which commits were put back, or where the work is kept and why, instead of "may have been put back".

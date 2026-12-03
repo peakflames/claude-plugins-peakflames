@@ -39,6 +39,15 @@ export const PLUGIN_DIR = path.resolve(HERE, '..', '..');
 /** What a parked epic keeps of this run when it is picked up again (`pickUp`): its counts and records. The rest is as a new run would find it. */
 const RUN_FIELDS = ['id', 'name', 'label', 'attempts', 'costUsd', 'turns', 'wallMs', 'sessions', 'gates', 'checks', 'startedAt', 'resumes', 'rejected', 'superseded', 'catchUpRejected', 'verifiedKept', 'testChanges', 'unanswered', 'pickedUp', 'pickedGates'];
 const TERMINAL = new Set(['MERGED', 'PARKED', 'FAILED', 'SKIPPED', 'BLOCKED']);
+/**
+ * Files every epic adds its own entry to (a peak-workflow project's changelog and numbered design notes, and the
+ * test-change record): git keeps both sides' lines instead of calling it a clash. Seen live (Pilot Light, Windows and
+ * macOS): two epics built side by side always clashed on these, and each clash cost a catch-up session and a fresh
+ * final check. `docs/architecture.md` is not here: two epics may rewrite the same paragraph of it.
+ */
+/** How long the owner's "here" / "away" answer holds for a relaunch: after this long since the last run ended, it is asked again. */
+export const ATTENDED_FOR_MS = 60 * 60 * 1000;
+export const UNION_FILES =['.autopilot/test-changes.jsonl', 'CHANGELOG.md', 'docs/design-notes.md'];
 const KINDS = {
   plan: { prefix: 'plan', role: 'planner', state: 'PLAN' },
   build: { prefix: 'build', role: 'builder', state: 'BUILD' },
@@ -1539,12 +1548,14 @@ in your prompt are the whole job.
 - Commit the merge. \`git status\` must be clean when you finish.
 `;
 /** The catch-up session's prompt: which line, which files clash, how to check. */
-export function catchUpPrompt({ branch, integration, files, testCommand }) {
+export function catchUpPrompt({ branch, integration, files, testCommand, undone = null }) {
+  // Seen live (Pilot Light hTO7PZa): two catch-ups in a row made the same out-of-clash test edit, and both were undone; the second was never told why.
+  const before = undone ? ['', `An earlier catch-up of this branch was undone: ${undone}. Do not do that again. A file that did not clash stays as git's merge leaves it, even when a test then fails: say which test fails and why in your last message, and the final check deals with it.`] : [];
   return [`Bring the branch \`${branch}\` up to date with \`${integration}\`. Other epics merged into \`${integration}\` since this branch was made, and both sides changed ${files.length ? files.map((x) => `\`${x}\``).join(', ') : 'the same lines'}.`, '',
     `1. You are on \`${branch}\`. Run \`git merge --no-ff ${integration}\`; it stops on the clash.`,
     '2. In each clashing file, keep both sides\' work: what the other epics added and what this epic added.',
     `3. Run the tests${testCommand ? `: \`${testCommand}\`` : ''}.`,
-    '4. Commit the merge (`git commit --no-edit`) and finish with a clean `git status`.'].join('\n');
+    '4. Commit the merge (`git commit --no-edit`) and finish with a clean `git status`.', ...before].join('\n');
 }
 
 /**
@@ -2758,7 +2769,11 @@ class Run {
 
   /** A resumed gate is spent once its epic ends again, whether or not the session re-asked the question. */
   spendResumed(e) {
-    if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note: (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again' } } } : g));
+    // Seen live (Pilot Light hTO7PZa-2): the epic stopped on a clash before any session ran, and the record said a session had been told.
+    const ran = (e.sessions ?? []).length > (e.sessionsAtEntry ?? 0);
+    const note = !ran ? 'no session ran before the epic stopped again; later sessions of this epic are still told this answer'
+      : (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again';
+    if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note } } } : g));
   }
   finish(e, state, reason) {
     e.state = state; e.reason = reason; e.step = null; e.endedAt = new Date().toISOString();
@@ -3296,9 +3311,11 @@ class Run {
    * two epics both append to it. Seen live: that file alone clashed, parked an epic and cost a catch-up session.
    */
   mergeRecords() {
-    const file = path.join(this.clone, '.git', 'info', 'attributes'); const rule = '.autopilot/test-changes.jsonl merge=union';
+    const file = path.join(this.clone, '.git', 'info', 'attributes');
     let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
-    if (!text.split(/\r?\n/).includes(rule)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${rule}\n`); }
+    const have = new Set(text.split(/\r?\n/));
+    const add = UNION_FILES.map((f) => `${f} merge=union`).filter((r) => !have.has(r));
+    if (add.length) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${add.join('\n')}\n`); }
   }
   /** Copies the pictures a build left in the clone to the epic's store, replacing what was there. Returns them. */
   collectLook(e) {
@@ -4269,7 +4286,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     const s = await this.step(e, 'catchup', (stepDir) => {
       const rules = path.join(stepDir, 'catchup-rules.md');
       fs.writeFileSync(rules, CATCHUP_RULES + presenceRule(this.config.attended, e.unanswered));
-      return { prompt: catchUpPrompt({ branch: b, integration: dev, files: stuck.conflicts, testCommand: this.state.testCommand }), appendFiles: [rules] };
+      // The last catch-up of this same branch state that was undone, and why (its gate's reason).
+      const undone = readGates(this.stateDir).filter((g) => g.epic === e.id && g.branchTip === from && /^catchup-\d+ did not bring it up to date: /.test(g.reason ?? '')).at(-1)?.reason.replace(/^catchup-\d+ did not bring it up to date: /, '') ?? null;
+      return { prompt: catchUpPrompt({ branch: b, integration: dev, files: stuck.conflicts, testCommand: this.state.testCommand, undone }), appendFiles: [rules] };
     });
     if (!s) return parked();
     const problems = this.catchUpProblems(e, { from, files: stuck.conflicts });
@@ -4335,8 +4354,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       if (stop && phase === 'RECHECK') return this.parkRecheck(e, `run stopped (${stop}) before the final check's kept work was merged again`);
       if (stop === 'STOP file' && phase === 'PLAN' && this.requeueUnbuilt(e, 'the wait before its plan')) return null;
       if (stop) return this.parkResumable(e, `run stopped (${stop}) before ${phase}`, phase === 'CHECK_BUILD_INTERRUPTED' ? 'CHECK_BUILD' : phase);
-      if (phase === 'PLAN') phase = await this.doPlan(e);
-      else if (phase === 'BUILD') phase = await this.doBuild(e, false);
+      if (phase === 'PLAN') {
+        phase = await this.doPlan(e);
+        if (phase === 'BUILD' && this.hold(e)) return null;
+      } else if (phase === 'BUILD') phase = await this.doBuild(e, false);
       else if (phase === 'FIX_PLAN' || phase === 'FIX_BUILD') phase = await this.doBuild(e, true); // FIX_PLAN: a state saved by an earlier driver, when a repair was two sessions
       else if (phase === 'CHECK_BUILD') phase = this.doCheckBuild(e);
       else if (phase === 'CHECK_BUILD_INTERRUPTED') phase = this.doCheckBuild(e, { interrupted: true });
@@ -4347,6 +4368,43 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       else throw new Error(`unknown phase ${phase}`);
     }
     return null;
+  }
+
+  /**
+   * The code files this epic's plan names that a parked epic's unmerged branch already changed, by epic. Facts only: the
+   * paths the plan writes out, against `git diff` of each branch since it left the integration line. Shared files git
+   * merges by itself (`UNION_FILES`) and docs are left out: a clash there is cheap. Measured on Pilot Light (2026-12-03):
+   * hTO7PZa's plan named 10 of the 11 files it went on to share with the parked lPVkB6F.
+   */
+  overlaps(e) {
+    const plan = e.plan ? path.join(this.stateDir, e.plan) : null;
+    const named = plan && exists(plan) ? asksChange(read(plan)) : [];
+    if (!named.length) return [];
+    const dev = this.state.integration; const out = [];
+    for (const q of this.state.queue.filter((x) => x.id !== e.id && x.state === 'PARKED')) {
+      const b = this.meta(q).branch;
+      if (!this.branchTip(b)) continue;
+      const changed = gitRun(this.clone, 'diff', '--name-only', `${dev}...${b}`).out.split('\n').filter(Boolean);
+      const files = changed.filter((f) => !UNION_FILES.includes(f) && !f.startsWith('docs/') && named.some((n) => f === n || f.endsWith(`/${n}`)));
+      if (files.length) out.push({ id: q.id, files });
+    }
+    return out;
+  }
+  /**
+   * After its plan, an epic whose plan names code a parked epic's branch changed waits for that epic, instead of being
+   * built beside it from the same base (seen live: built side by side while the owner was away, the second to merge
+   * clashed, and two catch-ups were undone). It builds, plan kept, once the other merges or can no longer merge in this
+   * run; it is BLOCKED if the run ends first. True when held.
+   */
+  hold(e) {
+    const by = this.overlaps(e);
+    if (!by.length) return false;
+    Object.assign(e, { state: 'QUEUED', heldBy: by.map((x) => x.id), held: by, step: null });
+    this.save();
+    const what = by.map((x) => `${x.id} (both change ${x.files.join(', ')})`).join('; ');
+    this.log(`${e.id}: planned; waits for ${what} before it is built, so it is built on that work rather than beside it`);
+    this.event('held', e, { by });
+    return true;
   }
 
   /**
@@ -4755,11 +4813,22 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       }
     } };
     block();
+    // An epic held after its plan (`hold`) is built once what it waits for has merged, or can no longer merge in this run.
+    const held = () => this.state.queue.filter((q) => q.state === 'QUEUED' && q.heldBy?.length);
+    for (const q of held()) {
+      if (q.heldBy.some((d) => depState(d) === 'pending')) continue;
+      this.log(`${q.id}: ${q.heldBy.map((d) => `${d} ${byId.get(d)?.state === 'MERGED' ? 'merged' : `is ${String(byId.get(d)?.state).toLowerCase()}`}`).join(', ')}; it is built now, on its plan`);
+      Object.assign(q, { heldBy: null, held: null }); this.entry[q.id] = 'BUILD'; this.save();
+    }
     const resumed = this.state.queue.find((q) => this.entry[q.id]);
     if (resumed) return resumed;
-    const can = this.state.queue.filter((q) => q.state === 'QUEUED' && this.meta(q).deps.every((d) => depState(d) === 'met'));
+    const can = this.state.queue.filter((q) => q.state === 'QUEUED' && !q.heldBy?.length && this.meta(q).deps.every((d) => depState(d) === 'met'));
     const ready = can.find((q) => q.pickedUp) ?? can[0];
-    if (!ready) { waiting = new Set(); block(); }
+    if (!ready) {
+      // Nothing else can run while it waits for the owner: it is not built beside that work after all.
+      for (const q of held()) this.finish(q, 'BLOCKED', `waits for ${q.held.map((x) => `${x.id}, which waits for the owner (both change ${x.files.join(', ')})`).join('; ')}: it is built once that merges`);
+      waiting = new Set(); block();
+    }
     if (!ready) for (const e of this.state.queue.filter((q) => q.state === 'QUEUED')) this.finish(e, 'BLOCKED', 'dependency cycle in the queue');
     return ready ?? null;
   }
@@ -4885,6 +4954,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
           e.startedAt ??= new Date().toISOString();
         }
         const phase = entry ?? this.enter(e);
+        e.sessionsAtEntry = (e.sessions ?? []).length; // `spendResumed`: whether a session ran on the answer it entered on
         this.save();
         if (phase) this.event('epic-start', e, entry || (e.resumed && !e.resumed.fresh) ? { resumedAt: phase } : {});
         if (phase) await this.runEpic(e, phase);
@@ -5514,10 +5584,14 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     if (ids.some((id) => ['resume', 'fresh'].includes(byId.get(id).gate?.state)) && !limit) {
       // Launch questions this chain never put to the owner (seen live: a chain started before the question existed ran
       // on with `attended` unset). Asked once: the answer goes into the config and every later relaunch carries it.
-      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
+      // Whether the owner is there is asked again once the last run ended more than an hour ago: the answer is about now.
+      // Seen live (Pilot Light, 2026-12-03): one "I'll be away" from the night before rode through a dozen relaunches,
+      // and while one epic waited on a look the next was built beside it, from the same base; they clashed later.
+      const stale = !!state.endedAt && Date.now() - Date.parse(state.endedAt) > ATTENDED_FOR_MS;
+      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
       out.relaunch = {
         run: launch.run, runDir: launch.runDir, ask,
-        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.smallFixes !== undefined ? { smallFixes: lastCfg.smallFixes } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
+        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.smallFixes !== undefined ? { smallFixes: lastCfg.smallFixes } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
       };
     }
   }
