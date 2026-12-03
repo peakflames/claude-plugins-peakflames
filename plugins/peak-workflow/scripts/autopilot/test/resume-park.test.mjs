@@ -382,6 +382,7 @@ test('a catch-up session that leaves conflict markers: its work is undone and th
   assert.match(e.reason, /catchup-1 did not bring it up to date: conflict markers are left in src\/shared\.js/);
   assert.equal(git(p.clone, 'rev-parse', E1.branch), tip, 'what the session did is undone; the branch is as the gate says');
   assert.ok(e.catchUpRejected.at(-1).startsWith(`refs/autopilot/rejected/${E1.id}-catchup-`), 'and kept');
+  assert.equal(git(p.clone, 'for-each-ref', 'refs/autopilot/parked/'), '', 'committed work is kept under rejected/ only, not pinned as a final check\'s');
   const g = gate(p, E1.id, 3);
   assert.deepEqual([g.mergeIn, g.then, g.technical, g.branchTip], [true, `gates/${E1.id}-1.json`, true, tip]);
 

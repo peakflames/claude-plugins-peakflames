@@ -4274,7 +4274,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (!s) return parked();
     const problems = this.catchUpProblems(e, { from, files: stuck.conflicts });
     if (problems.length) {
-      this.snapshot(e, 'the catch-up was undone', { base: from }); // what it left uncommitted too, not only its commits
+      // Its commits are kept under rejected/ below; only what it left uncommitted (or a merge left half done) needs a pin.
+      // Seen live (Pilot Light hTO7PZa): a clean rejected merge was pinned under parked/, where a final check's work goes.
+      this.keepBefore(e, 'the catch-up was undone');
       if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
       const tip = this.branchTip(b);
       if (tip && tip !== from) { const ref = `refs/autopilot/rejected/${e.id}-catchup-${Date.now()}`; this.g('update-ref', ref, tip); e.catchUpRejected = [...(e.catchUpRejected ?? []), ref]; }
