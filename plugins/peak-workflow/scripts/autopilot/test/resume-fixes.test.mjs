@@ -108,7 +108,7 @@ test('"Accept as pre-existing" allows no change to the code; "Fix on this branch
   p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
   await again(p);
   assert.equal(p.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
-  assert.match(gate(p, E1.id, 2).question, /src\/ledger\.js, test\/ledger\.test\.js\) that nobody allowed/);
+  assert.match(gate(p, E1.id, 2).question, /changed files outside docs\/ that nobody allowed \(src\/ledger\.js, test\/ledger\.test\.js\)/);
 
   const q = makeProject(t);
   q.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });

@@ -1012,7 +1012,9 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       instead?" The note is `<what they did>. <what they saw, verbatim>`; never write it for
       them. The driver refuses a look with neither a note nor the form's answers.
 
-   c. **Record what the owner chose**, exactly, unless it was `Decide later` or `Leave it for now`:
+   c. **Record what the owner chose**, exactly, unless it was `Decide later`, or `Leave it for now`
+      with nothing written (with a note, record it: `decide … --answer "Leave it for now" --note
+      "<their words>"` keeps the note for the session that takes the epic up later):
 
       ```bash
       node "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot/driver.mjs" decide --workspace "<ws>" --gate "<file>" --answer "<the chosen option label>"
@@ -1035,7 +1037,18 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       name for every later `decide` and `continue` in this session. It refuses an answer that is not one of
       the gate's options; if it refuses, ask again — never substitute a different option.
 
-   d. **Say what the answer does, and what the owner will see**, from the command's output:
+      **When the output has `asksChange`** (files outside `docs/` the owner's note asks to change,
+      and no permission was given): a note is not permission for the final check to change the
+      product. Ask once, with `AskUserQuestion`: "Your note asks for a change to <files>. May the
+      final check change <it/them> for this epic?" with the options `Yes — allow <files>` and
+      `No — only note it`. On yes, run the same `decide` again with `--allow-fix "<file,file>"`
+      added (it replaces the answer just recorded); on no, leave it. Never add `--allow-fix`
+      unless the owner said yes to that question.
+
+   d. **Say what the answer does, and what the owner will see**, from the command's output.
+      When it has `noteGoesTo`, say who will read their note, in its words ("Your note goes to
+      the final check that starts next, and every later session of this epic"); when it starts
+      with "nobody", say so plainly and that the note is kept:
       "Recorded. I'm continuing this epic from where it stopped." (While a run is still going:
       "Recorded. This run picks it up after the epic it is working on." For "Start over":
      "Recorded. It starts over once this run has ended.") The session that asked picks up

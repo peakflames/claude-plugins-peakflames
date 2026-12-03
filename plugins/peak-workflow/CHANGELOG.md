@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`decide --allow-fix [paths]`** — the owner can allow the final check to change named files outside `docs/` with their answer; the merge gate counts it as their approval for those files only. The skill asks first when a note names such files.
 - **Autopilot decision record per merged epic** — at the merge, autopilot commits
   `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
   itself, fixes made without asking, the look, and what its checks left. It arrives with the
@@ -346,6 +347,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.
+- **A parked final check's work is kept** — before any undo the driver pins what a session left, committed or not, under `refs/autopilot/parked/`; nothing a session wrote is reset or cleaned away first.
+- **A parked final check's work comes back, and is judged** — the next final check finds it on the branch, and the merge gate judges it as that check's own; a check that ended without merging no longer leaves unjudged code as the next check's base.
+- **The resume message says what happened to the work** — which commits were put back, or where the work is kept and why, instead of "may have been put back".
+- **Every owner note has a reader** — notes from any gate reach every later plan, build, repair, catch-up and final-check session, oldest first, with "a later note replaces an earlier one"; `decide` says who reads it, and `status` lists notes nobody has read.
+- **The final check is told the rule it is judged by** — changes outside `docs/` need a recorded answer or allowance, and a note is not permission; a refused merge is explained to the next final check.
+- **Files nobody allowed are the owner's question** — "Allow these files and check the merge again", "Run the final check again without them" or "Start over"; never re-run on the standing answer.
+- **Setup and the look's run command skip a dirty clone** — they no longer reset a session's uncommitted work.
 - **Test-change records no longer clash** — autopilot's clone keeps both epics' lines of `.autopilot/test-changes.jsonl`, so that file alone never parks an epic.
 - **One page per look** — all of a look's pictures, captions and the question are on one HTML page, opened instead of each picture file.
 - **An answered question is used in the same run** — a parked epic goes on after the epic being worked on, and the epics that depend on it wait for it instead of being blocked.

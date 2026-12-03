@@ -567,7 +567,9 @@ test('kill -9 of the driver mid-VERIFY, then --resume: leftovers killed, verify 
   assert.equal(state.status, 'DONE');
   assert.equal(p.epic(E1.id).state, 'MERGED');
   assert.deepEqual(p.steps().slice(3), [`${E1.id}/verify-1`, `${E1.id}/verify-2`]);
-  assert.ok(!git(p.clone, 'ls-tree', '-r', '--name-only', 'develop').includes('half-written.md'));
+  // What the killed check wrote is kept and put back for the next one, which the merge gate judges with it (hand-off rule 3);
+  // a docs/ file needs no permission, so it merges.
+  assert.ok(git(p.clone, 'ls-tree', '-r', '--name-only', 'develop').includes('docs/half-written.md'));
   assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), WIN ? /stale lock taken over[\s\S]*re-entering at VERIFY/ : /stale lock taken over[\s\S]*killed leftover session verify-1[\s\S]*re-entering at VERIFY/);
 });
 

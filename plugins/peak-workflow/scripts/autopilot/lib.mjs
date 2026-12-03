@@ -99,7 +99,18 @@ export const ANSWERS = {
   approvePlan: 'Approve this plan', replan: 'Re-plan',
   resume: 'Resume from where it stopped', startOver: 'Start over',
   verifyAsBuilt: 'Verify as built', reviewAgain: 'Review again',
+  // The merge gate refused files outside docs/ that nobody allowed (`mergeCheckGate`): the owner's question, never a technical stop.
+  allowFiles: 'Allow these files and check the merge again', withoutFiles: 'Run the final check again without them',
 };
+/**
+ * Paths an owner's note names outside `docs/` (a word with a slash, or a file name with an extension). A hint for the
+ * question asked when the note is recorded ("may the final check change these?"), never permission by itself.
+ */
+export function asksChange(note) {
+  const words = String(note ?? '').replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, ' ').match(/[A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)+|\b[A-Za-z0-9_-]+\.(?:[cm]?[jt]sx?|json|ya?ml|toml|py|rb|go|rs|cs|java|kt|swift|css|s[ac]ss|html?|vue|svelte|sh|sql|md|txt|feature)\b/g) ?? [];
+  const paths = words.map((w) => w.replace(/^[./]+(?=[A-Za-z0-9_])/, '').replace(/[.,;:]+$/, '')).filter((w) => w && !/^https?:/.test(w) && !w.startsWith('docs/') && !/^\/\//.test(w) && (/\.[A-Za-z0-9]+$/.test(w) || (w.match(/\//g) ?? []).length >= 2));
+  return [...new Set(paths)];
+}
 /**
  * A thin independent review (#40 item 16): the reviewer read fewer than `share` of the changed code files, at most `cap`
  * needed (40 turns must reach it on a large epic), or checked no test for one of the requirements. Run once more, then asked.
@@ -238,6 +249,8 @@ export function gateEntry(g) {
   if (g.reask) return a === g.reask.took && g.reask.phase ? { phase: g.reask.phase, question: true } : STEP_PHASE[asked] ? { phase: STEP_PHASE[asked], question: true } : null;
   // Resuming a build whose checks still fail after its repair is one more repair, briefed with those checks: a person's answer only.
   if (g.kind === 'resume' && a === ANSWERS.resume && g.phase === 'CHECK_BUILD' && stuckAfterFix(gateReason(g))) return { phase: 'FIX_BUILD', fix: 'checks' };
+  // Files outside docs/ nobody allowed (`scope`): allowed, the kept work is merged again; without them, the final check runs again.
+  if (g.kind === 'resume' && g.scope) return a === ANSWERS.allowFiles ? { phase: 'CHECK_VERIFY' } : a === ANSWERS.withoutFiles ? { phase: 'VERIFY' } : a === ANSWERS.startOver ? { fresh: true } : null;
   if (g.kind === 'resume') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.resume && g.phase ? { phase: g.phase } : null;
   if (g.kind === 'audit') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.auditNotReal ? { phase: 'VERIFY' } : a === ANSWERS.auditReal ? { phase: 'FIX_BUILD', fix: 'audit' } : null;
   if (g.kind === 'thin-review') return a === ANSWERS.verifyAsBuilt ? { phase: 'VERIFY' } : a === ANSWERS.reviewAgain ? { phase: 'AUDIT' } : null;

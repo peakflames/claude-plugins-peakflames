@@ -547,7 +547,10 @@ function ruleR8(ctx) {
   const answers = {}; const used = []; const notes = {}; let looked = null; let told = 0; const standing = []; let protoAgain = 0;
   // What the owner already answered for this step, in this run or an earlier one (the driver writes it to step.json
   // and tells the session before it starts).
-  const earlier = ctx.step ? readJson(path.join(ctx.step, 'step.json'), {}).answers ?? [] : [];
+  const stepRecord = ctx.step ? readJson(path.join(ctx.step, 'step.json'), {}) : {};
+  const earlier = stepRecord.answers ?? [];
+  // The owner's notes for this epic (the driver's `owner-notes.md`), oldest first: quoted with the reminder.
+  const ownerNotes = stepRecord.notes ?? [];
   // A provisional run (the owner's choice at launch, the run's `mode`): a session's own recommendation is taken where
   // a full run would stop and ask, recorded as a gate that is already decided, and listed for the owner at the end.
   const proto = isProvisional(ctx.config.mode);
@@ -558,10 +561,11 @@ function ruleR8(ctx) {
   // Once per step: the questions the owner already answered for it, for a session that may be asking one of them in other words.
   const remindOnce = (q) => {
     const memo = ctx.step ? path.join(ctx.step, 'answers-reminded.json') : null;
-    if (!earlier.length || !memo || fs.existsSync(memo)) return null;
+    if (!earlier.length || !memo || fs.existsSync(memo)) return null; // notes alone never hold a question back
     fs.writeFileSync(memo, JSON.stringify({ at: new Date().toISOString(), question: q.question }) + '\n');
     const list = earlier.map((a, i) => `(${i + 1}) asked "${a.question}" — the owner answered "${a.answer}"${a.note ? ` ("${a.note}")` : ''}`).join('; ');
-    return { rule: 'R8', decision: 'remind', reason: `not put to the owner yet. They have already answered ${earlier.length} question(s) for this step: ${list}. If what you are asking is one of those in other words, do not ask it: act on their answer now. If it is a different decision, ask it again exactly as you just did and it goes to the owner` };
+    const told = ownerNotes.length ? ` Their notes for this epic, oldest first (a later one replaces an earlier one it disagrees with): ${ownerNotes.map((n, i) => `(${i + 1}) "${n.note}"`).join('; ')}.` : '';
+    return { rule: 'R8', decision: 'remind', reason: `not put to the owner yet. They have already answered ${earlier.length} question(s) for this step: ${list}.${told} If what you are asking is one of those in other words, do not ask it: act on their answer now. If it is a different decision, ask it again exactly as you just did and it goes to the owner` };
   };
   for (const q of questions) {
     const labels = (q.options ?? []).map((o) => (typeof o === 'string' ? o : o.label));
