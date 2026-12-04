@@ -59,7 +59,9 @@ covers this, but `pgrep` does not exist on Windows. Check it by hand:
    `node plugins/peak-workflow/scripts/autopilot/run-tree.mjs 3000 "sleep 4321 & sleep 4321"`
 2. It must end after about 3 seconds with exit code 124 and the line
    `[autopilot: the command ran past its time limit; its whole process tree was stopped]`.
-3. Then `Get-CimInstance Win32_Process | Where-Object CommandLine -match 'sleep 4321'` must list nothing.
+3. Then `Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'sleep.exe' -and $_.CommandLine -match '4321' }`
+   must list nothing. (Windows shows Git Bash's `sleep 4321` as `"…\sleep.exe" 4321`, so a match on `sleep 4321`
+   finds nothing even when they are running: the first check, 2026-12-04, missed them that way.)
    If it lists anything, record it, stop those processes with `Stop-Process -Id <pid> -Force`, and record
    the result as a failure.
 

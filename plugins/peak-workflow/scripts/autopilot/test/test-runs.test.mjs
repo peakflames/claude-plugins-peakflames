@@ -3,6 +3,7 @@
 // ran it on every relaunch and on the develop the merge gate had just tested).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { E1, addEpic, buildScript, git, happy, makeProject, planScript, wrapupScript } from './helpers.mjs';
@@ -88,15 +89,79 @@ test('a provisional answer to a pre-existing failure or a defect is relayed as g
 });
 
 test('a test command that runs past its time limit is stopped with everything it started, and the base check says it timed out (root cause 13)', async (t) => {
-  const { spawnSync } = await import('node:child_process');
   const tag = String(process.pid % 1000).padStart(3, "0"); // sleep 4NNN: a number this test alone uses
   const p = makeProject(t, { config: { testCommand: `sleep 4${tag} & sleep 4${tag}`, budgets: { testRunMin: 0.03 } } });
   p.scenario(happy(E1));
   const state = await p.go();
   assert.equal(state.stoppedBecause, 'base red');
   assert.equal(state.baseRed.timedOut, true, JSON.stringify(state.baseRed));
-  const left = (spawnSync('pgrep', ['-f', `sleep 4${tag}`], { encoding: 'utf8' }).stdout ?? '').trim();
-  assert.equal(left, '', 'no process the test command started is still running');
+  assert.equal(leftover(`sleep(\\.exe.)? 4${tag}`), '', 'no process the test command started is still running');
+});
+
+/**
+ * Processes still running whose command line matches `pattern` (an extended regex), one per line; '' when none. Throws
+ * when it cannot look, so a missing tool never reads as "nothing left" (Windows has no `pgrep`: this test passed there
+ * with four `sleep` processes still running, 2026-12-04). Git Bash shows `sleep 4321` to Windows as `"…\sleep.exe" 4321`,
+ * hence `sleep(\.exe.)?`. The pattern holds no `"`, which would not survive Windows' quoting of the PowerShell argument.
+ */
+function running(pattern) {
+  const r = process.platform === 'win32'
+    ? spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match '${pattern}' } | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }`],
+      { encoding: 'utf8', windowsHide: true })
+    : spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' });
+  // pgrep exits 1 when nothing matches.
+  if (r.error || !(r.status === 0 || (r.status === 1 && process.platform !== 'win32'))) throw new Error(`could not list processes: ${r.error?.message ?? r.stderr}`);
+  return r.stdout.trim();
+}
+
+/** `running(pattern)`, after stopping each process it lists: a failed check must not leave a sleep that holds the suite. */
+function leftover(pattern) {
+  const left = running(pattern);
+  for (const line of left.split('\n').filter(Boolean)) { try { process.kill(Number.parseInt(line, 10), 'SIGKILL'); } catch { /* gone already */ } }
+  return left;
+}
+
+test('run-tree: a timed-out command\'s background jobs and native children are stopped and its pipes close at once; a finished command\'s leftovers go too (root cause 13 on Windows)', async () => {
+  const { spawn } = await import('node:child_process');
+  const { TIMEOUT_EXIT, TIMEOUT_MARK } = await import('../run-tree.mjs');
+  const tag = String(process.pid % 1000).padStart(3, '0'); // 5NNN: a number this test alone uses
+  const ours = `(sleep(\\.exe.)? |,)5${tag}`;
+  const run = (ms, command) => new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    // Piped, as the driver's spawnSync is: it returns only when every process holding the pipes has gone.
+    const child = spawn(process.execPath, [path.join(import.meta.dirname, '..', 'run-tree.mjs'), String(ms), command], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let err = '';
+    child.stderr.on('data', (d) => { err += d; });
+    const guard = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`run-tree's pipes were still open after 45 s; left: ${leftover(ours)}`)); }, 45000);
+    child.on('close', (code) => { clearTimeout(guard); resolve({ code, err, seconds: (Date.now() - t0) / 1000 }); });
+  });
+  const timedOut = await run(2000, `sleep 5${tag} & node -e "setTimeout(() => {}, 5${tag}000)" & sleep 5${tag}; wait`);
+  assert.equal(timedOut.code, TIMEOUT_EXIT, timedOut.err);
+  assert.ok(timedOut.err.includes(TIMEOUT_MARK), timedOut.err);
+  assert.ok(timedOut.seconds < 20, `closed after ${timedOut.seconds} s`);
+  assert.equal(leftover(ours), '', 'nothing the timed-out command started is still running');
+  const finished = await run(30000, `sleep 5${tag} & echo started`);
+  assert.equal(finished.code, 0, finished.err);
+  assert.ok(finished.seconds < 20, `closed after ${finished.seconds} s`);
+  assert.equal(leftover(ours), '', 'nothing the finished command left behind is still running');
+});
+
+test('run-tree: Git Bash\'s `ps -l` is read, and a group is everything its sh started, whatever group a child moved to', async () => {
+  const { parsePs, groupWinpids } = await import('../run-tree.mjs');
+  const rows = parsePs([
+    '      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND',
+    '      924     921     921      35728  ?         197609 17:42:04 /c/Program Files/nodejs/node',
+    '      923     921     921       9304  ?         197609 17:42:04 /usr/bin/sleep',
+    'S     930     924     930       4400  ?         197609 17:42:05 /usr/bin/sh',
+    '      931     930     930       4401  ?         197609 17:42:05 /usr/bin/sleep',
+    '      926       1     926      15048  ?         197609 17:42:07 /usr/bin/ps',
+    '      921       1     921      23320  ?         197609 17:42:04 /usr/bin/sh',
+  ].join('\n'));
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[2], { pid: 930, ppid: 924, pgid: 930, winpid: 4400 });
+  assert.deepEqual(groupWinpids(rows, 921).sort(), [35728, 9304, 4400, 4401].sort());
+  assert.deepEqual(groupWinpids(rows, 999), []);
 });
 
 test('Windows: the driver finds Git\'s own sh beside git, and preflight names a missing sh instead of blaming the project (root cause 10)', async () => {

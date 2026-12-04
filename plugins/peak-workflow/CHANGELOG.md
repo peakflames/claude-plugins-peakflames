@@ -625,8 +625,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Provisional answers are relayed as given** — the live line for a pre-existing failure or a
   defect quotes the answer taken ("Leave as is"), instead of saying "fix it now".
 - **A timed-out project command stops everything it started** — tests, setup and quality gates
-  run through `run-tree.mjs`; on its time limit the whole process tree (group on macOS,
-  `taskkill /T` on Windows) is stopped and reported as a time-out.
+  run through `run-tree.mjs`; on its time limit the whole process tree is stopped and reported as
+  a time-out. On Windows that includes Git Bash's background jobs (found through its `ps`), so the
+  driver no longer waits an extra minute on them.
+- **What a finished command leaves running is stopped on Windows too** — as on macOS, a project
+  command's leftover background processes go when it exits.
+- **`run-tree.mjs` finds Git's `sh` on its own** — run by itself on Windows it no longer fails
+  with `spawn sh ENOENT`.
 - **Autopilot finds Git's `sh` on Windows** — the driver adds Git for Windows' `usr\bin` and
   `bin` to its PATH when `sh` is missing; preflight names a missing `sh` instead of failing the
   project's tests.

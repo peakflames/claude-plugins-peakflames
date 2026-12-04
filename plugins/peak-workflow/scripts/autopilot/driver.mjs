@@ -29,6 +29,7 @@ import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, drive
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
 import { asksChange, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
+import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
 export { ANSWERS, atLimit, eventLine, gateEntry, gateLive, gateReason, lintPlan, parseSidecar, standingAnswer, unprovenLines, watch };
 
@@ -125,28 +126,10 @@ function projectSh(command, { cwd, timeoutMs }) {
   return { ...r, timedOut, err: r.err.replace(TIMEOUT_MARK, '').trim() };
 }
 
-/**
- * Where Git for Windows keeps `sh` and the tools project commands use (`du`, `sed`): `usr\\bin` and `bin` under the Git
- * folder that `git --exec-path` (`<git>/mingw64/libexec/git-core`) names. Pure, for the test; null when nothing is there.
- */
-export function gitBashDirs(execPath, exists = fs.existsSync) {
-  if (!execPath) return null;
-  const root = path.win32.resolve(execPath.trim().replace(/\//g, '\\'), '..', '..', '..');
-  const dirs = [path.win32.join(root, 'usr', 'bin'), path.win32.join(root, 'bin')].filter((d) => exists(path.win32.join(d, 'sh.exe')));
-  return dirs.length ? dirs : null;
-}
-
-/**
- * Root cause 10: a normal Windows PATH (Git's `cmd` folder only) has git but not `sh` or `du`, and every project command
- * then failed as if the project were broken. The driver adds Git's own folders to its PATH once, before anything runs;
- * every command and session it starts inherits them.
- */
-function addGitBash() {
-  if (!WINDOWS || spawnSync('sh', ['-c', 'exit 0'], { windowsHide: true }).status === 0) return;
-  const dirs = gitBashDirs(spawnSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).stdout);
-  if (dirs) process.env.PATH = [...dirs, process.env.PATH ?? ''].join(path.delimiter);
-}
+// Root cause 10: on Windows, Git's `sh` and `du` go on the driver's PATH before anything runs (see run-tree.mjs), so every
+// command and session it starts inherits them.
 addGitBash();
+export { gitBashDirs };
 /** Why project commands cannot run here, in words that name the missing program (never the project): null when they can. */
 export function shellProblem(probe = () => spawnSync('sh', ['-c', 'exit 0'], { windowsHide: true })) {
   const r = probe();
