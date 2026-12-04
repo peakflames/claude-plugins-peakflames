@@ -19,13 +19,13 @@
 // differ. The driver is a plain script: it launches one headless Claude Code session per step,
 // and judges every step from files and git, never from what a session says about itself.
 import { spawn, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
+import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
 import { asksChange, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
@@ -2505,14 +2505,65 @@ class Run {
   }
 
   /**
+   * What makes a test result reusable: the committed tree, the command, and what the clone has that git does not carry
+   * (the setup command and the copied files). Null when the clone holds anything uncommitted: then the tests always run.
+   */
+  greenKey(rev = 'HEAD') {
+    if (rev === 'HEAD' && this.dirty()) return null;
+    const tree = gitRun(this.clone, 'rev-parse', `${rev}^{tree}`).out.trim();
+    if (!tree) return null;
+    const copied = (this.config.copy ?? []).map((c) => { try { const s = fs.statSync(path.join(this.clone, c)); return `${c}:${s.size}:${Math.round(s.mtimeMs)}`; } catch { return `${c}:-`; } });
+    return crypto.createHash('sha256').update(JSON.stringify([tree, this.config.testCommand, this.config.setup ?? null, copied])).digest('hex').slice(0, 32);
+  }
+
+  greenFile() { return path.join(this.stateDir, 'green-trees.json'); }
+
+  /**
+   * The driver's own commit on top of code that passed (the decision record and the "not proven" notes, both under the
+   * plan folder) changes nothing the tests run: the commit counts as passed too, so the next base check does not run
+   * the suite again on what the merge gate just tested.
+   */
+  carryGreen(why) {
+    const parent = this.greenKey('HEAD~1'); const key = this.greenKey();
+    const list = tryJson(this.greenFile()) ?? [];
+    const seen = parent && key && list.find((x) => x.key === parent);
+    if (!seen) return;
+    const files = this.g('diff', '--name-only', 'HEAD~1', 'HEAD').split('\n').filter(Boolean);
+    if (!files.length || !files.every((f) => f.startsWith(`${PLAN_DIR}/`))) return;
+    writeJson(this.greenFile(), [...list.filter((x) => x.key !== key), { ...seen, key, where: `${seen.where}, plus ${why}` }].slice(-100));
+  }
+
+  /**
+   * The project's tests, unless exactly this code already passed them (in any run of this workspace). Pilot Light,
+   * 2026-12-03: the fast suite grew from 40 s to 100 s over seven merges, and the driver ran it on each relaunch, on the
+   * same develop the merge gate had just tested, and again at the next base check. A pass is remembered; a failure never
+   * is, so a red result is always run for real.
+   */
+  testsOnce(where) {
+    // `rememberPasses: false`: a test command whose result depends on more than the code (it reads files outside the clone).
+    const key = this.config.rememberPasses === false ? null : this.greenKey();
+    const seen = key ? (tryJson(this.greenFile()) ?? []).find((x) => x.key === key) : null;
+    if (seen) {
+      this.log(`tests not run on ${where}: exactly this code passed \`${this.config.testCommand}\` at ${seen.where} (${seen.at})`);
+      return { pass: true, code: 0, timedOut: false, couldNotRun: false, skips: seen.skips ?? null, ms: 0, sleptSec: 0, tail: '', cached: { where: seen.where, at: seen.at } };
+    }
+    const t = this.runTests();
+    if (t.pass && key) {
+      const list = (tryJson(this.greenFile()) ?? []).filter((x) => x.key !== key);
+      writeJson(this.greenFile(), [...list, { key, where, at: new Date().toISOString(), skips: t.skips, ms: t.ms }].slice(-100));
+    }
+    return t;
+  }
+
+  /**
    * The base check (#41 B6, B10): a red result is run once more before it ends the run, so one flaky test or a check the
    * machine slept through does not cost the night. A command that could not run is not retried: nothing would change.
    */
   baseCheck(e, integration) {
-    const first = this.runTests();
+    const first = this.testsOnce(`the base check on ${integration} before ${e.id}`);
     if (first.pass || first.couldNotRun) return { t: first, tries: [first] };
     this.log(`base check: \`${this.config.testCommand}\` failed on ${integration} (exit ${first.code}${first.timedOut ? ', timed out' : ''}${first.sleptSec >= 30 ? `; the machine slept ${Math.max(1, Math.round(first.sleptSec / 60))} min during it` : ''}); running it once more before calling the base red`);
-    const t = this.runTests();
+    const t = this.testsOnce(`the base check on ${integration} before ${e.id}`);
     const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
     if (t.pass) {
       this.state.baseRetried = [...(this.state.baseRetried ?? []), { before: e.id, tries, tail: first.tail }];
@@ -2527,15 +2578,36 @@ class Run {
    * and an intermittent warning failed the command). A pass the second time is listed in the report.
    */
   mergedTests(e) {
-    const first = this.runTests();
+    const where = `${e.id}'s merge gate`;
+    const first = this.testsOnce(where);
     if (first.pass || first.couldNotRun) return { t: first };
     this.log(`${e.id}: \`${this.config.testCommand}\` failed on the merge (exit ${first.code}${first.timedOut ? ', timed out' : ''}); running it once more before undoing the merge`);
-    const t = this.runTests();
+    const t = this.testsOnce(where);
     const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
     if (t.pass) {
       this.state.mergeRetried = [...(this.state.mergeRetried ?? []), { epic: e.id, tries, tail: first.tail }];
       this.log(`${e.id}: the tests passed when run again on the merge: a flaky test, or one the machine slept through`);
       this.event('merge-retried', e, { tries });
+    }
+    return { t, retried: { tries, firstTail: first.tail } };
+  }
+
+  /**
+   * The tests at the build check, run once more before a red result starts a repair (Pilot Light fUVMKhF, 2026-12-03: an
+   * intermittent React warning started a repair twice; the base check and the merge gate already retried). A pass the
+   * second time goes on, and is listed in the report as a flaky test.
+   */
+  buildTests(e, step) {
+    const where = `${e.id}'s build check (${step})`;
+    const first = this.testsOnce(where);
+    if (first.pass || first.couldNotRun) return { t: first };
+    this.log(`${e.id}: \`${this.config.testCommand}\` failed at the build check (exit ${first.code}${first.timedOut ? ', timed out' : ''}); running it once more before calling the build red`);
+    const t = this.testsOnce(where);
+    const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
+    if (t.pass) {
+      this.state.buildRetried = [...(this.state.buildRetried ?? []), { epic: e.id, step, tries, tail: first.tail }];
+      this.log(`${e.id}: the tests passed when run again at the build check: a flaky test, or one the machine slept through`);
+      this.event('build-retried', e, { tries });
     }
     return { t, retried: { tries, firstTail: first.tail } };
   }
@@ -3409,11 +3481,11 @@ class Run {
     add('traceability', untraced.length === 0, untraced.length ? { missingFromTests: untraced, testDirs: dirs } : `${anchors.length} anchors found under ${dirs.join(' ')}${amended.length ? ` (after the owner's approved amendment of ${amended.join(', ')})` : ''}`);
 
     if (status === '' && this.currentBranch() === b) {
-      const t = this.runTests();
+      const { t, retried } = this.buildTests(e, `check-build-${e.attempts?.checkBuild ?? 1}`);
       const base = this.state.baseSkips;
       // A deferred requirement keeps its test, skipped with the reason `Deferred: <TOR>` (start-epic's rule): those skips, and no others, are allowed.
       const deferSkips = deferOk ? rows.reduce((n, tor) => n + gitRun(this.clone, 'grep', '-h', '-F', `Deferred: ${tor}`, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length, 0) : 0; // the marker in a skip reason, not in a comment beside it
-      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail });
+      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal', r.pass, r.evidence); }
     } else add('tests-green', false, 'not run: the working tree is not a clean checkout of the branch');
 
@@ -3837,7 +3909,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [file, ...extra, rules] };
     });
     if (!s) return null;
-    this.unproven(e, unprovenLines(s.result?.result).map((text) => ({ source: 'verifier', step: s.name, text })));
+    const unprovenSaid = unprovenLines(s.result?.result);
+    this.unproven(e, unprovenSaid.map((text) => ({ source: 'verifier', step: s.name, text })));
+    // A miss here is silent otherwise (Pilot Light 4DYL9tu): the report names the section and nothing was read from it.
+    if (!unprovenSaid.length && saysUnproven(s.result?.result)) this.log(`${e.id}: ${s.name}'s report mentions "Not proven for real" but no point could be read from it; see ${path.join(this.epicDir(e), s.name, 'result.json')}`);
     // What a final check saw wrong and left: a later final check that says its own list replaces the earlier ones (seen live: a second check repeated the first's lines).
     if (saysLeft(s.result?.result)) e.unproven = (e.unproven ?? []).filter((u) => u.kind !== 'left');
     this.unproven(e, leftLines(s.result?.result).map((text) => ({ source: 'verifier', kind: 'left', step: s.name, text })));
@@ -4121,7 +4196,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {
       const { t, retried } = this.mergedTests(e);
-      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}) });
+      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
       if (t.pass && t.skips !== null) this.state.baseSkips = t.skips;
     } else add('tests-green-on-integration', false, `not run: the clone is not a clean checkout of ${dev}`);
@@ -4192,6 +4267,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       if (notes) this.g('add', '--', m.sidecar);
       if (gitRun(this.clone, 'diff', '--cached', '--quiet').code === 0) return why ? failed(why) : undefined;
       this.g('commit', '--no-verify', '-q', '-m', why ? `docs(epic-${e.id}): note what a person should still confirm` : `docs(epic-${e.id}): record what autopilot decided and what a person should confirm`);
+      this.carryGreen(`${e.id}'s decision record`);
       if (notes) this.log(`${e.id}: ${notes} "not proven" note(s) written into ${m.sidecar} on ${dev}, for the project's status to list`);
       if (why) return failed(why);
       e.record = rel; this.save();

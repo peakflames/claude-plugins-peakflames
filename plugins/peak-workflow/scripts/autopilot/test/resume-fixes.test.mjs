@@ -220,7 +220,7 @@ test('a fix over the small-fix limits, with a standing answer for technical stop
 test('a fix allowed in the same run whose merge then fails its tests: undone, and asked', async (t) => {
   const big = { actions: [ask(FIXQ, FIXOPTS), ...smallFix(['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js', 'src/f.js']), ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } };
   // Red once the first merge check is written, so only the merge of the allowed fix sees it.
-  const p = makeProject(t, { config: { testCommand: `! ls ../runs/*/epics/${E1.id}/check-verify-1.json` } });
+  const p = makeProject(t, { config: { testCommand: `! ls ../runs/*/epics/${E1.id}/check-verify-1.json`, rememberPasses: false } });
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: big });
   await p.go({ run: confirmed(p, 1) });
   const e = p.epic(E1.id);

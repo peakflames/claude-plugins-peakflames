@@ -613,6 +613,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   one line is one E finding.
 - **Stale copy-quoting examples** — `FEATURE_TEMPLATE.md` CLI examples, the `start-epic` plan
   example, and `SCREENS_TEMPLATE.md`'s brownfield note no longer quote human-read text.
+- **Autopilot's build check runs failing tests once more** — a pass the second time goes on
+  without a repair and is listed in the report as a flaky test, as the base check and merge gate
+  already did.
+- **Autopilot does not re-test code that already passed** — the base check, build check and merge
+  gate skip the test command when exactly that tree (and setup) passed before, in any run;
+  failures are never remembered. The decision record's commit keeps the merge gate's pass.
+- **Report headings with text after them are read** — "Not proven for real (…)", "Seen but not
+  fixed", design choices and pictures headings no longer drop their lists; a "Not proven" list
+  that parses to nothing is logged.
 
 ## [3.0.1] — 2026-11-05
 

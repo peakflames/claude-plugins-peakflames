@@ -96,7 +96,25 @@ export function atLimitAsk(gate, gates, n, label) {
  * `#` heading: a bold line inside it is a group title (Pilot Light Jc6zg9k: the verifier grouped 51 pictures under bold
  * titles, and the first one ended the list before any was read). One opened by a bold line ends at either.
  */
-const sectionEnds = (opener, line) => (/^#/.test(opener) ? /^#+\s/ : /^(#+\s|\*\*[^*]+\*\*:?\s*$)/).test(line);
+const sectionEnds = (opener, line) => (/^#/.test(opener) ? /^#+\s/ : /^(#+\s|\*\*[^*]+\*\*\s*(?:\([^)]*\))?:?\s*$)/).test(line);
+
+/**
+ * A matcher for a report heading named `phrase` (a regular-expression source). A `#` or bold heading may carry any text
+ * after a bracket, colon or dash (Pilot Light 4DYL9tu: `**Not proven for real** (checked against the stand-in instead):`
+ * was missed, and the owner's requested list never reached the status file). A bare line keeps the short tail, so a
+ * sentence that merely starts with the words is not a heading.
+ */
+const heading = (phrase) => {
+  const marked = new RegExp(`^(?:#+\\s*|\\*\\*)${phrase}\\b(?:\\*\\*)?(?:\\s*[(:—–-][^\\n]*|[^\\n]{0,6})$`, 'i');
+  const bare = new RegExp(`^${phrase}\\b[^\\n]{0,6}$`, 'i');
+  return (line) => { const l = line.replace(/\*\*\s*$/, ''); return marked.test(l) || bare.test(l); };
+};
+const UNPROVEN_HEADING = heading('not proven for real');
+/** Whether a report names the "Not proven for real" section at all: a list that parses to nothing is then worth a log line. */
+export const saysUnproven = (text) => {
+  const t = String(text ?? '');
+  return /\bnot proven for real\b/i.test(t) && !/\bnot proven for real\b[^\n]*(?:\bnone\b|\bnothing\b|\n+\s*(?:[-*•]\s*)?(?:none|nothing)\b)/i.test(t);
+};
 
 /** Reviewer findings that say the work was not exercised for real, whatever their severity. */
 export const UNPROVEN_CATEGORIES = ['never-ran-real', 'stand-in', 'cannot-fail'];
@@ -111,7 +129,7 @@ export function unprovenLines(text) {
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     const indent = raw.match(/^\s*/)[0].replace(/\t/g, '    ').length;
-    if (/^(#+\s*|\*\*)?not proven for real\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = line; continue; }
+    if (UNPROVEN_HEADING(line)) { under = line; continue; }
     const notRun = clean(line).match(/^not run\s*[:—–-]\s*(.+)$/i);
     if (notRun) { out.push(notRun[1].trim()); continue; }
     if (!under) continue;
@@ -131,7 +149,7 @@ export function unprovenLines(text) {
  * it noticed (wrong text in a picture, a console error) otherwise reaches nobody (Pilot Light, 2026-11-22: the epic
  * merged with it). Pure; "none" and "nothing" are no entries.
  */
-const LEFT_HEADING = (line) => /^(#+\s*|\*\*)?seen but not fixed\b(?!\s*yet\b)[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''));
+const LEFT_HEADING = heading('seen but not fixed(?!\\s*yet\\b)');
 /** Whether a verify report has the "Seen but not fixed" heading at all (its list may be "none"). */
 export const saysLeft = (text) => String(text ?? '').split(/\r?\n/).some((l) => LEFT_HEADING(l.trim()));
 export function leftLines(text) {
@@ -155,7 +173,7 @@ export function leftLines(text) {
  * requirement decides (a timeout, how a partial failure is handled, a source of truth), one line each with where it
  * is and the requirement it serves. Pure; "none" is no entry. For a person's review: nothing here stops an epic.
  */
-const DERIVED_HEADING = (line) => /^(#+\s*|\*\*)?design choices (that )?the requirements? (didn['’]?t|did not|don['’]?t|do not) dictate\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''));
+const DERIVED_HEADING = heading("design choices (?:that )?the requirements? (?:didn['’]?t|did not|don['’]?t|do not) dictate");
 export function derivedLines(text) {
   const out = []; let under = false;
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
@@ -176,12 +194,13 @@ export function derivedLines(text) {
  * What a verifier's final report says it saw in the pictures of an epic with screens: the bullets
  * under a "What the pictures show" heading. Pure, and quoted to the owner as the verifier's words.
  */
+const PICTURES_HEADING = heading('what the pictures show');
 export function pictureLines(text) {
   const out = []; let under = false;
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^(#+\s*|\*\*)?what the pictures show\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = line; continue; }
+    if (PICTURES_HEADING(line)) { under = line; continue; }
     if (!under) continue;
     if (sectionEnds(under, line)) { under = false; continue; }
     if (/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) out.push(clean(line));
@@ -231,6 +250,7 @@ export function eventLine(ev) {
       return `${what} found a problem: ${(ev.failed ?? []).map((n) => (n === 'verdict' && ev.verdict) || (CHECK_WORDS[n] ?? n)).join('; ') || 'see the report'}`;
     }
     case 'base-retried': return "Your project's own tests failed once before the work began and passed when run again: a flaky test. Going on";
+    case 'build-retried': return `The tests failed once at ${who}'s build check and passed when run again: a flaky test. No repair needed; going on`;
     case 'merge-retried': return `The tests failed once after ${who} was merged and passed when run again: a flaky test. Going on`;
     case 'picked-up': return ev.standing ? `${who} stopped for a technical reason, so autopilot ${ev.did ?? 'continued it'}, as you asked` : `Picked up your answer on ${who}; it goes on in this run`;
     case 'allowed-fix': return `Allowed the final check's fix to ${who} on your standing answer; checking the merge again`;
