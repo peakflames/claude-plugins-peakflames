@@ -622,6 +622,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Report headings with text after them are read** — "Not proven for real (…)", "Seen but not
   fixed", design choices and pictures headings no longer drop their lists; a "Not proven" list
   that parses to nothing is logged.
+- **Provisional answers are relayed as given** — the live line for a pre-existing failure or a
+  defect quotes the answer taken ("Leave as is"), instead of saying "fix it now".
 
 ## [3.0.1] — 2026-11-05
 

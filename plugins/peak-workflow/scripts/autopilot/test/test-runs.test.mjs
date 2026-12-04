@@ -78,3 +78,11 @@ test('report headings with text after them are read (Pilot Light 4DYL9tu: the ow
   assert.equal(saysUnproven('## Not proven for real\n- None\n'), false);
   assert.equal(saysUnproven('Not proven for real: nothing'), false);
 });
+
+test('a provisional answer to a pre-existing failure or a defect is relayed as given, never as "fix it now" (Pilot Light 2W29kRp)', async () => {
+  const { eventLine } = await import('../attend.mjs');
+  const base = { t: '2026-12-04T02:45:10.971Z', type: 'prototype-answer', epic: '2W29kRp', label: '2W29kRp — Leaving', tor: null };
+  assert.equal(eventLine({ ...base, kind: 'pre-existing', answer: 'Accept as pre-existing' }).includes('"Accept as pre-existing"'), true);
+  assert.equal(eventLine({ ...base, kind: 'defect', answer: 'Leave as is' }).includes('fix it now'), false);
+  assert.match(eventLine({ ...base, kind: 'deferral', tor: 'TOR-01-Kq7Rm2x', answer: 'Defer to a later epic' }), /left for a later epic/);
+});

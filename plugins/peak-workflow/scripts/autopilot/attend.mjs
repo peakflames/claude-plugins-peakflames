@@ -268,6 +268,7 @@ export function eventLine(ev) {
     case 'prototype-answer':
       if (ev.kind === 'thin-review') return `Went on to the final check after a thin independent review of ${who} for you (provisional run)`;
       if (ev.kind === 'amendment') return `Took the planner's correction to ${ev.tor ?? 'a requirement'} for you (provisional run)`;
+      if (ev.kind && ev.kind !== 'deferral') return `${who}: took the session's own recommendation for you, "${ev.answer ?? '?'}"${ev.tor ? ` on ${ev.tor}` : ''} (provisional run)`; // a pre-existing failure or a defect: its own answer, never "fix it now" (Pilot Light 2W29kRp: "Leave as is" was relayed as "fix it now")
       return `Took the builder's recommendation for ${ev.tor ?? 'a requirement'} for you: ${/^\W*defer\b/i.test(ev.answer ?? '') ? 'left for a later epic' : 'fix it now'} (provisional run)`;
     case 'prototype-skip': {
       const parts = [(ev.unobserved ?? []).length ? `${ev.unobserved.join(', ')} will be recorded as not observed` : null, ev.pictures ? `${plural(ev.pictures, 'picture')} kept` : null, ev.claudeMd ? 'the change to the project\'s instructions file kept' : null].filter(Boolean);
