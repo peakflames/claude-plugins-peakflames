@@ -624,6 +624,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   that parses to nothing is logged.
 - **Provisional answers are relayed as given** — the live line for a pre-existing failure or a
   defect quotes the answer taken ("Leave as is"), instead of saying "fix it now".
+- **A timed-out project command stops everything it started** — tests, setup and quality gates
+  run through `run-tree.mjs`; on its time limit the whole process tree (group on macOS,
+  `taskkill /T` on Windows) is stopped and reported as a time-out.
+- **Autopilot finds Git's `sh` on Windows** — the driver adds Git for Windows' `usr\bin` and
+  `bin` to its PATH when `sh` is missing; preflight names a missing `sh` instead of failing the
+  project's tests.
 
 ## [3.0.1] — 2026-11-05
 

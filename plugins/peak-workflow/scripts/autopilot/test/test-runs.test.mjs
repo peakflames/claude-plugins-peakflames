@@ -86,3 +86,25 @@ test('a provisional answer to a pre-existing failure or a defect is relayed as g
   assert.equal(eventLine({ ...base, kind: 'defect', answer: 'Leave as is' }).includes('fix it now'), false);
   assert.match(eventLine({ ...base, kind: 'deferral', tor: 'TOR-01-Kq7Rm2x', answer: 'Defer to a later epic' }), /left for a later epic/);
 });
+
+test('a test command that runs past its time limit is stopped with everything it started, and the base check says it timed out (root cause 13)', async (t) => {
+  const { spawnSync } = await import('node:child_process');
+  const tag = String(process.pid % 1000).padStart(3, "0"); // sleep 4NNN: a number this test alone uses
+  const p = makeProject(t, { config: { testCommand: `sleep 4${tag} & sleep 4${tag}`, budgets: { testRunMin: 0.03 } } });
+  p.scenario(happy(E1));
+  const state = await p.go();
+  assert.equal(state.stoppedBecause, 'base red');
+  assert.equal(state.baseRed.timedOut, true, JSON.stringify(state.baseRed));
+  const left = (spawnSync('pgrep', ['-f', `sleep 4${tag}`], { encoding: 'utf8' }).stdout ?? '').trim();
+  assert.equal(left, '', 'no process the test command started is still running');
+});
+
+test('Windows: the driver finds Git\'s own sh beside git, and preflight names a missing sh instead of blaming the project (root cause 10)', async () => {
+  const { gitBashDirs, shellProblem } = await import('../driver.mjs');
+  const has = (p) => /\\(usr\\bin|bin)\\sh\.exe$/.test(p);
+  assert.deepEqual(gitBashDirs('C:/Program Files/Git/mingw64/libexec/git-core\n', has), ['C:\\Program Files\\Git\\usr\\bin', 'C:\\Program Files\\Git\\bin']);
+  assert.equal(gitBashDirs('C:/Program Files/Git/mingw64/libexec/git-core', () => false), null);
+  assert.equal(gitBashDirs('', has), null);
+  assert.equal(shellProblem(() => ({ status: 0 })), null);
+  assert.match(shellProblem(() => ({ status: null, error: { code: 'ENOENT' } })), /needs `sh`/);
+});

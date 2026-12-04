@@ -215,7 +215,7 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   `reverified:` lines and of an append to a Complete epic's `requirements:`
 - `scripts/autopilot/` is the autopilot proof of concept: `driver.mjs` (state machine, done-ness
   checks, merge gate), `hooks/` (the referee), `policy/gates.json`, `audit/` (the auditor's prompt
-  and schema), `audit.mjs`, `report.mjs` and `attend.mjs` (read-only: the plain sentence for each
+  and schema), `audit.mjs`, `run-tree.mjs` (runs a project command and stops its whole process tree on a time-out), `report.mjs` and `attend.mjs` (read-only: the plain sentence for each
   run event, `watch`, the friction count). Node 22+, no dependencies. The `autopilot` skill only
   talks to the user and calls `driver.mjs`; what may run unattended, what parks, what the standing
   answer covers and what comes next (`status`) is decided by the driver and the hooks, never by a

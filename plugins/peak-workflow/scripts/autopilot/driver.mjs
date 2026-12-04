@@ -110,8 +110,51 @@ function pidAlive(pid) {
 const WINDOWS = process.platform === 'win32';
 const SESSION_SPAWN = { detached: !WINDOWS, windowsHide: true };
 // A project command (its tests, build, setup) is run as on macOS: by sh, which on Windows is Git Bash (Claude Code needs it
-// there too). `shell: true` would mean cmd.exe: no `;`, `>&2` or `$VAR`, and a missing command exits 1, not 127.
-const PROJECT_SHELL = WINDOWS ? "sh" : true;
+// there too); cmd.exe would have no `;`, `>&2` or `$VAR`, and a missing command would exit 1, not 127. See `projectSh`.
+const RUN_TREE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'run-tree.mjs');
+const TIMEOUT_EXIT = 124; // run-tree.mjs
+const TIMEOUT_MARK = '[autopilot: the command ran past its time limit; its whole process tree was stopped]';
+/**
+ * A project command (tests, setup, a quality gate), run by `sh -c` through run-tree.mjs: on a time-out its whole process
+ * tree is stopped, not only `sh` (root cause 13: the test runner and Electron kept running and the next session was
+ * blamed). Same result shape as `sh`.
+ */
+function projectSh(command, { cwd, timeoutMs }) {
+  const r = sh(process.execPath, [RUN_TREE, String(timeoutMs), command], { cwd, timeout: timeoutMs + 60000, killSignal: 'SIGKILL' });
+  const timedOut = r.timedOut || (r.code === TIMEOUT_EXIT && r.err.includes(TIMEOUT_MARK));
+  return { ...r, timedOut, err: r.err.replace(TIMEOUT_MARK, '').trim() };
+}
+
+/**
+ * Where Git for Windows keeps `sh` and the tools project commands use (`du`, `sed`): `usr\\bin` and `bin` under the Git
+ * folder that `git --exec-path` (`<git>/mingw64/libexec/git-core`) names. Pure, for the test; null when nothing is there.
+ */
+export function gitBashDirs(execPath, exists = fs.existsSync) {
+  if (!execPath) return null;
+  const root = path.win32.resolve(execPath.trim().replace(/\//g, '\\'), '..', '..', '..');
+  const dirs = [path.win32.join(root, 'usr', 'bin'), path.win32.join(root, 'bin')].filter((d) => exists(path.win32.join(d, 'sh.exe')));
+  return dirs.length ? dirs : null;
+}
+
+/**
+ * Root cause 10: a normal Windows PATH (Git's `cmd` folder only) has git but not `sh` or `du`, and every project command
+ * then failed as if the project were broken. The driver adds Git's own folders to its PATH once, before anything runs;
+ * every command and session it starts inherits them.
+ */
+function addGitBash() {
+  if (!WINDOWS || spawnSync('sh', ['-c', 'exit 0'], { windowsHide: true }).status === 0) return;
+  const dirs = gitBashDirs(spawnSync('git', ['--exec-path'], { encoding: 'utf8', windowsHide: true }).stdout);
+  if (dirs) process.env.PATH = [...dirs, process.env.PATH ?? ''].join(path.delimiter);
+}
+addGitBash();
+/** Why project commands cannot run here, in words that name the missing program (never the project): null when they can. */
+export function shellProblem(probe = () => spawnSync('sh', ['-c', 'exit 0'], { windowsHide: true })) {
+  const r = probe();
+  if (r.status === 0) return null;
+  return WINDOWS
+    ? 'needs `sh` from Git for Windows, and none was found on PATH or beside git — install Git for Windows (https://git-scm.com/download/win), or add its usr\\bin folder to PATH, then try again'
+    : `needs \`sh\` to run the project's commands, and it could not be started (${r.error?.code ?? `exit ${r.status}`})`;
+}
 function killGroup(pid, signal) {
   if (WINDOWS) {
     if (signal === 0) return pidAlive(pid);
@@ -988,6 +1031,8 @@ const divergedText = (s, project, clone, integration) => `the project and the au
 export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Map(), sidecarText = null } = {}) {
   const facts = readProjectFacts(root);
   const refuse = [];
+  const noShell = shellProblem();
+  if (noShell) refuse.push(noShell);
   const fmt = torLifecycle(pluginDir, root, 'format');
   // No Python 3.11: one line, not the guard's whole install hint (seen live: shown twice beside the skill's own).
   if (fmt.code === 3) refuse.push('format guard: needs Python 3.11 or newer, and none was found — install a current Python (https://www.python.org/downloads/), then try again');
@@ -2497,7 +2542,7 @@ class Run {
    */
   runTests() {
     const started = Date.now(); const mono = performance.now();
-    const r = sh(this.config.testCommand, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: this.config.budgets.testRunMin * 60000, killSignal: 'SIGKILL' });
+    const r = projectSh(this.config.testCommand, { cwd: this.clone, timeoutMs: this.config.budgets.testRunMin * 60000 });
     const ms = Date.now() - started;
     const text = `${r.out}\n${r.err}`;
     const skips = (text.match(/^(?:#|ℹ)\s*skipped\s+(\d+)/m) ?? [])[1];
@@ -2615,7 +2660,7 @@ class Run {
   /** One quality-gate command, run like the tests: in the clone, in a plain shell. Whatever it leaves that git would commit is listed and removed. */
   runGate(command) {
     const started = Date.now();
-    const r = sh(command, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: this.config.budgets.testRunMin * 60000, killSignal: 'SIGKILL' });
+    const r = projectSh(command, { cwd: this.clone, timeoutMs: this.config.budgets.testRunMin * 60000 });
     const left = this.porcelain();
     if (left.length) { this.g('reset', '-q', '--hard'); this.clean(); }
     const pass = r.code === 0 && !r.timedOut;
@@ -2666,7 +2711,7 @@ class Run {
     if (out.copied.length) this.log(`environment: copied ${out.copied.join(', ')} from the project`);
     if (cfg.setup) {
       const started = Date.now();
-      const r = sh(cfg.setup, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: (cfg.budgets.setupMin ?? 20) * 60000, killSignal: 'SIGKILL' });
+      const r = projectSh(cfg.setup, { cwd: this.clone, timeoutMs: (cfg.budgets.setupMin ?? 20) * 60000 });
       out.setup = { ran: true, command: cfg.setup, pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), ms: Date.now() - started, tail: `${r.out}\n${r.err}`.trim().split('\n').slice(-15).join('\n') };
       this.log(`environment: setup \`${cfg.setup}\` ${out.setup.pass ? 'passed' : `failed (exit ${r.code}${r.timedOut ? ', timed out' : ''})`} in ${Math.round(out.setup.ms / 1000)}s`);
       if (!out.setup.pass) return { ...out, pass: false, step: 'setup' };
@@ -3816,7 +3861,7 @@ class Run {
     if (this.currentBranch() !== b) this.g('checkout', '-q', b);
     const dir = path.join(this.epicDir(e), 'artifacts');
     fs.mkdirSync(dir, { recursive: true });
-    const r = sh(cmd, [], { cwd: this.clone, shell: PROJECT_SHELL, timeout: Math.min(this.config.budgets.testRunMin, 2) * 60000, killSignal: 'SIGKILL' });
+    const r = projectSh(cmd, { cwd: this.clone, timeoutMs: Math.min(this.config.budgets.testRunMin, 2) * 60000 });
     fs.writeFileSync(path.join(dir, 'run-output.txt'), `$ ${cmd}\n(exit ${r.code}${r.timedOut ? ', killed at the time limit' : ''}, on ${b} at ${this.branchTip(b)})\n\n${r.out}\n${r.err ? `\n--- stderr ---\n${r.err}\n` : ''}`);
     artifacts.push(this.rel(path.join(dir, 'run-output.txt')));
     // A run command that fails to start shows nothing of the requirement (seen live: `bun run dev` with no project folder).
