@@ -28,6 +28,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   real sessions; `scenarios/D.md` is the owner's walkthrough.
 - **`autopilot-lab/oracle-shelf/` and `reference-shelf/`.** Hidden tests and a reference
   implementation for the `shelf` project; `evaluate --run D` judges the first launch.
+- **`autopilot-lab/metrics.mjs`.** Reads an autopilot workspace and reports hand-off friction:
+  parks a person needed against technical and rule parks, wasted sessions, waits, and time and
+  spend per step kind, before and after a chosen run. Read-only.
 
 ### Fixed
 
