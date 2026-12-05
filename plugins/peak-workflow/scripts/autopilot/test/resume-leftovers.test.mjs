@@ -404,3 +404,39 @@ test('checks that still fail after the repair on something running again cannot 
   assert.match(fs.readFileSync(p.dir(E1.id, 'fix-brief.md'), 'utf8'), /still failed after the repair, and the owner \(Pat Owner\) asked for one more[\s\S]*\*\*scope\*\*.*package-lock\.json/);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
 });
+
+// ---- worktrees a session made (cause 8) -------------------------------------------------------------
+
+/** The worktrees the clone has registered, as absolute paths in the platform's own form. */
+const worktrees = (clone) => git(clone, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => path.resolve(l.slice(9)));
+
+test('a worktree a session makes in its scratch folder is removed when the step ends, long paths included', async (t) => {
+  const p = makeProject(t);
+  // A worktree of the base, with a nested path past Windows' 260 characters inside it (Pilot Light: node_modules).
+  const deep = Array.from({ length: 12 }, (_, i) => `nested-folder-${i}-xxxxxxxxxx`).join('/');
+  const make = `git worktree add -q --detach "$AUTOPILOT_SCRATCH/wt-base" develop && node -e "const fs=require('fs');const p=process.argv[1];fs.mkdirSync(p,{recursive:true});fs.writeFileSync(p+'/f.txt','x')" "$AUTOPILOT_SCRATCH/wt-base/node_modules/${deep}"`;
+  const build = buildActions(E1); build.splice(-1, 0, { do: 'exec', cmd: make });
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: build, result: { total_cost_usd: 0.3 } }, [`${E1.id}/verify`]: wrapupScript(E1) });
+  await p.go();
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  const wt = path.join(p.dir(E1.id, 'build-1'), 'scratch', 'wt-base');
+  assert.ok(path.join(wt, 'node_modules', deep, 'f.txt').length > 260, 'the path is a long one');
+  assert.equal(fs.existsSync(wt), false, 'the folder is gone');
+  assert.deepEqual(worktrees(p.clone), [path.resolve(p.clone)], 'only the clone is registered');
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /removed the worktree .*build-1[\/]scratch[\/]wt-base/);
+});
+
+test('a worktree left registered under an earlier run\'s folder is removed when the next run starts', async (t) => {
+  const p = makeProject(t);
+  const b = addEpic(p.project, { id: 'Lg2Cat4', slug: 'categorize', name: 'Categorization rules', nn: '02' });
+  p.scenario({ ...happy(E1), ...happy(b) });
+  await p.go({ queue: [E1.id] });
+  // What the Mac kept (990 MB): a session's worktree an older driver never removed, still registered.
+  const old = path.join(p.runDir(), 'epics', E1.id, 'verify-1', 'scratch', 'wt-base');
+  git(p.clone, 'worktree', 'add', '-q', '--detach', old, 'develop');
+  assert.equal(worktrees(p.clone).length, 2);
+  await p.go({ queue: [b.id] });
+  assert.equal(p.epic(b.id).state, 'MERGED', p.epic(b.id).reason);
+  assert.equal(fs.existsSync(old), false);
+  assert.deepEqual(worktrees(p.clone), [path.resolve(p.clone)]);
+});

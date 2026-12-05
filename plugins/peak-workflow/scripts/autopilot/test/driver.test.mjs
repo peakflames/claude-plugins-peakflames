@@ -1025,6 +1025,8 @@ test('gate dates are the machine\'s local date: west of UTC near midnight, the d
 test('the scratch rule shows the forms the referee allows: "$AUTOPILOT_SCRATCH/…" as it is or a variable holding a file below it, not a copy or a relative path (Pilot Light)', () => {
   const rule = scratchRule('/w/runs/r/epics/x/build-1/scratch');
   assert.match(rule.replace(/\s+/g, ' '), /In a command, use `"\$AUTOPILOT_SCRATCH\/out\.txt"` as it is \(the file tools take the folder above\)\. A variable may hold a file below it \(`out="\$AUTOPILOT_SCRATCH\/out\.txt"`\); copying the folder itself into another variable \(`S="\$AUTOPILOT_SCRATCH"`\), cutting it down, or a path relative to the current folder \(`\.\/out\.txt`\) is refused, or lands in the repository\./);
+  // Cause 8: a worktree goes in the scratch folder, detached, and is gone once the session ends.
+  assert.match(rule.replace(/\s+/g, ' '), /git worktree add --detach "\$AUTOPILOT_SCRATCH\/wt-base" <base>.*removed when your session ends; make it again if a resumed session needs it\./);
 });
 
 test('a test that ends mid-session leaves no fake claude behind: only the fakes working in its own folder are killed', async (t) => {

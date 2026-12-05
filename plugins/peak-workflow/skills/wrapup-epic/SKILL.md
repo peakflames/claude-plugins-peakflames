@@ -636,7 +636,9 @@ outcome in Code Review Findings (`fixed at wrapup` or `unfixed — epic FAILs`).
 **A failing check this epic did not cause.** Before asking about a failing gate or test, check
 whether this epic's change touches it (`git diff --name-only <base>...HEAD` against the failing
 tests and the code they exercise). If it does not, run just the failing tests on the base, in a
-scratch worktree (`git worktree add <scratch> <base>`; remove it after). If they fail the same way
+scratch worktree (`git worktree add --detach <scratch> <base>`: detached, so it never holds
+`<base>` itself; remove it after with `git worktree remove --force <scratch>`). Under autopilot,
+`<scratch>` is `"$AUTOPILOT_SCRATCH/wt-base"`. If they fail the same way
 there, ask exactly
 `"<gate> failed on <tests>, which this epic did not change, and they fail the same way on <base>: <evidence>. Recommendation: <Accept as pre-existing | Fix on this branch> — <one clause why>. How to proceed?"`
 with options `["Accept as pre-existing", "Fix on this branch", "Stop — epic FAILs"]`, in place of

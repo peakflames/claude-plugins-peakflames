@@ -1328,6 +1328,9 @@ repository, \`/tmp\` included, may be refused.
 In a command, use \`"$AUTOPILOT_SCRATCH/out.txt"\` as it is (the file tools take the folder above). A variable may hold a file
 below it (\`out="$AUTOPILOT_SCRATCH/out.txt"\`); copying the folder itself into another variable (\`S="$AUTOPILOT_SCRATCH"\`),
 cutting it down, or a path relative to the current folder (\`./out.txt\`) is refused, or lands in the repository.
+
+A worktree you make (\`git worktree add --detach "$AUTOPILOT_SCRATCH/wt-base" <base>\`) goes in this folder too.
+It is removed when your session ends; make it again if a resumed session needs it.
 `;
 
 /**
@@ -1746,7 +1749,8 @@ export const verifyRules = (limits) => `# Autopilot session rules
   under "Seen but not fixed" with where it comes from. The one exception is the next rule.
 - A failing gate or test this epic's change does not touch is never only listed, even when an
   earlier epic broke it: run just those
-  tests on the base in a scratch worktree, and when they fail the same way there, ask the question
+  tests on the base in a scratch worktree (\`git worktree add --detach "$AUTOPILOT_SCRATCH/wt-base" <base>\`:
+  detached, so it never holds the integration branch), and when they fail the same way there, ask the question
   wrapup-epic Step 1.4b gives for it ("… fail the same way on <base>: …", options "Accept as
   pre-existing", "Fix on this branch", "Stop — epic FAILs").
 - Change test files only with Edit or Write, never through a script or an interpreter (\`python\`,
@@ -2391,6 +2395,41 @@ class Run {
       this.state.leftovers = [...(this.state.leftovers ?? []), left];
       this.log(`${e.id}: a session put work in a stash (${files.length} file(s)${files.length ? `: ${left.files.join(', ')}` : ''}) and did not restore it; nothing is lost: kept at ${ref}`);
     }
+  }
+
+  /**
+   * Removes the worktrees of the clone that live under `under` (cause 8). Sessions make scratch worktrees (`wt-base`,
+   * to run the tests on the base) and nobody removed them: on the Mac one stayed registered (990 MB); on Windows
+   * `git worktree remove` failed with "Filename too long" and left 3.7 GB. Each is removed with git, then with Node
+   * (which deletes past Windows' 260-character limit) when git could not; a folder under `under` holding a worktree's
+   * `.git` file that git no longer lists goes too. Logged with its size. Returns the paths removed.
+   */
+  removeWorktrees(under, why) {
+    if (!exists(under)) return [];
+    const norm = (p) => { let r = path.resolve(p); try { r = fs.realpathSync.native(r); } catch { /* gone already */ } return process.platform === 'win32' ? r.toLowerCase() : r; };
+    const root = norm(under); const clone = norm(this.clone);
+    const inside = (p) => norm(p).startsWith(root + path.sep);
+    const listed = gitRun(this.clone, 'worktree', 'list', '--porcelain').out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => path.resolve(l.slice(9).trim()));
+    const found = listed.filter((p) => norm(p) !== clone && inside(p));
+    // A worktree's folder git no longer lists (pruned, or a crash between the two): its `.git` is a file naming the clone.
+    const strays = []; const walk = (dir, depth) => {
+      if (depth > 7) return;
+      let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      if (entries.some((d) => d.name === '.git' && d.isFile())) { let link = ''; try { link = read(path.join(dir, '.git')); } catch { /* unreadable: not one */ }
+        if (/^gitdir:.*\.git[\\/]worktrees[\\/]/m.test(link) && !found.some((f) => norm(f) === norm(dir))) strays.push(dir); return; }
+      for (const d of entries) if (d.isDirectory() && d.name !== 'node_modules' && d.name !== '.git') walk(path.join(dir, d.name), depth + 1);
+    };
+    walk(under, 0);
+    const removed = [];
+    for (const p of [...found, ...strays]) {
+      const kb = exists(p) ? parseInt(sh('du', ['-sk', p]).out, 10) : NaN;
+      if (found.includes(p)) gitRun(this.clone, '-c', 'core.longpaths=true', 'worktree', 'remove', '--force', '--force', p);
+      if (exists(p)) { try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5 }); } catch (err) { this.log(`could not remove the worktree a session left at ${this.rel(p)} (${err.message}); it is removed at the next run's start`); continue; } }
+      removed.push(p);
+      this.log(`removed the worktree a session left at ${this.rel(p)}${Number.isFinite(kb) ? ` (${(kb / 1024).toFixed(0)} MB)` : ''} (${why})`);
+    }
+    if (found.length) gitRun(this.clone, 'worktree', 'prune');
+    return removed;
   }
 
   /** The content of this epic's gate files, by name: what a session finds before it starts. */
@@ -3271,6 +3310,7 @@ class Run {
       if (this.stopRequested()) { s.outcome = 'stopped'; s.why = 'STOP file'; break; }
     }
     try { this.keepSessionStashes(e, stashBefore, s.name ?? `${kind} session`); } catch (err) { this.log(`${e.id}: could not check the stash list after ${s.name}: ${err.message}`); }
+    try { if (s.stepDir) this.removeWorktrees(scratchDir(s.stepDir), `${e.id}'s ${s.name ?? `${kind} session`} has ended`); } catch (err) { this.log(`${e.id}: could not remove the worktrees ${s.name} made: ${err.message}`); }
     const tampered = this.undoGateTampering(e, gateRecords);
     // Who read each note: written to its gate once the session is over (a write during it would look like tampering).
     for (const g of s.notesGiven ?? []) this.markGate(g, (x) => ({ ...x, delivered: [...(x.delivered ?? []), { run: this.runName, step: s.name }] }));
@@ -4994,6 +5034,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
         if (this.currentBranch() !== integration) { if (!this.setAside('before the run started')) throw new Error(`the private clone has uncommitted changes on ${this.currentBranch()} that could not be set aside; a run does not start on a dirty clone`); this.g('checkout', '-q', integration); }
         this.state.startSha = this.integrationSha();
       } else if (!this.state.queue.some((q) => !TERMINAL.has(q.state) && q.state !== 'QUEUED') && this.currentBranch() !== integration && !this.dirty()) this.g('checkout', '-q', integration);
+      // What sessions of earlier runs (or a crash) left as worktrees in their scratch folders: no session is running now.
+      try { this.removeWorktrees(path.join(this.stateDir, 'runs'), 'left by an earlier run'); } catch (err) { this.log(`could not remove worktrees left by earlier runs: ${err.message}`); }
       // Gate decisions are judged once, at run start: valid ones resume, void ones are planned again.
       if (!resuming && this.config.mode === 'provisional') this.startOverGone();
       if (!resuming) this.state.gateFacts = Object.fromEntries(gateFacts(this.stateDir, integration));
