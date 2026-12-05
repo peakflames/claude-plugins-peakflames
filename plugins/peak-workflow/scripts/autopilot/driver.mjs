@@ -10,6 +10,8 @@
 //   node driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min 10] [--once [--after <n>]] [--replay]
 //   node driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]   where things stand, and what comes next
 //   node driver.mjs continue --workspace <dir> [--json]   apply the owner's standing answer to technical stops
+//   node driver.mjs confirm --project <dir> --epic <id> --what look|epic-note|decided:<gate> --answer right|wrong|later [--note <text>]
+//                       the owner's answer to what a run left for them, given before the work is brought in
 //
 // The workspace (`<project>.autopilot` by default) is one per project and long-lived: the private
 // clone, every gate and the owner's settings.json live there; each run gets `runs/<timestamp>/`.
@@ -1623,6 +1625,8 @@ export const LOOK_DIR = '.autopilot/look';
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
 /** The one page that shows a look's pictures, written beside them in the epic's store. */
 export const LOOK_PAGE = 'look.html';
+/** How the "not proven" note of a look nobody gave begins, in the epic's status file: `confirm` finds it by these words. */
+export const LOOK_NOTE = "its screens were merged without a person's look";
 /** The pictures in a look folder, with what its `index.md` says each one shows: `[{ file, shows }]`. */
 export function lookPictures(dir) {
   let names = []; try { names = fs.readdirSync(dir).filter((f) => PICTURE.test(f)).sort(); } catch { /* no folder */ }
@@ -3787,7 +3791,7 @@ class Run {
     // The owner chose to look afterwards ("look": "after"): an epic that parks only because it has screens goes on
     // to the final check, where the verifier judges the pictures. What a person must observe is still theirs alone.
     if (this.config.look === 'after' && !(m.observed ?? []).length && !e.claudeMd) {
-      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)) };
+      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e) };
       this.log(`${e.id}: not parked for a look ("look": "after"); ${e.unlooked.pictures.length} picture(s) kept for the owner to review afterwards`);
       this.save();
       return false;
@@ -3802,7 +3806,7 @@ class Run {
       const observed = (m.observed ?? []).map((o) => ({ tor: o.tor, clauses: o.clauses }));
       e.skippedLook = true; // carried to a later run: a full run that takes this epic up at the final check asks for the look first
       if (observed.length) e.unobserved = observed; else delete e.unobserved;
-      if (this.hasScreens(e) || e.claudeMd) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), prototype: true, ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
+      if (this.hasScreens(e) || e.claudeMd) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e), prototype: true, ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
       const what = [observed.length ? `${observed.map((o) => o.tor).join(', ')} will be recorded as not observed` : null, this.hasScreens(e) ? `${e.unlooked.pictures.length} picture(s) kept` : null, e.claudeMd ? `the CLAUDE.md change (${e.claudeMd.sections.join(', ')}) kept` : null].filter(Boolean).join('; ');
       this.log(`${e.id}: not parked for a look (provisional run); ${what}; all of it is listed for the owner at the end`);
       this.event('prototype-skip', e, { unobserved: observed.map((o) => o.tor), pictures: e.unlooked?.pictures.length ?? 0, claudeMd: !!e.claudeMd });
@@ -3823,6 +3827,19 @@ class Run {
     });
     this.park(e, made.artifacts.length ? 'human check needed before verify' : 'human check needed before verify (nothing could be produced to look at)');
     return true;
+  }
+
+  /**
+   * A look skipped now and given later (the closing screen, or `wrapup-epic reverify`): the pictures on one page, as an
+   * asked look shows them. `{page}` when there are pictures and the page was written; otherwise nothing.
+   */
+  laterLookPage(e) {
+    if (!lookPictures(this.lookStore(e)).length) return {};
+    try {
+      const file = path.join(this.lookStore(e), LOOK_PAGE);
+      fs.writeFileSync(file, lookPage(this.lookStore(e), { label: this.lookMeta(e).label ?? this.meta(e).label, question: 'Nobody looked at these screens before they were merged. Do they look right?', without: this.builtWithout(e) }));
+      return { page: file };
+    } catch (err) { this.log(`${e.id}: the page of its pictures could not be written (${err.message}); the pictures are in ${this.lookStore(e)}`); return {}; }
   }
 
   /**
@@ -4389,7 +4406,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
   noteUnconfirmed(e) {
     // Also what a provisional run (or `look: "after"`) merged without the owner's look: the screens, and a changed CLAUDE.md.
     const items = [...(e.unproven ?? []),
-      ...(e.unlooked?.pictures?.length ? [{ source: 'autopilot', text: `its screens were merged without a person's look (${e.unlooked.pictures.length} picture(s) were taken; the final check judged them). Open the app and look at each screen this epic built or changed` }] : []),
+      ...(e.unlooked?.pictures?.length ? [{ source: 'autopilot', text: `${LOOK_NOTE} (${e.unlooked.pictures.length} picture(s) were taken; the final check judged them). Open the app and look at each screen this epic built or changed${e.unlooked.page ? `; pictures: ${e.unlooked.page}` : ''}` }] : []),
       ...(e.unlooked?.claudeMd ? [{ source: 'autopilot', text: `it changed the project's instructions file (CLAUDE.md), in ${e.unlooked.claudeMd.sections.join(', ')}, and nobody read the change; every later session follows that file` }] : [])];
     if (!items.length) return 0;
     try {
@@ -4757,7 +4774,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       this.supersedeGates(e, f.gate);
       const used = (extra = {}) => this.markGate(f.gate, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase, date: now(), ...extra } } }));
       if (entry.approve) { e.plan = g.artifacts?.[0] ?? null; e.planApprovedBy = g.decided.by; e.planStep = g.session ?? null; }
-      if (g.lookAfter) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)) };
+      if (g.lookAfter) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e) };
       if (entry.look) e.look = { gate: f.gate, by: g.decided.by, date: g.decided.date, note: g.decided.note ?? null, observations: g.decided.observations ?? [], branchTip: g.branchTip, artifacts: g.artifacts ?? [] };
       if (entry.fix) {
         // The one repair is autopilot's own limit, for an answer nobody gave (a standing answer, a retry it asked for). A person who
@@ -5662,7 +5679,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.fixedAtWrapup?.standing || q.fixedAtWrapup?.auto)).map((q) => ({ epic: q.id, label: q.label ?? q.id, files: q.fixedAtWrapup.files, asked: q.fixedAtWrapup.standing ? q.fixedAtWrapup.standing.map((x) => x.question) : [q.fixedAtWrapup.auto.question].filter(Boolean), ...(q.fixedAtWrapup.auto ? { auto: true } : {}) })));
 
   // Screens merged without the owner's look ("look": "after"), with where the pictures are, for the closing screen.
-  const unlooked = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.unlooked).map((q) => ({ epic: q.id, label: q.label ?? q.id, pictures: q.unlooked.pictures ?? [], ...(q.unlooked.prototype ? { prototype: true } : {}), ...(q.unlooked.claudeMd ? { claudeMd: q.unlooked.claudeMd } : {}) })));
+  const unlooked = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.unlooked).map((q) => ({ epic: q.id, label: q.label ?? q.id, pictures: q.unlooked.pictures ?? [], ...(q.unlooked.prototype ? { prototype: true } : {}), ...(q.unlooked.claudeMd ? { claudeMd: q.unlooked.claudeMd } : {}), ...(q.unlooked.page ? { page: q.unlooked.page } : {}) })));
   // Requirements merged in a provisional run that only a person can observe and nobody did: recorded as not verified, with how to check each later.
   const unobserved = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').flatMap((q) => (q.unobserved ?? []).map((u) => ({ epic: q.id, label: q.label ?? q.id, tor: u.tor, clauses: u.clauses ?? [], check: reverifyCommand(q.id, u.tor) }))));
   // What a provisional run answered with a session's own recommendation, each with what the owner needs to review it.
@@ -5692,13 +5709,15 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     : { gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), did: standingDid(g, g.decided.answer), why: plainReason(gateReason(g)) }));
 
   const skipsUnread = chain.map((name) => stateOf(name)?.skipsUnread).filter(Boolean).at(-1) ?? null;
+  const leftForYou = leftForYouList(root, ws, chain.map(stateOf), { unlooked, unobserved, unproven, left, decidedForYou, skipsUnread });
+
   const out = {
     next: 'nothing', why: null, project: root, workspace: ws, run, runDir, running: pid ? { pid } : null, integration: state?.integration ?? null,
     epics, spentUsd, runBudgetUsd, endBy: lastCfg.endBy ?? null, autoContinueLimit: n, realSpend: typeof lastCfg.realSpend === 'boolean' ? lastCfg.realSpend : null, attended: typeof lastCfg.attended === 'boolean' ? lastCfg.attended : null, mode: MODES.includes(lastCfg.mode) ? lastCfg.mode : null,
     inFlight: inFlight ? { description: inFlight.description, minutes: inFlight.minutes, needsYou: inFlight.needsYou } : null,
     waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou,
     // The skipped-test check found no count it could read in the test output (cause 16): it was off for that run.
-    skipsUnread,
+    skipsUnread, leftForYou,
     // A note the owner wrote that no session has read yet (hand-off rule 5): listed until one does.
     unreadNotes: gates.filter((g) => !done.has(g.epic) && !g.void && !g.cleared && !g.delivered?.length && ((g.decided?.note && !g.decided.prototype && !g.decided.standing) || g.notes?.length))
       .map((g) => ({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), note: g.decided?.note ?? g.notes.at(-1).note, answer: g.decided?.answer ?? null })), merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
@@ -5792,6 +5811,147 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const red = state?.stoppedBecause === 'base red' && state.baseRed && !state.baseRed.couldNotRun ? failingTests(state.baseRed.tail) : [];
   if (red.length) out.why += `; the last run stopped because these tests failed on ${state.integration ?? 'the integration line'}: ${red.join('; ')}`;
   return say();
+}
+
+// ---- coming back: what needs the owner, and the one thing that clears each ----------------------------
+
+/** The owner's answers given on the closing screen (`confirm`), newest last: `<ws>/confirmed.json`. */
+const confirmedFile = (ws) => path.join(ws, 'confirmed.json');
+const CONFIRM_WHAT = /^(look|epic-note|decided:gates\/[^/\\]+\.json)$/;
+const CONFIRM_ANSWERS = ['right', 'wrong', 'later'];
+
+/** Whether an epic's merge is in the project's own integration line (brought in), as opposed to waiting in the clone. */
+function mergedInProject(project, integration, sha) {
+  return !!(sha && integration && gitOk(project, 'cat-file', '-e', `${sha}^{commit}`) && gitOk(project, 'merge-base', '--is-ancestor', sha, integration));
+}
+
+/**
+ * Everything a chain of runs left for a person, one entry per thing, each `{kind, epic, label, what, see, clear}`, plus
+ * `confirm` (the `driver.mjs confirm --what` value) when the closing screen can clear it now. `clear` is the one action
+ * that clears it: an answer on the closing screen before the work is brought in, else the skill that clears it in the
+ * project. An entry leaves the list when the owner said "right" (`confirmed.json`) or when the epic's status file no
+ * longer holds its note (a reverify in the project cleared it). Kinds: look, unobserved, unproven, decided, amendment,
+ * left, deferred, skipsUnread (informational: nothing to clear).
+ */
+export function leftForYouList(project, ws, states, { unlooked = [], unobserved = [], unproven = [], left = [], decidedForYou = [], skipsUnread = null } = {}) {
+  const answers = tryJson(confirmedFile(ws), []) ?? [];
+  const answerOf = (epic, what) => answers.filter((c) => c.epic === epic && c.what === what).at(-1) ?? null;
+  const merged = new Map();
+  for (const st of states) for (const q of st?.queue ?? []) if (q.state === 'MERGED') merged.set(q.id, { ...q, integration: st.integration });
+  const facts = new Map();
+  const factsOf = (id) => {
+    if (facts.has(id)) return facts.get(id);
+    const q = merged.get(id); const line = q?.integration ?? null;
+    const here = mergedInProject(project, line, q?.mergeSha);
+    const text = line ? gitShow(here ? project : path.join(ws, 'clone'), line, `${PLAN_DIR}/status/epic-${id}.md`) : null;
+    const f = { here, recorded: !!q?.record, sc: text ? parseSidecar(text) : null, deferred: q?.deferred ?? [] };
+    facts.set(id, f); return f;
+  };
+  const notes = (sc) => Object.values(sc?.unconfirmed ?? {}).flat();
+  const norm = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const out = [];
+  const add = (item, key = item.confirm) => {
+    const a = key ? answerOf(item.epic, key) : null;
+    if (a?.answer === 'right') return;
+    if (a?.answer === 'wrong') Object.assign(item, { clear: `/peak-workflow:quick-fix (or /peak-workflow:triage): ${a.note || 'what you said was not right'}` });
+    out.push({ ...item, ...(a ? { answered: { answer: a.answer, note: a.note ?? null, by: a.by ?? null, date: a.date } } : {}) });
+  };
+  const reverify = (id) => `/peak-workflow:wrapup-epic ${id} reverify`;
+
+  for (const u of unlooked) {
+    const f = factsOf(u.epic);
+    if (u.pictures.length && f.recorded && f.sc && !notes(f.sc).some((n) => n.includes(LOOK_NOTE))) continue; // cleared in the project
+    const folder = u.pictures.length ? path.dirname(u.pictures[0]) : null;
+    add({ kind: 'look', epic: u.epic, label: u.label, what: `its screens${u.claudeMd ? ' (and its change to CLAUDE.md)' : ''} were merged without your look`, see: u.page ?? folder, pictures: u.pictures.length, ...(u.claudeMd ? { claudeMd: u.claudeMd } : {}),
+      clear: f.here ? reverify(u.epic) : 'say "looks right", "not right: <what>" or "later"', confirm: f.here ? null : 'look' }, 'look');
+  }
+  for (const u of unobserved) {
+    if (factsOf(u.epic).sc?.verified?.[u.tor]) continue; // observed since, and recorded as verified
+    add({ kind: 'unobserved', epic: u.epic, label: u.label, tor: u.tor, what: `nobody observed ${u.tor}`, see: u.clauses, clear: u.check, confirm: null });
+  }
+  for (const u of unproven) {
+    const f = factsOf(u.epic); const head = norm(u.text).slice(0, 60);
+    if (f.recorded && f.sc && !notes(f.sc).some((n) => norm(n).includes(head))) continue;
+    add({ kind: 'unproven', epic: u.epic, label: u.label, what: u.text, see: u.text, clear: f.here ? `${reverify(u.epic)} (answer "Yes, acceptable" there to remove the note)` : 'say "acceptable", "not acceptable: <what>" or "later"', confirm: f.here ? null : 'epic-note' }, 'epic-note');
+  }
+  const decidedTors = new Set();
+  for (const d of decidedForYou.filter((x) => !x.dropped)) {
+    if (d.tor) decidedTors.add(d.tor);
+    if (d.kind === 'amendment') { add({ kind: 'amendment', epic: d.epic, label: d.label, tor: d.tor, what: `${d.tor} was changed as the planner proposed`, see: { was: d.was ?? null, proposed: d.proposed ?? null }, clear: `/peak-workflow:capture-requirements ${d.tor} (keep it or change it)`, confirm: null }); continue; }
+    const what = d.question ? `${d.question} → ${d.answer ?? d.did}` : `${d.why}, so autopilot ${d.did}`;
+    add({ kind: 'decided', epic: d.epic, label: d.label, gate: d.gate, what, see: d.question ?? d.why ?? null, clear: 'keep it: say "keep it"; change it: /peak-workflow:quick-fix or /peak-workflow:triage', confirm: `decided:${d.gate}` });
+  }
+  for (const l of left) add({ kind: 'left', epic: l.epic, label: l.label, what: l.text, see: l.text, clear: '/peak-workflow:quick-fix', confirm: null });
+  for (const [id, q] of merged) for (const tor of q.deferred ?? []) {
+    if (decidedTors.has(tor)) continue;
+    add({ kind: 'deferred', epic: id, label: q.label ?? id, tor, what: `${tor} was left for a later epic`, see: tor, clear: 'cleared when the epic it was handed to is built', confirm: null });
+  }
+  if (skipsUnread) out.push({ kind: 'skipsUnread', epic: null, label: null, what: skipsUnread.note, see: skipsUnread.note, clear: null, confirm: null });
+  return out;
+}
+
+/**
+ * The owner's answer to one entry of `leftForYou`, given on the closing screen before the work is brought in.
+ *   look       right: the look note is removed from the epic's status file on the clone's integration line
+ *              (`tor-lifecycle mark --confirmed`) and committed; the next bring-in carries it, so the project's own
+ *              status drops it too. wrong: the note stays and the owner's words are added to it.
+ *   epic-note  the same, for the epic's other "not proven" notes.
+ *   decided:<gate>  nothing in the project to change: recorded only.
+ *   later      changes nothing.
+ * Every answer is recorded in `<ws>/confirmed.json`. Work already in the project is never changed here: the answer is
+ * refused with the reverify that clears it there. Returns `{recorded, commit, say}`.
+ */
+export function confirmItem(project, workspace, { epic, what, answer, note = null, by = null }, { pluginDir = PLUGIN_DIR } = {}) {
+  const root = path.resolve(project); const ws = path.resolve(workspace ?? `${root}.autopilot`);
+  if (!epic) throw new Error('confirm needs --epic');
+  if (!CONFIRM_WHAT.test(String(what ?? ''))) throw new Error('confirm needs --what look, epic-note or decided:gates/<file>.json');
+  if (!CONFIRM_ANSWERS.includes(answer)) throw new Error('confirm needs --answer right, wrong or later');
+  if (answer === 'wrong' && !String(note ?? '').trim()) throw new Error('"wrong" needs --note: what is not right');
+  if (driverPid(ws)) throw new Error('a run is going: answer once it has ended');
+  const who = by || ownerName(root) || null;
+  const record = (extra = {}) => {
+    const list = tryJson(confirmedFile(ws), []) ?? [];
+    writeJson(confirmedFile(ws), [...list, { epic, what, answer, note: note || null, by: who, date: new Date().toISOString(), ...extra }]);
+  };
+  if (what.startsWith('decided:')) {
+    const gate = tryJson(path.join(ws, 'gates', path.basename(what.slice(8))));
+    if (!gate || gate.epic !== epic) throw new Error(`no gate ${what.slice(8)} for ${epic}`);
+    record();
+    return { recorded: true, commit: null, say: answer === 'right' ? 'kept as decided' : answer === 'wrong' ? `left for a fix: /peak-workflow:quick-fix (or /peak-workflow:triage): ${note}` : 'still on the list' };
+  }
+  if (answer === 'later') { record(); return { recorded: true, commit: null, say: 'still on the list' }; }
+  // A look or a note: written on the clone's integration line, and only while the work waits there.
+  const runs = listRuns(ws).map((name) => tryJson(path.join(runDirOf(ws, name), 'state.json'))).filter(Boolean);
+  const q = runs.flatMap((st) => (st.queue ?? []).filter((x) => x.id === epic && x.state === 'MERGED').map((x) => ({ ...x, integration: st.integration }))).at(-1);
+  if (!q) throw new Error(`autopilot has not merged ${epic}`);
+  const line = q.integration; const clone = path.join(ws, 'clone');
+  if (mergedInProject(root, line, q.mergeSha)) {
+    return { recorded: false, commit: null, inProject: true, say: `${epic}'s work is already in your project, so autopilot does not change it: run /peak-workflow:wrapup-epic ${epic} reverify there` };
+  }
+  if (gitRun(clone, 'branch', '--show-current').out !== line || gitRun(clone, 'status', '--porcelain').out) throw new Error(`autopilot's copy is not a clean checkout of ${line}`);
+  const rel = `${PLAN_DIR}/status/epic-${epic}.md`;
+  const sc = parseSidecar(gitShow(clone, line, rel));
+  const isLook = (n) => n.includes(LOOK_NOTE) || /instructions file \(CLAUDE\.md\)/.test(n);
+  const mine = (n) => (what === 'look' ? isLook(n) : !isLook(n));
+  const keys = Object.entries(sc.unconfirmed).filter(([, ns]) => ns.some(mine)).map(([k]) => k);
+  if (!keys.length) throw new Error(`${epic} has no ${what === 'look' ? 'look' : '"not proven"'} note left in its status file`);
+  const tl = (...args) => { const r = torLifecycle(pluginDir, clone, 'mark', epic, ...args); if (r.code !== 0) throw new Error((r.err || r.out).split('\n')[0]); };
+  const undated = (n) => n.replace(/^\d{4}-\d{2}-\d{2}\s+/, '');
+  if (answer === 'right') {
+    // `mark --confirmed` removes a key's every note: the ones this answer is not about are written back (dated today).
+    for (const k of keys) {
+      tl('--confirmed', k);
+      const rest = sc.unconfirmed[k].filter((n) => !mine(n)).map(undated);
+      if (rest.length) tl('--unconfirmed', k, rest.join(' | '));
+    }
+  } else tl('--unconfirmed', keys.includes('epic') ? 'epic' : keys[0], `the owner${who ? ` (${who})` : ''} said ${what === 'look' ? 'the screens are' : 'this is'} not right: ${String(note).replace(/\s+/g, ' ').trim()}`);
+  gitRun(clone, 'add', '--', rel);
+  const msg = answer === 'right' ? `docs(epic-${epic}): ${who ?? 'the owner'} confirmed ${what === 'look' ? 'the look' : 'what was not proven'} (autopilot)` : `docs(epic-${epic}): ${who ?? 'the owner'} says ${what === 'look' ? 'the screens are' : 'it is'} not right (autopilot)`;
+  const c = gitRun(clone, 'commit', '--no-verify', '-q', '-m', msg);
+  if (c.code !== 0) throw new Error(`the answer could not be committed in autopilot's copy: ${(c.err || c.out).split('\n')[0]}`);
+  const commit = gitRun(clone, 'rev-parse', 'HEAD').out;
+  record({ commit });
+  return { recorded: true, commit, say: answer === 'right' ? `recorded in ${rel} in autopilot's copy; it comes into your project with the work` : `kept on the list with your note; clear it with /peak-workflow:quick-fix (or /peak-workflow:triage): ${note}` };
 }
 
 /** Records a person's answer in a gate file (§6.8). The driver never chooses the answer; it only writes what it is given. */
@@ -5995,7 +6155,7 @@ function parseArgs(argv) {
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
-  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>] [--allow-fix [path,path]]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
+  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>] [--allow-fix [path,path]]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       driver.mjs confirm --project <dir> [--workspace <dir>] --epic <id> --what look|epic-note|decided:gates/<file> --answer right|wrong|later [--note <text>] [--by <name>] [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
   if (o.help || !cmd) { console.log(usage); return 0; }
   const wsArg = o.workspace ?? o.state;
   if (cmd === 'preflight') {
@@ -6082,6 +6242,12 @@ async function main(argv) {
     const r = recordEpics(ws, { all: !!o.allEpics, epics: o.epic ? String(o.epic).split(',').filter(Boolean) : [] });
     console.log(o.json ? JSON.stringify(r, null, 2) : [...r.written.map((x) => `wrote ${x.file}`), ...r.unchanged.map((x) => `up to date: ${x.file}`), ...r.skipped.map((x) => `skipped ${x.epic}: ${x.why}`), r.commit ? `committed on ${r.integration}: ${r.commit.slice(0, 9)}` : 'nothing to commit'].join('\n'));
     return 0;
+  }
+  if (cmd === 'confirm') {
+    if (!o.project) throw new Error('confirm needs --project');
+    const r = confirmItem(o.project, wsArg, { epic: o.epic, what: o.what, answer: o.answer, note: o.note ?? null, by: o.by ?? null });
+    console.log(o.json ? JSON.stringify(r, null, 2) : r.say);
+    return r.recorded ? 0 : 1;
   }
   if (cmd === 'decide') {
     if (!o.gate || o.answer === undefined) throw new Error('decide needs --workspace, --gate and --answer');

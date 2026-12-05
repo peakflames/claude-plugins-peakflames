@@ -128,7 +128,8 @@ delete it and create it fresh.
 Skip when neither a scoped requirement has `unconfirmed` nor `unconfirmed_epics` names this
 epic. Otherwise, for each note (several notes on one line are separated by ` | `): say in plain
 words what was noted and why no test could settle it, show what the person can look at to judge
-it (the file, the screen, the data the note names), and ask via `AskUserQuestion`:
+it (the file, the screen, the data the note names; when the note names a `look.html`, send that
+page with `SendUserFile` when the tool exists, otherwise name its path), and ask via `AskUserQuestion`:
 `"<the note>. Is this acceptable as it is?"` with `["Yes — acceptable", "No — it needs work",
 "I can't judge this now"]`.
 - **Yes** for every note on that line → R4 adds `--confirmed <TOR>` (or `--confirmed epic`).

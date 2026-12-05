@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { loadConfig, parseSidecar, status, deferralRows } from '../driver.mjs';
+import { confirmItem, loadConfig, parseSidecar, status, deferralRows } from '../driver.mjs';
+import { addScreenEpic } from './resume-helpers.mjs';
 import { eventLine } from '../attend.mjs';
 import { PROTOTYPE_LIMIT } from '../lib.mjs';
 import { DRIVER, E1, TL, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
@@ -615,4 +616,67 @@ test('deferralRows: the TOR ID column is what is deferred; an ID a row only ment
   assert.deepEqual(deferralRows(table), ['TOR-11-bGN2PTk']);
   assert.deepEqual(deferralRows(['## Deferrals', '', 'Count: 1', '', '- TOR-01-Aaaaaaa: later', ''].join('\n')), ['TOR-01-Aaaaaaa'], 'no table: every ID it names');
   assert.deepEqual(deferralRows('## Deferrals\n\nCount: 0\n'), []);
+});
+
+// ---- coming back: what needs the owner, and the one thing that clears each ----------------------------------
+
+/** A provisional run whose screen epic merges without the owner's look. */
+async function skippedLook(t) {
+  const p = makeProject(t, PROTO);
+  const { ui, build } = addScreenEpic(p);
+  p.scenario({ [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build, [`${ui.id}/verify`]: wrapupScript(ui) });
+  await p.go({ queue: [ui.id] });
+  assert.equal(p.epic(ui.id).state, 'MERGED', p.epic(ui.id).reason);
+  return { p, ui };
+}
+const looks = (p) => status(p.project, p.state).leftForYou.filter((x) => x.kind === 'look');
+
+test('coming back: a skipped look is listed with its page of pictures and the answer that clears it; "looks right" removes its note in the clone, so the project drops it on bring-in', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  const page = path.join(p.state, 'look', ui.id, 'look.html');
+  assert.ok(fs.existsSync(page), 'the pictures are on one page, as an asked look shows them');
+  const [look] = looks(p);
+  assert.deepEqual([look.epic, look.see, look.pictures, look.confirm], [ui.id, page, 1, 'look']);
+  assert.match(look.clear, /looks right/);
+  // The note in the epic's status file says where the pictures are.
+  assert.ok(sidecar(p, ui).unconfirmed.epic.some((n) => n.includes("its screens were merged without a person's look") && n.includes(`pictures: ${page}`)));
+  const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+  assert.match(md, new RegExp(`To see: \`look/${ui.id}/look\.html\``));
+  assert.match(md, new RegExp(`To clear it: before the work is brought in, answer on autopilot's closing screen[\\s\\S]*wrapup-epic ${ui.id} reverify`));
+  assert.match(md, /Clear what needs you \(\d+ items?\): run `\/peak-workflow:autopilot`/);
+
+  const r = confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'right', by: 'Pat Owner' });
+  assert.ok(r.recorded && r.commit);
+  assert.equal(sidecar(p, ui).unconfirmed.epic, undefined, 'the look note is gone from the clone\'s status file');
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s'), `docs(epic-${ui.id}): Pat Owner confirmed the look (autopilot)`);
+  assert.deepEqual(looks(p), []);
+  assert.deepEqual(readJson(path.join(p.state, 'confirmed.json')).map((c) => [c.epic, c.what, c.answer, c.by]), [[ui.id, 'look', 'right', 'Pat Owner']]);
+  // Brought in, the project's own status file has no note to list.
+  git(p.project, 'fetch', '-q', p.clone, 'develop:autopilot/develop');
+  git(p.project, 'merge', '-q', '--ff-only', 'autopilot/develop');
+  assert.doesNotMatch(git(p.project, 'show', `develop:docs/implementation-plan/status/epic-${ui.id}.md`), /unconfirmed-epic:/);
+});
+
+test('coming back: "not right" keeps the look with the owner\'s words; once the work is in the project, confirm leaves the clone alone and names the reverify', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  assert.throws(() => confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'wrong' }), /"wrong" needs --note/);
+  confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'wrong', note: 'the header overlaps the menu', by: 'Pat Owner' });
+  const notes = sidecar(p, ui).unconfirmed.epic;
+  assert.ok(notes.some((n) => n.includes("its screens were merged without a person's look")), 'the look note stays');
+  assert.ok(notes.some((n) => /the owner \(Pat Owner\) said the screens are not right: the header overlaps the menu/.test(n)));
+  const [look] = looks(p);
+  assert.deepEqual([look.answered.answer, look.clear], ['wrong', '/peak-workflow:quick-fix (or /peak-workflow:triage): the header overlaps the menu']);
+
+  // Brought in: the answer is the project's reverify now, and the clone is not touched.
+  git(p.project, 'fetch', '-q', p.clone, 'develop:autopilot/develop');
+  git(p.project, 'merge', '-q', '--ff-only', 'autopilot/develop');
+  const tip = git(p.clone, 'rev-parse', 'develop');
+  const cli = spawnSync(process.execPath, [DRIVER, 'confirm', '--project', p.project, '--workspace', p.state, '--epic', ui.id, '--what', 'look', '--answer', 'right', '--json'], { encoding: 'utf8' });
+  assert.equal(cli.status, 1, cli.stderr);
+  const out = JSON.parse(cli.stdout);
+  assert.deepEqual([out.recorded, out.inProject], [false, true]);
+  assert.match(out.say, new RegExp(`already in your project[\\s\\S]*/peak-workflow:wrapup-epic ${ui.id} reverify`));
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), tip, 'the clone is unchanged');
+  const [after] = looks(p);
+  assert.deepEqual([after.confirm, after.clear.startsWith('/peak-workflow:quick-fix')], [null, true], 'still listed, with what the owner said');
 });

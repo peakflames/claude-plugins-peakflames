@@ -244,6 +244,8 @@ function nextSteps(r) {
   else if (by('MERGED').length) next.push(`Review and bring in the merged work (${ids(by('MERGED'))}${waiting.length ? `, and ${plural(waiting.length, 'commit')} from earlier runs still waiting in the clone` : ''}). ${bring}`);
   else if (waiting.length) next.push(`Bring in the work earlier runs merged, still waiting in the clone (${plural(waiting.length, 'commit')}). ${bring}`);
   if (decided.length) next.push(`Run \`/peak-workflow:autopilot\` again: ${plural(decided.length, 'decided gate')} (${epicsOf(decided)}) ${decided.length === 1 ? 'resumes its epic' : 'resume their epics'} on the branch this run left. A decision holds while that branch is unchanged and still merges cleanly into \`${r.integration}\`.`);
+  const needs = needsYou(r);
+  if (needs) next.push(`Clear what needs you (${plural(needs, 'item')}): run \`/peak-workflow:autopilot\`. Its closing screen lists each one with the one thing that clears it, and none of them stopped the work.`);
   const left = r.epics.reduce((n, e) => n + (e.left ?? []).length, 0);
   if (left) next.push(`Read the ${plural(left, 'thing')} the final check saw wrong and left (under "Per epic"). Any of them is a \`/peak-workflow:quick-fix\` away.`);
   if (r.referee.testChanges.length) next.push(`Read the recorded reason for ${plural(r.referee.testChanges.length, 'changed existing test')} (under "Per epic").`);
@@ -251,6 +253,17 @@ function nextSteps(r) {
   if (r.stoppedOnPark && notStarted.length) next.push(`${plural(notStarted.length, 'epic')} did not start (${ids(notStarted)}): ${r.stoppedOnPark.from === 'project' ? 'this project is set to stop at the first epic that needs you' : 'the run stops at the first epic that needs you while you are there to answer. When you say at launch that you will be away, the epics that do not depend on it keep building'}. They are built in the next run.`);
   if (by('BLOCKED').length) next.push(`${plural(by('BLOCKED').length, 'epic')} never started because a dependency did not merge (${ids(by('BLOCKED'))}); queue them again once it has.`);
   return next;
+}
+
+/**
+ * How many things the merged work left for a person: a look nobody gave, a requirement nobody observed, a "not proven"
+ * note, a defect left as is, a question a provisional run answered, a requirement left for a later epic. The same
+ * things `status --json` lists one by one as `leftForYou`, counted from this run alone.
+ */
+function needsYou(r) {
+  const merged = r.epics.filter((e) => e.outcome === 'MERGED');
+  return merged.reduce((n, e) => n + (e.unlooked && (e.unlooked.pictures?.length || e.unlooked.claudeMd) ? 1 : 0) + (e.unobserved ?? []).length + (e.unproven ?? []).length + (e.left ?? []).length
+    + (e.prototype ?? []).filter((x) => x.kind !== 'deferral' || !/^\W*defer\b/i.test(x.answer ?? '')).length + (e.deferred ?? []).length, 0);
 }
 
 /**
@@ -317,6 +330,8 @@ export function prototypeSection(r) {
       L.push(`- ${e.label} (${state(e)}): ${e.unlooked.pictures.length ? `${plural(e.unlooked.pictures.length, 'picture')} of its screens in \`look/${e.id}/\`` : 'no pictures'}${e.unlooked.claudeMd ? `; it changed the project's instructions file (CLAUDE.md) in ${e.unlooked.claudeMd.sections.join(', ')}, which every later session follows:` : ''}`);
       for (const l of e.unlooked.claudeMd?.lines ?? []) L.push(`  \`${l}\``);
       if (e.unlooked.claudeMd?.more) L.push(`  … and ${e.unlooked.claudeMd.more} more changed line(s)`);
+      if (e.unlooked.pictures.length) L.push(`  To see: \`look/${e.id}/${e.unlooked.page ? 'look.html' : ''}\``);
+      if (e.outcome === 'MERGED') L.push(`  To clear it: before the work is brought in, answer on autopilot's closing screen ("looks right", "not right: …" or "later"); after, \`/peak-workflow:wrapup-epic ${e.id} reverify\``);
     }
   }
   return L;

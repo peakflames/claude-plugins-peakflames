@@ -127,7 +127,9 @@ If `refuse` is not empty and `next` is `readiness`, Step 1 item 3 says what to d
 **Coming back.** On the first Step 0 of a session, when `run` is set, `running` is null and
 `next` is `readiness`, `fetch` or `nothing`, print `say[0]` and `say[1]` before anything else:
 the owner was away when the last run ended, and should not meet a launch screen with no word
-on what happened.
+on what happened. When `leftForYou` is not empty, show the closing screen's **What needs you**
+section right after them, with its guided pass, and then go on with `next`: the owner may have
+been away for hours, and this is what the run left for them.
 
 **A run that was cut off.** When a line of `refuse` says a run "did not finish" (the computer
 slept, or the driver was killed), do not hand the owner its command. Ask with
@@ -1142,6 +1144,12 @@ Leave out a part that has nothing to say.
 
 **Things autopilot got in the way of:** <only when `friction` has entries>
 
+**What needs you, and how to clear each** (<n> items; none of it stopped the work) <only when `leftForYou` has entries>
+- <epic, short> — look at its screens (<n> pictures: <see>). Seen them? Tell me "looks right" / "not right: …" / "later".
+- <epic, short> — decided for you: <what>. Keep it, or change it with /peak-workflow:quick-fix.
+- <TOR> — nobody observed it. When you can: <clear>.
+- …
+
 **Do this next:** <exactly one thing>
 ```
 
@@ -1164,8 +1172,8 @@ Leave out a part that has nothing to say.
 - **Screens merged without your look** comes from `unlooked`: the project's `autopilot.json`
   has `"look": "after"`, so an epic that only has screens did not stop for the owner; the final
   check judged the pictures. Send each epic's `pictures` with `SendUserFile` when that tool
-  exists (otherwise give the folder), and say that anything wrong is a
-  `/peak-workflow:quick-fix` or `/peak-workflow:triage` away. To turn it on or off the owner
+  exists (otherwise give the folder), and say each is listed under **What needs you**, with
+  how to clear it. To turn it on or off the owner
   says so in plain words ("don't stop to show me screens"): run
   `DRIVER configure --project "<root>" --look after` (or `before`); never set it unasked.
   **The run budget** works the same way: it is per launch, $250 by default, and "make the
@@ -1205,9 +1213,9 @@ Leave out a part that has nothing to say.
   `pictures` with `SendUserFile` when that tool exists (otherwise give the folder), and when
   the entry has `claudeMd`, show its `lines`: every later session follows that file. An
   entry with `dropped` belongs to an epic that was started over; leave it out. When all
-  four are empty, say "Nothing was decided for you." Then one sentence: if any of these is
-  wrong, the owner says which, and it becomes a `/peak-workflow:quick-fix` or
-  `/peak-workflow:triage`; work built on a wrong correction may need to change with it.
+  four are empty, say "Nothing was decided for you." Then one sentence: each is listed under
+  **What needs you**, with how to clear it; work built on a wrong correction may need to change
+  with it.
 - **Not proven for real** comes from `unproven`: what the independent reviewer or the
   verifier said was never exercised against the real thing — a paid service replaced by a
   stand-in, a call the verifier chose not to make, a check only a person can do. The epic
@@ -1231,7 +1239,8 @@ Leave out a part that has nothing to say.
   fold it into a count. Then one sentence: any of them is a `/peak-workflow:quick-fix` away.
 - **What is left for later, and where it is kept.** Whenever this screen showed anything
   under "Decided for you in this provisional run", "Screens merged without your look", "Not
-  proven for real" or "Seen wrong and left as is", end that part with one plain sentence: "What still needs a person is also
+  proven for real" or "Seen wrong and left as is", the **What needs you** section lists each of them
+  with the one thing that clears it; end that section with one plain sentence: "What still needs a person is also
   written into your project. Once the work is brought in, run `/peak-workflow:status` there at
   any time: its 'Left for Later' list shows each one with the one thing that clears it, and an
   item drops off the list when it is done." Say it once. What is written there: a correction
@@ -1245,6 +1254,45 @@ Leave out a part that has nothing to say.
   — "It stopped the build from writing outside its own copy of the project (3 times)" — and
   never the raw `reason`. Leave out a rule that did its job once and cost nothing. This list
   is how the owner learns that a rule is fighting their project: say which one cost the most.
+- **What needs you, and how to clear each** comes from `leftForYou`: everything the work left
+  for a person, every decision made in their name, and every screen to look at, one line each,
+  with the one thing that clears it (`clear`). Never fold an entry into a count and never leave
+  one out. By `kind`:
+  - `look`: "<label> — look at its screens (<pictures> pictures: <see>). Seen them? Tell me
+    "looks right" / "not right: …" / "later"." When the entry has no `confirm` (the work is
+    already in the project), the second sentence is "When you have: <clear>."
+  - `decided`: "<label> — decided for you: <what>. Keep it, or change it with
+    /peak-workflow:quick-fix." `amendment`: "<tor> — changed as the planner proposed (was:
+    <see.was>; now: <see.proposed>). Keep it or change it: <clear>."
+  - `unobserved`: "<tor> — nobody observed it. When you can: <clear>." `unproven`: "<label> —
+    not proven: <what>. <clear>." `left`: "<label> — left as is: <what>. <clear>."
+    `deferred`: "<tor> — left for a later epic; <clear>."
+  - `skipsUnread`: one line, "Autopilot could not count skipped tests from your test command's
+    output, so that check was off" — nothing to clear.
+  - An entry with `answered.answer` `wrong` shows the owner's note and its `clear`; one with
+    `later` says "(you said later)".
+
+  **The guided pass.** When an entry has `confirm`, it can be cleared now, before the work is
+  brought in. Offer once with `AskUserQuestion`: "Go through the <n> that can be cleared now?"
+  — options `Yes`, `Later`. On yes, one epic at a time, looks first:
+  1. **Looks:** send `see` (the page of pictures) with `SendUserFile` when that tool exists,
+     otherwise name it; then ask "<label>: do its screens look right?" — options `Looks right`,
+     `Not right`, `Later`. On `Not right`, ask what is wrong in their words.
+  2. **Decided for you:** "<label>: <what>. Keep it?" — options `Keep it`, `Change it`, `Later`.
+     On `Change it`, ask what should change.
+  3. **Not proven** (`confirm` `epic-note`): "<label>: <what>. Is this acceptable as it is?" —
+     options `Acceptable`, `Not acceptable`, `Later`.
+
+  Record each answer:
+  `DRIVER confirm --project "<root>" --workspace "<ws>" --epic <epic> --what <confirm> --answer right|wrong|later [--note "<their words>"] --json`
+  (`Looks right`, `Keep it`, `Acceptable` → `right`; `Not right`, `Change it`, `Not acceptable`
+  → `wrong` with their words as the note; `Later` → `later`). Say its `say` in one line. A
+  `right` on a look or a note is written into the epic's status file in autopilot's copy and
+  comes into the project with the work, so the project's `/peak-workflow:status` drops it too.
+  When the output has `inProject`, the work was brought in meanwhile: say its `say` (the
+  reverify to run in the project). Then run the Step 0 status once more and show what is left
+  of the section; "Later" leaves an entry on it, and after bring-in `/peak-workflow:status`
+  keeps it.
 - **Do this next** is one action, chosen in this order:
   1. Questions still wait → "Run `/peak-workflow:autopilot` when you are ready to answer
      <n> question(s). Nothing else runs until then."

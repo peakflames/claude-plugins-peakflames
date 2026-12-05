@@ -17,11 +17,16 @@ export function fromBash(p, platform = process.platform) {
   return s;
 }
 
-/** A status sidecar: `key: value` lines, plus indented `TOR: fingerprint` lines under `verified:`. */
+/**
+ * A status sidecar: `key: value` lines, plus indented `TOR: fingerprint` lines under `verified:`, and the
+ * `unconfirmed-<TOR>:` / `unconfirmed-epic:` notes (`tor-lifecycle mark --unconfirmed`), each split on ` | `.
+ */
 export function parseSidecar(text) {
-  const fields = {}; const verified = {}; const unverified = {};
+  const fields = {}; const verified = {}; const unverified = {}; const unconfirmed = {};
   let block = null;
   for (const line of (text ?? '').split(/\r?\n/)) {
+    const note = line.match(/^unconfirmed-(TOR-\d{2}-[A-Za-z0-9]{7}|epic):\s*(.*)$/);
+    if (note) { unconfirmed[note[1]] = note[2].split(' | ').map((x) => x.trim()).filter(Boolean); block = null; continue; }
     const top = line.match(/^([a-z_]+):\s*(.*)$/);
     if (top) { fields[top[1]] = top[2].trim(); block = top[2].trim() === '' ? top[1] : null; continue; }
     const sub = line.match(/^\s+(TOR-\d{2}-[A-Za-z0-9]{7}):\s*(.+)$/);
@@ -30,7 +35,7 @@ export function parseSidecar(text) {
     if (sub && block === 'unverified') unverified[sub[1]] = sub[2].trim();
   }
   const requirements = (fields.requirements ?? '').match(/TOR-\d{2}-[A-Za-z0-9]{7}/g) ?? [];
-  return { fields, verified, unverified, requirements };
+  return { fields, verified, unverified, unconfirmed, requirements };
 }
 
 /**
