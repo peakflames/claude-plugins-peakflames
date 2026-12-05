@@ -1010,7 +1010,7 @@ test('a first launch names the project on the command line, runs on the confirme
   assert.deepEqual([saved.project, saved.queue, saved.runBudgetUsd, saved.autoContinue, saved.endBy], [project, [E1.id], 40, 2, null]);
   const log = fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8');
   assert.match(log, new RegExp(`run r1: queue ${E1.id}; integration line develop`));
-  assert.match(log, /run r1: limits: run budget \$40; end by no end time; technical stops continued 2 per epic; when an epic parks: continue/);
+  assert.match(log, /run r1: limits: budget for this launch \$40; end by no end time; technical stops continued 2 per epic; when an epic parks: continue/);
 });
 
 test('gate dates are the machine\'s local date: west of UTC near midnight, the day is still the one on the owner\'s clock (#40)', () => {

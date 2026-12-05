@@ -406,7 +406,7 @@ test('SKILL.md: launch-screen leftovers — real money asked before the launch c
     'except one that needs a copied file when the owner said `No — never spend`']) assert.ok(step1.includes(text), text);
   assert.ok(flat.includes('When it was not asked there and `launch.env.copy` is not empty now'), 'Step 2 asks it only as a fallback');
   // (2) The launch question carries the limits itself.
-  for (const text of ['"Launch autopilot on these <N> epics? It stops at $<budget> spent or at <end time>, whichever comes first.', 'With no end time the sentence reads "It stops at $<budget> spent."', '`launch.config.runBudgetUsd`', '`launch.endByLocal`', 'The limits are the same for a Full and a Provisional run.']) assert.ok(flat.includes(text), text);
+  for (const text of ['"Launch autopilot on these <N> epics? It stops at $<budget> spent in this launch or at <end time>, whichever comes first.', 'With no end time the sentence reads "It stops at $<budget> spent in this launch."', 'These epics already cost $<total> in <runs> earlier run(s); that is not counted against this launch.', 'Never save a computed remainder', '`launch.config.runBudgetUsd`', '`launch.endByLocal`', 'The limits are the same for a Full and a Provisional run.']) assert.ok(flat.includes(text), text);
   // (4) decide and continue: ask the owner's name once on the refusal and retry with --by.
   for (const text of ['else from the newest commit a person made in the project', 'If it refuses with "no name to record", ask the owner once', 'run it again with `--by "<their name>"`', 'on "no name to record", ask the owner\'s name once and add `--by "<name>"`']) assert.ok(flat.includes(text), text);
   // (6) Provisional: an epic the screen says waits for a look does not wait.

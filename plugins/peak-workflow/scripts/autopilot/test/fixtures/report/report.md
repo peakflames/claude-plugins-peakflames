@@ -4,14 +4,14 @@
 - Autopilot worked through 7 epics (an epic is one planned piece of work): 1 finished and passed every check, 3 stopped part-way and need you, 1 failed its independent check, 2 did not start.
 - The finished work is in autopilot's own private copy of your project, not in your project yet. Nothing in your project has changed; run `/peak-workflow:autopilot` and it brings the work in for you, after asking.
 - 2 questions only you can answer are waiting. Run `/peak-workflow:autopilot report` and it asks you each one; the work then continues from where it stopped in the next run.
-- It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of a $80 limit.
+- It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of the $80 budget for this launch.
 - What to do: follow "Do this next" below, from the top. It has 6 steps.
 
 New to this report? "Words used in this report", at the end, explains every term.
 
 ## Where things are
 Workspace: <workspace> — run 20261112-220500. Paths below are relative to the workspace.
-Integration line: develop in <workspace>/clone (not pushed). Spent $41.20 of $80.
+Integration line: develop in <workspace>/clone (not pushed). Spent $41.20 of the $80 budget for this launch.
 Real money on outside services: not decided at launch; a session that needs it asks you.
 Whether you were there: you said you would be away; no session started anything that waits for a person.
 Small fixes made without asking, on your standing answer: Lg1Csv7 (src/usage.js) — what was asked is under each epic below.

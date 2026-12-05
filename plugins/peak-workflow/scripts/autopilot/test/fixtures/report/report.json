@@ -1173,7 +1173,7 @@
     "Autopilot worked through 7 epics (an epic is one planned piece of work): 1 finished and passed every check, 3 stopped part-way and need you, 1 failed its independent check, 2 did not start.",
     "The finished work is in autopilot's own private copy of your project, not in your project yet. Nothing in your project has changed; run `/peak-workflow:autopilot` and it brings the work in for you, after asking.",
     "2 questions only you can answer are waiting. Run `/peak-workflow:autopilot report` and it asks you each one; the work then continues from where it stopped in the next run.",
-    "It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of a $80 limit.",
+    "It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of the $80 budget for this launch.",
     "What to do: follow \"Do this next\" below, from the top. It has 6 steps."
   ]
 }

@@ -178,7 +178,7 @@ function tldr(r) {
   else if (r.stoppedOnPark) T.push(r.stoppedOnPark.from === 'project' ? 'The run ended early on purpose: this project is set to stop at the first epic that needs you.' : 'The run ended early on purpose: while you are there to answer it stops at the first epic that needs you, so nothing else is built on a guess.');
   else if (/^usage limit: /.test(r.stoppedBecause ?? '')) T.push(`The run ended early: ${r.stoppedBecause.replace(/^usage limit: /, '')}. Run \`/peak-workflow:autopilot\` once it has reset to carry on.`);
   else if (r.stoppedBecause && !['queue done', 'nothing runnable'].includes(r.stoppedBecause)) T.push(`The run ended early: ${r.stoppedBecause}.`);
-  T.push(`It ran from ${stamp(r.run)} to ${r.ended ? stamp(r.ended) : '(still running)'} and spent ${usd(r.spentUsd)}${estimatedWords(r, { named: true })}${r.chain ? ` in this run; with the ${plural(r.chain.before, 'run')} before it, ${usd(r.chain.spentUsd)}${r.chain.budgetUsd == null ? '' : ` of the $${r.chain.budgetUsd} budget`} is spent` : r.budgetUsd == null ? '' : ` of a $${r.budgetUsd} limit`}.`);
+  T.push(`It ran from ${stamp(r.run)} to ${r.ended ? stamp(r.ended) : '(still running)'} and spent ${usd(r.spentUsd)}${estimatedWords(r, { named: true })}${r.chain ? ` in this run; with the ${plural(r.chain.before, 'run')} before it, ${usd(r.chain.spentUsd)}${r.chain.budgetUsd == null ? '' : ` of the $${r.chain.budgetUsd} budget for this launch`} is spent` : r.budgetUsd == null ? '' : ` of the $${r.budgetUsd} budget for this launch`}.`);
   T.push(r.next.length ? `What to do: follow "Do this next" below, from the top. It has ${plural(r.next.length, 'step')}.` : 'Nothing needs you.');
   return T;
 }
@@ -369,7 +369,7 @@ export function renderReport(r) {
   L.push('', 'New to this report? "Words used in this report", at the end, explains every term.');
   L.push('', '## Where things are');
   L.push(`Workspace: ${r.workspace} — run ${r.name}. Paths below are relative to the workspace.`);
-  L.push(`Integration line: ${r.integration} in ${r.clone} (not pushed). Spent ${usd(r.spentUsd)}${estimatedWords(r)}${r.chain ? ` in this run; ${usd(r.chain.spentUsd)}${r.chain.budgetUsd == null ? '' : ` of $${r.chain.budgetUsd}`} across this run and the ${r.chain.before} before it` : r.budgetUsd == null ? '' : ` of $${r.budgetUsd}`}.`);
+  L.push(`Integration line: ${r.integration} in ${r.clone} (not pushed). Spent ${usd(r.spentUsd)}${estimatedWords(r)}${r.chain ? ` in this run; ${usd(r.chain.spentUsd)}${r.chain.budgetUsd == null ? '' : ` of the $${r.chain.budgetUsd} budget for this launch`} across this run and the ${r.chain.before} before it` : r.budgetUsd == null ? '' : ` of the $${r.budgetUsd} budget for this launch`}.`);
 
   if (r.sync?.state === 'project-ahead') L.push(`At the start the clone's ${r.integration} was fast-forwarded to the project's (${String(r.sync.cloneTip).slice(0, 9)} → ${String(r.sync.projectTip).slice(0, 9)}).`);
   if (r.sync?.state === 'clone-ahead') L.push(`At the start the clone was ahead of the project by work not fetched yet; this run built on top of it: ${r.sync.waiting.join('; ')}.`);

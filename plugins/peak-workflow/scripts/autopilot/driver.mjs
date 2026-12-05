@@ -5076,8 +5076,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       // A run that continues others has what is left of their shared budget: said as such, so it never reads as a different budget from `status`.
       const chain = chainOf(this.stateDir, this.runName);
       if (chain.runs.length > 1) Object.assign(limits, { chainBudgetUsd: chain.runBudgetUsd, chainSpentBeforeUsd: +chain.spentBefore.toFixed(2) });
-      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of $${limits.chainBudgetUsd} (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)})` : `$${limits.runBudgetUsd}`;
-      this.log(`run ${this.runName}: limits: run budget ${budgetWords}; end by ${limits.endBy ?? 'no end time'}; technical stops continued ${limits.autoContinue} per epic; when an epic parks: ${limits.onPark} (${parkWhy}); mode ${MODE_LINE[cfg.mode]}`);
+      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of the $${limits.chainBudgetUsd} launched with (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)})` : `$${limits.runBudgetUsd}`;
+      this.log(`run ${this.runName}: limits: budget for this launch ${budgetWords}; end by ${limits.endBy ?? 'no end time'}; technical stops continued ${limits.autoContinue} per epic; when an epic parks: ${limits.onPark} (${parkWhy}); mode ${MODE_LINE[cfg.mode]}`);
       this.event('run-start', null, { run: this.runName, queue: this.state.queue.map((q) => q.label ?? q.id), mode: cfg.mode, ...limits, ...(resuming ? { resuming: true } : {}) });
 
       if (!this.pre.ok) this.stopReason = `preflight: ${this.pre.refuse.join('; ')}`;
@@ -5217,11 +5217,28 @@ export function launchFacts(project, workspace, config, { epics = null } = {}) {
   const lastQueue = left.length ? { run: lastRun.run, ids: left, labels: left.map((id) => byId.get(id).label), finishedSince: confirmed.filter((id) => byId.get(id)?.eligibility === 'complete') } : null;
   const wsBudgets = tryJson(path.join(workspace, 'settings.json'), {})?.budgets;
   const connectors = connectorFacts(project, config, warn);
+  // What earlier runs already spent on the epics that can run now (cause 11): the budget is per launch, and the confirm
+  // screen says so, with this beside it. Per epic, every epic not Complete; `total` and `runs` over the eligible ones.
+  const earlierSpend = { total: 0, byEpic: {}, runs: 0 };
+  if (epics) {
+    const open = new Set(epics.filter((e) => e.eligibility !== 'complete').map((e) => e.id));
+    const ready = new Set(epics.filter((e) => e.eligibility === 'eligible').map((e) => e.id));
+    for (const r of runs.filter((x) => x.started)) {
+      let counted = false;
+      for (const q of tryJson(path.join(r.runDir, 'state.json'))?.queue ?? []) {
+        if (!open.has(q.id) || !(q.costUsd > 0)) continue;
+        earlierSpend.byEpic[q.id] = +((earlierSpend.byEpic[q.id] ?? 0) + q.costUsd).toFixed(2);
+        if (ready.has(q.id)) { earlierSpend.total += q.costUsd; counted = true; }
+      }
+      if (counted) earlierSpend.runs += 1;
+    }
+    earlierSpend.total = +earlierSpend.total.toFixed(2);
+  }
   const run = newRunName(workspace);
   return {
     ok: refuse.length === 0, refuse, warn, integration, freeGb, workspace, clone, run, runDir: runDirOf(workspace, run), settingsFileExists: exists(path.join(workspace, 'settings.json')),
     projectSettingsFile: projectSettingsFile(project), projectSettingsFileExists: exists(projectSettingsFile(project)),
-    runs, lastRun, lastQueue, openGates, decidedGates, sync, env, connectors,
+    runs, lastRun, lastQueue, openGates, decidedGates, sync, env, connectors, earlierSpend,
     // Per-step settings in the workspace's settings.json win over the project's file: named so the confirm screen can say so.
     workspaceBudgets: wsBudgets && typeof wsBudgets === 'object' ? Object.fromEntries(BUDGET_STEPS.filter((k) => wsBudgets[k] && typeof wsBudgets[k] === 'object').map((k) => [k, wsBudgets[k]])) : {}, endByLocal: config.endBy ? new Date(config.endBy).toString() : null,
     // `onPark` is null here unless the project set it: before launch nobody has said whether they will be there, and it follows that answer.

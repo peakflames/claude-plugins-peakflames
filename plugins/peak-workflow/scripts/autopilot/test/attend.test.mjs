@@ -274,9 +274,9 @@ test('continue: a budget stop is resumed on the standing answer, twice per epic;
   assert.equal(readJson(path.join(p.runDir(), 'config.json')).continues, run1);
   // The run's own spend and the chain's, in one sentence, so the report and `status` never seem to disagree.
   const md2 = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
-  assert.match(md2, /and spent \$1\.00 in this run; with the 1 run before it, \$2\.40 of the \$80 budget is spent\./);
-  assert.match(md2, /Spent \$1\.00 in this run; \$2\.40 of \$80 across this run and the 1 before it\./);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /limits: run budget \$78\.60 left of \$80 \(the 1 earlier run of this chain spent \$1\.40\)/);
+  assert.match(md2, /and spent \$1\.00 in this run; with the 1 run before it, \$2\.40 of the \$80 budget for this launch is spent\./);
+  assert.match(md2, /Spent \$1\.00 in this run; \$2\.40 of the \$80 budget for this launch across this run and the 1 before it\./);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /limits: budget for this launch \$78\.60 left of the \$80 launched with \(the 1 earlier run of this chain spent \$1\.40\)/);
   assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /decided "Resume from where it stopped" by Pat Owner on \d{4}-\d{2}-\d{2} \(decided by autopilot on their standing answer for technical stops, given at launch; nobody was asked again\)/);
 
   // Stopped the same way again: the second and last standing answer.
@@ -538,6 +538,20 @@ test('a chain stopped at its run budget relaunches once the owner raises it, in 
     assert.equal(p.epic(E1.id).state, 'MERGED', mode);
     assert.equal(readJson(path.join(p.runDir(), 'config.json')).mode, mode);
   }
+});
+
+test('the budget is per launch, and readiness says what earlier runs already spent on the epics that can run (cause 11)', async (t) => {
+  const p = makeProject(t);
+  p.scenario(happy(E1));
+  await p.go({ run: confirmRun(p, { runBudgetUsd: 0.5 }) });
+  assert.equal(p.epic(E1.id).state, 'PARKED');
+  const spent = readJson(path.join(p.runDir(), 'state.json')).spentUsd;
+  assert.ok(spent > 0);
+  assert.equal(driver('decide', '--workspace', p.state, '--gate', `gates/${E1.id}-1.json`, '--answer', ANSWERS.resume, '--by', 'Pat Owner').status, 0);
+  // A second, fresh launch on the same queue: its budget is the project's own, and the earlier spend is reported beside it.
+  const launch = driver('preflight', '--project', p.project, '--workspace', p.state, '--allow-test-double', '--json').json().launch;
+  assert.deepEqual(launch.earlierSpend, { total: +spent.toFixed(2), byEpic: { [E1.id]: +spent.toFixed(2) }, runs: 1 });
+  assert.equal(launch.config.runBudgetUsd, 250, 'never the remainder of an earlier launch');
 });
 
 test('the queue line counts over the confirmed queue: done, percent, waiting, still to go', () => {

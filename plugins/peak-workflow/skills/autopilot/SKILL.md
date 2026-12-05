@@ -439,8 +439,10 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
 
    **Not tonight:** <n> epic(s) wait on #<k>, which needs you first.
 
-   **It stops** at $<run budget> — and at the first epic that needs you. I stay here, tell
-   you what happens, and ask you when it does.
+   **It stops** at $<run budget> for this launch — and at the first epic that needs you. I stay
+   here, tell you what happens, and ask you when it does. <only when `launch.earlierSpend.total`
+   is above 0:> These epics already cost $<total> in <runs> earlier run(s); that is not counted
+   against this launch.
 
    **Set up for you:** <one line: what item 5 saved, in plain words>. Autopilot's copy of your
    project builds and passes your tests.
@@ -458,7 +460,11 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    - "Tonight" is the proposed queue. Say what happens to each epic in a few plain words,
      never a phase name: "continues where it stopped", not "resumes at BUILD".
    - "It stops": an attended run has no end time unless the owner gives one — the run budget
-     is the ceiling. When they did give one, the line starts "by <end time, as a clock time>
+     is the ceiling. **The budget is per launch:** a fresh launch gets the whole of it, whatever
+     earlier runs spent. `launch.earlierSpend` (`total`, `byEpic`, `runs`) is what earlier runs
+     already spent on the epics that can run now; when the owner shortens the queue, sum
+     `byEpic` over the epics left in it instead of `total`. Say it beside the budget so the owner
+     never reads one as the other; leave the sentence out when it is 0. When they did give one, the line starts "by <end time, as a clock time>
      or at $<run budget>, whichever comes first". The clause about the first epic follows `launch.config.onPark`:
      `null` (the usual case: it follows the owner's answer to "Will you be at this computer")
      — "and at the first epic that needs you while you are here. If you are away, the epics
@@ -528,14 +534,14 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    - The scope review in full (Step 1 item 7), false alarms included.
 
 3. **Ask** with `AskUserQuestion`: "Launch autopilot on these <N> epics? It stops at
-   $<budget> spent or at <end time>, whichever comes first. If it stops for a technical reason
+   $<budget> spent in this launch or at <end time>, whichever comes first. If it stops for a technical reason
    I'll decide how to carry on and continue it automatically (up to 2 times per epic)." ("on
    this 1 epic?" for one) — options `Launch`,
    `Change the queue or limits`, `Cancel`. In `dry-run` mode the first option is
    `Show the dry run` instead. `<budget>` is `launch.config.runBudgetUsd` (or the amount the
    owner chose), the figure the "It stops" line uses; `<end time>` is the end time the owner gave
    (`launch.endByLocal` or theirs, as a clock time). With no end time the sentence reads "It
-   stops at $<budget> spent." The limits are the same for a Full and a Provisional run. The second sentence is the owner's **standing answer**: it is
+   stops at $<budget> spent in this launch." The limits are the same for a Full and a Provisional run. The second sentence is the owner's **standing answer**: it is
    inside the question because the popup hides the chat. A technical reason is an error in the
    tooling, a step reaching its own time or spending cap, one of autopilot's own checks, a
    plan missing a required part, a final check that needs a repair or another run, a fix the
@@ -607,7 +613,10 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    Work that already merged is not reopened; it stays listed.
    - **Change:** take the change in plain text. (In `dry-run` mode nothing below is saved:
      show the dry run with the change applied in words only.) The owner may remove epics, reorder them (an
-     epic never before one of its dependencies — refuse and say why), change the run budget,
+     epic never before one of its dependencies — refuse and say why), change the run budget
+     for this launch (written into this run's `config.json` only; saved for the project only
+     when the owner says so, as a figure they name — see "The run budget" under the closing
+     screen),
      set an end time, turn the automatic continuing off ("always ask me") or change how many
      times it applies, or change a step's model, effort or cap. With it off, leave the second
      sentence out of the question when you ask again.
@@ -1159,10 +1168,13 @@ Leave out a part that has nothing to say.
   `/peak-workflow:quick-fix` or `/peak-workflow:triage` away. To turn it on or off the owner
   says so in plain words ("don't stop to show me screens"): run
   `DRIVER configure --project "<root>" --look after` (or `before`); never set it unasked.
-  **The run budget** works the same way: the default is $250 for the whole chain of runs,
-  and "make the budget $<n>" for the project is
-  `DRIVER configure --project "<root>" --run-budget <n>`. A higher project budget also
-  raises the budget of the chain in progress, so a run that stopped at its budget can go on.
+  **The run budget** works the same way: it is per launch, $250 by default, and "make the
+  budget $<n>" for the project is `DRIVER configure --project "<root>" --run-budget <n>`, with
+  the figure the owner named. Never save a computed remainder ("what is left of $250") as the
+  project's budget: every later launch would start with that. A relaunch that continues a
+  stopped run carries on with what is left of its launch's budget (status `relaunch.config`
+  does this, never the project file). A higher project budget also raises the budget of the
+  chain in progress, so a run that stopped at its budget can go on.
   Turning it on also answers a look at screens that is already waiting (the output's
   `answered`): go to Step 0, which relaunches. It never answers a line a person must observe.
   If status says `look` is `after` and a `human-check` gate with no `checks` still waits (it
