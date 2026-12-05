@@ -1280,8 +1280,10 @@ Leave out a part that has nothing to say.
      `Not right`, `Later`. On `Not right`, ask what is wrong in their words.
   2. **Decided for you:** "<label>: <what>. Keep it?" — options `Keep it`, `Change it`, `Later`.
      On `Change it`, ask what should change.
-  3. **Not proven** (`confirm` `epic-note`): "<label>: <what>. Is this acceptable as it is?" —
-     options `Acceptable`, `Not acceptable`, `Later`.
+  3. **Not proven** (`confirm` `epic-note`): one question per epic, since one answer covers
+     every "not proven" note of that epic (never its "left as is" defects): "<label>: <each
+     `what`, one per line>. Is this acceptable as it is?" — options `Acceptable`,
+     `Not acceptable`, `Later`.
 
   Record each answer:
   `DRIVER confirm --project "<root>" --workspace "<ws>" --epic <epic> --what <confirm> --answer right|wrong|later [--note "<their words>"] --json`

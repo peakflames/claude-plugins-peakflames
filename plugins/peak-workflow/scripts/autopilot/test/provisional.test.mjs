@@ -680,3 +680,31 @@ test('coming back: "not right" keeps the look with the owner\'s words; once the 
   const [after] = looks(p);
   assert.deepEqual([after.confirm, after.clear.startsWith('/peak-workflow:quick-fix')], [null, true], 'still listed, with what the owner said');
 });
+
+test('coming back: "acceptable" on a not-proven note removes only that note; a defect left as is on the same line stays (seen live, shelf Sh2Pag6)', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  // What the reviewer and the final check left on the epic: one "not proven" note and one defect, both under the epic.
+  const unproven = { source: 'reviewer', text: 'The screenshot check ran in headless Chromium only; no person looked at the page.' };
+  const left = { source: 'verifier', kind: 'left', text: 'A book with no author shows undefined on the page.' };
+  const file = path.join(p.runDir(), 'state.json');
+  const st = readJson(file);
+  st.queue.find((q) => q.id === ui.id).unproven = [unproven, left];
+  fs.writeFileSync(file, JSON.stringify(st));
+  for (const u of [unproven, left]) {
+    const r = spawnSync(`${TL} mark ${ui.id} --unconfirmed epic "the final check: ${u.text}"`, { cwd: p.clone, shell: true, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  git(p.clone, 'commit', '-qam', 'docs: notes');
+  assert.equal(sidecar(p, ui).unconfirmed.epic.length, 3, 'the look, the note and the defect share one line');
+  const [note] = status(p.project, p.state).leftForYou.filter((x) => x.kind === 'unproven');
+  assert.equal(note.confirm, 'epic-note');
+
+  confirmItem(p.project, p.state, { epic: ui.id, what: 'epic-note', answer: 'right', by: 'Pat Owner' });
+  const kept = sidecar(p, ui).unconfirmed.epic;
+  assert.equal(kept.length, 2, kept.join('\n'));
+  assert.ok(kept.some((n) => n.includes("its screens were merged without a person's look")), 'the look note stays');
+  assert.ok(kept.some((n) => n.includes('A book with no author shows undefined')), 'the defect stays');
+  assert.ok(!kept.some((n) => n.includes('headless Chromium')), 'the confirmed note is gone');
+  const after = status(p.project, p.state).leftForYou;
+  assert.deepEqual(after.filter((x) => ['unproven', 'left', 'look'].includes(x.kind)).map((x) => x.kind).sort(), ['left', 'look']);
+});

@@ -5932,7 +5932,11 @@ export function confirmItem(project, workspace, { epic, what, answer, note = nul
   const rel = `${PLAN_DIR}/status/epic-${epic}.md`;
   const sc = parseSidecar(gitShow(clone, line, rel));
   const isLook = (n) => n.includes(LOOK_NOTE) || /instructions file \(CLAUDE\.md\)/.test(n);
-  const mine = (n) => (what === 'look' ? isLook(n) : !isLook(n));
+  // `epic-note`: only the "not proven" notes. The final check's "left as is" defects share the epic's line (seen live,
+  // shelf Sh2Pag6: confirming one note removed two defects with it); they are cleared by a fix, never by this answer.
+  const norm = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const heads = (q.unproven ?? []).filter((u) => u.kind !== 'left').map((u) => norm(u.text).slice(0, 60)).filter(Boolean);
+  const mine = (n) => (what === 'look' ? isLook(n) : !isLook(n) && heads.some((h) => norm(n).includes(h)));
   const keys = Object.entries(sc.unconfirmed).filter(([, ns]) => ns.some(mine)).map(([k]) => k);
   if (!keys.length) throw new Error(`${epic} has no ${what === 'look' ? 'look' : '"not proven"'} note left in its status file`);
   const tl = (...args) => { const r = torLifecycle(pluginDir, clone, 'mark', epic, ...args); if (r.code !== 0) throw new Error((r.err || r.out).split('\n')[0]); };
