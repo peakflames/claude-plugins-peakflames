@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOCKFILE, THIN_REVIEW } from './lib.mjs';
+import { LOCKFILE, THIN_REVIEW, fromBash } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const AUDIT_DIR = path.join(HERE, 'audit');
@@ -205,7 +205,8 @@ export function reviewCoverage({ stepDir, clone }) {
   for (const e of readLines(path.join(stepDir, 'hooks.jsonl'))) {
     if (e.hook !== 'PostToolUse' || e.tool_name !== 'Read') continue;
     const input = typeof e.tool_input === 'string' ? (() => { try { return JSON.parse(e.tool_input); } catch { return {}; } })() : e.tool_input ?? {};
-    const fp = input.file_path; if (typeof fp !== 'string') continue;
+    // A Git Bash form (`/c/…`) names the same file on Windows; the referee reads it the same way.
+    const fp = typeof input.file_path === 'string' ? fromBash(input.file_path) : null; if (fp == null) continue;
     for (const root of roots) {
       const rel = path.isAbsolute(fp) ? path.relative(root, fp) : path.normalize(fp);
       if (!rel.startsWith('..')) opened.add(rel.split(path.sep).join('/'));

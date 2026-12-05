@@ -352,6 +352,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **The skipped-test check reads every common runner** — node, Bun, Jest, Vitest, pytest and mocha summaries are read (Bun's was missed, so the check was off on Bun projects). An unreadable count is said in the log, the report and `status`.
 - **Worktrees sessions make are removed** — at each step's end and at run start, with a delete that handles Windows' long paths; sessions add them detached.
+- **Three Windows gaps closed** — the report's two `git` calls open no console window; the referee's same-epic scratch check ignores case, as its other path checks do; the review-coverage count reads Git Bash paths (`/c/…`).
 - **The run budget is per launch, and the screens say so** — the confirm screen shows what earlier runs spent on the same epics, and a remainder is never saved as the project's budget.
 - **A requirement autopilot's look skipped names its pictures** — the status-file note gives the page of pictures, and reverify sends it.
 - **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.

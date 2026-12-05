@@ -257,6 +257,12 @@ test('reviewCoverage: the changed code files the reviewer read, from its referee
   ].join('\n') + '\n');
   fs.writeFileSync(path.join(step, 'result.json'), JSON.stringify({ duration_ms: 49400 }));
   assert.deepEqual(reviewCoverage({ stepDir: step, clone: p.clone }), { read: 2, of: 3, unread: ['src/b.js'], seconds: 49 });
+  // On Windows a Read may name the file in its Git Bash form (`/c/…`); it is the same file.
+  if (process.platform === 'win32') {
+    const bash = (fp) => fp.replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()).split('\\').join('/');
+    fs.appendFileSync(path.join(step, 'hooks.jsonl'), read(bash(path.join(p.clone, 'src', 'b.js'))) + '\n');
+    assert.deepEqual(reviewCoverage({ stepDir: step, clone: p.clone }), { read: 3, of: 3, unread: [], seconds: 49 });
+  }
 });
 
 test('thinReview: under half the changed code files read (at most 15 needed), or an anchor with no test named, is thin', () => {

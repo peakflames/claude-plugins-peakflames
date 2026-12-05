@@ -196,6 +196,11 @@ test('R2 scratch folder: a resumed session may keep using the scratch folder of 
   passes(h.pre('Write', { file_path: path.join(earlier, 'zz-look.spec.ts'), content: 'x' }), 'write in an earlier step\'s scratch');
   passes(h.pre('Read', { file_path: path.join(earlier, 'zz-look.spec.ts') }), 'read there');
   passes(h.bash(`echo x > "${bp(earlier)}/out.txt"`), 'a redirect there');
+  // Windows and macOS do not care about case in a path, so neither does the referee. Every folder it is given is read
+  // back in its true case first; the epic's name is the one part that is not, so that is where case can differ.
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    passes(h.pre('Write', { file_path: path.join(earlier, 'case.txt'), content: 'x' }, { AUTOPILOT_EPIC: E1.id.toLowerCase() }), 'the epic named in other case');
+  }
   // Still closed: the earlier step's own files, another epic's scratch, the run's files, a link out of it.
   denied(h.pre('Write', { file_path: path.join(path.dirname(earlier), 'hooks.jsonl'), content: 'x' }), 'R2', /autopilot workspace/);
   denied(h.pre('Write', { file_path: path.join(h.runDir, 'epics', 'OTHER', 'build-1', 'scratch', 'x'), content: 'x' }), 'R2', /autopilot workspace/);

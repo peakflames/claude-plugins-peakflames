@@ -142,7 +142,7 @@ export function collectReport(runDir) {
   const chain = chainOf(workspace, runName);
   report.chain = chain.runs.length > 1 ? { before: chain.runs.length - 1, spentUsd: +(chain.spentBefore + report.spentUsd).toFixed(2), budgetUsd: chain.runBudgetUsd } : null;
   // Is the clone's integration tip already in the project? (null: cannot tell — no project, no clone.) Read-only.
-  const git = (cwd, ...args) => { try { return spawnSync('git', args, { cwd, encoding: 'utf8' }); } catch { return { status: 1, stdout: '' }; } };
+  const git = (cwd, ...args) => { try { return spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }); } catch { return { status: 1, stdout: '' }; } };
   const cloneTip = fs.existsSync(clone) ? (git(clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${s.integration}`).stdout ?? '').trim() : '';
   report.workInProject = cloneTip && config.project && fs.existsSync(config.project) ? git(config.project, 'merge-base', '--is-ancestor', cloneTip, s.integration).status === 0 : null;
   // The command that brings the merged work into the project: a record for whoever runs it for the owner (the skill does). Never printed in report.md.
@@ -544,7 +544,7 @@ export function epicRecord(workspace, epicId) {
   // The merge commit: recorded at the merge since 3.1.0; before that, the first-parent merge of the epic's branch.
   let sha = merging?.q.mergeSha ?? null;
   if (merging && !sha && fs.existsSync(path.join(workspace, 'clone'))) {
-    const out = spawnSync('git', ['log', '--first-parent', '--merges', '--format=%H%x09%s', integration], { cwd: path.join(workspace, 'clone'), encoding: 'utf8' }).stdout ?? '';
+    const out = spawnSync('git', ['log', '--first-parent', '--merges', '--format=%H%x09%s', integration], { cwd: path.join(workspace, 'clone'), encoding: 'utf8', windowsHide: true }).stdout ?? '';
     sha = out.split('\n').map((l) => l.split('\t')).find(([, subject]) => new RegExp(`epic-${epicId}\\b`).test(subject ?? ''))?.[0] ?? null;
   }
   const gateDir = path.join(workspace, 'gates');
