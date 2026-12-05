@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { E1, addEpic, buildScript, git, happy, makeProject, planScript, wrapupScript } from './helpers.mjs';
+import { E1, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, wrapupScript } from './helpers.mjs';
 import { unprovenLines, leftLines, derivedLines, pictureLines, saysUnproven } from '../attend.mjs';
 
 /** A test file on develop that counts how often the project's tests run (the counter lives outside the clone). */
@@ -172,4 +172,37 @@ test('Windows: the driver finds Git\'s own sh beside git, and preflight names a 
   assert.equal(gitBashDirs('', has), null);
   assert.equal(shellProblem(() => ({ status: 0 })), null);
   assert.match(shellProblem(() => ({ status: null, error: { code: 'ENOENT' } })), /needs `sh`/);
+});
+
+// Cause 16: Bun prints ` 1 skip` (to stderr, and nothing at all for zero), which the old `# skipped N` match never read,
+// so the skipped-test check was silently off for every Bun project. Real Bun, when it is installed.
+const hasBun = spawnSync('bun --version', { shell: true, stdio: 'ignore' }).status === 0;
+test('a Bun project: a build that adds a skipped test fails tests-green', { skip: !hasBun && 'bun is not installed' }, async (t) => {
+  const p = makeProject(t, { config: { testCommand: 'bun test' } });
+  const skipping = buildActions(E1);
+  skipping.splice(-1, 0, { do: 'write', path: 'test/later.test.js', content: "import test from 'node:test';\ntest.skip('later', () => {});\n" });
+  p.scenario({
+    [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: skipping, result: { total_cost_usd: 0.3 } },
+    [`${E1.id}/plan-fix`]: planScript(E1), [`${E1.id}/fix`]: { actions: [{ do: 'commit', message: `feat(epic-${E1.id}): try again` }] },
+  });
+  const state = await p.go();
+  const green = JSON.parse(fs.readFileSync(p.dir(E1.id, 'check-build-1.json'), 'utf8')).checks.find((c) => c.name === 'tests-green');
+  assert.deepEqual([green.pass, green.evidence.skips, green.evidence.baseSkips, green.evidence.skipsUnread], [false, 1, 0, undefined]);
+  assert.equal(state.skipsUnread, undefined, 'the count was read');
+});
+
+test('a test command whose output has no summary the driver can read: tests-green passes, and the check being off is said', async (t) => {
+  const p = makeProject(t, { config: { testCommand: 'node --test --test-reporter=dot' } });
+  p.scenario(happy(E1));
+  const state = await p.go();
+  assert.equal(p.epic(E1.id).state, 'MERGED');
+  const green = JSON.parse(fs.readFileSync(p.dir(E1.id, 'check-build-1.json'), 'utf8')).checks.find((c) => c.name === 'tests-green');
+  assert.deepEqual([green.pass, green.evidence.skipsUnread], [true, true]);
+  const note = "the skipped-test check could not read a count from `node --test --test-reporter=dot`'s output; it is off for this run";
+  assert.equal(state.skipsUnread.note, note);
+  const log = fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8');
+  assert.equal(log.split(note).length - 1, 1, 'said once');
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Skipped tests: the skipped-test check could not read a count/);
+  const { status } = await import('../driver.mjs');
+  assert.equal(status(p.project, p.state).skipsUnread.note, note);
 });

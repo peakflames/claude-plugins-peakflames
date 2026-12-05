@@ -1,0 +1,11 @@
+✔ one (0.6173ms)
+﹣ skipped (0.1039ms) # SKIP
+✔ later (0.0923ms) # TODO
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 1
+ℹ duration_ms 67.1945

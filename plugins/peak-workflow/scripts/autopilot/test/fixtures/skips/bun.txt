@@ -1,0 +1,8 @@
+bun test v1.4.5 (a7733435c)
+
+ 2 pass
+ 1 skip
+ 1 todo
+ 0 fail
+ 2 expect() calls
+Ran 4 tests across 2 files. [8.00ms]

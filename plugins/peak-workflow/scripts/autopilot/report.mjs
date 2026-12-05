@@ -127,6 +127,7 @@ export function collectReport(runDir) {
     unmatchedParks: gates.filter((g) => g.kind === 'unmatched' && !g.fromEarlierRun).map((g) => g.file),
     setup: { digest: digests[0] ?? null, differs: digests.length > 1 ? setups : [] },
     auditFindings: Object.fromEntries(['high', 'medium', 'low'].map((sev) => [sev, findings.filter((f) => f.severity === sev).length])),
+    skipsUnread: s.skipsUnread ?? null,
   };
 
   const report = {
@@ -412,6 +413,7 @@ export function renderReport(r) {
   if (audited) L.push(`Auditor findings: ${total}${total ? ` (${['high', 'medium', 'low'].filter((k) => f[k]).map((k) => `${f[k]} ${k}`).join(', ')}) — listed per epic below` : ''}. The auditor advises; the driver parks only on a high finding in a park category.`);
   else L.push('Auditor: no audit ran.');
   L.push(`Questions parked because no policy row matched: ${ref.unmatchedParks.length}${ref.unmatchedParks.length ? ` (${ref.unmatchedParks.join(', ')}) — if a pre-approved row clearly applied, that is a needless park worth reporting` : ''}.`);
+  if (ref.skipsUnread) L.push(`Skipped tests: ${ref.skipsUnread.note}. A build that skips more tests than the base passed this check unseen; the test command's output needs a summary line the driver can read (node, Bun, Jest, Vitest, pytest or mocha).`);
   if (ref.setup.digest) L.push(`Session setup: ${ref.setup.digest}${ref.setup.differs.length ? ` — DIFFERS between sessions: ${ref.setup.differs.map((x) => `${x.epic}/${x.step}: ${x.digest}`).join('; ')}` : ' — the same in every session'}.`);
   const owned = r.epics.filter((e) => e.planApprovedBy && e.planApprovedBy !== 'lint, not a person');
   L.push(owned.length ? `Plans were approved by lint, not by a person — except ${owned.map((e) => `${e.id} (approved by ${e.planApprovedBy})`).join(', ')}.` : 'Every plan was approved by lint, not by a person.');

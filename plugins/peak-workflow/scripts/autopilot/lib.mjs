@@ -394,6 +394,39 @@ export function failingTests(tail, max = 5) {
   return out;
 }
 
+/**
+ * How many tests a test run left out (skipped plus todo), read from its summary, or null when no summary of a known
+ * runner is in the output. Pure. Recognises node `--test` (spec `ℹ skipped N`, TAP `# skipped N`), Bun (` N skip`,
+ * ` N todo` above `Ran N tests across …`; Bun leaves a zero line out), Jest (`Tests: … N skipped, N todo`), Vitest
+ * (`Tests  … | N skipped | N todo (N)`), pytest's closing `== … N skipped … in Ns ==` and mocha's `N pending`.
+ * A wrapper that runs several runners prints several summaries: they are summed.
+ */
+export function skippedCount(text) {
+  const lines = String(text ?? '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/\r/g, '').split('\n');
+  let found = false; let n = 0;
+  const add = (v) => { found = true; n += Number(v ?? 0); };
+  const num = (s, word) => Number((s.match(new RegExp(`(\\d+)\\s+${word}\\b`)) ?? [])[1] ?? 0);
+  lines.forEach((l, i) => {
+    let m;
+    // node --test: the spec reporter's `ℹ skipped 1` / `ℹ todo 0`, TAP's `# skipped 1` / `# todo 0`.
+    if ((m = l.match(/^\s*(?:#|ℹ)\s*(?:skipped|todo)\s+(\d+)\s*$/))) return add(m[1]);
+    // Bun: the count lines just above `Ran N tests across M files.`
+    if (/^\s*Ran \d+ tests? across \d+ files?\b/.test(l)) {
+      let s = 0;
+      for (let j = i - 1; j >= 0 && /^\s*\d+\s+\S/.test(lines[j]); j--) { const c = lines[j].match(/^\s*(\d+)\s+(skip|todo)\s*$/); if (c) s += Number(c[1]); }
+      return add(s);
+    }
+    // Jest `Tests:       1 skipped, 1 todo, 2 passed, 4 total`; Vitest `      Tests  2 passed | 1 skipped | 1 todo (4)`.
+    if ((m = l.match(/^\s*Tests:?\s+(.*\d+\s+(?:passed|failed|skipped|todo|total)\b.*)$/))) return add(num(m[1], 'skipped') + num(m[1], 'todo'));
+    // pytest's last line: `======= 2 passed, 1 skipped in 0.03s =======`.
+    if ((m = l.match(/^=+ (.*\d+ (?:passed|failed|skipped|errors?|xfailed|xpassed|deselected)\b.*) in [\d.]+s\b.*=+\s*$/))) return add(num(m[1], 'skipped'));
+    // mocha: `  2 passing (5ms)`, then `  1 pending` when there are any.
+    if (/^\s*\d+ passing \(/.test(l)) { let s = 0; for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) { const c = lines[j].match(/^\s*(\d+) pending\s*$/); if (c) s += Number(c[1]); } return add(s); }
+    return undefined;
+  });
+  return found ? n : null;
+}
+
 /** The two options a test that already fails on the base is asked with (wrapup-epic Step 1.4b), besides Stop. */
 export const PRE_EXISTING = ['Accept as pre-existing', 'Fix on this branch'];
 /** Whether an answer lets the session that asked make the fix: "Fix now", or "Fix on this branch" for a failure that was there before (wrapup-epic Step 1.4b: the same thing). */

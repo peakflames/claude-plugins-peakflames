@@ -27,7 +27,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
-import { asksChange, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList } from './lib.mjs';
+import { asksChange, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
 import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
@@ -2520,6 +2520,17 @@ class Run {
   }
 
   /**
+   * The skipped-test check is off when the test command's output has no summary `skippedCount` can read: said once per
+   * run, in the log, in the state (`status --json` and the report's Referee section carry it).
+   */
+  skipsUnread() {
+    if (this.state.skipsUnread) return;
+    const note = `the skipped-test check could not read a count from \`${this.config.testCommand}\`'s output; it is off for this run`;
+    this.state.skipsUnread = { command: this.config.testCommand ?? null, note };
+    this.log(note); this.save();
+  }
+
+  /**
    * The project's test command, run in the clone. `sleptSec`: how long the machine slept while it ran (#41 B10). The
    * monotonic clock does not advance while macOS sleeps and the wall clock does: the difference is time asleep.
    */
@@ -2528,8 +2539,7 @@ class Run {
     const r = projectSh(this.config.testCommand, { cwd: this.clone, timeoutMs: this.config.budgets.testRunMin * 60000 });
     const ms = Date.now() - started;
     const text = `${r.out}\n${r.err}`;
-    const skips = (text.match(/^(?:#|ℹ)\s*skipped\s+(\d+)/m) ?? [])[1];
-    return { pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), skips: skips === undefined ? null : Number(skips), ms, sleptSec: sleptSec(ms, performance.now() - mono), tail: text.trim().split('\n').slice(-15).join('\n') };
+    return { pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), skips: skippedCount(text), ms, sleptSec: sleptSec(ms, performance.now() - mono), tail: text.trim().split('\n').slice(-15).join('\n') };
   }
 
   /**
@@ -3513,7 +3523,10 @@ class Run {
       const base = this.state.baseSkips;
       // A deferred requirement keeps its test, skipped with the reason `Deferred: <TOR>` (start-epic's rule): those skips, and no others, are allowed.
       const deferSkips = deferOk ? rows.reduce((n, tor) => n + gitRun(this.clone, 'grep', '-h', '-F', `Deferred: ${tor}`, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length, 0) : 0; // the marker in a skip reason, not in a comment beside it
-      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
+      // A count nobody can read does not fail the check (a false park costs more), but it is never silent (cause 16).
+      const unread = t.pass && t.skips === null;
+      if (unread) this.skipsUnread();
+      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(unread ? { skipsUnread: true } : {}), ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal', r.pass, r.evidence); }
     } else add('tests-green', false, 'not run: the working tree is not a clean checkout of the branch');
 
@@ -5057,7 +5070,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
           if (noTests) { this.state.baseEmpty = { before: e.id, testDirs: noTests }; this.log(`no test files under ${noTests.join(' ')} on ${integration} yet: the base test run is skipped; ${e.id}'s own checks run the tests`); }
           const { t, tries } = noTests ? { t: { pass: true, skips: null } } : this.baseCheck(e, integration);
           if (!t.pass) { this.stopReason = 'base red'; this.state.baseRed = { before: e.id, exit: t.code, timedOut: t.timedOut, couldNotRun: t.couldNotRun, ms: t.ms, sleptSec: t.sleptSec, tries, tail: t.tail }; this.log(`base red: \`${cfg.testCommand}\` fails on ${integration} (exit ${t.code}); stopping the run`); break; }
-          this.state.baseSkips = t.skips;
+          if (t.skips != null) this.state.baseSkips = t.skips; // the last count read: a run whose output had none keeps it
           e.startedAt ??= new Date().toISOString();
         }
         const phase = entry ?? this.enter(e);
@@ -5619,11 +5632,14 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     ? { gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), prototype: true, kind: g.kind, tor: g.tor ?? null, answer: g.decided.answer, did: prototypeDid(g), question: g.question ?? null, ...(tookOf.get(g.file)?.was ? { was: tookOf.get(g.file).was } : {}), ...(tookOf.get(g.file)?.proposed ? { proposed: tookOf.get(g.file).proposed } : {}), ...(g.void || g.superseded ? { dropped: true } : {}) }
     : { gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), did: standingDid(g, g.decided.answer), why: plainReason(gateReason(g)) }));
 
+  const skipsUnread = chain.map((name) => stateOf(name)?.skipsUnread).filter(Boolean).at(-1) ?? null;
   const out = {
     next: 'nothing', why: null, project: root, workspace: ws, run, runDir, running: pid ? { pid } : null, integration: state?.integration ?? null,
     epics, spentUsd, runBudgetUsd, endBy: lastCfg.endBy ?? null, autoContinueLimit: n, realSpend: typeof lastCfg.realSpend === 'boolean' ? lastCfg.realSpend : null, attended: typeof lastCfg.attended === 'boolean' ? lastCfg.attended : null, mode: MODES.includes(lastCfg.mode) ? lastCfg.mode : null,
     inFlight: inFlight ? { description: inFlight.description, minutes: inFlight.minutes, needsYou: inFlight.needsYou } : null,
     waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou,
+    // The skipped-test check found no count it could read in the test output (cause 16): it was off for that run.
+    skipsUnread,
     // A note the owner wrote that no session has read yet (hand-off rule 5): listed until one does.
     unreadNotes: gates.filter((g) => !done.has(g.epic) && !g.void && !g.cleared && !g.delivered?.length && ((g.decided?.note && !g.decided.prototype && !g.decided.standing) || g.notes?.length))
       .map((g) => ({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), note: g.decided?.note ?? g.notes.at(-1).note, answer: g.decided?.answer ?? null })), merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
