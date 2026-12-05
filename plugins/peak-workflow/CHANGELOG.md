@@ -10,6 +10,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Autopilot "What needs you" on the closing screen** — every look skipped, decision made for you, and thing unproven or left, one line each with the one action that clears it (`status --json` `leftForYou`). A guided pass clears looks and decisions one epic at a time; also shown on coming back.
+- **`driver.mjs confirm`** — the owner's "right", "wrong" or "later" on a look, a "not proven" note or a decision, before bring-in. "Right" removes the note in autopilot's copy, so the project's status drops it; once brought in, it names `wrapup-epic <id> reverify`.
+
 - **`decide --allow-fix [paths]`** — the owner can allow the final check to change named files outside `docs/` with their answer; the merge gate counts it as their approval for those files only. The skill asks first when a note names such files.
 - **Autopilot decision record per merged epic** — at the merge, autopilot commits
   `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
@@ -347,6 +350,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The skipped-test check reads every common runner** — node, Bun, Jest, Vitest, pytest and mocha summaries are read (Bun's was missed, so the check was off on Bun projects). An unreadable count is said in the log, the report and `status`.
+- **Worktrees sessions make are removed** — at each step's end and at run start, with a delete that handles Windows' long paths; sessions add them detached.
+- **The run budget is per launch, and the screens say so** — the confirm screen shows what earlier runs spent on the same epics, and a remainder is never saved as the project's budget.
+- **A requirement autopilot's look skipped names its pictures** — the status-file note gives the page of pictures, and reverify sends it.
 - **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.
 - **A continued session is told the truth about its branch** — the continue lead mentions a `wip(autopilot)` commit only when the branch has one.
 - **`decide` flags only real files in a note** — a bare file name the note mentions (such as the look page) is offered for `--allow-fix` only when the branch has that file.
