@@ -36,6 +36,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **`lab.mjs evaluate` on Windows.** The merged work is unpacked by running `tar` in its folder;
   Git Bash's GNU tar read a `C:\…` folder given with `-C` as a remote host and stopped.
+- **`lab.mjs` on a normal Windows PATH.** It finds Git's `sh` itself, as the driver does, so
+  `reset` no longer fails with a bare "tor-lifecycle format exited 1:"; a command that cannot
+  start now says why.
 
 ## [0.1.1] — 2026-11-04
 

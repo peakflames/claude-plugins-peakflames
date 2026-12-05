@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addGitBash } from '../../plugins/peak-workflow/scripts/autopilot/run-tree.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN = path.resolve(HERE, '..', '..', 'plugins', 'peak-workflow');
@@ -36,7 +37,8 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const tryJson = (p, fallback = null) => { try { return readJson(p); } catch { return fallback; } };
 const sh = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
-  return { code: r.status ?? 1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
+  // A command that could not start at all (ENOENT) has no stderr: say why, not just "exited 1:".
+  return { code: r.status ?? 1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() || (r.error ? `${cmd}: ${r.error.message}` : '') };
 };
 function git(cwd, ...args) {
   const r = sh('git', args, { cwd });
@@ -325,5 +327,6 @@ function main(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  addGitBash(); // Windows: `sh` (for tor-lifecycle) is in Git's usrin, which a normal PATH lacks (root cause 10)
   try { process.exitCode = main(process.argv.slice(2)); } catch (err) { console.error(`lab: ${err.message}`); process.exitCode = 2; }
 }
