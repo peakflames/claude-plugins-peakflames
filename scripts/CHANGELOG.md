@@ -39,6 +39,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`lab.mjs` on a normal Windows PATH.** It finds Git's `sh` itself, as the driver does, so
   `reset` no longer fails with a bare "tor-lifecycle format exited 1:"; a command that cannot
   start now says why.
+- **`metrics.mjs` shows why a merge was refused.** A park reason is shown up to 140 characters, so
+  the merge gate's own words (which check, and what it saw) are no longer cut off.
 
 ## [0.1.1] — 2026-11-04
 

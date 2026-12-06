@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ANSWERS, atLimit, localDate, ensureResumeGates, gateReason, newRunName, standingAnswer, standingCovers, strayProcesses } from '../driver.mjs';
+import { ANSWERS, atLimit, localDate, ensureResumeGates, gateReason, loadConfig, newRunName, standingAnswer, standingCovers, strayProcesses } from '../driver.mjs';
 import { chainOf, derivedLines, eventLine, leftLines, progressLine, queueLine, snapshotLine, testsOutcomeKnown, unansweredNeeds } from '../attend.mjs';
 import { DRIVER, E1, addEpic, alive, withSweep, buildActions, buildScript, git, happy, makeProject, planScript, quick, readJson, waitFor, wrapupScript } from './helpers.mjs';
 
@@ -517,6 +517,21 @@ test('the run budget: $250 by default, the project may set its own, and a higher
   assert.equal(chainOf(p.state, p.runName()).runBudgetUsd, 400, 'and the watch says the same figure');
   assert.equal(driver('configure', '--project', p.project, '--run-budget', '').status, 0);
   assert.equal(readJson(file).runBudgetUsd, undefined);
+});
+
+test('the launch says where its run budget comes from (H5): autopilot\'s default, the project\'s autopilot.json, a launch, or the chain', async (t) => {
+  const p = makeProject(t);
+  const launch = () => driver('preflight', '--project', p.project, '--workspace', p.state, '--allow-test-double', '--json').json().launch;
+  assert.deepEqual([launch().budgetFrom, launch().config.runBudgetUsd], ['default', 250]);
+  assert.equal(driver('configure', '--project', p.project, '--run-budget', '460.22').status, 0);
+  assert.deepEqual([launch().budgetFrom, launch().config.runBudgetUsd], ['project autopilot.json', 460.22]);
+  // Reset: back to autopilot's default.
+  assert.equal(driver('configure', '--project', p.project, '--run-budget', '').status, 0);
+  assert.equal(launch().budgetFrom, 'default');
+  // A run's own config: the owner's answer at launch, or a relaunch that carries on with what the chain has left.
+  const runCfg = (cfg) => { const name = `run-${Math.random().toString(36).slice(2, 8)}`; fs.mkdirSync(path.join(p.state, 'runs', name), { recursive: true }); fs.writeFileSync(path.join(p.state, 'runs', name, 'config.json'), JSON.stringify(cfg)); return name; };
+  assert.equal(loadConfig(p.state, { project: p.project, run: runCfg({ runBudgetUsd: 100 }) }).budgetFrom, 'launch');
+  assert.equal(loadConfig(p.state, { project: p.project, run: runCfg({ runBudgetUsd: 40, continues: 'r1' }) }).budgetFrom, 'chain');
 });
 
 test('a chain stopped at its run budget relaunches once the owner raises it, in a full run and a provisional one (Step 6)', async (t) => {

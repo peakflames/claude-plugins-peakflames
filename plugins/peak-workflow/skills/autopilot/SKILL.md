@@ -466,7 +466,12 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
      earlier runs spent. `launch.earlierSpend` (`total`, `byEpic`, `runs`) is what earlier runs
      already spent on the epics that can run now; when the owner shortens the queue, sum
      `byEpic` over the epics left in it instead of `total`. Say it beside the budget so the owner
-     never reads one as the other; leave the sentence out when it is 0. When they did give one, the line starts "by <end time, as a clock time>
+     never reads one as the other; leave the sentence out when it is 0. **Say where the budget
+     comes from** when `launch.budgetFrom` is not `default` (H5: a project's saved budget was
+     taken as tonight's answer): for `project autopilot.json` add "It comes from your project's
+     autopilot.json — keep it or reset it?" (for `workspace settings`, "from autopilot's settings
+     for this project"). On "reset", run `DRIVER configure --project "<root>" --run-budget ""`,
+     which goes back to autopilot's default, and show the screen again. When they did give one, the line starts "by <end time, as a clock time>
      or at $<run budget>, whichever comes first". The clause about the first epic follows `launch.config.onPark`:
      `null` (the usual case: it follows the owner's answer to "Will you be at this computer")
      — "and at the first epic that needs you while you are here. If you are away, the epics

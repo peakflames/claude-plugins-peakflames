@@ -55,7 +55,7 @@ const parks = events.filter((e) => e.type === 'parked').map((p) => {
   const g = gates[p.gate]; const cls = classify(p);
   let waitMin = 0;
   if (byPerson(g)) { const next = events.find((e) => e.type === 'epic-start' && e.epic === p.epic && ms(e.t) > ms(p.t)); if (next) waitMin = min(p.t, next.t); }
-  return { t: p.t, run: p.run, epic: p.epic, cls, kind: p.kind, reason: (p.reason ?? '').slice(0, 70), waitMin };
+  return { t: p.t, run: p.run, epic: p.epic, cls, kind: p.kind, reason: (p.reason ?? '').slice(0, 140), waitMin };
 });
 const wasted = [];
 for (const { run, l } of logLines) {

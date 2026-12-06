@@ -370,8 +370,13 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   const given = project ?? runCfg.project ?? settings.project;
   if (!given) throw new Error('no project: pass --project, or a --workspace whose settings.json names it');
   const root = path.resolve(given);
-  const cfg = merge(merge(merge(merge(defaultConfig(root), projectSettings(root)), settings), runCfg), overrides);
+  const fromProject = projectSettings(root);
+  const cfg = merge(merge(merge(merge(defaultConfig(root), fromProject), settings), runCfg), overrides);
   cfg.project = root;
+  // Where the run budget came from (H5: a budget the project file kept from an earlier session was taken as the owner's
+  // answer). The launch screen names it when it is not autopilot's default, so the owner can keep it or reset it.
+  const has = (o) => o && o.runBudgetUsd != null;
+  cfg.budgetFrom = has(overrides) ? 'command line' : has(runCfg) ? (runCfg.continues ? 'chain' : 'launch') : has(settings) ? 'workspace settings' : has(fromProject) ? 'project autopilot.json' : 'default';
   delete cfg.smallFixes; // before 3.1.0's trusted agent model: a standing answer for small fixes, ignored now
   if (!['before', 'after'].includes(cfg.look)) throw new Error(`look must be "before" or "after", not ${JSON.stringify(cfg.look)} (${projectSettingsFile(root)})`);
   // An explicit `onPark` wins. Otherwise a park while the owner is away must not idle the night (issue 41, I2):
@@ -4966,7 +4971,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       for (const r of named.refused) this.log(`CLAUDE.md names ${r.path}; sessions may not read it: ${r.why}`);
       this.log(`run ${this.runName}: queue ${this.state.queue.map((q) => q.id).join(', ') || '(empty)'}; integration line ${integration}`);
       // The limits this run really has, for whoever launched it to hold against what the owner confirmed.
-      const limits = { runBudgetUsd: cfg.runBudgetUsd ?? null, endBy: cfg.endBy ?? null, autoContinue: cfg.autoContinue ?? 0, onPark: cfg.onPark, onParkFrom: cfg.onParkFrom ?? 'default' };
+      const limits = { runBudgetUsd: cfg.runBudgetUsd ?? null, budgetFrom: cfg.budgetFrom ?? null, endBy: cfg.endBy ?? null, autoContinue: cfg.autoContinue ?? 0, onPark: cfg.onPark, onParkFrom: cfg.onParkFrom ?? 'default' };
       const parkWhy = { project: 'set by the project', provisional: 'a provisional run keeps going', attended: 'you said you would be away', default: 'you did not say you would be away' }[limits.onParkFrom];
       // A run that continues others has what is left of their shared budget: said as such, so it never reads as a different budget from `status`.
       const chain = chainOf(this.stateDir, this.runName);
@@ -5133,7 +5138,7 @@ export function launchFacts(project, workspace, config, { epics = null } = {}) {
   return {
     ok: refuse.length === 0, refuse, warn, integration, freeGb, workspace, clone, run, runDir: runDirOf(workspace, run), settingsFileExists: exists(path.join(workspace, 'settings.json')),
     projectSettingsFile: projectSettingsFile(project), projectSettingsFileExists: exists(projectSettingsFile(project)),
-    runs, lastRun, lastQueue, openGates, decidedGates, sync, env, connectors, earlierSpend,
+    runs, lastRun, lastQueue, openGates, decidedGates, sync, env, connectors, earlierSpend, budgetFrom: config.budgetFrom ?? 'default',
     // Per-step settings in the workspace's settings.json win over the project's file: named so the confirm screen can say so.
     workspaceBudgets: wsBudgets && typeof wsBudgets === 'object' ? Object.fromEntries(BUDGET_STEPS.filter((k) => wsBudgets[k] && typeof wsBudgets[k] === 'object').map((k) => [k, wsBudgets[k]])) : {}, endByLocal: config.endBy ? new Date(config.endBy).toString() : null,
     // `onPark` is null here unless the project set it: before launch nobody has said whether they will be there, and it follows that answer.
@@ -5671,7 +5676,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
       const stale = !!state.endedAt && Date.now() - Date.parse(state.endedAt) > ATTENDED_FOR_MS;
       const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
       out.relaunch = {
-        run: launch.run, runDir: launch.runDir, ask,
+        run: launch.run, runDir: launch.runDir, ask, budgetFrom: left != null ? 'chain' : launch.budgetFrom,
         config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
       };
     }
