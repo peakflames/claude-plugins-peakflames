@@ -346,6 +346,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A passed final check is never stranded unmerged** (H1) — the referee allows wrapup's guarded Solo pull, which cannot run in autopilot's copy, and names the exact merge command when it refuses. A verified epic left unmerged is merged by the driver and checked; only a conflict parks.
+
 - **The skipped-test check reads every common runner** — node, Bun, Jest, Vitest, pytest and mocha summaries are read (Bun's was missed, so the check was off on Bun projects). An unreadable count is said in the log, the report and `status`.
 - **Worktrees sessions make are removed** — at each step's end and at run start, with a delete that handles Windows' long paths; sessions add them detached.
 - **Three Windows gaps closed** — the report's two `git` calls open no console window; the referee's same-epic scratch check ignores case, as its other path checks do; the review-coverage count reads Git Bash paths (`/c/…`).

@@ -401,7 +401,16 @@ function ruleR3(ctx, segs, command) {
     }
     const onProtected = protectedNames.has(branch);
     if (sub === 'rebase' && (onProtected || names.some((n) => protectedNames.has(n)))) return deny('R3', `git rebase on or onto ${ctx.integration} or the release line is denied`);
-    const writes = ['commit', 'cherry-pick', 'revert', 'am', 'pull'].includes(sub);
+    // H1 (Pilot Light GuvkSsu, 2026-12-06): wrapup-epic's Solo ship runs `git pull --ff-only origin <base>` behind a guard
+    // (`show-ref … && git pull …; true`). Autopilot's copy has no remote, so it can never run, and refusing the whole line
+    // stranded a passed final check. That one pull, by the verifier on the integration line, is allowed: it fails harmlessly.
+    // Any other pull is denied with the next step.
+    if (sub === 'pull') {
+      const solo = ctx.role === 'verifier' && branch === ctx.integration && has('--ff-only') && names.length === 2 && names[0] === 'origin' && names[1] === ctx.integration;
+      if (solo) continue;
+      return deny('R3', `git pull is denied: autopilot's copy has no remote, so there is nothing to pull.${ctx.role === 'verifier' ? ` Skip it: on ${ctx.integration}, run \`git merge --no-ff feature/epic-${ctx.epic}-<slug> -m "Merge branch 'feature/epic-${ctx.epic}-<slug>' into ${ctx.integration}"\` on its own.` : ' Skip it.'}`);
+    }
+    const writes = ['commit', 'cherry-pick', 'revert', 'am'].includes(sub);
     const merge = sub === 'merge' && !has('--abort', '--quit', '--continue');
     if (ctx.role === 'planner' && (writes || merge)) return deny('R3', `git ${sub} is denied in a planning session; it only plans`);
     // Seen live: a verifier's merge into the integration line stopped on a conflict, it resolved
@@ -411,7 +420,7 @@ function ruleR3(ctx, segs, command) {
     if (merge && onProtected) {
       const heads = args.filter((a, k) => !a.startsWith('-') && !/^(-m|--message|-F|--file|-s|--strategy|-X|--strategy-option)$/.test(args[k - 1] ?? '')).map(plain);
       const ok = ctx.role === 'verifier' && branch === ctx.integration && has('--no-ff') && heads.length === 1 && epicBranch.test(heads[0]);
-      if (!ok) return deny('R3', ctx.role === 'verifier' ? `only \`git merge --no-ff feature/epic-${ctx.epic}-…\` into ${ctx.integration} is allowed: one branch, named in the command, with --no-ff` : `git merge into ${branch} is denied; only the verify session merges`);
+      if (!ok) return deny('R3', ctx.role === 'verifier' ? `only one merge into ${ctx.integration} is allowed: one branch, named in the command, with --no-ff. Run exactly \`git merge --no-ff feature/epic-${ctx.epic}-<slug> -m "Merge branch 'feature/epic-${ctx.epic}-<slug>' into ${ctx.integration}"\`, with the epic branch's full name` : `git merge into ${branch} is denied; only the verify session merges`);
     }
   }
   return null;

@@ -4003,17 +4003,24 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       });
       return this.park(e, `the owner's recorded look did not settle ${unsettled.map((u) => u.tor).join(', ')}`);
     }
-    // Verified but not merged (seen live: the merge into the integration line hit a conflict, the
-    // verifier settled it on the branch and stopped). Nothing failed and nothing needs repair: the
-    // branch says Complete with every anchor verified. Park it for the owner; never call it FAIL.
+    // Verified but not merged (seen live: the merge into the integration line hit a conflict, the verifier settled it on
+    // the branch and stopped; and H1, Pilot Light GuvkSsu: the referee refused the Solo line's guarded pull). Nothing
+    // failed and nothing needs repair: the branch says Complete with every anchor verified. The driver makes the one
+    // --no-ff merge itself and the merge gate judges it, as for a verifier's own merge. Only a conflict parks.
     if (sc.fields.status === 'Complete' && m.anchors.length > 0 && this.anchorsFor(e, sc).every((t) => sc.verified[t])) {
+      const tip = this.branchTip(m.branch);
+      if (this.mergeForCheck(e, tip, { branchTip: e.preVerify.branchTip, why: `${s.name} verified the epic and did not merge it`, keep: true })) {
+        this.log(`${e.id}: ${s.name} verified every requirement and did not merge; autopilot merged ${m.branch} (${tip.slice(0, 9)}) into ${this.state.integration} itself and checks that merge`);
+        this.event('merged-for-check', e, { step: s.name });
+        return this.doCheckVerify(e);
+      }
       setBack(true);
-      const reason = `${s.name} verified every requirement and marked the epic Complete on ${m.branch}, but did not merge it into ${this.state.integration}`;
+      const reason = `${s.name} verified every requirement and marked the epic Complete on ${m.branch}, but it does not merge cleanly into ${this.state.integration}`;
       this.writeGate(e, {
         kind: 'resume', skillStep: 'wrapup-epic Step 5', phase: 'VERIFY', reason, technical: true,
-        question: `${m.label}: ${reason}. Continue it in the next run?`,
+        question: `${m.label}: ${reason}. Run the final check again?`,
         options: [ANSWERS.resume, ANSWERS.startOver],
-        why: `nothing failed: the verifier's report is attached. "${ANSWERS.resume}" runs the final check again on the same branch, which then merges it; nothing is rebuilt`,
+        why: `nothing failed: the verifier's report is attached. Next: "${ANSWERS.resume}" brings the branch up to date with the other finished work and runs the final check again, which then merges it; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch`,
         artifacts: [this.rel(path.join(s.stepDir, 'result.json'))],
         resume: `in the fetched repo: git checkout ${this.state.integration} && git merge --no-ff ${m.branch}`,
       });
@@ -4537,23 +4544,36 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     };
     if (!tip || !gitOk(this.clone, 'cat-file', '-e', `${tip}^{commit}`)) return toVerify('it is no longer in the private clone');
     if (!gitOk(this.clone, 'merge-base', '--is-ancestor', g.branchTip, tip)) return toVerify(`it does not build on ${m.branch} as the branch now is`);
-    this.keepBefore(e, 'the kept work was merged again');
+    if (!this.mergeForCheck(e, tip, { branchTip: g.branchTip, why: 'the kept work was merged again' })) { e.preVerify = null; return toVerify(`it conflicts with ${dev} as it now is`); }
+    this.log(`${e.id}: the final check's kept work (${tip.slice(0, 9)}) merged again onto ${dev} (${e.preVerify.developSha.slice(0, 9)}); checking that merge, no final check is run`);
+    return this.doCheckVerify(e);
+  }
+
+  /**
+   * The one --no-ff merge of `tip` into the integration line that a final check would make, made by the driver for the
+   * merge gate to judge (`doCheckVerify`): the kept work of a refused merge (`remergeVerified`), or a final check that
+   * verified everything and did not merge (H1, `doVerify`). `branchTip` is where the branch stood before the final
+   * check: the gate judges the work after it. With `keep`, the rest of `e.preVerify` stays (this run's final check).
+   * True when merged. On a conflict the merge is aborted, the integration line and the clone are as they were, and
+   * `e.preVerify` is what it was before; false.
+   */
+  mergeForCheck(e, tip, { branchTip, why, keep = false }) {
+    const m = this.meta(e); const dev = this.state.integration;
+    this.keepBefore(e, why);
     if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
     this.g('checkout', '-q', '-f', dev);
     this.clean();
+    const before = e.preVerify; const state = e.state;
     // Saved first: a driver killed from here re-enters CHECK_VERIFY (`recover`), which judges or undoes whatever is on the line.
-    e.preVerify = { developSha: this.integrationSha(), branchTip: g.branchTip, branch: m.branch };
+    e.preVerify = { ...(keep ? before : {}), developSha: this.integrationSha(), branchTip, branch: m.branch };
     e.state = 'CHECK_VERIFY'; this.save();
     const r = gitRun(this.clone, 'merge', '--no-ff', '-q', '-m', `Merge branch '${m.branch}' into ${dev}`, tip);
-    if (r.code !== 0) {
-      if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
-      this.g('reset', '-q', '--hard', e.preVerify.developSha);
-      this.clean();
-      e.preVerify = null;
-      return toVerify(`it conflicts with ${dev} as it now is`);
-    }
-    this.log(`${e.id}: the final check's kept work (${tip.slice(0, 9)}) merged again onto ${dev} (${e.preVerify.developSha.slice(0, 9)}); checking that merge, no final check is run`);
-    return this.doCheckVerify(e);
+    if (r.code === 0) return true;
+    if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
+    this.g('reset', '-q', '--hard', e.preVerify.developSha);
+    this.clean();
+    e.preVerify = before; e.state = state; this.save();
+    return false;
   }
 
   /**

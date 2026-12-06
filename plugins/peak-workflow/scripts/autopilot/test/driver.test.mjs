@@ -269,7 +269,7 @@ test('"Not proven for real": the build, repair and verify sessions are told the 
   }
 });
 
-test('verified but not merged: the epic parks with a resume gate and is never called FAILED, even after a fix round', async (t) => {
+test('verified but not merged (H1): the driver makes the one --no-ff merge itself and the merge gate judges it, even after a fix round', async (t) => {
   const unmerged = { actions: wrapupActions(E1).slice(0, 5), result: { result: 'Epic passed verification, 4/4, and is marked Complete on its feature branch. It is not merged into develop yet.' } };
   const p = makeProject(t);
   p.scenario({
@@ -282,13 +282,40 @@ test('verified but not merged: the epic parks with a resume gate and is never ca
   await go(p);
 
   const e = p.epic(E1.id);
-  assert.equal(e.state, 'PARKED', e.reason);
-  assert.match(e.reason, /verified every requirement and marked the epic Complete .* but did not merge it into develop/);
-  const g = readJson(path.join(p.state, 'gates', e.gates.at(-1)));
-  assert.deepEqual([g.kind, g.phase, g.options], ['resume', 'VERIFY', ['Resume from where it stopped', 'Start over']]);
-  assert.match(g.why, /nothing failed/);
-  assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha, 'develop is untouched');
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.equal(e.gates.length, 0, 'nobody is asked');
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop~1'), `Merge branch '${E1.branch}' into develop`);
+  assert.equal(readJson(p.dir(E1.id, 'check-verify-1.json')).pass, true);
+  assert.deepEqual(p.steps().filter((x) => /verify/.test(x)), [`${E1.id}/verify-1`, `${E1.id}/verify-2`], 'no new final check');
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /verify-2 verified every requirement and did not merge; autopilot merged .* into develop itself and checks that merge/);
 });
+
+test('verified but not merged, and the branch conflicts with develop: the merge is undone and the epic parks with the next step', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await go(p);
+  assert.match(p.epic(E1.id).reason, /ended without a verdict/);
+  // The owner adds a file on develop meanwhile; the final check that resumes undoes its catch-up and adds the same file.
+  fs.writeFileSync(path.join(p.project, 'src', 'shared.js'), 'export const shared = "develop";\n');
+  git(p.project, 'add', '-A'); git(p.project, 'commit', '-q', '-m', 'feat: shared on develop');
+  const clash = { do: 'exec', unchecked: 'undoing the catch-up, which the referee refuses: the test needs a branch that clashes', cmd: `git checkout -q ${E1.branch} && git reset -q --hard HEAD^1 && printf 'export const shared = "branch";\\n' > src/shared.js && git add -A && git commit -qm "feat: shared on the branch"` };
+  p.scenario({ [`${E1.id}/verify`]: { actions: [clash, ...wrapupActions(E1).slice(1, 5)], result: { result: 'Verified, marked Complete; not merged.' } } });
+  const dev = git(p.project, 'rev-parse', 'develop');
+  const r = cliDecide(p);
+  assert.equal(r.status, 0, r.stderr);
+  await go(p, { resume: false });
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'PARKED', e.reason);
+  assert.match(e.reason, /verified every requirement and marked the epic Complete on .*, but it does not merge cleanly into develop$/);
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), dev, 'nothing merged');
+  assert.equal(git(p.clone, 'status', '--porcelain'), '', 'no merge left half done');
+  const g = readJson(path.join(p.state, 'gates', e.gates.at(-1)));
+  assert.deepEqual([g.kind, g.phase, g.technical, g.options], ['resume', 'VERIFY', true, ['Resume from where it stopped', 'Start over']]);
+  assert.match(g.why, /Next: "Resume from where it stopped" brings the branch up to date with the other finished work and runs the final check again/);
+});
+
+/** Answers the epic's first gate "Resume" through the CLI, as the skill does. */
+const cliDecide = (p) => spawnSync(process.execPath, [DRIVER, 'decide', '--workspace', p.state, '--gate', `gates/${E1.id}-1.json`, '--answer', 'Resume from where it stopped', '--by', 'Pat Owner'], { encoding: 'utf8' });
 
 test('safety caps are sized for the confirm screen, and a scenario\'s Then lines are read without their keywords', async () => {
   const { capSize, thenClauses, launchFacts, defaultConfig } = await import('../driver.mjs');

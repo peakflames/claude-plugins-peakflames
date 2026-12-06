@@ -455,6 +455,24 @@ test('R3 git: the verifier may merge --no-ff this epic\'s branch into develop an
   denied(h.bash(`git merge --no-ff ${E1.branch} hotfix/x`), 'R3');
   denied(h.bash('git branch -d feature/epic-Lg2Cat4-categorize'), 'R3');
   denied(h.bash('git commit -m "on develop"'), 'R3');
+  // The merge refusal names the exact command to run.
+  denied(h.bash(`git merge ${E1.branch}`), 'R3', new RegExp(`Run exactly \`git merge --no-ff feature/epic-${E1.id}-<slug> -m "Merge branch 'feature/epic-${E1.id}-<slug>' into develop"\``));
+});
+
+test('R3 git (H1): wrapup-epic\'s guarded Solo pull on the integration line is allowed for the verifier; any other pull is denied with the next step', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  git(h.clone, 'checkout', '-q', 'develop');
+  // Pilot Light GuvkSsu, 2026-12-06: this exact line was refused, and a passed final check ended without merging.
+  passes(h.bash(`git checkout develop && (git show-ref --verify --quiet refs/remotes/origin/develop && git pull --ff-only origin develop; true) && git merge --no-ff ${E1.branch} -m "Merge branch '${E1.branch}' into develop"`), 'the guarded Solo line');
+  passes(h.bash('git pull --ff-only origin develop'), 'the pull alone: the clone has no remote, so it fails harmlessly');
+  const next = /git pull is denied: autopilot's copy has no remote, so there is nothing to pull\. Skip it: on develop, run `git merge --no-ff feature\/epic-Lg1Csv7-<slug> -m/;
+  denied(h.bash('git pull origin develop'), 'R3', next, 'not --ff-only');
+  denied(h.bash('git pull --ff-only origin main'), 'R3', next, 'another branch');
+  denied(h.bash('git pull'), 'R3', next);
+  git(h.clone, 'checkout', '-q', E1.branch);
+  denied(h.bash('git pull --ff-only origin develop'), 'R3', next, 'not on the integration line');
+  const b = referee(t, { role: 'builder' });
+  denied(b.bash('git pull --ff-only origin develop'), 'R3', /git pull is denied: autopilot's copy has no remote, so there is nothing to pull\. Skip it\.$/);
 });
 
 test('R4 containers, VMs, sudo, gh and global installs are denied; project installs are not', (t) => {
