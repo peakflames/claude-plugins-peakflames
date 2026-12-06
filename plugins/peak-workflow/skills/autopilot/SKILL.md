@@ -975,7 +975,8 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       to record — the fix is in the project, and it clears when preflight passes: say what to
       fix (its `question`) and move on.
 
-      **A `thin-review` gate, in plain words.** The independent reviewer, run twice, opened
+      **A `thin-review` gate, in plain words.** Only a run before 3.1.0 asks this: a thin
+      review is now one line in the report and never stops an epic. The independent reviewer, run twice, opened
       too little of the work to vouch for it (its `review`: `read` of `of` changed code files;
       `unread` names the files it left). Before asking, say in two short lines: "The reviewer barely looked:
       it opened <read> of <of> changed files." and what each answer does — "Verify as built:
@@ -1192,7 +1193,7 @@ Leave out a part that has nothing to say.
   `proposed`, both as written), and a deferral or a fix taken on the builder's
   recommendation (`did` says which), a defect the final check saw and left as is (`kind`
   `defect`, from runs before 3.1.0), and a review that was thin
-  twice (`kind` `thin-review`; `did` says how much it read). `unobserved`: a requirement only a person can observe,
+  twice (`kind` `thin-review`, from runs before 3.1.0; `did` says how much it read). `unobserved`: a requirement only a person can observe,
   merged recorded as not verified, never as verified; give its `clauses` as what is still to
   see, and its `check` exactly as given, as what re-checks it once the work is in the
   project and a person is there. The `unlooked` entries with `prototype`: send each epic's

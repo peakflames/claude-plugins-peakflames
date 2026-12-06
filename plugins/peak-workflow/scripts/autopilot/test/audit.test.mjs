@@ -53,7 +53,7 @@ test('the auditor is launched as plain `claude -p`, read-only, in its bundle; th
   // The prompt, then the changed code files by name: the first try is told what to open, not only the second (Pilot Light, 2026-11-25: two first reviews of two read 10 of 21 and 4 of 9).
   const base = fs.readFileSync(new URL('../audit/prompt.md', import.meta.url), 'utf8');
   assert.ok(call.prompt.startsWith(base));
-  assert.equal(call.prompt.slice(base.length), `\n## The files to open\n\n\`diff.patch\` changes 2 code files. Open each one in the clone before you report: the driver counts the files you open, and a review that opens fewer than 1 of them is not counted and is run again.\n\n- \`src/${E1.slug}.js\`\n- \`test/${E1.slug}.test.js\`\n`);
+  assert.equal(call.prompt.slice(base.length), `\n## The files to open\n\n\`diff.patch\` changes 2 code files. Open each one in the clone before you report: the driver counts the files you open, and the owner is told how many of them you opened. Open at least 1.\n\n- \`src/${E1.slug}.js\`\n- \`test/${E1.slug}.test.js\`\n`);
   assert.equal(arg('--tools'), 'Read,Grep,Glob');
   assert.equal(arg('--permission-mode'), 'dontAsk');
   assert.equal(arg('--add-dir'), p.clone);
@@ -224,7 +224,7 @@ test('the canned builds are what they claim: both pass their tests; only `widene
   }
 });
 
-// ---- a thin review (#40 item 16): what the reviewer opened is counted, and too little is not passed -----------
+// ---- a thin review (#40 item 16): what the reviewer opened is counted, and too little is listed, never re-run ----
 
 test('validateAudit with the anchors: a result without a `checked` entry for every anchor is no usable result', () => {
   const tors = ['TOR-01-Kq7Rm2x', 'TOR-01-Zb4Nw9T'];
@@ -288,31 +288,26 @@ test('an auditor that leaves out an anchor in `checked` parks the epic: no usabl
   assert.match(e.reason, new RegExp(`^auditor: audit-1 returned no usable result \\(checked has no entry for ${E1.tors[0]};`));
 });
 
-test('a careful review records what it read; a thin first try is run once more, told what it left unread, and a careful second goes on', async (t) => {
+test('a thin review goes straight on to the final check: no second review, no question, one line in the report', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/audit-1`]: { reads: false, ...auditScript([]) } });
 
   await go(p);
 
   const e = p.epic(E1.id);
-  assert.equal(e.state, 'MERGED');
-  assert.deepEqual(p.steps(), ['plan-1', 'build-1', 'audit-1', 'audit-2', 'verify-1'].map((s) => `${E1.id}/${s}`));
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(p.steps(), ['plan-1', 'build-1', 'audit-1', 'verify-1'].map((s) => `${E1.id}/${s}`));
   const first = readJson(dir(p, 'audit-1', 'audit.json'));
   assert.equal(first.decision, 'thin');
   assert.deepEqual([first.coverage.read, first.coverage.of, first.coverage.unread], [0, 2, [`src/${E1.slug}.js`, `test/${E1.slug}.test.js`]]);
-  const second = readJson(dir(p, 'audit-2', 'audit.json'));
-  assert.deepEqual([second.decision, second.coverage.read, second.coverage.of], ['proceed', 2, 2]);
-  assert.equal(second.checked.length, E1.tors.length);
-  assert.deepEqual(e.audits.map((a) => [a.step, !!a.thin, a.coverage.read]), [['audit-1', true, 0], ['audit-2', false, 2]]);
-  assert.equal(readJson(dir(p, 'audit-2', 'bundle', 'bundle.json')).delta, false, 'the second try reads the same whole epic');
-  const prompt = p.calls().find((c) => c.step === 'audit-2').prompt;
-  assert.match(prompt, /## Your first try was too thin/);
-  assert.ok(prompt.includes(`\`src/${E1.slug}.js\``));
-  assert.ok(!p.calls().find((c) => c.step === 'audit-1').prompt.includes('too thin'));
+  assert.deepEqual(e.audits.map((a) => [a.step, !!a.thin, a.coverage.read]), [['audit-1', true, 0]]);
+  assert.deepEqual(e.thinReviews.map((x) => [x.step, x.read, x.of]), [['audit-1', 0, 2]]);
   assert.match(p.calls().find((c) => c.step === 'audit-1').prompt, /## The files to open/);
-  assert.match(prompt, /## The files to open[\s\S]*## Your first try was too thin/);
   assert.ok(!fs.existsSync(path.join(p.state, 'gates')) || !fs.readdirSync(path.join(p.state, 'gates')).length, 'no question for the owner');
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Auditor audit-1 .*It read 0 of 2 changed code files in \d+ s: a thin review, not counted as the audit\./);
+  const report = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+  assert.match(report, /The independent review \(audit-1\) read 0 of 2 changed code files in \d+ s: a thin review\. It stopped nothing; the final check read the work itself\./);
+  assert.match(report, /Auditor audit-1 .*It read 0 of 2 changed code files in \d+ s: a thin review\./);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /audit-1 was a thin review \(read 0 of 2 changed code files\); listed in the report, going on to the final check/);
 });
 
 test('a thin review that also has a parking finding goes to the owner as findings, not as a thin review', async (t) => {

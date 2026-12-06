@@ -107,7 +107,7 @@ export function collectReport(runDir) {
       costUsd: q.costUsd ?? 0, turns: q.turns ?? 0, wallMs: q.wallMs ?? 0, elapsedMs, sessions: q.sessions ?? [],
       testChanges: q.testChanges ?? [], unproven: (q.unproven ?? []).filter((u) => u.kind !== 'left'), left: (q.unproven ?? []).filter((u) => u.kind === 'left'), rejected: q.rejected ?? [], verifiedKept: q.verifiedKept ?? null, fixRounds: q.fixRounds ?? 0,
       planApprovedBy: q.planStep || q.plan ? (!q.planApprovedBy || q.planApprovedBy === 'lint' ? 'lint, not a person' : q.planApprovedBy) : null, plan: q.plan ?? (q.planStep ? `${rel}/${q.planStep}/plan.md` : null),
-      resumed: q.resumed ?? null, voided: q.voided ?? null, superseded: q.superseded ?? [], auditOverruled: q.auditOverruled ?? null, look: q.look ?? null, fixedAtWrapup: q.fixedAtWrapup ?? null,
+      resumed: q.resumed ?? null, voided: q.voided ?? null, superseded: q.superseded ?? [], auditOverruled: q.auditOverruled ?? null, look: q.look ?? null, fixedAtWrapup: q.fixedAtWrapup ?? null, thinReviews: q.thinReviews ?? [],
       // What the closing screen says and this report used to leave out: approved amendments, the verifier's words on the pictures, sign-ins nobody answered.
       amended: q.amended ?? [], amendedUnseen: q.amendedUnseen ?? [], seen: q.seen ?? [], unanswered: q.unanswered ?? [], unlooked: q.unlooked ?? null,
       // A provisional run: the questions it answered with a session's own recommendation, and what nobody observed.
@@ -300,7 +300,7 @@ export function prototypeSection(r) {
   }
   const thin = took.filter((x) => x.kind === 'thin-review');
   if (thin.length) {
-    L.push('', '**Reviews that were thin** (the independent reviewer read too little, twice; the final check ran anyway)');
+    L.push('', '**Reviews that were thin** (from runs before 3.1.0: the independent reviewer read too little, twice; the final check ran anyway)');
     for (const x of thin) {
       const g = (r.gates ?? []).find((y) => y.file === x.gate)?.review ?? {};
       L.push(`- ${x.epic.label} (${state(x.epic)}) — read ${g.read ?? '?'} of ${g.of ?? '?'} changed code files${g.seconds == null ? '' : ` in ${g.seconds} s`}${(g.untested ?? []).length ? `; no test checked for ${g.untested.join(', ')}` : ''} — \`${x.gate}\``);
@@ -339,6 +339,11 @@ export function prototypeSection(r) {
 
 // ---- per-epic sentences, shared by report.md's "Per epic" and the epic's decision record -----------------------------
 // Each returns the lines to add, a blank line first, or nothing.
+
+/** One line per thin independent review: how little it read. It stopped nothing; the final check ran anyway. */
+export function thinLines(e) {
+  return (e.thinReviews ?? []).map((x) => `The independent review (${x.step}) read ${x.read ?? '?'} of ${x.of ?? '?'} changed code files${x.seconds == null ? '' : ` in ${x.seconds} s`}${(x.untested ?? []).length ? `, and named no test for ${x.untested.join(', ')}` : ''}: a thin review. It stopped nothing; the final check read the work itself.`);
+}
 
 /**
  * What the final check changed and decided itself (the trusted agent model): every file outside docs/ it changed, the
@@ -448,6 +453,7 @@ export function renderReport(r) {
     if (e.voided) L.push('', `Your decision "${e.voided.answer}" on \`${e.voided.gate}\` could not be used — ${e.voided.why}. ${e.voided.startedOver ? `Nothing was left to continue from, so this provisional run started the epic over from scratch (\`${e.voided.asked}\`); it is listed under what was decided for you.` : e.voided.asked ? `You are asked how to go on: \`${e.voided.asked}\`.` : 'The epic was planned again from scratch.'}`);
     for (const ref of e.superseded) L.push('', `The earlier branch is kept in the clone at \`${ref}\`.`);
     if (fixedLine(e)) L.push('', fixedLine(e));
+    for (const x of thinLines(e)) L.push('', x);
     if (e.auditOverruled) L.push('', `Verified as built: ${e.auditOverruled.by} judged the auditor's findings not real (\`${e.auditOverruled.gate}\`).`);
     L.push(...lookLines(e), ...unlookedLines(e), ...amendedLines(e), ...seenLines(e));
     if (e.unanswered.length) L.push('', 'Waited for you and nobody came:', ...e.unanswered.map((u) => `- ${u.step ? `${u.step}: ` : ''}${u.description}`), 'Run autopilot when you are at the computer and it will take you through them.');
@@ -466,7 +472,7 @@ export function renderReport(r) {
     }
     if (e.audit?.skipped) L.push('', `Auditor: skipped — ${e.audit.skipped}.`);
     for (const a of e.audit?.runs ?? []) {
-      const read = a.coverage ? ` It read ${a.coverage.read} of ${a.coverage.of} changed code files${a.coverage.seconds == null ? '' : ` in ${a.coverage.seconds} s`}${a.thin ? `: a thin review, ${a.accepted ? `passed on by ${a.accepted}` : 'not counted as the audit'}` : ''}.` : '';
+      const read = a.coverage ? ` It read ${a.coverage.read} of ${a.coverage.of} changed code files${a.coverage.seconds == null ? '' : ` in ${a.coverage.seconds} s`}${a.thin ? `: a thin review${a.accepted ? `, passed on by ${a.accepted}` : ''}` : ''}.` : '';
       L.push('', `Auditor ${a.step} (${a.delta ? 'changes since the last audit only' : 'the whole epic diff'}): recommends ${a.recommend ?? '—'} — ${cell(a.summary)} (\`${a.file}\`)${read ? `.${read}` : ''}`);
       if (a.findings.length) {
         L.push('', '| # | Severity | Category | Parks | Evidence | Explanation |', '|---|---|---|---|---|---|');
@@ -576,7 +582,7 @@ export function epicRecord(workspace, epicId) {
     merged: merging ? { run: merging.name, sha, date: merging.q.endedAt ?? null } : null,
     runs: per.map(({ name, rep, e, steps }) => ({
       name, mode: rep.mode, outcome: e.outcome, reason: e.reason, costUsd: e.costUsd, wallMs: e.wallMs, planApprovedBy: e.planApprovedBy, steps,
-      fix: fixedLine(e), mergeRetried: (rep.mergeRetried ?? []).some((x) => x.epic === epicId),
+      fix: fixedLine(e), thin: thinLines(e), mergeRetried: (rep.mergeRetried ?? []).some((x) => x.epic === epicId),
       findings: (e.audit?.findings ?? []).filter((f) => !f.parks).map((f) => ({ id: f.id ?? null, step: f.step ?? null, severity: f.severity, category: f.category, evidence: f.evidence ?? null, explanation: f.explanation })),
     })),
     gates, testChanges,
@@ -637,6 +643,7 @@ export function renderEpicRecord(rec) {
   const checks = [];
   const findings = rec.runs.flatMap((r) => r.findings);
   if (findings.length) checks.push('', 'What the independent reviewer found that did not stop the epic:', ...findings.map((x) => `- ${x.id ?? '—'} (${x.severity}, ${x.category}${x.step ? `, ${x.step}` : ''}): ${flat(x.explanation)}${x.evidence ? ` — \`${flat(x.evidence)}\`` : ''}`));
+  for (const r of rec.runs) for (const x of r.thin ?? []) checks.push('', `${rec.runs.length > 1 ? `Run ${r.name}: ` : ''}${x}`);
   checks.push(...leftAsIsLines(f), ...seenLines(f));
   if ((f.unproven ?? []).length) checks.push('', `Not proven for real: ${plural(f.unproven.length, 'note')}, written into \`${sidecarPath(rec.id)}\` as \`unconfirmed-\` lines; the project's status lists them until a person confirms them.`);
   section('What the checks said', checks);

@@ -255,7 +255,7 @@ export function eventLine(ev) {
     case 'picked-up': return ev.standing ? `${who} stopped for a technical reason, so autopilot ${ev.did ?? 'continued it'}, as you asked` : `Picked up your answer on ${who}; it goes on in this run`;
     case 'allowed-fix': return `Allowed the final check's fix to ${who} on your standing answer; checking the merge again`;
     case 'fix-round': return `${who} needs a repair: starting the one repair round`;
-    case 'audit': if (ev.thin && !ev.parks) return `The independent reviewer barely looked: it read ${ev.read ?? '?'} of ${ev.of ?? '?'} changed code files`;
+    case 'audit': if (ev.thin && !ev.parks) return `The independent reviewer barely looked: it read ${ev.read ?? '?'} of ${ev.of ?? '?'} changed code files. Listed in the report; going on to the final check`;
       return ev.parks ? `The independent reviewer found ${plural(ev.parks, 'serious problem')}` : ev.findings ? `The independent reviewer found ${plural(ev.findings, 'thing')} to note, none serious` : 'The independent reviewer found nothing';
     case 'merged': return `Finished and merged: ${who} (${took(ev.minutes)}, ${usd(ev.costUsd)})${ev.unproven ? ` — ${plural(ev.unproven, 'thing')} not proven for real` : ''}${ev.left ? ` — ${plural(ev.left, 'thing')} seen wrong and left as is` : ''}${ev.deferred ? ` — ${plural(ev.deferred, 'requirement')} left for a later epic` : ''}`;
     case 'parked':

@@ -1370,28 +1370,18 @@ export function lookAsk(reasons, pictures) {
     tors.length ? `${tors.join(', ')} ${tors.length > 1 ? 'need' : 'needs'} a person to check ${tors.length > 1 ? 'them' : 'it'}.` : null].filter(Boolean).join(' ');
 }
 
-/** In plain words, what a thin review did: for its gate's question and the provisional list. */
-export function thinWords(label, coverage, thin) {
-  const secs = coverage.seconds == null ? '' : ` in ${coverage.seconds} s`;
-  const untested = thin.untested?.length ? `, and checked no test for ${thin.untested.join(', ')}` : '';
-  return `The independent review of ${label} read ${coverage.read} of ${coverage.of} changed code files${secs}${untested}: the reviewer barely looked, twice.`;
-}
-/** Appended to the second try's prompt after a thin first try. */
 /**
- * Every review is told, by name, the changed code files to open, and that too few opened is run again. Seen live
+ * Every review is told, by name, the changed code files to open, and how many it should open at least. Seen live
  * (Pilot Light, 2026-11-25): with only the prompt's general rule, two first reviews of two read 10 of 21 and 4 of 9.
+ * A review that opens fewer is listed in the report as thin; it is not run again.
  */
 export function filesToOpenLine(files) {
   if (!files.length) return '';
   const shown = files.slice(0, 40);
   const need = Math.min(Math.ceil(files.length * THIN_REVIEW.share), THIN_REVIEW.cap);
-  return `\n## The files to open\n\n\`diff.patch\` changes ${files.length} code file${files.length === 1 ? '' : 's'}. Open each one in the clone before you report: the driver counts the files you open, and a review that opens fewer than ${need} of them is not counted and is run again.\n\n${shown.map((f) => `- \`${f}\``).join('\n')}${files.length > shown.length ? `\n- and ${files.length - shown.length} more, in \`diff.patch\`` : ''}\n`;
+  return `\n## The files to open\n\n\`diff.patch\` changes ${files.length} code file${files.length === 1 ? '' : 's'}. Open each one in the clone before you report: the driver counts the files you open, and the owner is told how many of them you opened. Open at least ${need}.\n\n${shown.map((f) => `- \`${f}\``).join('\n')}${files.length > shown.length ? `\n- and ${files.length - shown.length} more, in \`diff.patch\`` : ''}\n`;
 }
 
-export function thinAgainLine({ coverage, thin }) {
-  const unread = coverage.unread.slice(0, 15);
-  return `\n## Your first try was too thin\n\nA review of this bundle read ${coverage.read} of ${coverage.of} changed code files${thin.untested.length ? ` and named no test for ${thin.untested.join(', ')}` : ''}. Open at least ${thin.need}, and for every anchor its test. Not opened: ${unread.map((f) => `\`${f}\``).join(', ')}${coverage.unread.length > unread.length ? `, and ${coverage.unread.length - unread.length} more` : ''}.`;
-}
 
 /**
  * The exact command for one step: host mode for plan, build and verify (SPIKE.md "Host mode"),
@@ -3686,11 +3676,10 @@ class Run {
     const last = counted.at(-1);
     const audited = new Set(counted.flatMap((a) => a.dirs ?? []));
     const steps = (e.buildSteps ?? []).filter((x) => !audited.has(x.dir)); // may be sessions of an earlier run
-    let before = null; // a first try that was thin: the second is told what it left unread
     // The requirements as they stand on the branch: after an approved amendment, the one that replaced the old (#41 B12).
     const sidecar = gitShow(this.clone, m.branch, m.sidecar);
     const anchors = sidecar ? this.anchorsFor(e, parseSidecar(sidecar)) : m.anchors;
-    for (;;) {
+    {
       let bundle = null; let s;
       try {
         s = await this.step(e, 'audit', (stepDir) => {
@@ -3699,7 +3688,7 @@ class Run {
             base: last?.tip ?? null, steps: steps.map((x) => ({ name: x.name, dir: path.join(this.stateDir, x.dir) })), amendments: this.amendedPairs(e),
           });
           const files = changedCodeFiles(read(path.join(stepDir, 'bundle', 'diff.patch')));
-          return { prompt: `${read(path.join(AUDIT_DIR, 'prompt.md'))}${filesToOpenLine(files)}${before ? `\n${thinAgainLine(before)}\n` : ''}` };
+          return { prompt: `${read(path.join(AUDIT_DIR, 'prompt.md'))}${filesToOpenLine(files)}` };
         });
       } catch (err) {
         return this.parkResumable(e, `auditor: the audit could not start (${err.message}); not verified without an audit`, 'AUDIT');
@@ -3747,35 +3736,14 @@ class Run {
         });
         return this.park(e, `auditor: ${list} (${s.name})`);
       }
-      if (!thin) return this.humanCheck(e) ? null : 'VERIFY';
-      if (!before) {
-        // A thin review passes nothing on its first try: the reviewer runs once more, told what it left unread (#40 item 16).
-        before = { coverage, thin };
-        this.event('thin-review', e, { step: s.name, read: coverage.read, of: coverage.of, again: true });
-        continue;
-      }
-      // Still thin: a full run asks the owner; a provisional run goes on and lists it under "Decided for you".
-      const words = thinWords(m.label, coverage, thin);
-      const gate = {
-        kind: 'thin-review', skillStep: 'autopilot AUDIT (before wrapup-epic)', session: s.name, reason: `auditor: ${s.name} was a thin review (read ${coverage.read} of ${coverage.of} changed code files)`,
-        read: coverage.read, of: coverage.of, seconds: coverage.seconds, unread: coverage.unread.slice(0, 10), untested: thin.untested,
-        question: `${words} Verify it as built, or review again?`,
-        options: [ANSWERS.verifyAsBuilt, ANSWERS.reviewAgain],
-        why: `the independent review was run twice and both times read too little to vouch for the work (it needs ${thin.need} of ${coverage.of} changed code files and a test named for each requirement); passing it as it is is a person's call`,
-        artifacts: [this.rel(path.join(this.epicDir(e), file)), this.rel(path.join(s.stepDir, 'bundle', 'diff.patch'))],
-        resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id} to verify it as built`,
-      };
-      if (this.config.mode === 'provisional') {
-        const date = today();
-        const name = this.writeGate(e, { ...gate, decided: { answer: ANSWERS.verifyAsBuilt, by: PROVISIONAL_BY, date, standing: true, prototype: true, run: this.runName, used: { run: this.runName, phase: 'VERIFY', date: new Date().toISOString() } } });
-        e.gates = e.gates.filter((x) => x !== name); // `tookForOwner` lists a gate it has not seen on the epic yet
-        this.tookForOwner(e, [name]);
-        e.audits.at(-1).accepted = PROVISIONAL_BY;
+      // A thin review is one line in the report, never a re-run or a question (the trusted agent model, 2026-12-06): across
+      // the Pilot Light runs, five re-runs of a thin review changed no outcome. The final check still reads the work whole.
+      if (thin) {
+        e.thinReviews = [...(e.thinReviews ?? []), { step: s.name, read: coverage.read, of: coverage.of, seconds: coverage.seconds ?? null, unread: coverage.unread.slice(0, 10), untested: thin.untested ?? [] }];
         this.save();
-        return this.humanCheck(e) ? null : 'VERIFY';
+        this.log(`${e.id}: ${s.name} was a thin review (read ${coverage.read} of ${coverage.of} changed code files); listed in the report, going on to the final check`);
       }
-      this.writeGate(e, gate);
-      return this.park(e, `auditor: ${s.name} was a thin review (read ${coverage.read} of ${coverage.of} changed code files)`);
+      return this.humanCheck(e) ? null : 'VERIFY';
     }
   }
 

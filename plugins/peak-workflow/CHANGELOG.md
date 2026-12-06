@@ -260,6 +260,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
+- **A thin independent review is a line in the report** — it no longer runs the review again or asks "Verify as built"; the report says how little it read, and the final check goes on.
 
 - **Autopilot's reviewer reports less noise** — it no longer reports what the build's handoff already discloses and the spec allows, and a low finding stays in the epic's report instead of the "Not proven for real" list and the project's status file.
 
@@ -274,9 +275,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **The launch question names the limits** — it says the run stops at the run budget or the end time, whichever comes first, so the popup no longer hides them.
 - **A step's settings changed mid-run reach the next step** — model, effort and caps are read again before each step and the change is logged; mode, the money answer and the run budget never change mid-run. Each step's log line and `step.json` name its model and effort.
 - **Autopilot catches a thin independent review** — the reviewer reports what it read per
-  requirement, and the driver counts the changed files it opened. Too little is reviewed once
-  more; still thin, a full run asks "Verify as built" or "Review again", and a provisional run
-  lists it under "Decided for you".
+  requirement, and the driver counts the changed files it opened.
 - **Autopilot "prototype" is now "Provisional"** — the launch option, report heading and
   project records say provisional. Runs and change records written as "prototype" still read
   as provisional; stored field names are unchanged.
@@ -301,8 +300,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   standing answer; past the count a full run asks the owner, a provisional run leaves it and
   lists it under "Decided for you". Left defects get their own report list.
 - **Every independent review is told which files to open** — the changed code files are listed
-  by name at the end of its prompt, with the minimum it must open, so a first review is not
-  thin and run again.
+  by name at the end of its prompt, with the minimum it should open.
 - **Outcome-level requirements** — `capture-requirements` Step 3A.2a keeps UI copy, control
   labels, and layout out of TORs; they live in `ux/screens.md`, wireframes, and tests, so a copy
   change is a quick-fix with no Change Record.

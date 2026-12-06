@@ -119,7 +119,7 @@ export function pathsNamed(text) {
 }
 /**
  * A thin independent review (#40 item 16): the reviewer read fewer than `share` of the changed code files, at most `cap`
- * needed (40 turns must reach it on a large epic), or checked no test for one of the requirements. Run once more, then asked.
+ * needed (40 turns must reach it on a large epic), or checked no test for one of the requirements. One line in the report; never run again or asked (3.1.0).
  */
 export const THIN_REVIEW = { share: 0.5, cap: 15 };
 /** Lockfiles: changed with their dependency list, they are ordinary work; the reviewer need not read them. */
@@ -257,6 +257,7 @@ export function gateEntry(g) {
   if (g.kind === 'resume' && g.scope) return a === ANSWERS.allowFiles ? { phase: 'CHECK_VERIFY' } : a === ANSWERS.withoutFiles ? { phase: 'VERIFY' } : a === ANSWERS.startOver ? { fresh: true } : null;
   if (g.kind === 'resume') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.resume && g.phase ? { phase: g.phase } : null;
   if (g.kind === 'audit') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.auditNotReal ? { phase: 'VERIFY' } : a === ANSWERS.auditReal ? { phase: 'FIX_BUILD', fix: 'audit' } : null;
+  // Legacy: no thin-review gate is written since 3.1.0; one already on disk still resolves.
   if (g.kind === 'thin-review') return a === ANSWERS.verifyAsBuilt ? { phase: 'VERIFY' } : a === ANSWERS.reviewAgain ? { phase: 'AUDIT' } : null;
   if (g.kind === 'human-check') return a === ANSWERS.looksRight ? { phase: 'VERIFY', look: true } : a === ANSWERS.notRight ? { phase: 'FIX_BUILD', fix: 'look' } : null;
   if (g.kind === 'plan-lint') {
