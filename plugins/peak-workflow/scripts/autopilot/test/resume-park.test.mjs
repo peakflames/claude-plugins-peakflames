@@ -260,7 +260,7 @@ test('a branch that stops merging cleanly during the run is parked before its bu
   assert.equal(git(p.clone, 'show', 'develop:docs/notes.md'), 'notes by csv\nnotes by config');
 });
 
-test('a verifier that first merges develop into the waiting branch is not blamed for the other epic\'s files; a file it writes itself still is', async (t) => {
+test('a verifier that first merges develop into the waiting branch is not credited with the other epic\'s files; a file it writes itself is listed', async (t) => {
   const setup = async () => {
     const p = makeProject(t);
     const d = addEpic(p.project, { id: 'Lg6Cfg3', slug: 'config', name: 'Config validation', nn: '06' });
@@ -275,12 +275,13 @@ test('a verifier that first merges develop into the waiting branch is not blamed
   p.scenario({ [`${E1.id}/verify`]: wrapupScript(E1, { extraOnBranch: [catchUp] }) });
   await again(p);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.equal(p.epic(E1.id).fixedAtWrapup, undefined, 'the other epic\'s files are not the final check\'s');
 
   const q = await setup();
   q.scenario({ [`${E1.id}/verify`]: wrapupScript(E1, { extraOnBranch: [catchUp, { do: 'write', path: 'src/extra.js', content: 'export const x = 1;\n' }, { do: 'commit', message: 'fix: something of the verifier\'s own' }] }) });
   await again(q);
-  assert.equal(q.epic(E1.id).state, 'PARKED');
-  assert.match(JSON.stringify(q.epic(E1.id).checks.at(-1)), /verdict/);
+  assert.equal(q.epic(E1.id).state, 'MERGED', q.epic(E1.id).reason);
+  assert.deepEqual(q.epic(E1.id).fixedAtWrapup.files, ['src/extra.js']);
 });
 
 // ---- an epic is never started over without asking (handoff Step 3) --------------------------------

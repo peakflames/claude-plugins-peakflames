@@ -377,7 +377,8 @@ test('a usage limit that resets too late stops the run: the epic parks with a qu
 
 test('checks that still fail after the repair on something running again cannot cure (scope): asked, not continued; the owner\'s "Resume" runs one more repair, briefed with them, and the epic merges (Pilot Light, 2026-11-27)', async (t) => {
   const p = makeProject(t, { config: { autoContinue: 2 } });
-  const stray = { do: 'write', path: 'package-lock.json', content: '{ "lockfileVersion": 3 }\n' }; // a lockfile with no package.json change: out of scope
+  const OTHER = 'docs/implementation-plan/session-handoffs/epic-Lg9Zzz9-implemented.md';
+  const stray = { do: 'write', path: OTHER, content: '# another epic\n' }; // another epic's file: out of scope
   p.scenario({
     [`${E1.id}/plan`]: planScript(E1),
     [`${E1.id}/build`]: { actions: [...buildActions(E1, { commit: false }), stray, { do: 'commit', message: `feat(epic-${E1.id}): implement ${E1.slug}` }], result: { total_cost_usd: 0.3 } },
@@ -396,12 +397,12 @@ test('checks that still fail after the repair on something running again cannot 
   decide(p, E1.id, ANSWERS.resume);
   // The next run's repair (its own fix-1) takes the stray file out.
   p.scenario({
-    [`${E1.id}/fix-1`]: { actions: [{ do: 'rm', path: 'package-lock.json' }, { do: 'commit', message: `fix(epic-${E1.id}): drop the stray lockfile` }] },
+    [`${E1.id}/fix-1`]: { actions: [{ do: 'rm', path: OTHER }, { do: 'commit', message: `fix(epic-${E1.id}): drop another epic's file` }] },
     [`${E1.id}/verify`]: wrapupScript(E1),
   });
   const { steps } = await again(p);
   assert.deepEqual(steps.slice(0, 1), [`${E1.id}/fix-1`]);
-  assert.match(fs.readFileSync(p.dir(E1.id, 'fix-brief.md'), 'utf8'), /still failed after the repair, and the owner \(Pat Owner\) asked for one more[\s\S]*\*\*scope\*\*.*package-lock\.json/);
+  assert.match(fs.readFileSync(p.dir(E1.id, 'fix-brief.md'), 'utf8'), /still failed after the repair, and the owner \(Pat Owner\) asked for one more[\s\S]*\*\*scope\*\*.*epic-Lg9Zzz9-implemented\.md/);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
 });
 
