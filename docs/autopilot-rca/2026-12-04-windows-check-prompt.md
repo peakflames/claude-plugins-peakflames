@@ -1,5 +1,8 @@
 # Windows check of the autopilot fixes (prompt for a Claude Code session on the PC)
 
+> **Superseded** by `2026-12-06-windows-check-prompt.md`, which checks the trusted agent model and every
+> commit since `6056eb3`. This one is kept as the record of the 2026-12-04 checks.
+
 Paste everything below the line into a Claude Code session started in this repository on the Windows PC
 (`claude` in the repository folder, from PowerShell). It checks the branch on Windows before the alpha
 testers use it: first the test suite, then a short real run on the lab project.
