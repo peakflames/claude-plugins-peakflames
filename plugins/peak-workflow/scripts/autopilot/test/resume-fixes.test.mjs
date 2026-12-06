@@ -485,6 +485,7 @@ const WHY = 'the test pinned the button label; TOR-01 fixes only that a save is 
 
 for (const [what, fix, listed] of [
   ['wraps the checks in `if (false)`, with its reason', [wrappedTest, { do: 'write', path: '.autopilot/test-changes.jsonl', content: `${JSON.stringify({ path: testFile, reason: WHY })}\n` }], [{ path: testFile, what: ['has a check that never runs'], reason: WHY }]],
+  ['keeps the checks for one platform only (seen live: Pilot Light w2OIwOM)', [{ do: 'write', path: testFile, content: `import test from 'node:test';\nif (process.platform === 'win32') {\n${testLines()}\n}\n` }, { do: 'write', path: '.autopilot/test-changes.jsonl', content: `${JSON.stringify({ path: testFile, reason: WHY })}\n` }], [{ path: testFile, what: ['checks only on some platforms'], reason: WHY }]],
   ['moves the test out of the test directories', [{ do: 'exec', cmd: `git mv ${testFile} src/${E1.slug}-cases.js` }], [{ path: testFile, what: ['deleted'], reason: null }]],
   ['rewrites a fixture the test compares with', [{ do: 'write', path: 'test/fixtures/rows.json', content: '[1, 2, 3]\n' }], [{ path: 'test/fixtures/rows.json', what: ['rewrites an expected result'], reason: null }]],
 ]) {

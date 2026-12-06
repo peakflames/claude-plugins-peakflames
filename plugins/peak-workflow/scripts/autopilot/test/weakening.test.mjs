@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkedAsTest, isExpectedOutput, testWeakening } from '../lib.mjs';
 
-const none = { lost: false, off: false, loosened: false, wrapped: false };
+const none = { lost: false, off: false, loosened: false, wrapped: false, guarded: false };
 
 test('testWeakening: waiting before a click, or a stronger check, is not weakening', () => {
   assert.deepEqual(testWeakening(['+  await page.waitForSelector("#ok");', '-  await page.click("#ok");', '+  await page.click("#ok");']), none);
@@ -131,4 +131,30 @@ test('isExpectedOutput: data a test compares with, in a test path or a fixtures 
   const dirs = ['test/']; const named = new Set();
   for (const f of ['test/fixtures/rows.json', 'test/expected.txt', 'src/__snapshots__/a.test.ts.snap', 'pkg/testdata/out.golden', 'fixtures/page.html', 'spec/golden/report.csv', 'test/out.yaml', 'test/data.xml']) assert.equal(isExpectedOutput(f, dirs, named), true, f);
   for (const f of ['test/helpers.js', 'src/config.json', 'test/package.json', 'test/tsconfig.json', 'docs/fixtures.md', 'test/.eslintrc.json', 'config/test.json', 'specs/openapi.yaml']) assert.equal(isExpectedOutput(f, dirs, named), false, f);
+});
+
+test('testWeakening: a check put behind a platform, OS or CI condition is `guarded` (seen live: Pilot Light w2OIwOM)', () => {
+  // The live diff: a focus check kept for Windows only, and a different check on macOS.
+  const live = [
+    '@@ -278 +278,8 @@',
+    '-    await expect.poll(() => focusedWindowTitle(desktop.app)).toMatch(/ledger$/);',
+    '+    await expect(window.getByTestId("project-name")).toContainText("No project open");',
+    '+    if (process.platform === "win32") {',
+    '+      await expect.poll(() => focusedWindowTitle(desktop.app)).toMatch(/ledger$/);',
+    '+    }',
+    '+    if (process.platform === "darwin") {',
+    '+      expect(await focusedWindowTitle(desktop.app)).toBeNull();',
+    '+    }',
+  ];
+  assert.deepEqual(testWeakening(live), { ...none, guarded: true }, 'checks gained, so nothing is `lost`: only the guard shows it');
+  for (const l of [['+  if sys.platform == "win32":', '+      assert x == 1'], ['+  if runtime.GOOS == "windows" {', '+    t.Errorf("x")'], ['+  #[cfg(target_os = "windows")]', '+  #[test]'], ['+  if (!process.env.CI) {', '+    expect(a).toBe(1);'], ['+  process.platform === "linux" && expect(a).toBe(1);']]) {
+    assert.equal(testWeakening(l).guarded, true, l.join(' / '));
+  }
+  // A guard that opens a block counts on its own: what it wraps may be lines the fix left alone, so not in the diff.
+  assert.equal(testWeakening(['@@ -2,0 +2 @@', "+if (process.platform === 'win32') {", '@@ -9,0 +10 @@', '+}']).guarded, true);
+  // A platform choice with no check after it (which shell to start) is not a guard; nor is a guard the fix removed.
+  assert.equal(testWeakening(['+  const shell = process.platform === "win32" ? "cmd.exe" : "/bin/sh";', '+  run(shell);']).guarded, false);
+  assert.equal(testWeakening(['-  if (process.platform === "win32") {', '-    expect(a).toBe(1);', '-  }', '+  expect(a).toBe(1);']).guarded, false);
+  // vitest's skipIf / runIf turn a test off on some machines.
+  assert.equal(testWeakening(['+  it.skipIf(process.platform === "darwin")("focus", () => {']).off, true);
 });

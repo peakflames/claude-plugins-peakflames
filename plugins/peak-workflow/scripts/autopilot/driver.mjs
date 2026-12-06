@@ -4139,7 +4139,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
             if (!checkedAsTest(f, testDirs, named) && !expected) continue;
             const gone = !blob(p2, f);
             const w = testWeakening(this.g('diff', '-U0', '--no-renames', `${pre.branchTip}..${p2}`, '--', f).split('\n'));
-            const what = [...(gone && blob(pre.branchTip, f) ? ['deleted'] : w.lost ? ['checks less'] : []), ...(w.off ? ['skips a test, or leaves only one running'] : []), ...(w.loosened ? ['passes for nearly any value'] : []), ...(w.wrapped ? ['has a check that never runs'] : []), ...(expected ? ['rewrites an expected result'] : [])];
+            const what = [...(gone && blob(pre.branchTip, f) ? ['deleted'] : w.lost ? ['checks less'] : []), ...(w.off ? ['skips a test, or leaves only one running'] : []), ...(w.loosened ? ['passes for nearly any value'] : []), ...(w.wrapped ? ['has a check that never runs'] : []), ...(w.guarded ? ['checks only on some platforms'] : []), ...(expected ? ['rewrites an expected result'] : [])];
             if (what.length) weakened.push({ path: f, what, reason: reasons.get(f) ?? null });
           }
         }

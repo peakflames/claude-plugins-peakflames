@@ -136,7 +136,7 @@ export const NO_VERDICT = /\b(without|no)\s+(recording\s+)?(any\s+)?verdicts?\b|
 /** A line that checks something or declares a test: a fix may change how a test waits, never how much it checks. */
 export const TEST_CHECK_LINE = /\b(assert\w*|expect\w*|should\w*|verify\w*)\b|\bXCTAssert\w*|\bt\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(|#\[(tokio::)?test\]|\[(Fact|Theory|Test|TestMethod|TestCase|InlineData)\b|^\s*(test|it|describe)\s*\(|\bdef test_|\bfunc Test/i;
 /** A test that no longer runs: skipped, marked as expected to fail, or the one test of its file that runs. */
-const TEST_OFF = /\b(it|test|describe|context|suite|bench)\.(skip|todo|only|fixme|failing)\b|\b(xit|xtest|xdescribe|fit|fdescribe)\s*\(|@(Ignore|Disabled)\b|\[(Fact|Theory|Test|TestMethod)\b[^\]]*\bSkip\s*=|^\s*\[([^\]]*[,\s])?Ignore\b|\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.skip\(|\bself\.skipTest\(|@unittest\.(skip\w*|expectedFailure)\b|@skip\b|\bthis\.skip\(\s*\)|#\[ignore\b|\bt\.skip\b|\bt\.Skip\(/;
+const TEST_OFF = /\b(it|test|describe|context|suite|bench)\.(skip|todo|only|fixme|failing|skipIf|runIf)\b|\b(xit|xtest|xdescribe|fit|fdescribe)\s*\(|@(Ignore|Disabled)\b|\[(Fact|Theory|Test|TestMethod)\b[^\]]*\bSkip\s*=|^\s*\[([^\]]*[,\s])?Ignore\b|\bpytest\.mark\.(skip|skipif|xfail)\b|\bpytest\.skip\(|\bself\.skipTest\(|@unittest\.(skip\w*|expectedFailure)\b|@skip\b|\bthis\.skip\(\s*\)|#\[ignore\b|\bt\.skip\b|\bt\.Skip\(/;
 /** A literal, for a check that compares a value with itself. */
 const LIT = String.raw`(true|false|True|False|null|None|nil|undefined|-?\d+(?:\.\d+)?|'[^']*'|"[^"]*")`;
 /** A check that passes for any value: a bare truthiness check, or a tautology. */
@@ -150,6 +150,13 @@ const LOOSE_CHECKS = [
 const LOOSE_CHECK = { test: (s) => LOOSE_CHECKS.some((re) => re.test(s)) };
 /** A bound nothing misses: an everyday check in a new test, loose only in place of a stricter one the fix removed. */
 const RELAXED_CHECK = /\.toBeGreaterThan\(\s*(0|-1)\s*\)|\.toBeGreaterThanOrEqual\(\s*0\s*\)|\.toBeLessThan(OrEqual)?\(\s*(Infinity|Number\.(POSITIVE_INFINITY|MAX_SAFE_INTEGER|MAX_VALUE))\s*\)|\.toBeInstanceOf\(\s*Object\s*\)|\bassertIsNotNone\(|\bassertIn\([^,]*,\s*range\(|\bassert\s+[\w.]+\s+is\s+not\s+None\b/;
+/**
+ * A condition on where the tests run: the platform, the OS or CI. Around a check it makes the check run on some
+ * machines only (seen live: Pilot Light w2OIwOM, a focus check kept for Windows only, flagged by none of the others).
+ */
+const PLATFORM = /\bprocess\.platform\b|\bos\.(platform|type)\(\)|\bprocess\.env\.CI\b|\bsys\.platform\b|\bplatform\.system\(\)|\bos\.name\b|\bruntime\.GOOS\b|\bRuntimeInformation\.IsOSPlatform\b|\bOperatingSystem\.Is\w+\(|\bcfg!\(|#\[cfg\(|\bSystem\.getProperty\(\s*["']os\.name/;
+/** A line that branches on one: `if (…)`, a ternary, `&&`, or a Rust `cfg` attribute. */
+const PLATFORM_GUARD = { test: (s) => PLATFORM.test(s) && /\bif\b|\?|&&|\bunless\b|#\[cfg\(|\bcfg!\(/.test(s) };
 /** Structure that keeps a check from ever running: a dead branch. */
 const DEAD_BRANCH = /\bif\s*\(\s*(false|0)\s*\)|\bif\s+(False|false|0)\s*[:{]/g;
 /**
@@ -164,6 +171,7 @@ const DIFF_HEADER = /^(--- (a\/|\/dev\/null)|\+\+\+ (b\/|\/dev\/null))/;
  * What a fix did to the tests it touched, from one test file's diff (`-U0`, headers allowed) or its bare changed lines.
  * `lost`: it removes more checking lines than it adds. `off`: a test now skipped or the only one run. `loosened`: more
  * checks that pass for nearly anything than before. `wrapped`: more structure that keeps a check from running or failing.
+ * `guarded`: more checks behind a condition on the platform, the OS or CI (they run on some machines only).
  * A changed expected value of the same kind (`toBe(3)` → `toBe(4)`) is none of these: the owner accepted that.
  * A heuristic, but it names what it saw, and a person decides.
  */
@@ -185,11 +193,15 @@ export function testWeakening(lines) {
     return at < 0 || before.slice(at).split('\n').some((l) => TEST_CHECK_LINE.test(l));
   }).length;
   const wraps = (sign) => texts(sign).reduce((n, t) => n + [...t.matchAll(DEAD_BRANCH)].length + hides(t), 0);
+  // A platform condition counts when it opens a block (what it wraps may be lines the fix left alone), or a check is on
+  // its line or follows it in the same hunk. Picking a shell per platform (a ternary, no check after) is not one.
+  const guards = (sign) => texts(sign).reduce((n, t) => { const ls2 = t.split('\n'); return n + ls2.filter((l, i) => PLATFORM_GUARD.test(l) && (/[{:]\s*(\/\/.*|#.*)?$/.test(l) || ls2.slice(i).some((x) => TEST_CHECK_LINE.test(x)))).length; }, 0);
   return {
     lost: removed > checks.filter((l) => l[0] === '+').length,
     off: count(TEST_OFF, '+') > count(TEST_OFF, '-'),
     loosened: count(LOOSE_CHECK, '+') > count(LOOSE_CHECK, '-') || (removed > 0 && count(RELAXED_CHECK, '+') > count(RELAXED_CHECK, '-')),
     wrapped: wraps('+') > wraps('-'),
+    guarded: guards('+') > guards('-'),
   };
 }
 /**
