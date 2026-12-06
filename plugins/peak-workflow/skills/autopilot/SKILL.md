@@ -672,6 +672,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    they will be away, `true` when they are here. `mode` is the owner's answer to how careful
    the run is: `"full"`, or `"provisional"` only when they picked Provisional; leave the key out
    when the question was not asked (the driver then runs a full run). Add `"allowTestDouble": true` only when the owner said yes to a rehearsal in Step 1 item 3.
+   Add `"budgetFrom": <launch.budgetFrom>` (or `"owner"` when they named the amount) and
+   `"budgetConfirmed": true`: the owner saw the budget and where it came from, so a relaunch
+   of this chain does not ask again.
    Write the file with the Write tool, as JSON. Write every path with forward slashes, on
    Windows too (`"C:/Users/pat/app"`): a single backslash makes the file unreadable and the
    driver refuses to start.
@@ -715,9 +718,15 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    technical stop was continued in this session). The owner already confirmed this queue: ask
    nothing again — except what `relaunch.ask` names. It lists the launch questions this chain
    of runs never put to the owner: `attended` (whether they will be at the computer),
-   `realSpend` (real money) and `mode` (how careful the run is). `attended` is also listed when
+   `realSpend` (real money), `mode` (how careful the run is) and `budget`. `attended` is also listed when
    the last run ended more than an hour ago: whether they are here is about now, not about
-   the night before. When it is not empty, ask
+   the night before. `budget` is listed when the chain's budget came from the project's
+   autopilot.json and the owner never confirmed it (H5); `relaunch.budget` has `chainUsd`,
+   `spentUsd` and `leftUsd`. Ask it as "Run budget $<chainUsd> (spent $<spentUsd>, $<leftUsd>
+   left) comes from your project's autopilot.json, not a figure you gave. Keep it, or set a new
+   total?". On keep, add `"budgetConfirmed": true`. On a new total n, add `"chainBudgetUsd": n`,
+   `"runBudgetUsd": n − spentUsd` and `"budgetConfirmed": true`; when n is not above
+   `spentUsd`, say the chain has already spent $<spentUsd> and ask again. When `ask` is not empty, ask
    exactly those, in one `AskUserQuestion` call, in the Step 2 wording, and add each answer to
    the config under that key (`true` or `false`; for `mode`, `"full"` or `"provisional"`) before
    writing it; every later relaunch then carries it. When it is empty, ask

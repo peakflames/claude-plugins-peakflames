@@ -376,7 +376,9 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   // Where the run budget came from (H5: a budget the project file kept from an earlier session was taken as the owner's
   // answer). The launch screen names it when it is not autopilot's default, so the owner can keep it or reset it.
   const has = (o) => o && o.runBudgetUsd != null;
-  cfg.budgetFrom = has(overrides) ? 'command line' : has(runCfg) ? (runCfg.continues ? 'chain' : 'launch') : has(settings) ? 'workspace settings' : has(fromProject) ? 'project autopilot.json' : 'default';
+  // A run's config may name where its figure came from (the skill writes the launch's `budgetFrom`, a relaunch the chain's).
+  const named = typeof runCfg.budgetFrom === 'string' && runCfg.budgetFrom ? runCfg.budgetFrom : null;
+  cfg.budgetFrom = has(overrides) ? 'command line' : has(runCfg) ? named ?? (runCfg.continues ? 'chain' : 'launch') : has(settings) ? 'workspace settings' : has(fromProject) ? 'project autopilot.json' : 'default';
   delete cfg.smallFixes; // before 3.1.0's trusted agent model: a standing answer for small fixes, ignored now
   if (!['before', 'after'].includes(cfg.look)) throw new Error(`look must be "before" or "after", not ${JSON.stringify(cfg.look)} (${projectSettingsFile(root)})`);
   // An explicit `onPark` wins. Otherwise a park while the owner is away must not idle the night (issue 41, I2):
@@ -394,7 +396,7 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   return cfg;
 }
 /** The keys that belong to one run; everything else is a workspace setting. */
-const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'mode'];
+const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'budgetFrom', 'budgetConfirmed', 'chainBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'mode'];
 /** How careful a run is (`mode`): see `defaultConfig`. */
 export const MODES = ['full', 'provisional'];
 const MODE_LINE = { full: 'full: it stops and asks whenever a requirement, a deferral or a look needs the owner', provisional: 'provisional: the AI decides now, you confirm later. It keeps building, takes a session\'s own recommendation, skips the owner\'s looks, and lists every one of those at the end' };
@@ -4975,8 +4977,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       const parkWhy = { project: 'set by the project', provisional: 'a provisional run keeps going', attended: 'you said you would be away', default: 'you did not say you would be away' }[limits.onParkFrom];
       // A run that continues others has what is left of their shared budget: said as such, so it never reads as a different budget from `status`.
       const chain = chainOf(this.stateDir, this.runName);
-      if (chain.runs.length > 1) Object.assign(limits, { chainBudgetUsd: chain.runBudgetUsd, chainSpentBeforeUsd: +chain.spentBefore.toFixed(2) });
-      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of the $${limits.chainBudgetUsd} launched with (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)})` : `$${limits.runBudgetUsd}`;
+      if (chain.runs.length > 1) Object.assign(limits, { chainBudgetUsd: chain.runBudgetUsd, chainSpentBeforeUsd: +chain.spentBefore.toFixed(2), budgetFrom: chain.budgetFrom ?? limits.budgetFrom });
+      // Where the figure came from, when it is not simply what this launch was given (H5).
+      const fromWords = limits.runBudgetUsd != null && limits.budgetFrom && !['launch', 'chain'].includes(limits.budgetFrom) ? `, from ${limits.budgetFrom === 'owner' ? 'the total you named' : limits.budgetFrom}` : '';
+      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of the $${limits.chainBudgetUsd} launched with (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)}${fromWords})` : `$${limits.runBudgetUsd}${fromWords ? ` (${fromWords.slice(2)})` : ''}`;
       this.log(`run ${this.runName}: limits: budget for this launch ${budgetWords}; end by ${limits.endBy ?? 'no end time'}; technical stops continued ${limits.autoContinue} per epic; when an epic parks: ${limits.onPark} (${parkWhy}); mode ${MODE_LINE[cfg.mode]}`);
       this.event('run-start', null, { run: this.runName, queue: this.state.queue.map((q) => q.label ?? q.id), mode: cfg.mode, ...limits, ...(resuming ? { resuming: true } : {}) });
 
@@ -5536,10 +5540,10 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   if (lastCfg.mode === 'prototype') lastCfg.mode = 'provisional'; // its name before 3.1.0
   const chain = runChain(ws, run);
   const spentUsd = +chain.reduce((sum, name) => sum + (stateOf(name)?.spentUsd ?? 0), 0).toFixed(2);
-  // The budget the owner set when the chain began; raised mid-chain when they have since set a higher one for the project.
-  const firstBudget = (chain.length ? cfgOf(chain[0]).runBudgetUsd ?? stateOf(chain[0])?.runBudgetUsd : null) ?? null;
-  let projectBudget = null; try { projectBudget = projectSettings(root).runBudgetUsd ?? null; } catch { /* reported at launch */ }
-  const runBudgetUsd = firstBudget == null ? null : Math.max(firstBudget, Number(projectBudget) || 0);
+  // The chain's budget, read as the watch reads it (`chainOf`): the one set when the chain began, raised by a higher one
+  // the owner has since set for the project, or the total they named for the chain on a relaunch; and where it came from.
+  const chainBudget = run ? chainOf(ws, run) : { runBudgetUsd: null, budgetFrom: null, budgetConfirmed: false };
+  const runBudgetUsd = chainBudget.runBudgetUsd;
   const n = standingLimit(ws, run);
   // Inside the step in flight: the command the session has open, and whether it is waiting for the owner.
   const active = pid ? (state?.queue ?? []).find((q) => q.step) : null;
@@ -5674,10 +5678,14 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
       // Seen live (Pilot Light, 2026-12-03): one "I'll be away" from the night before rode through a dozen relaunches,
       // and while one epic waited on a look the next was built beside it, from the same base; they clashed later.
       const stale = !!state.endedAt && Date.now() - Date.parse(state.endedAt) > ATTENDED_FOR_MS;
-      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
+      // H5: a chain budget that came from the project's autopilot.json (a figure saved there, perhaps a computed remainder,
+      // not one the owner gave at launch) is asked about once per chain: keep it, or name a total for the chain.
+      const askBudget = chainBudget.budgetFrom === 'project autopilot.json' && !chainBudget.budgetConfirmed;
+      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : []), ...(askBudget ? ['budget'] : [])];
       out.relaunch = {
-        run: launch.run, runDir: launch.runDir, ask, budgetFrom: left != null ? 'chain' : launch.budgetFrom,
-        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
+        run: launch.run, runDir: launch.runDir, ask, budgetFrom: chainBudget.budgetFrom ?? launch.budgetFrom,
+        budget: { chainUsd: runBudgetUsd, spentUsd, leftUsd: left, from: chainBudget.budgetFrom ?? launch.budgetFrom, confirmed: chainBudget.budgetConfirmed },
+        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, ...(chainBudget.budgetFrom && !['launch', 'chain'].includes(chainBudget.budgetFrom) ? { budgetFrom: chainBudget.budgetFrom } : {}), autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
       };
     }
   }

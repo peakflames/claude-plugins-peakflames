@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { chainOf } from '../attend.mjs';
 import { PLUGIN_DIR, localDate, run } from '../driver.mjs';
 import { DRIVER, E1, addEpic, alive, buildActions, git, happy, makeProject, planScript, readJson, WAIT_MS, waitFor, wrapupScript } from './helpers.mjs';
 
@@ -266,7 +267,7 @@ test('SKILL.md: one command, one session — Step 0 follows the driver\'s `next`
     '**Screens merged without your look:**', '`DRIVER configure --project "<root>" --look after`', 'never set it unasked',
     '**Fixes the final check makes are listed at the end.**', 'There is nothing to turn on or off.', '**Fixed during the final check, without asking:**',
     '**What must be seen for real.**', '`Start it so I can check for real (Recommended)`', 'never record a yes for them from the pictures', '"how": "live" | "pictures"',
-    'Write `relaunch.config` exactly as given to `<relaunch.runDir>/config.json`', 'ask nothing again', 'except what `relaunch.ask` names', 'add each answer to the config under that key',
+    'Write `relaunch.config` exactly as given to `<relaunch.runDir>/config.json`', 'ask nothing again', 'except what `relaunch.ask` names', 'comes from your project\'s autopilot.json, not a figure you gave.', '`"budgetConfirmed": true`', '`"chainBudgetUsd": n`', 'add each answer to the config under that key',
     '## Closing screen', '**Things autopilot got in the way of:**', '**Do this next:** <exactly one thing>',
     // Seen live: the owner waited on a browser with no word, and the attending session guessed.
     '`NEEDS YOU: …`', 'Relay it at once, as "Needs you now: <what>"', 'never guess beyond them', '**Say what an option asks of the owner.**',
@@ -349,6 +350,33 @@ test('a relaunch asks again whether the owner is there once the last run ended o
   fs.writeFileSync(file, JSON.stringify({ ...readJson(file), endedAt: new Date(Date.now() - 2 * 3600e3).toISOString() }));
   const old = status();
   assert.deepEqual([old.relaunch.ask, 'attended' in old.relaunch.config], [['attended'], false], 'two hours later: asked again, not carried');
+});
+
+test('a relaunch asks about a budget from the project\'s autopilot.json the owner never confirmed (H5: $460.22 rode a chain unseen)', async (t) => {
+  const p = makeProject(t);
+  const status = () => driver('status', '--project', p.project, '--json', '--queue', E1.id).json();
+  assert.equal(driver('configure', '--project', p.project, '--run-budget', '300').status, 0);
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: buildActions(E1, { commit: false }), result: { subtype: 'error_max_turns', is_error: true } } });
+  const pre = preflight(p, '--allow-test-double');
+  assert.deepEqual([pre.launch.budgetFrom, pre.launch.config.runBudgetUsd], ['project autopilot.json', 300]);
+  confirm(pre.launch, p.project, [E1.id], { allowTestDouble: true, autoContinue: 2, attended: true, mode: 'full', runBudgetUsd: 300 }); // an older skill: no budgetFrom, never confirmed
+  await p.go({ run: pre.launch.run });
+  git(p.project, 'config', 'user.name', 'Todd Schavey');
+  assert.equal(driver('continue', '--workspace', p.state, '--json').status, 0);
+  const s1 = status();
+  assert.deepEqual([s1.relaunch.ask, s1.relaunch.budgetFrom, s1.relaunch.budget.chainUsd, s1.relaunch.budget.from, s1.relaunch.budget.confirmed], [['budget'], 'project autopilot.json', 300, 'project autopilot.json', false]);
+  assert.equal(s1.relaunch.budget.leftUsd, +(300 - s1.relaunch.budget.spentUsd).toFixed(2));
+  // Keep: confirmed once, never asked again in this chain.
+  const file = path.join(p.runDir(), 'config.json');
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), budgetConfirmed: true }));
+  assert.deepEqual(status().relaunch.ask, [], 'kept: not asked again');
+  // A new total for the whole chain replaces the project's figure.
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), chainBudgetUsd: 500 }));
+  const s2 = status();
+  assert.deepEqual([s2.relaunch.ask, s2.relaunch.budget.chainUsd, s2.relaunch.budgetFrom, chainOf(p.state, pre.launch.run).runBudgetUsd], [[], 500, 'owner', 500]);
+  // A launch that confirmed the budget and recorded its source is never asked.
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), chainBudgetUsd: undefined, budgetFrom: 'project autopilot.json', budgetConfirmed: true }));
+  assert.deepEqual([status().relaunch.ask, status().relaunch.budgetFrom], [[], 'project autopilot.json']);
 });
 
 test('a relaunch asks about real money once when the chain never answered it and a key file is now copied in; never when the copy is empty', async (t) => {

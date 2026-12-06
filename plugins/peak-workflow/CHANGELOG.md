@@ -348,7 +348,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **A passed final check is never stranded unmerged** (H1) — the referee allows wrapup's guarded Solo pull, which cannot run in autopilot's copy, and names the exact merge command when it refuses. A verified epic left unmerged is merged by the driver and checked; only a conflict parks.
 - **A refused merge says why** (H2) — the park reason, log and lab metrics name each failing check and what the merge gate saw, e.g. "verdict: the final check changed a requirement file outside an approved amendment".
-- **The launch says where the run budget comes from** (H5) — `budgetFrom` (default, the project's `autopilot.json`, workspace settings, launch or chain); a budget kept in the project file is offered to keep or reset.
+- **The launch and relaunch say where the run budget comes from** (H5) — `budgetFrom` names the source; a budget from the project's `autopilot.json` the owner never confirmed is asked about once, also on a relaunch, where a new total replaces the chain's.
 
 - **The skipped-test check reads every common runner** — node, Bun, Jest, Vitest, pytest and mocha summaries are read (Bun's was missed, so the check was off on Bun projects). An unreadable count is said in the log, the report and `status`.
 - **Worktrees sessions make are removed** — at each step's end and at run start, with a delete that handles Windows' long paths; sessions add them detached.

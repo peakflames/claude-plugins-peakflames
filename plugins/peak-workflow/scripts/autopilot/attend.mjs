@@ -311,9 +311,19 @@ export function chainOf(workspace, run) {
   /** Each queued epic's latest state anywhere in the chain (a later run's word wins). */
   const states = () => { const m = new Map(queue.map((id) => [id, 'QUEUED'])); for (const name of runs) for (const q of state(name).queue ?? []) if (m.has(q.id)) m.set(q.id, q.state); return m; };
   // The budget set when the chain began; a higher one the owner has since set for the project replaces it (as `status` does).
+  // A total the owner named for the whole chain on a relaunch (`chainBudgetUsd`, the latest wins) replaces both.
+  const cfgs = runs.map((name) => tryJson(path.join(dir(name), 'config.json')) ?? {});
+  const named = [...cfgs].reverse().find((c) => Number(c.chainBudgetUsd) > 0);
   const begun = cfg.runBudgetUsd ?? first.runBudgetUsd ?? null;
   const project = cfg.project ? Number(tryJson(path.join(cfg.project, '.claude', 'peak-workflow', 'autopilot.json'))?.runBudgetUsd) || 0 : 0;
-  return { runs, queue, runBudgetUsd: begun == null ? null : Math.max(begun, project), spentBefore, states };
+  const runBudgetUsd = named ? Number(named.chainBudgetUsd) : begun == null ? null : Math.max(begun, project);
+  // Where that figure came from (H5): the owner's own, the project's autopilot.json (raised by it, or a launch that took
+  // it from there: an older chain did not record which, so a figure equal to the project's counts as the project's),
+  // or what the first launch recorded.
+  const budgetFrom = runBudgetUsd == null ? null : named ? 'owner' : project && project > begun ? 'project autopilot.json'
+    : cfg.budgetFrom && !['chain', 'launch'].includes(cfg.budgetFrom) ? cfg.budgetFrom : project && project === begun ? 'project autopilot.json' : cfg.budgetFrom ?? 'launch';
+  const budgetConfirmed = !!named || cfgs.some((c) => c.budgetConfirmed === true);
+  return { runs, queue, runBudgetUsd, budgetFrom, budgetConfirmed, spentBefore, states };
 }
 
 /**
