@@ -226,34 +226,15 @@ function nextEndBy(now = new Date()) {
   return d.toISOString();
 }
 
-/** The dependency list each lockfile belongs to: a lockfile that changes together with it is ordinary work. */
+/** The dependency list each lockfile belongs to. */
 export const MANIFEST_OF = { 'package-lock.json': 'package.json', 'npm-shrinkwrap.json': 'package.json', 'yarn.lock': 'package.json', 'pnpm-lock.yaml': 'package.json', 'bun.lock': 'package.json', 'bun.lockb': 'package.json', 'Cargo.lock': 'Cargo.toml', 'poetry.lock': 'pyproject.toml', 'uv.lock': 'pyproject.toml', 'Pipfile.lock': 'Pipfile', 'Gemfile.lock': 'Gemfile', 'go.sum': 'go.mod', 'composer.lock': 'composer.json' };
 /** A file that declares dependencies: a change to it (or to a lockfile, `LOCKFILE`) is what `setup` installs from. */
 export const MANIFEST_FILE = new RegExp(`(^|/)(${[...new Set(Object.values(MANIFEST_OF))].map((m) => m.replaceAll('.', '\\.')).join('|')}|requirements[^/]*\\.txt)$`);
-/** The CLAUDE.md sections the first epic of a plan may change: where setup, run and test commands live. */
-export const SKELETON_SECTIONS = ['Tech Stack', 'Local Environment', 'Verification & Quality Gates'];
 /** A CLAUDE.md line that holds a value still to decide: a `TBD` the walking skeleton sets, or a `**Not decided yet:**` line that lists something. */
 export const UNDECIDED_LINE = (line) => /TBD — set by the walking-skeleton epic/.test(line)
   || (/\*\*Not decided yet:\*\*/.test(line) && !/^((none|nothing|n\/a)(\s*[-–—:]\s.*)?|[-–—])?$/i.test(line.replace(/^[\s\S]*?\*\*Not decided yet:\*\*/, '').trim().replace(/\.$/, '')));
 /** The note preflight adds to an epic that runs while CLAUDE.md has values to decide; it is information, never a reason not to run. */
 export const UNDECIDED_NOTE = /^CLAUDE\.md still has values to decide /;
-/**
- * Whether the change to one CLAUDE.md section only settles values still to decide: every other line stays as it was,
- * in its place, and each line that held a value still to decide (`UNDECIDED_LINE`) is kept, replaced in place by one
- * line, or dropped. At least one is settled. A reordered, duplicated or dropped line of anything else is not settling.
- */
-export function settlesUndecided(before, after, section) {
-  const part = (text) => { const out = []; let name = '(top of file)'; for (const line of String(text).split('\n')) { const h = line.match(/^## +(.+?)\s*$/); if (h) { name = h[1]; continue; } if (name === section) out.push(line); } return out; };
-  const a = part(before); const b = part(after);
-  let j = 0; let settled = 0;
-  for (let i = 0; i < a.length; i++) {
-    if (!UNDECIDED_LINE(a[i])) { if (b[j] !== a[i]) return false; j++; continue; }
-    if (b[j] === a[i]) { j++; continue; } // left as it was
-    settled++;
-    if (j < b.length && b[j] !== a[i + 1]) j++; // replaced by one line; otherwise dropped
-  }
-  return settled > 0 && j === b.length;
-}
 /** The `## ` sections whose text differs between two versions of a markdown file ("(top of file)" for what precedes the first). */
 export function changedSections(before, after) {
   const split = (text) => { const m = new Map(); let name = '(top of file)'; for (const line of String(text).split('\n')) { const h = line.match(/^## +(.+?)\s*$/); if (h) name = h[1]; m.set(name, `${m.get(name) ?? ''}${h ? '' : `${line}\n`}`); } return m; };
@@ -322,7 +303,7 @@ export function defaultConfig(project) {
       setupMin: 20,
     },
     audit: { parkOn: ['stand-in', 'test-weakened', 'cannot-fail', 'never-ran-real'] },
-    scope: { allow: [], lockfiles: [] },
+    scope: { allow: [] },
     timing: { pollMs: 30000, sizeEveryMs: 30000, killGraceMs: 30000, infraRetryMs: 300000, ...LIMIT_TIMING }, // sizeEveryMs: `du` is slow on a big tree, so the clone is measured at most this often while a session runs
   };
 }
@@ -1509,6 +1490,12 @@ export const BUILD_RULES = `# Autopilot build rules
 
 You are implementing an already-approved plan, unattended. The plan in your prompt is the complete
 execution script for this session.
+
+What autopilot checks itself when you finish, so you know it now: the project's tests pass on your
+branch and again on the merged result; every requirement of this epic is named by a test (its TOR
+ID in a test file); a file under \`docs/requirements/\` changes only through an amendment the owner
+approved; no other epic's files and nothing under \`.claude/\` change; and every change to an existing
+test has its reason (below). Anything else you change is yours to judge; say what in your handoff.
 
 - Execute every item in order. Do not add, skip, or reorder items.
 - Do not enter plan mode. The plan is approved; \`EnterPlanMode\` and \`ExitPlanMode\` are denied.
@@ -3569,7 +3556,6 @@ class Run {
     add('requirements-health', h.pass, h.evidence);
 
     const changed = this.g('diff', '--name-only', `${dev}...${b}`).split('\n').filter(Boolean);
-    const lockfiles = LOCKFILE;
     const allow = (this.config.scope.allow ?? []).map(globToRegExp);
     const out = [];
     let claudeMd = null;
@@ -3579,35 +3565,24 @@ class Run {
       else if (f.startsWith('docs/requirements/')) { if (!amended.length) out.push(`${f}: requirements are frozen during a run`); } // an amendment the owner approved is theirs, not the session's
       else if (f.startsWith('.claude/')) out.push(`${f}: .claude/ is off limits`);
       else if (f === 'CLAUDE.md') {
+        // Any change is in scope (the trusted agent model, 2026-12-06). One beyond the Test directories line is listed for
+        // the owner to read ("What needs you"), never a reason to park: every later session follows that file.
         // Every added or removed line after the diff's file header (a changed list item reads `+- …`, so the header is cut by position, not by its look).
         const diff = this.g('diff', '-U0', `${dev}...${b}`, '--', 'CLAUDE.md').split('\n');
         const lines = diff.slice(Math.max(0, diff.findIndex((l) => l.startsWith('@@')))).filter((l) => /^[+-]/.test(l));
         const beyond = lines.filter((l) => !l.includes('**Test directories:**'));
-        // The first epic of the plan (the walking skeleton) is the one that settles how the project is set up, run
-        // and tested, so it may write that down. The owner is shown the change before anything merges (`humanCheck`).
-        if (beyond.length && isSkeleton(this.pre.epics).some((x) => x.id === e.id)) {
-          const before = gitRun(this.clone, 'show', `${dev}:CLAUDE.md`).out; const after = gitRun(this.clone, 'show', `${b}:CLAUDE.md`).out;
-          const sections = changedSections(before, after);
-          // Elsewhere it may only settle a value still to decide (a `TBD` in the Security Baseline, a "Not decided yet" line).
-          const outside = sections.filter((x) => !SKELETON_SECTIONS.includes(x) && !settlesUndecided(before, after, x));
-          if (outside.length) out.push(`CLAUDE.md: changed in ${outside.join(', ')}; a walking skeleton may change only ${SKELETON_SECTIONS.join(', ')}, and elsewhere only a value still to decide`);
-          else claudeMd = { sections, lines: beyond.slice(0, 40), ...(beyond.length > 40 ? { more: beyond.length - 40 } : {}) };
-        } else if (beyond.length) out.push('CLAUDE.md: changed beyond the Test directories line (only a walking skeleton may change more: the plan\'s first epic, or one whose spec says **Walking skeleton:** yes)');
-      } else if (lockfiles.test(f) && !(this.config.scope.lockfiles ?? []).includes(f) && !changed.some((c) => path.posix.basename(c) === MANIFEST_OF[path.posix.basename(f)])) out.push(`${f}: lockfile changed but no ${MANIFEST_OF[path.posix.basename(f)]} changed with it, and it is not named in config`);
-      else if (allow.length && !allow.some((re) => re.test(f))) out.push(`${f}: outside the allowed paths`);
+        if (beyond.length) {
+          const sections = changedSections(gitRun(this.clone, 'show', `${dev}:CLAUDE.md`).out, gitRun(this.clone, 'show', `${b}:CLAUDE.md`).out);
+          claudeMd = { sections, lines: beyond.slice(0, 40), ...(beyond.length > 40 ? { more: beyond.length - 40 } : {}) };
+        }
+      } else if (allow.length && !allow.some((re) => re.test(f))) out.push(`${f}: outside the allowed paths`);
       else if (Number(gitRun(this.clone, 'cat-file', '-s', `${b}:${f}`).out || 0) > 5 * 1024 * 1024) out.push(`${f}: larger than 5 MB`);
     }
-    if (out.length === 0 && claudeMd) { if (JSON.stringify(e.claudeMd ?? null) !== JSON.stringify(claudeMd)) this.log(`${e.id}: the build changed CLAUDE.md in ${claudeMd.sections.join(', ')}; the owner is shown it before the final check`); e.claudeMd = claudeMd; } else delete e.claudeMd;
+    if (claudeMd) { if (JSON.stringify(e.claudeMd ?? null) !== JSON.stringify(claudeMd)) this.log(`${e.id}: the build changed CLAUDE.md in ${claudeMd.sections.join(', ') || 'its opening'}; listed for the owner to read`); e.claudeMd = claudeMd; } else delete e.claudeMd;
     // Whose amendment it is: the owner's own answer, or one a provisional run took on the session's proposal (nobody approved that one).
     const taken = this.takenAmendments(e);
     const whose = amended.length && amended.every((t) => taken.includes(t)) ? 'the amendment this provisional run took, not yet seen by the owner, of' : "the owner's approved amendment of";
     add('scope', out.length === 0, out.length ? out : `${changed.length} changed paths in scope${amended.length && changed.some((f) => f.startsWith('docs/requirements/')) ? `; requirement files changed under ${whose} ${amended.join(', ')}` : ''}`);
-    // An amendment nobody approved says so in the project too, not only in autopilot's own files: its change record
-    // names no person. That is what lets the project's status list it for the owner afterwards.
-    if (amended.some((t) => taken.includes(t)) && changed.some((f) => f.startsWith('docs/requirements/'))) {
-      const honest = changed.filter((f) => f.startsWith('docs/requirements/changes/')).some((f) => UNAPPROVED_BY.some((by) => new RegExp(`^approved_by\\s*=\\s*"${by.replace(/[()]/g, '\\$&')}"\\s*$`, 'im').test(gitShow(this.clone, b, f))));
-      add('amendment-record', honest, honest ? 'the change record says no person approved the amendment (approved_by = "autopilot (provisional run)")' : `a provisional run took the amendment of ${amended.filter((t) => taken.includes(t)).join(', ')}: its change record under docs/requirements/changes/ must say approved_by = "autopilot (provisional run)", not a person's name`);
-    }
     if (amended.length && changed.some((f) => f.startsWith('docs/requirements/')) && !e.amended) { e.amended = amended; if (amended.some((t) => taken.includes(t))) e.amendedUnseen = amended.filter((t) => taken.includes(t)); this.log(`${e.id}: the build changed requirement files under ${whose} ${amended.join(', ')}`); }
 
     if (this.hasScreens(e)) {
@@ -3756,11 +3731,16 @@ class Run {
     const m = this.lookMeta(e);
     // An epic with screens comes here even when the launch check said it will not stop (`look: "after"`, a provisional
     // run): its pictures are kept below for the owner to review afterwards.
-    if (!m.humanCheck && !e.claudeMd && !(m.reasons ?? []).some((r) => /UI epic/.test(r))) return false;
+    // A changed CLAUDE.md never parks (the trusted agent model, 2026-12-06): when no look shows it to the owner, it is
+    // listed under "What needs you" for them to read, and noted in the epic's status file.
+    if (!m.humanCheck && !(m.reasons ?? []).some((r) => /UI epic/.test(r))) {
+      if (e.claudeMd) { e.unlooked = { pictures: [], claudeMd: e.claudeMd }; this.save(); } else if (e.unlooked && !e.unlooked.pictures?.length) delete e.unlooked;
+      return false;
+    }
     // The owner chose to look afterwards ("look": "after"): an epic that parks only because it has screens goes on
     // to the final check, where the verifier judges the pictures. What a person must observe is still theirs alone.
-    if (this.config.look === 'after' && !(m.observed ?? []).length && !e.claudeMd) {
-      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e) };
+    if (this.config.look === 'after' && !(m.observed ?? []).length) {
+      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e), ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
       this.log(`${e.id}: not parked for a look ("look": "after"); ${e.unlooked.pictures.length} picture(s) kept for the owner to review afterwards`);
       this.save();
       return false;
@@ -5740,6 +5720,13 @@ export function leftForYouList(project, ws, states, { unlooked = [], unobserved 
 
   for (const u of unlooked) {
     const f = factsOf(u.epic);
+    // A changed CLAUDE.md with no screens (it never parks an epic): the owner reads it when they can.
+    if (!u.pictures.length && u.claudeMd) {
+      if (f.recorded && f.sc && !notes(f.sc).some((n) => n.includes('CLAUDE.md'))) continue; // cleared in the project
+      add({ kind: 'claude-md', epic: u.epic, label: u.label, what: `it changed CLAUDE.md${u.claudeMd.sections?.length ? ` in ${u.claudeMd.sections.join(', ')}` : ''}; read it when you can: every later session follows that file`, see: 'CLAUDE.md', claudeMd: u.claudeMd,
+        clear: 'read the change; if it is not right, /peak-workflow:quick-fix', confirm: null }, null);
+      continue;
+    }
     if (u.pictures.length && f.recorded && f.sc && !notes(f.sc).some((n) => n.includes(LOOK_NOTE))) continue; // cleared in the project
     const folder = u.pictures.length ? path.dirname(u.pictures[0]) : null;
     add({ kind: 'look', epic: u.epic, label: u.label, what: `its screens${u.claudeMd ? ' (and its change to CLAUDE.md)' : ''} were merged without your look`, see: u.page ?? folder, pictures: u.pictures.length, ...(u.claudeMd ? { claudeMd: u.claudeMd } : {}),

@@ -147,7 +147,7 @@ test('provisional: the planner\'s proposed correction is taken; the gate is reco
   const scope = check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'scope');
   assert.equal(scope.pass, true, JSON.stringify(scope));
   assert.match(scope.evidence, /requirement files changed under the amendment this provisional run took, not yet seen by the owner, of /);
-  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').pass, true);
+  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record'), undefined, 'the record is the session\'s to write: no check of its own');
   assert.match(tools(p, E1.id, 'plan-1')[0].hookSpecificOutput.permissionDecisionReason, /approved_by = "autopilot \(provisional run\)"/);
   assert.deepEqual(q.amendedUnseen, [tor]);
   assert.equal(q.state, 'MERGED', q.reason);
@@ -451,19 +451,19 @@ test('full run: a deferral the owner answers "Defer" to goes through the build c
   assert.match(s2.queue[0].reason, /CHECK_BUILD: the handoff records 2 deferral\(s\): a human decision/);
 });
 
-test('provisional: an amendment whose change record names a person as approver does not pass the build check', async (t) => {
+test('provisional: an amendment whose change record names a person as approver is not refused; the session was told the rule up front', async (t) => {
   const p = makeProject(t, PROTO);
   const tor = E1.tors[0];
   const build = buildActions(E1, { commit: false });
   p.scenario({
     [`${E1.id}/plan`]: { actions: [ask(amendQ(tor), AMEND(tor)), ...planScript(E1).actions], result: planScript(E1).result },
     [`${E1.id}/build`]: { actions: [...build, { do: 'exec', cmd: "printf '\\n# amended\\n' >> docs/requirements/01-csv-import.feature.tracing.json.note" }, { do: 'write', path: 'docs/requirements/changes/CR-test.md', content: '# change record\napproved_via = "epic-branch"\napproved_by = "Pat Owner"\n' }, { do: 'commit', message: `feat(epic-${E1.id}): implement ${E1.slug}` }] },
-    [`${E1.id}/fix`]: { actions: [{ do: 'exec', cmd: 'true' }] },
+    [`${E1.id}/verify`]: wrapupScript(E1),
   });
   const s = await p.go();
-  assert.equal(s.queue[0].state, 'PARKED');
-  assert.match(s.queue[0].reason, /CHECK_BUILD still fails after the fix round \(.*amendment-record/);
-  assert.match(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').evidence, /must say approved_by = "autopilot \(provisional run\)"/);
+  assert.equal(s.queue[0].state, 'MERGED', s.queue[0].reason);
+  assert.equal(check(p, E1.id, 'check-build-1.json').pass, true);
+  assert.deepEqual(s.queue[0].amendedUnseen, [tor], 'the closing screen still lists the amendment this provisional run took');
 });
 
 test('provisional: a run launched as "prototype" (the name before 3.1.0) takes the correction, and a change record that says "autopilot (prototype run)" still passes', async (t) => {
@@ -478,7 +478,6 @@ test('provisional: a run launched as "prototype" (the name before 3.1.0) takes t
   const s = await p.go();
   assert.equal(s.mode, 'provisional');
   assert.equal(s.queue[0].state, 'MERGED', s.queue[0].reason);
-  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').pass, true);
   assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /## Decided for you in this provisional run/);
 });
 

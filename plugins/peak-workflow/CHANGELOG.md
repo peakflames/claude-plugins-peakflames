@@ -261,6 +261,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
 - **A thin independent review is a line in the report** — it no longer runs the review again or asks "Verify as built"; the report says how little it read, and the final check goes on.
+- **Autopilot build scope: `CLAUDE.md` and lockfiles** — any epic may change `CLAUDE.md` or a lockfile. A `CLAUDE.md` change is listed under "What needs you" to read, never a stop. Builders are told up front what autopilot checks; a provisional amendment's record is not re-checked.
 
 - **Autopilot's reviewer reports less noise** — it no longer reports what the build's handoff already discloses and the spec allows, and a low finding stays in the epic's report instead of the "Not proven for real" list and the project's status file.
 
@@ -468,12 +469,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   variable is refused. On Pilot Light, 11 of 18 refusals were of the harmless kind.
 - **One budget figure across chained runs** — the report and run log say what this run spent
   and what the chain spent of its budget, matching `status`.
-- **Autopilot accepts a lockfile that changes with its dependency list** — `bun.lock`,
-  `package-lock.json` and the like are in scope when the matching manifest changed in the same
-  epic. Before, the one repair round deleted a new project's lockfile to pass the check.
-- **Autopilot's first epic may record setup, run and test commands in `CLAUDE.md`** — only in
-  Tech Stack, Local Environment and Verification & Quality Gates, and the epic then always
-  stops for the owner with the changed lines shown.
 - **`CLAUDE.md` guard no longer misses list items** — a changed line starting with `- ` passed
   the scope check unseen.
 - **Python check finds a newer Python behind an old one** — `tor-lifecycle` now tries

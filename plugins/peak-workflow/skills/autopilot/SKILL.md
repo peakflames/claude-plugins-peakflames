@@ -531,7 +531,7 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    - Where it runs: the private clone at `<launch.clone>`, on `launch.integration`. The clone is
      kept between runs. Merged work is brought into the project once the run is done, on the owner's yes.
    - Anything else in `launch.config` the owner would not expect: any entry in
-     `scope.allow` or `scope.lockfiles`, a `diskFloorGb` under 15, or a `timing` or `audit` key
+     `scope.allow`, a `diskFloorGb` under 15, or a `timing` or `audit` key
      in `<ws>/settings.json`, which applies to every run until the owner edits it.
    - The scope review in full (Step 1 item 7), false alarms included.
 
@@ -1253,7 +1253,8 @@ Leave out a part that has nothing to say.
     <see.was>; now: <see.proposed>). Keep it or change it: <clear>."
   - `unobserved`: "<tor> — nobody observed it. When you can: <clear>." `unproven`: "<label> —
     not proven: <what>. <clear>." `left`: "<label> — left as is: <what>. <clear>."
-    `deferred`: "<tor> — left for a later epic; <clear>."
+    `deferred`: "<tor> — left for a later epic; <clear>." `claude-md`: "<label> — <what>.
+    The changed lines: <claudeMd.lines>. <clear>." It never stopped the epic.
   - `skipsUnread`: one line, "Autopilot could not count skipped tests from your test command's
     output, so that check was off" — nothing to clear.
   - An entry with `answered.answer` `wrong` shows the owner's note and its `clear`; one with
