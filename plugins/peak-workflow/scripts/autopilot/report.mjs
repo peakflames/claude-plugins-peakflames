@@ -309,7 +309,7 @@ export function prototypeSection(r) {
   }
   const defects = took.filter((x) => x.kind === 'defect');
   if (defects.length) {
-    L.push('', '**Defects left as is, on the final check\'s own judgement** (it recommended leaving them, or they were past the count of small fixes or too big for one)');
+    L.push('', '**Defects left as is, on the final check\'s own judgement** (it recommended leaving them)');
     for (const x of defects) L.push(`- ${x.epic.label} (${state(x.epic)}) — ${cell(x.question)} — \`${x.gate}\``);
   }
   const pre = took.filter((x) => x.kind === 'pre-existing');
@@ -340,14 +340,24 @@ export function prototypeSection(r) {
 // ---- per-epic sentences, shared by report.md's "Per epic" and the epic's decision record -----------------------------
 // Each returns the lines to add, a blank line first, or nothing.
 
-/** The fix the final check made without a separate review, and on whose word; null when it made none. */
+/**
+ * What the final check changed and decided itself (the trusted agent model): every file outside docs/ it changed, the
+ * question that led to it, and any test it changed that checks less, with its reason. Null when it did none of that.
+ */
 export function fixedLine(e) {
-  const f = e.fixedAtWrapup; const files = f?.files?.join(', ') || 'no code file';
-  if (f?.standing) return `Fixed during verification, on your standing answer for small fixes: ${files}. What the verifier asked: ${f.standing.map((x) => `"${x.question}"`).join('; ')}.${f.standing.some((x) => x.testOnly) ? ` A test was added for a requirement the build left untested: ${f.standing.filter((x) => x.testOnly).map((x) => x.tor).join(', ')}.` : ''} The verifier checked its own fix; no separate audit ran on it.`;
-  if (f?.auto) return `Fixed during the final check without asking you, on your standing answer for technical stops (\`${f.approvedBy}\`): ${files}. Only the verifier checked this fix; no second reviewer judged it.`;
-  if (f?.provisional) return `Fixed during verification, on this provisional run's own answer (\`${f.approvedBy}\`): ${files}. Only the verifier checked this fix; no second reviewer judged it.`;
-  if (f?.approvedBy) return `Fixed during verification, on your answer to fix it (\`${f.approvedBy}\`): ${files}. The verifier checked its own fix; no separate audit ran on it.`;
-  return null;
+  const f = e.fixedAtWrapup; if (!f) return null;
+  const files = f.files?.join(', ') || '';
+  // Older runs: the fix was made on a standing answer, or on the owner's own answer.
+  const asked = f.asked ?? (f.standing ?? []).map((x) => ({ question: x.question, answer: 'Fix now' }));
+  if (!files && !asked.length && !f.auto && !f.approvedBy) return null;
+  const said = asked.map((x) => `"${x.question}"${x.answer ? ` → ${x.answer}` : ''}`).join('; ');
+  const weak = (f.weakened ?? []).map((w) => `${w.path} (${w.what.join(', ')}; ${w.reason ? `its reason: "${w.reason}"` : 'no reason recorded'})`).join('; ');
+  return [
+    files ? `Fixed by the final check, checked by itself: ${files}.` : 'The final check changed no code file.',
+    said ? ` What it asked, answered with its own recommendation: ${said}.` : f.approvedBy ? ` On the answer in \`${f.approvedBy}\`.` : '',
+    weak ? ` Tests it changed that now check less: ${weak}.` : '',
+    files ? ' No separate review ran on these changes.' : '',
+  ].join('');
 }
 /** The owner's look: who, when, the pictures, and each line with how it was seen. */
 export function lookLines(e) {
@@ -398,10 +408,8 @@ export function renderReport(r) {
   L.push(`Real money on outside services: ${r.realSpend === true ? 'you allowed it when a check needs it' : r.realSpend === false ? 'you said not to spend any; what that left unproven is in each verify report under "Not proven for real"' : 'not decided at launch; a session that needs it asks you'}.`);
 
   L.push(`Whether you were there: ${r.attended === true ? 'you said you would be at the computer; a step that needed you told you and waited' : r.attended === false ? 'you said you would be away; no session started anything that waits for a person' : 'not asked at launch'}.`);
-  const fixed = r.epics.filter((e) => e.fixedAtWrapup?.standing);
-  if (fixed.length) L.push(`Small fixes made without asking, on your standing answer: ${fixed.map((e) => `${e.id} (${e.fixedAtWrapup.files.join(', ') || 'no code file'})`).join('; ')} — what was asked is under each epic below.`);
-  const auto = r.epics.filter((e) => e.fixedAtWrapup?.auto);
-  if (auto.length) L.push(`Fixes the final check made to its own findings without asking, checked only by the verifier: ${auto.map((e) => `${e.id} (${e.fixedAtWrapup.files.join(', ') || 'no code file'})`).join('; ')}.`);
+  const fixed = r.epics.filter((e) => e.fixedAtWrapup?.files?.length);
+  if (fixed.length) L.push(`Files the final check changed itself, checked only by itself: ${fixed.map((e) => `${e.id} (${e.fixedAtWrapup.files.join(', ')})`).join('; ')} — what it was asked, and any test it made check less, is under each epic below.`);
   L.push(`How careful this run was: ${r.mode === 'provisional' ? 'a provisional run, as you chose at launch. It kept building: it took a session\'s own recommendation where a full run would have asked you, and did not stop for your looks. Every one of those is under "Decided for you in this provisional run"' : 'a full run: it stopped and asked whenever a requirement, a deferral or a look needed you'}.`);
   const decided = r.gates.filter((g) => g.decided?.standing && !g.decided.prototype);
   if (decided.length) L.push(`Decided by autopilot for you, on your standing answer for technical stops: ${decided.map((g) => `${g.epic} — "${g.decided.answer}" (\`${g.file}\`)`).join('; ')}.`);
@@ -619,7 +627,7 @@ export function renderEpicRecord(rec) {
 
   const code = [];
   for (const r of rec.runs) if (r.fix) code.push('', `${rec.runs.length > 1 ? `Run ${r.name}: ` : ''}${r.fix}`);
-  for (const g of rec.gates.filter((x) => x.approvesFix && x.answer && !x.fate)) code.push('', `A fix by the final check, over the limit for small fixes, was allowed by ${g.by} (\`${g.file}\`).`);
+  for (const g of rec.gates.filter((x) => x.approvesFix && x.answer && !x.fate)) code.push('', `A fix by the final check was allowed by ${g.by} (\`${g.file}\`).`); // gates from before 3.1.0's trusted agent model
   const tests = testChangeLines({ testChanges: rec.testChanges });
   if (tests.length) code.push(...tests, 'Each reason is also in `.autopilot/test-changes.jsonl`.');
   section('Code changed without asking', code);

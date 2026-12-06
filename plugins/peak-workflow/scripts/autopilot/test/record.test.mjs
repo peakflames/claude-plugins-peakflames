@@ -25,7 +25,7 @@ const REC = {
     { name: '20261201-220000', mode: 'full', outcome: 'PARKED', reason: 'human check needed before verify', costUsd: 3.5, wallMs: 1500000, planApprovedBy: 'lint, not a person', steps: [{ name: 'plan-1', model: 'sonnet', effort: 'high' }, { name: 'build-1', model: 'sonnet', effort: 'high' }, { name: 'build-2', model: 'sonnet', effort: 'high' }, { name: 'audit-1', model: 'opus', effort: 'medium' }], fix: null, mergeRetried: false,
       findings: [{ id: 'F1', step: 'audit-1', severity: 'medium', category: 'never-ran-real', evidence: 'src/chart.js:10', explanation: 'The chart is drawn only\nagainst a fake data set.' }] },
     { name: '20261202-090000', mode: 'full', outcome: 'MERGED', reason: 'verify PASS, merge gate green', costUsd: 1.25, wallMs: 600000, planApprovedBy: null, steps: [{ name: 'verify-1', model: 'opus', effort: 'medium' }],
-      fix: 'Fixed during verification, on your standing answer for small fixes: src/chart.js. What the verifier asked: "The legend overlaps the axis. Recommendation: Fix now. How to proceed?". The verifier checked its own fix; no separate audit ran on it.', mergeRetried: true, findings: [] },
+      fix: 'Fixed by the final check, checked by itself: src/chart.js. What it asked, answered with its own recommendation: "The legend overlaps the axis. Recommendation: Fix now. How to proceed?" → Fix now. No separate review ran on these changes.', mergeRetried: true, findings: [] },
   ],
   gates: [
     { file: 'gates/Lg5Chr8-1.json', kind: 'resume', run: '20261201-220000', tor: null, question: 'The build stopped: it reached its turn limit. Continue it in the next run?', answer: 'Continue', by: "autopilot, on Pat Owner's standing answer for technical stops", how: 'standing', date: '2026-12-01', note: null, observations: [], fate: null, approvesFix: false, did: 'continued it from where it stopped' },
@@ -62,7 +62,7 @@ test('epicRecord reads a workspace: the run\'s sessions, the gates of the epic o
   const merged = epicRecord(ws, 'Lg1Csv7');
   assert.deepEqual([merged.merged.run, merged.runs.length, merged.gates.length], ['20261112-220500', 1, 0]);
   assert.deepEqual(merged.runs[0].findings.map((f) => [f.id, f.severity]), [['F1', 'low']]);
-  assert.match(merged.runs[0].fix, /^Fixed during verification, on your standing answer for small fixes: src\/usage\.js\./);
+  assert.match(merged.runs[0].fix, /^Fixed by the final check, checked by itself: src\/usage\.js\. What it asked, answered with its own recommendation: /);
   const parked = epicRecord(ws, 'Lg4Fx2q');
   assert.equal(parked.merged, null);
   assert.deepEqual(parked.gates.map((g) => [g.file, g.answer]), [['gates/Lg4Fx2q-1.json', null]]);

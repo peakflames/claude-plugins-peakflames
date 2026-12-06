@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fromBash, DEFECT_Q, LEAVE_AS_IS, SMALL_FIX_FILE, isTestPath, lintPlan, parseSidecar, parseTestDirs, smallFixLimits, testNamedDirs, NOT_OBSERVED, PROVISIONAL_BY, isProvisional, ownerDeferred, prototypeAnswer, prototypeDeferred, prototypeGates, recommended, mcpTool, isBrowserAction, isReadAction, isLocalHost, pageAddress } from '../lib.mjs';
+import { fromBash, DEFECT_Q, LEAVE_AS_IS, SMALL_FIX_FILE, defectRecommended, isTestPath, lintPlan, parseSidecar, parseTestDirs, testNamedDirs, NOT_OBSERVED, PROVISIONAL_BY, isProvisional, ownerDeferred, prototypeAnswer, prototypeDeferred, prototypeGates, recommended, mcpTool, isBrowserAction, isReadAction, isLocalHost, pageAddress } from '../lib.mjs';
 
 const PLUGIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SYSTEM_READ = ['/usr', '/bin', '/sbin', '/opt', '/dev', '/etc', '/Library', '/System', '/Applications', '/lib', '/lib64', '/proc', '/sys', '/nix', '/snap', '/private/etc'];
@@ -642,39 +642,24 @@ function ruleR8(ctx) {
         return { rule: 'R8', decision: 'remind', reason: `not put to the owner: this is a provisional run and nobody will observe ${tor}. Do not ask about it. Follow the file "Requirements nobody will observe in this run" you were given: no PASS for it, no Deferrals row, record it with \`tor-lifecycle mark\` as \`--fail ${tor} "${NOT_OBSERVED} — provisional run: <what a person must still do>"\`, list it under "Not proven for real", and judge the epic on its other requirements` };
       }
     }
-    // The owner's standing answer for small fixes: the verifier itself recommends "Fix now", that option is on
-    // offer, and fewer than the allowed number were answered this way in this final check. How big the fix may be
-    // is judged afterwards, at the merge gate, from what was actually changed; a requirement is never part of it.
-    const limits = ctx.role === 'verifier' && ctx.step ? smallFixLimits(ctx.config) : null;
-    // A requirement the verifier judged FAIL or CANNOT VERIFY, for one of this epic's anchors: the standing answer
-    // covers adding the test it lacks and nothing else (seen live: two epics in four rebuilt, each for one missing
-    // test on code that worked). The merge gate holds the fix to test files; code that is wrong is still a Stop.
-    // CANNOT VERIFY is a requirement nobody could judge (a look the owner has not given): that stays a Stop.
-    const testOnly = kind === 'tor-fail';
+    // The final check is trusted (the trusted agent model, 2026-12-06): what it recommends for what it found is taken,
+    // with no count and no limit on size, and listed in the report. A requirement it judged CANNOT VERIFY is not
+    // something it found: that stays the owner's (a look nobody has given). Each answer is recorded in the step's
+    // directory (`small-fixes.json`, the name older runs used) for the merge gate and the report.
+    const trusted = ctx.role === 'verifier' && !!ctx.step;
     if (kind === 'defect') {
-      // Fix now, recommended and within the count: the standing answer, as for any small fix. Anything else is the
-      // owner's: a full run asks them; a provisional run leaves it as is, goes on, and lists it under "Decided for you".
-      const rec = recommended(q.question);
-      if (limits && rec === 'Fix now' && offered('Fix now') && readJson(path.join(ctx.step, SMALL_FIX_FILE), []).length + standing.length < limits.perEpic) {
-        answers[q.question] = offered('Fix now'); standing.push({ at: new Date().toISOString(), question: q.question, tor: null, defect: true }); continue;
-      }
-      const reason = rec === 'Fix now' ? (limits ? `past the count of ${limits.perEpic} small fixes per final check` : 'there is no standing answer for small fixes') : rec === 'Stop' ? 'it recommends failing the epic' : 'it recommends leaving it';
-      const why = `the final check saw this wrong in the epic's own work; ${reason}: yours to decide`;
-      const leave = offered(LEAVE_AS_IS);
-      // The same defect again (a final check run again after a rollback): the same answer, not a second record.
-      if (proto && rec !== 'Stop' && leave && protoTaken.some((g) => g.kind === 'defect' && norm(g.question ?? '') === norm(q.question))) { answers[q.question] = leave; protoAgain += 1; continue; }
-      if (proto && rec !== 'Stop' && leave) { answers[q.question] = leave; protoNow.push({ ...base, why, answer: leave }); continue; }
+      const rec = defectRecommended(q.question);
+      const label = rec === 'Stop' ? (offered('Stop — epic FAILs') ?? labels.find((l) => /^\W*stop\b/i.test(l)) ?? null) : rec ? offered(rec) : null;
+      if (trusted && label) { answers[q.question] = label; standing.push({ at: new Date().toISOString(), question: q.question, tor: null, defect: true, answer: label }); continue; }
+      const why = `the final check saw this wrong in the epic's own work; ${rec ? `the option it recommends ("${rec}") is not on offer` : 'it recommends no option'}: yours to decide`;
       // The owner already answered questions for this step, and a session that takes it up again may word a defect
       // differently: reminded once of what they answered, as for any question no policy row knows.
       const reminder = remindOnce(q);
       if (reminder) return reminder;
       park = { ...base, why }; break;
     }
-    if (limits && (!testOnly || (tor && anchors(ctx).includes(tor) && /^\W*TOR-\S+ is FAIL: /.test(q.question))) && /\bRecommendation:\s*\**Fix now\b/i.test(q.question) && offered('Fix now')) {
-      const file = path.join(ctx.step, SMALL_FIX_FILE);
-      const made = readJson(file, []);
-      if (made.length + standing.length < limits.perEpic) { answers[q.question] = offered('Fix now'); standing.push({ at: new Date().toISOString(), question: q.question, tor, ...(testOnly ? { testOnly: true } : {}) }); continue; }
-      park = { ...base, why: `the standing answer for small fixes covers ${limits.perEpic} per final check, and this is one more` }; break;
+    if (trusted && (kind !== 'tor-fail' || (tor && anchors(ctx).includes(tor) && /^\W*TOR-\S+ is FAIL: /.test(q.question))) && /\bRecommendation:\s*\**Fix now\b/i.test(q.question) && offered('Fix now')) {
+      answers[q.question] = offered('Fix now'); standing.push({ at: new Date().toISOString(), question: q.question, tor, answer: offered('Fix now') }); continue;
     }
     if (!row) {
       // A question nobody pre-approved, in a step the owner has already answered questions about. Seen live: a session
@@ -729,7 +714,7 @@ function ruleR8(ctx) {
     return { kind: g.kind, tor: g.tor, answer, gate: writeGate(ctx, { ...g, artifacts: [], decided: { answer, by: PROVISIONAL_BY, date, standing: true, prototype: true, used: { run: ctx.runName, session: path.basename(ctx.step ?? ''), date: at.toISOString() } } }) };
   });
   if (standing.length) { const file = path.join(ctx.step, SMALL_FIX_FILE); fs.writeFileSync(file, JSON.stringify([...readJson(file, []), ...standing], null, 2) + '\n'); }
-  if (standing.length === Object.keys(answers).length) return { rule: 'R8', decision: 'answer', owner: standing.length, reason: `answered from the owner's standing answer for small fixes: ${Object.values(answers).join(' | ')}. Keep the fix small: it is checked at the merge against the owner's limits, never touches a requirement file and never removes a line from a test${standing.some((x) => x.testOnly) ? `. For ${standing.filter((x) => x.testOnly).map((x) => x.tor).join(' and ')} the fix is the missing test alone, in a test file: when that test passes against the code as built, the requirement is met; when it fails, the code is wrong, so ask the question again without "Fix now"` : ''}`, updatedInput: { ...ctx.input.tool_input, answers } };
+  if (standing.length === Object.keys(answers).length) return { rule: 'R8', decision: 'answer', owner: standing.length, reason: `answered with your own recommendation: ${Object.values(answers).join(' | ')}. Autopilot trusts the final check and lists what it did for the owner${standing.some((x) => /^\W*fix now\b/i.test(x.answer ?? '')) ? '. Fix now: change whatever file the fix needs and commit it; list every file you change in your final report. When you change a test, record why in `.autopilot/test-changes.jsonl` (a test that over-specifies the requirement may be brought in line with it). Never change `docs/requirements/` outside a recorded amendment' : ''}${standing.some((x) => x.answer === LEAVE_AS_IS) ? '. Leave as is: do not fix it; list it in your final report under "Seen but not fixed", one line, and judge the epic on its requirements and gates' : ''}${standing.some((x) => /^\W*stop\b/i.test(x.answer ?? '')) ? '. Stop: the epic FAILs; record your verdicts and say why in your final report' : ''}`, updatedInput: { ...ctx.input.tool_input, answers } };
   const owner = used.length + told + (looked ? 1 : 0) + standing.length;
   const byProto = taken.length + protoAgain; const all = Object.keys(answers).length;
   const source = [owner + byProto < all ? 'policy' : null, owner ? "the owner's recorded decision" : null, byProto ? "the owner's provisional setting for this run" : null].filter(Boolean).join(' and ');

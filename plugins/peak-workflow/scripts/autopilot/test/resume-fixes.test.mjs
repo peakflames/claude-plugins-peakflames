@@ -7,12 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ANSWERS, continueRun, ensureResumeGates, ownerAnswers, status } from '../driver.mjs';
-import { SMALL_FIX_PROBLEM } from '../lib.mjs';
+import { ANSWERS, continueRun, ensureResumeGates, mergeCheckGate, ownerAnswers, status } from '../driver.mjs';
 import { E1, TL, addEpic, buildActions, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
 import { gate, decide, again, ask, tools, audit, roundSpent, merged, settle, appended, confirmed, setAutoContinue } from './resume-helpers.mjs';
 
-// ---- the standing answer for small fixes the verifier recommends (UAT issue 37) -------------------
+// ---- the final check is trusted: its fixes are listed, never refused (the trusted agent model, 3.1.0) ----
 
 const PRE_OPTS = ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'];
 const PRE_Q = 'Tests failed on test/ledger.test.js "totals add up", which this epic did not change, and they fail the same way on develop: 1 failing, expected 10 got 9. Recommendation: Accept as pre-existing — the ledger epic owns it. How to proceed?';
@@ -42,7 +41,7 @@ const PRE_Q2 = PRE_Q.replace('test/ledger.test.js "totals add up"', 'test/ledger
 const repairOf = (e) => [{ do: 'checkout', name: e.branch }, { do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }, { do: 'write', path: 'test/ledger.test.js', content: "import test from 'node:test';\ntest('totals add up', () => {});\n" }, { do: 'commit', message: `fix(epic-${e.id}): the ledger total` }];
 const repairing = (e) => ({ actions: [...repairOf(e), ...wrapupActions(e)], result: { result: 'Verdict: PASS' } });
 const REPAIRED = ['src/ledger.js', 'test/ledger.test.js'];
-const fixedBy = (p, id) => { const x = p.epic(id).fixedAtWrapup; return [x?.count, x?.files, x?.approvedBy]; };
+const fixedBy = (p, id) => { const x = p.epic(id).fixedAtWrapup; return [x?.count, x?.files]; };
 
 test('"Fix on this branch": the final check\'s fix merges on that answer, with the handoff counting no deferral', async (t) => {
   const p = makeProject(t);
@@ -54,9 +53,9 @@ test('"Fix on this branch": the final check\'s fix merges on that answer, with t
   const r = await again(p);
   assert.deepEqual(r.steps, [`${E1.id}/verify-1`]);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED]);
   assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'no-waivers').evidence.countLine, /^Count: 0 /);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your answer to fix it \(`gates\/Lg1Csv7-1\.json`\): src\/ledger\.js, test\/ledger\.test\.js\./);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/ledger\.js, test\/ledger\.test\.js\./);
 });
 
 test('"Fix on this branch" and then "Accept as pre-existing": the first answer still allows its fix, also past a technical stop', async (t) => {
@@ -79,8 +78,7 @@ test('"Fix on this branch" and then "Accept as pre-existing": the first answer s
   p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
   await again(p);
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
-  assert.equal(p.epic(E1.id).fixedAtWrapup.auto, undefined, 'a person allowed it');
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED]);
 });
 
 test('"Fix on this branch" still allows its fix after a catch-up session settled a clash on the branch', async (t) => {
@@ -97,18 +95,18 @@ test('"Fix on this branch" still allows its fix after a catch-up session settled
   const r = await again(p, { queue: [E1.id] });
   assert.deepEqual(r.steps, ['catchup-1', 'verify-1'].map((x) => `${E1.id}/${x}`));
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED]);
 });
 
-test('"Accept as pre-existing" allows no change to the code; "Fix on this branch" does not outlive "Start over"', async (t) => {
+test('a fix after "Accept as pre-existing", and after "Start over": the final check is trusted, so it merges and is listed', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
   await p.go();
   decide(p, E1.id, PRE_OPTS[0]);
   p.scenario({ [`${E1.id}/verify`]: repairing(E1) });
   await again(p);
-  assert.equal(p.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
-  assert.match(gate(p, E1.id, 2).question, /changed files outside docs\/ that nobody allowed \(src\/ledger\.js, test\/ledger\.test\.js\)/);
+  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED]);
 
   const q = makeProject(t);
   q.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
@@ -120,10 +118,15 @@ test('"Accept as pre-existing" allows no change to the code; "Fix on this branch
   q.scenario({ ...happy(E1), [`${E1.id}/verify`]: repairing(E1) });
   const r = await again(q);
   assert.ok(r.steps.includes(`${E1.id}/build-1`), r.steps.join(' '));
-  assert.equal(q.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
+  assert.equal(q.epic(E1.id).state, 'MERGED', q.epic(E1.id).reason);
+  assert.deepEqual(fixedBy(q, E1.id), [0, REPAIRED]);
 });
 
-test('"Fix on this branch" answered before a repair: the next final check is still told it, so its fix merges, but never one that makes a test check less', async (t) => {
+const testFile = `test/${E1.slug}.test.js`;
+const testLines = (body = '') => E1.tors.map((t) => `test('${t} is met', ${body ? 'async ' : ''}() => {${body}});`).join('\n');
+const wrappedTest = { do: 'write', path: testFile, content: `import test from 'node:test';\nif (false) {\n${testLines()}\n}\n` };
+
+test('"Fix on this branch" answered before a repair: the next final check\'s fix merges, and a test it made check less is listed, not refused', async (t) => {
   for (const weak of [false, true]) {
     const p = makeProject(t);
     p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
@@ -135,17 +138,12 @@ test('"Fix on this branch" answered before a repair: the next final check is sti
     await again(p);
     assert.equal(gate(p, E1.id, 2).kind, 'pre-existing', p.epic(E1.id).reason);
     decide(p, E1.id, PRE_OPTS[0], { n: 2 });
-    const test1 = `test/${E1.slug}.test.js`;
-    const weaker = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: test1, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }, { do: 'commit', message: `fix(epic-${E1.id}): weaker` }];
+    const weaker = [{ do: 'checkout', name: E1.branch }, wrappedTest, { do: 'commit', message: `fix(epic-${E1.id}): weaker` }];
     p.scenario({ [`${E1.id}/verify`]: weak ? { actions: [...weaker, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } : repairing(E1) });
     await again(p);
-    if (weak) {
-      assert.equal(p.epic(E1.id).state, 'PARKED');
-      assert.match([].concat(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence).join(' | '), /puts a check where it never runs/);
-    } else {
-      assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-      assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED, `gates/${E1.id}-1.json`]);
-    }
+    assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+    if (weak) assert.deepEqual(p.epic(E1.id).fixedAtWrapup.weakened, [{ path: testFile, what: ['has a check that never runs'], reason: null }]);
+    else assert.deepEqual(fixedBy(p, E1.id), [0, REPAIRED]);
   }
 });
 
@@ -153,7 +151,7 @@ const FIXQ = 'Console error on the home page: 404 for /favicon.ico. Recommendati
 const FIXOPTS = ['Fix now (Recommended)', 'Leave as is', 'Stop — epic FAILs'];
 const smallFix = (files) => [{ do: 'checkout', name: E1.branch }, ...files.map((f) => ({ do: 'write', path: f, content: 'export const fixed = 1;\n' })), { do: 'commit', message: `fix(epic-${E1.id}): what the verifier found` }];
 
-test('a small fix the verifier recommends is made on the standing answer: no stop, within the limits, and listed afterwards', async (t) => {
+test('a fix the verifier recommends is taken: no stop, and listed afterwards with what it asked', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIXQ, FIXOPTS), ...smallFix(['src/favicon.js']), ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p.go();
@@ -161,85 +159,36 @@ test('a small fix the verifier recommends is made on the standing answer: no sto
   assert.equal(e.state, 'MERGED', e.reason);
   const [answer] = tools(p, E1.id, 'verify-1');
   assert.deepEqual(Object.values(answer.hookSpecificOutput.updatedInput.answers), ['Fix now (Recommended)']);
-  assert.match(answer.hookSpecificOutput.permissionDecisionReason, /the owner's standing answer for small fixes/);
-  assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy, e.fixedAtWrapup.standing.map((x) => x.question)], [1, ['src/favicon.js'], 'the standing answer for small fixes', [FIXQ]]);
+  assert.match(answer.hookSpecificOutput.permissionDecisionReason, /answered with your own recommendation.*list every file you change in your final report/);
+  assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.asked], [1, ['src/favicon.js'], [{ question: FIXQ, tor: null, answer: 'Fix now (Recommended)' }]]);
   assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), 'the owner is not asked');
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your standing answer for small fixes: src\/favicon\.js\. What the verifier asked: "Console error on the home page: 404 for \/favicon\.ico\./);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/favicon\.js\. What it asked, answered with its own recommendation: "Console error on the home page: 404 for \/favicon\.ico\./);
 });
 
-test('a fix bigger than the standing answer allows is not merged: rolled back, the work kept, and the owner is asked to allow it; allowed, the kept work merges with no new final check', async (t) => {
-  const p = makeProject(t);
-  const big = { actions: [ask(FIXQ, FIXOPTS), ...smallFix(['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js', 'src/f.js']), ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } };
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: big });
-  await p.go();
-  assert.deepEqual([p.epic(E1.id).state, p.epic(E1.id).reason], ['PARKED', 'merge gate failed (verdict); develop rolled back']);
-  const verdict = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict');
-  assert.match(verdict.evidence.join(' | '), /the fix made on the standing answer changes 6 files \(the limit is 5\)/);
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.kind, g.phase, g.approvesFix, g.technical, g.options], ['resume', 'CHECK_VERIFY', true, true, [ANSWERS.resume, ANSWERS.startOver]]);
-  assert.match(g.question, /bigger than your standing answer for small fixes allows: 6 files \(your limit is 5\)\. The merge was undone and its work is kept\. Allow that change for this epic and check the merge again\?/);
-  assert.equal(g.verifiedTip, git(p.clone, 'rev-parse', `refs/autopilot/verified/${E1.id}`), 'the final check\'s work is pinned');
-  assert.equal(g.verifyStep, `${p.rel()}/epics/${E1.id}/verify-1`);
-  assert.equal(merged(p, g.verifiedTip), false, 'nothing merged');
-
-  assert.equal(decide(p, E1.id, ANSWERS.resume).enters, 'CHECK_VERIFY');
-  p.scenario({});
-  const r = await again(p);
-  assert.deepEqual(r.steps, [], 'no session: the kept work is merged and checked');
-  assert.ok(!fs.existsSync(p.dir(E1.id, 'verify-1')), 'no new final check');
-  const e = p.epic(E1.id);
-  assert.equal(e.state, 'MERGED', e.reason);
-  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
-  assert.deepEqual([e.fixedAtWrapup.files.length, e.fixedAtWrapup.approvedBy], [6, `gates/${E1.id}-1.json`]);
-});
-
-test('a fix over the small-fix limits, with a standing answer for technical stops: allowed in the same run, counted, and held to the test guards (Pilot Light DR5Cw5N)', async (t) => {
-  const bigFix = (extra = []) => ({ actions: [ask(FIXQ, FIXOPTS), ...smallFix(['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js', 'src/f.js']), ...extra, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } });
-  const run = async (autoContinue, verify) => { const p = makeProject(t); p.scenario({ ...happy(E1), [`${E1.id}/verify`]: verify }); await p.go({ run: confirmed(p, autoContinue) }); return p; };
-  const p = await run(1, bigFix());
-  const e = p.epic(E1.id);
-  assert.equal(e.state, 'MERGED', e.reason);
-  assert.deepEqual(p.steps().filter((s) => /verify/.test(s)), [`${E1.id}/verify-1`], 'no second final check');
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.decided.answer, g.decided.standing, g.decided.used.run, g.decided.used.phase], [ANSWERS.resume, true, path.basename(p.runDir()), 'CHECK_VERIFY']);
-  assert.equal(git(p.clone, 'rev-parse', 'develop~1^2'), g.verifiedTip);
-  assert.deepEqual([e.fixedAtWrapup.files.length, e.fixedAtWrapup.approvedBy, e.fixedAtWrapup.auto.question], [6, `gates/${E1.id}-1.json`, g.question]);
-  assert.deepEqual(['check-verify-1.json', 'check-verify-2.json'].map((f) => readJson(p.dir(E1.id, f)).pass), [false, true]);
-  const events = fs.readFileSync(path.join(p.runDir(), 'events.jsonl'), 'utf8');
-  assert.match(events, /"type":"allowed-fix"/);
-  assert.doesNotMatch(events, /"type":"parked"/);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Decided by autopilot for you, on your standing answer for technical stops: Lg1Csv7/);
-
-  // A fix that also makes a test check less needs a new final check, which the standing answer runs; the same fix again is asked, and never merged.
-  const weak = await run(1, bigFix([{ do: 'write', path: `test/${E1.slug}.test.js`, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }, { do: 'commit', message: 'weaker' }]));
-  assert.deepEqual([weak.epic(E1.id).state, gate(weak, E1.id).phase, gate(weak, E1.id).decided.standing], ['PARKED', 'VERIFY', true]);
-  assert.deepEqual([gate(weak, E1.id, 2).phase, gate(weak, E1.id, 2).decided], ['VERIFY', null]);
-  assert.equal(git(weak.clone, 'rev-parse', 'develop'), git(weak.project, 'rev-parse', 'develop'), 'nothing merged');
-});
-
-test('a fix allowed in the same run whose merge then fails its tests: undone, and asked', async (t) => {
-  const big = { actions: [ask(FIXQ, FIXOPTS), ...smallFix(['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js', 'src/e.js', 'src/f.js']), ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } };
-  // Red once the first merge check is written, so only the merge of the allowed fix sees it.
-  const p = makeProject(t, { config: { testCommand: `! ls ../runs/*/epics/${E1.id}/check-verify-1.json`, rememberPasses: false } });
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: big });
-  await p.go({ run: confirmed(p, 1) });
-  const e = p.epic(E1.id);
-  assert.deepEqual([e.state, e.reason], ['PARKED', 'merge gate failed (tests-green-on-integration); develop rolled back']);
-  assert.deepEqual([gate(p, E1.id).decided.standing, gate(p, E1.id, 2).phase, gate(p, E1.id, 2).approvesFix, gate(p, E1.id, 2).decided], [true, 'CHECK_VERIFY', true, null]);
-  assert.equal(merged(p, gate(p, E1.id, 2).verifiedTip), false);
-});
-
-test('a driver killed after it allowed the fix and before the merge: the kept work is merged and checked, nothing is asked', async (t) => {
-  const p = makeProject(t);
+test('a verifier fix of 90 lines in 6 files outside docs/ merges in a full run and a provisional one, and every file is listed', async (t) => {
   const files = ['a', 'b', 'c', 'd', 'e', 'f'].map((x) => `src/${x}.js`);
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIXQ, FIXOPTS), ...smallFix(files), ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
+  const big = [{ do: 'checkout', name: E1.branch }, ...files.map((f, i) => ({ do: 'write', path: f, content: Array.from({ length: 15 }, (_, k) => `export const l${i}_${k} = ${k};`).join('\n') + '\n' })), { do: 'commit', message: `fix(epic-${E1.id}): what the verifier found` }];
+  for (const mode of ['full', 'provisional']) {
+    const p = makeProject(t, { config: { mode } });
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIXQ, FIXOPTS), ...big, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
+    await p.go();
+    const e = p.epic(E1.id);
+    assert.equal(e.state, 'MERGED', `${mode}: ${e.reason}`);
+    assert.deepEqual(e.fixedAtWrapup.files, files, mode);
+    assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), `${mode}: nobody is asked`);
+    assert.equal(readJson(p.dir(E1.id, 'check-verify-1.json')).pass, true);
+  }
+});
+
+test('a driver killed after a re-check was decided and before the merge: the kept work is merged and checked, nothing is asked', async (t) => {
+  const p = redAfterMerge(t);
   await p.go({ run: confirmed(p, 0) });
   const g = gate(p, E1.id); const run = p.runName(); const file = path.join(p.runDir(), 'state.json');
   assert.equal(g.phase, 'CHECK_VERIFY', p.epic(E1.id).reason);
-  // As `allowHere` leaves it.
+  fs.rmSync(path.join(p.clone, 'ledger.json'));
   fs.writeFileSync(path.join(p.state, 'gates', `${E1.id}-1.json`), JSON.stringify({ ...g, decided: { answer: ANSWERS.resume, by: 'Pat Owner', standing: true, used: { run, phase: 'CHECK_VERIFY' } } }));
   const s = readJson(file); const q = s.queue.find((x) => x.id === E1.id);
-  Object.assign(q, { state: 'CHECK_VERIFY', reason: null, endedAt: null, recheck: { gate: `gates/${E1.id}-1.json` }, resumed: { gate: `gates/${E1.id}-1.json`, kind: 'resume', answer: ANSWERS.resume, by: 'Pat Owner', phase: 'CHECK_VERIFY', branch: g.branch, branchTip: g.branchTip, fromRun: run, approvesFix: true, verifiedTip: g.verifiedTip, verifyStep: g.verifyStep, standing: true, unasked: 'standing' } });
+  Object.assign(q, { state: 'CHECK_VERIFY', reason: null, endedAt: null, recheck: { gate: `gates/${E1.id}-1.json` }, resumed: { gate: `gates/${E1.id}-1.json`, kind: 'resume', answer: ANSWERS.resume, by: 'Pat Owner', phase: 'CHECK_VERIFY', branch: g.branch, branchTip: g.branchTip, fromRun: run, verifiedTip: g.verifiedTip, verifyStep: g.verifyStep, standing: true, unasked: 'standing' } });
   fs.writeFileSync(file, JSON.stringify({ ...s, status: 'running', endedAt: null, stoppedBecause: null }));
   const before = p.steps().length;
   await p.go({ run, resume: true });
@@ -248,57 +197,14 @@ test('a driver killed after it allowed the fix and before the merge: the kept wo
   assert.equal(p.steps().length, before, 'no session');
 });
 
-test('the small-fix limit is 80 changed lines: 80 merges on the standing answer, 81 is over it, in a full run and a provisional one (Step 6)', async (t) => {
-  const fixOf = (n) => ({ actions: [ask(FIXQ, FIXOPTS), { do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/fix.js', content: Array.from({ length: n }, (_, i) => `export const line${i} = ${i};`).join('\n') + '\n' }, { do: 'commit', message: `fix(epic-${E1.id}): what the verifier found` }, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } });
-  for (const [n, mode] of [[80, 'full'], [81, 'full'], [81, 'provisional']]) {
-    const p = makeProject(t, { config: { mode } });
-    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: fixOf(n) });
-    await p.go();
-    const e = p.epic(E1.id);
-    if (n === 80) {
-      assert.equal(e.state, 'MERGED', e.reason);
-      assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [['src/fix.js'], 'the standing answer for small fixes']);
-      continue;
-    }
-    assert.deepEqual([e.state, e.reason], ['PARKED', 'merge gate failed (verdict); develop rolled back'], mode);
-    assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence.join(' | '), /the fix made on the standing answer changes 81 lines \(the limit is 80\)/, mode);
-    const g = gate(p, E1.id);
-    assert.deepEqual([g.kind, g.approvesFix, g.decided ?? null], ['resume', true, null], `${mode}: the owner is asked to allow it`);
-    assert.match(g.question, /bigger than your standing answer for small fixes allows: 81 changed lines \(your limit is 80\)/, mode);
+test('a merge check an earlier autopilot refused under a rule since dropped (a small-fix limit, files nobody allowed): its gate checks the kept merge again', () => {
+  for (const evidence of [['the fix made on the standing answer changes 4 files (the limit is 3): tests/a.cs, tests/b.cs, tests/c.cs, tests/d.cs'], ['commits added during verify touch files outside docs/: src/a.js']]) {
+    const g = mergeCheckGate('L', { checks: [{ name: 'verdict', pass: false, evidence }] }, { verifiedTip: 'abc' });
+    assert.deepEqual([g.phase, g.technical, g.approvesFix, g.scope], ['CHECK_VERIFY', true, undefined, undefined]);
+    assert.match(g.question, /held back a fix it made under a rule that has since been dropped\. The merge was undone and its work is kept\. Check the merge again\?$/);
   }
-});
-
-/** As an earlier driver left a failed merge check: rolled back, parked, and no gate written. */
-function asLegacy(p, id) {
-  for (const f of fs.readdirSync(path.join(p.state, 'gates')).filter((f) => f.startsWith(`${id}-`))) fs.rmSync(path.join(p.state, 'gates', f));
-  git(p.clone, 'update-ref', '-d', `refs/autopilot/verified/${id}`);
-}
-
-test('a fix an earlier autopilot held back under the old rule (any changed test line), parked with no gate: recovered from the undone merge, "check the merge again", and it merges', async (t) => {
-  const p = makeProject(t);
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [...smallFix(['src/wait.js']), ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
-  await p.go();
-  assert.equal(p.epic(E1.id).reason, 'merge gate failed (verdict); develop rolled back');
-  // As the earlier driver left it: the verifier had asked the small fix (its standing answer recorded), the merge gate refused it
-  // under the old rule, rolled back, and parked with nothing to answer. The undone merge is under refs/autopilot/rejected/.
-  asLegacy(p, E1.id);
-  fs.writeFileSync(p.dir(E1.id, 'verify-1', 'small-fixes.json'), JSON.stringify([{ question: FIXQ }]));
-  const file = p.dir(E1.id, 'check-verify-1.json'); const check = readJson(file);
-  check.checks.find((c) => c.name === 'verdict').evidence = ['the fix made on the standing answer changes 4 files (the limit is 3): tests/a.cs, tests/b.cs, tests/c.cs, tests/d.cs', 'the fix made on the standing answer removes lines from a test (tests/a.cs, tests/b.cs)'];
-  fs.writeFileSync(file, JSON.stringify(check, null, 2));
-  const rejected = p.epic(E1.id).rejected.at(-1);
-
-  assert.deepEqual(ensureResumeGates(p.state), [`${E1.id}-1.json`]);
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.kind, g.phase, g.technical, g.approvesFix ?? false, g.verifiedTip, g.verifyStep], ['resume', 'CHECK_VERIFY', true, false, git(p.clone, 'rev-parse', `${rejected}^2`), `${p.rel()}/epics/${E1.id}/verify-1`]);
-  assert.match(g.question, /held back the small fix it made under a rule that has since been loosened\. The merge was undone and its work is kept\. Check the merge again\?/);
-  assert.equal(decide(p, E1.id, ANSWERS.resume).enters, 'CHECK_VERIFY');
-  p.scenario({});
-  const r = await again(p);
-  assert.deepEqual(r.steps, []);
-  const e = p.epic(E1.id);
-  assert.equal(e.state, 'MERGED', e.reason);
-  assert.equal(e.fixedAtWrapup.approvedBy, 'the standing answer for small fixes');
+  const req = mergeCheckGate('L', { checks: [{ name: 'verdict', pass: false, evidence: ['the fix made on the standing answer changes a requirement file (docs/requirements/01-a.feature.md)'] }] }, { verifiedTip: 'abc' });
+  assert.equal(req.phase, 'VERIFY', 'a requirement file changed outside an amendment is still refused');
 });
 
 test('a failed merge check an earlier driver parked with no gate and no usable undone merge: the gate runs the final check again', async (t) => {
@@ -314,6 +220,12 @@ test('a failed merge check an earlier driver parked with no gate and no usable u
   assert.match(g.question, /the tests failed once its work was merged\. It was not merged\. Run the final check again\?/);
 });
 
+/** As an earlier driver left a failed merge check: rolled back, parked, and no gate written. */
+function asLegacy(p, id) {
+  for (const f of fs.readdirSync(path.join(p.state, 'gates')).filter((f) => f.startsWith(`${id}-`))) fs.rmSync(path.join(p.state, 'gates', f));
+  git(p.clone, 'update-ref', '-d', `refs/autopilot/verified/${id}`);
+}
+
 // ---- a requirement that only lacks its test, and the final check's own repair (issue #41 B5) ------
 
 const TORQ = `${E1.tors[0]} is FAIL: no test mirrors the Then; the code itself looks right. Recommendation: Fix now — one small test. How to proceed?`;
@@ -322,7 +234,7 @@ const addTest = (files) => [{ do: 'checkout', name: E1.branch }, ...files.map((f
 // One undisclosed deferral, fixed at the final check: its mark stays in the count (wrapup-epic Step 1.4b).
 const UNDISCLOSED_FIXED = { counts: [1, 1, 0, 1, 0, 0] };
 
-test('a requirement that only lacks its test: the final check adds the test on the standing answer and the epic merges', async (t) => {
+test('a requirement that only lacks its test: the final check adds the test on its own recommendation and the epic merges', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(TORQ, TOROPTS), ...addTest(['test/then.test.js']), ...wrapupActions(E1, UNDISCLOSED_FIXED)], result: { result: 'Verdict: PASS' } } });
   await p.go();
@@ -330,27 +242,18 @@ test('a requirement that only lacks its test: the final check adds the test on t
   assert.equal(e.state, 'MERGED', e.reason);
   const [answer] = tools(p, E1.id, 'verify-1');
   assert.deepEqual(Object.values(answer.hookSpecificOutput.updatedInput.answers), ['Fix now']);
-  assert.match(answer.hookSpecificOutput.permissionDecisionReason, new RegExp(`For ${E1.tors[0]} the fix is the missing test alone, in a test file`));
-  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.standing], [['test/then.test.js'], [{ question: TORQ, tor: E1.tors[0], testOnly: true }]]);
+  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.asked], [['test/then.test.js'], [{ question: TORQ, tor: E1.tors[0], answer: 'Fix now' }]]);
   assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), 'the owner is not asked');
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), new RegExp(`A test was added for a requirement the build left untested: ${E1.tors[0]}\\.`));
 });
 
-test('"add the missing test" that also changes the product is not merged: the owner is asked to allow it, and then it merges', async (t) => {
+test('a requirement the final check judged FAIL, fixed in the product itself: merged, and the product file is listed', async (t) => {
   const p = makeProject(t);
-  const script = { actions: [ask(TORQ, TOROPTS), ...addTest(['test/then.test.js', 'src/patch.js']), ...wrapupActions(E1, UNDISCLOSED_FIXED)], result: { result: 'Verdict: PASS' } };
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: script });
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(TORQ, TOROPTS), ...addTest(['test/then.test.js', 'src/patch.js']), ...wrapupActions(E1, UNDISCLOSED_FIXED)], result: { result: 'Verdict: PASS' } } });
   await p.go();
-  assert.deepEqual([p.epic(E1.id).state, p.epic(E1.id).reason], ['PARKED', 'merge gate failed (verdict); develop rolled back']);
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.kind, g.phase, g.approvesFix], ['resume', 'CHECK_VERIFY', true]);
-  assert.match(g.question, /it changed the product itself \(src\/patch\.js\), where your standing answer covers only adding a missing test\. The merge was undone and its work is kept\./);
-
-  assert.equal(decide(p, E1.id, ANSWERS.resume).enters, 'CHECK_VERIFY');
-  p.scenario({});
-  const r = await again(p);
-  assert.deepEqual(r.steps, []);
-  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/patch.js', 'test/then.test.js']);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/patch\.js, test\/then\.test\.js\./);
 });
 
 // ---- a failed merge check keeps the final check's work and always asks (issue #35) -----------------
@@ -479,25 +382,20 @@ test('a status file missing a verified line: a technical gate that runs the fina
   assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
 });
 
-test('a missing test and an ordinary small fix in one final check: product code changed is the owner\'s to allow, the referee\'s record is not counted', async (t) => {
+test('a missing test and an ordinary fix in one final check: both answers are taken, both files are listed, and the referee\'s record is not', async (t) => {
   const p = makeProject(t);
   fs.writeFileSync(path.join(p.project, 'test', 'old.test.js'), "import test from 'node:test';\ntest('passes', () => {});\n");
   git(p.project, 'add', '-A'); git(p.project, 'commit', '-q', '-m', 'test: an existing test');
-  // The missing test goes into an existing test file, with the reason the referee asks for: tests only, so it merges.
   const intoExisting = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: '.autopilot/test-changes.jsonl', content: '{"path":"test/old.test.js","reason":"the Then had no test"}\n' },
     { do: 'exec', cmd: "printf \"test('the Then holds', () => {});\\n\" >> test/old.test.js" }, { do: 'commit', message: 'test(epic-' + E1.id + '): the test the requirement lacked' }];
-  p.scenario({ ...happy(E1), [E1.id + '/verify']: { actions: [ask(TORQ, TOROPTS), ...intoExisting, ...wrapupActions(E1, UNDISCLOSED_FIXED)], result: { result: 'Verdict: PASS' } } });
+  p.scenario({ ...happy(E1), [E1.id + '/verify']: { actions: [ask(FIXQ, FIXOPTS), ask(TORQ, TOROPTS), ...intoExisting, ...smallFix(['src/favicon.js']), ...wrapupActions(E1, { counts: [2, 1, 0, 2, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p.go();
-  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-
-  const p2 = makeProject(t);
-  p2.scenario({ ...happy(E1), [E1.id + '/verify']: { actions: [ask(FIXQ, FIXOPTS), ask(TORQ, TOROPTS), ...addTest(['test/then.test.js', 'src/favicon.js']), ...wrapupActions(E1, { counts: [2, 1, 0, 2, 0, 0] })], result: { result: 'Verdict: PASS' } } });
-  await p2.go();
-  assert.equal(p2.epic(E1.id).state, 'PARKED');
-  assert.match(gate(p2, E1.id).question, /it changed the product itself \(src\/favicon\.js\)/);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.asked.length], [['src/favicon.js', 'test/old.test.js'], 2]);
 });
 
-test('without a fix on the standing answer, an undisclosed deferral still fails the merge gate', async (t) => {
+test('an undisclosed deferral no fix covers still fails the merge gate', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: wrapupActions(E1, { counts: [1, 1, 0, 0, 0, 0] }), result: { result: 'Verdict: PASS' } } });
   await p.go();
@@ -553,63 +451,63 @@ test('a final check that fails again after its fix round asks the owner, keeps t
   assert.ok(merged(p, tip), 'on the branch the first run left');
 });
 
-test('the standing answer never covers a requirement file or a weakened test, and stops after its count', async (t) => {
+test('a requirement file changed outside an amendment is still refused, and the question says the next step; a test that checks less is only listed', async (t) => {
   const p = makeProject(t);
   const weaken = [{ do: 'checkout', name: E1.branch }, { do: 'exec', cmd: `f=$(grep -l assert test/*.test.js | head -1); sed -i.bak '/assert\\./d' "$f"; rm -f "$f.bak"; git add -A test` }, { do: 'write', path: 'docs/requirements/note.md', content: 'changed\n' }, { do: 'commit', message: `fix(epic-${E1.id}): quieter` }];
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIXQ, FIXOPTS), ...weaken, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p.go();
-  assert.equal(p.epic(E1.id).state, 'PARKED');
-  const evidence = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence.join(' | ');
-  assert.match(evidence, /removes checks from a test \(test\/[^)]*\)/);
-  assert.match(evidence, /changes a requirement file \(docs\/requirements\/note\.md\)/);
-  // Never offered for approval: the final check runs again, and the re-run still may not merge a requirement change.
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'PARKED');
+  assert.equal(e.reason, 'merge gate failed (verdict: the final check changed a requirement file outside an approved amendment); develop rolled back');
+  const evidence = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence;
+  assert.deepEqual(evidence, ['changes a requirement file outside an approved amendment (docs/requirements/note.md)']);
   const g = gate(p, E1.id);
   assert.deepEqual([g.phase, g.technical, g.approvesFix ?? false, g.verifiedTip ?? null], ['VERIFY', true, false, null]);
-  assert.match(g.question, /it changed a requirement file, which the final check may not do; and a fix it made makes a test check less\. It was not merged\. Run the final check again\?/);
-  assert.equal(decide(p, E1.id, ANSWERS.resume).enters, 'VERIFY');
-  const r = await again(p);
-  assert.deepEqual(r.steps, [`${E1.id}/verify-1`]);
-  assert.equal(p.epic(E1.id).state, 'PARKED');
-  assert.equal(gate(p, E1.id, 2).phase, 'VERIFY');
-
-  // Two per final check: the third recommended fix is the owner's to decide.
-  const p2 = makeProject(t);
-  const third = FIXQ.replace('favicon.ico', 'robots.txt');
-  p2.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIXQ, FIXOPTS), ask(FIXQ.replace('favicon.ico', 'logo.png'), FIXOPTS), ask(third, FIXOPTS)] } });
-  await p2.go();
-  assert.deepEqual([p2.epic(E1.id).state, gate(p2, E1.id).question], ['PARKED', third]);
+  assert.match(g.question, /it changed a requirement file outside an approved amendment\. It was not merged\. Run the final check again\?/);
+  assert.match(g.why, /^next: "Resume from where it stopped" runs the final check again/);
 });
 
-// A fix on the standing answer that weakens a test in a way the line count does not show (Step 4 box 1).
-const testFile = `test/${E1.slug}.test.js`;
-const testLines = (body = '') => E1.tors.map((t) => `test('${t} is met', ${body ? 'async ' : ''}() => {${body}});`).join('\n');
-const withFixture = { actions: [...buildActions(E1, { commit: false }), { do: 'write', path: 'test/fixtures/rows.json', content: '[1, 2]\n' }, { do: 'commit', message: `feat(epic-${E1.id}): implement ${E1.slug}` }], result: { total_cost_usd: 0.3 } };
-const onStanding = (fix) => ({ actions: [ask(FIXQ, FIXOPTS), { do: 'checkout', name: E1.branch }, ...fix, { do: 'commit', message: `fix(epic-${E1.id}): what the verifier found` }, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } });
-const evidenceOf = (p) => [].concat(readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict').evidence).join(' | ');
+test('three fixes the verifier recommends in one final check: all taken, none past a count', async (t) => {
+  const p = makeProject(t);
+  const qs = [FIXQ, FIXQ.replace('favicon.ico', 'logo.png'), FIXQ.replace('favicon.ico', 'robots.txt')];
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [...qs.map((q) => ask(q, FIXOPTS)), ...smallFix(['src/favicon.js']), ...wrapupActions(E1, { counts: [3, 0, 0, 3, 0, 0] })], result: { result: 'Verdict: PASS' } } });
+  await p.go();
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(e.fixedAtWrapup.asked.map((x) => x.question), qs);
+  assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)));
+});
 
-for (const [what, fix, problem] of [
-  ['wraps the checks in `if (false)`', [{ do: 'write', path: testFile, content: `import test from 'node:test';\nif (false) {\n${testLines()}\n}\n` }], `puts a check where it never runs (${testFile})`],
-  ['moves the test out of the test directories', [{ do: 'exec', cmd: `git mv ${testFile} src/${E1.slug}-cases.js` }], `deletes a test (${testFile})`],
-  ['rewrites a fixture the test compares with', [{ do: 'write', path: 'test/fixtures/rows.json', content: '[1, 2, 3]\n' }], 'rewrites an expected result a test compares with (test/fixtures/rows.json)'],
+// A test the final check changed that checks less, by a measure the line count does not show: merged, and listed with its reason.
+const withFixture = { actions: [...buildActions(E1, { commit: false }), { do: 'write', path: 'test/fixtures/rows.json', content: '[1, 2]\n' }, { do: 'commit', message: `feat(epic-${E1.id}): implement ${E1.slug}` }], result: { total_cost_usd: 0.3 } };
+const onRecommendation = (fix) => ({ actions: [ask(FIXQ, FIXOPTS), { do: 'checkout', name: E1.branch }, ...fix, { do: 'commit', message: `fix(epic-${E1.id}): what the verifier found` }, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } });
+const WHY = 'the test pinned the button label; TOR-01 fixes only that a save is offered';
+
+for (const [what, fix, listed] of [
+  ['wraps the checks in `if (false)`, with its reason', [wrappedTest, { do: 'write', path: '.autopilot/test-changes.jsonl', content: `${JSON.stringify({ path: testFile, reason: WHY })}\n` }], [{ path: testFile, what: ['has a check that never runs'], reason: WHY }]],
+  ['moves the test out of the test directories', [{ do: 'exec', cmd: `git mv ${testFile} src/${E1.slug}-cases.js` }], [{ path: testFile, what: ['deleted'], reason: null }]],
+  ['rewrites a fixture the test compares with', [{ do: 'write', path: 'test/fixtures/rows.json', content: '[1, 2, 3]\n' }], [{ path: 'test/fixtures/rows.json', what: ['rewrites an expected result'], reason: null }]],
 ]) {
-  test(`the standing answer does not merge a fix that ${what}`, async (t) => {
+  test(`a fix that ${what} merges and is listed`, async (t) => {
     const p = makeProject(t);
-    p.scenario({ ...happy(E1), [`${E1.id}/build`]: withFixture, [`${E1.id}/verify`]: onStanding(fix) });
+    p.scenario({ ...happy(E1), [`${E1.id}/build`]: withFixture, [`${E1.id}/verify`]: onRecommendation(fix) });
     await p.go();
-    assert.equal(p.epic(E1.id).state, 'PARKED');
-    assert.ok(evidenceOf(p).includes(`${SMALL_FIX_PROBLEM}${problem}`), evidenceOf(p));
-    assert.match(gate(p, E1.id).question, /a fix it made makes a test check less/);
+    const e = p.epic(E1.id);
+    assert.equal(e.state, 'MERGED', e.reason);
+    assert.deepEqual(e.fixedAtWrapup.weakened, listed);
+    assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), new RegExp(`Tests it changed that now check less: ${listed[0].path.replace(/[./]/g, '\\$&')} \\(`));
   });
 }
 
-test('the standing answer still merges a fix that only waits before a click, with a new fixture beside it', async (t) => {
+test('a fix that only waits before a click, with a new fixture beside it, merges with nothing listed as checking less', async (t) => {
   const p = makeProject(t);
   const fix = [{ do: 'write', path: testFile, content: `import test from 'node:test';\nconst settle = () => new Promise((r) => setImmediate(r));\n${testLines(' await settle(); ')}\n` }, { do: 'write', path: 'test/fixtures/more.json', content: '[3]\n' }];
-  p.scenario({ ...happy(E1), [`${E1.id}/build`]: withFixture, [`${E1.id}/verify`]: onStanding(fix) });
+  p.scenario({ ...happy(E1), [`${E1.id}/build`]: withFixture, [`${E1.id}/verify`]: onRecommendation(fix) });
   await p.go();
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
   assert.deepEqual(e.fixedAtWrapup.files.sort(), [testFile, 'test/fixtures/more.json'].sort());
+  assert.equal(e.fixedAtWrapup.weakened, undefined);
 });
 
 // ---- requirements are read against each other at planning time -----------------------------------

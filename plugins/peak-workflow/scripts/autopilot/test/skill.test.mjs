@@ -259,12 +259,12 @@ test('SKILL.md: one command, one session — Step 0 follows the driver\'s `next`
     '## Step 3b: Attend', 'watch --workspace "<ws>" --run "<run>" --replay', '`timeout_ms: 1800000`', '`--once --after <n>`', 'go to Step 0. That is the loop.',
     "Running. I'll stay here and tell you what happens. You can ask how it's going, say stop, or close this window — it keeps running, and `/peak-workflow:autopilot` picks it back up.",
     'A `REFUSED …` line is kept for the closing screen\'s friction list, not relayed', '`REFUSED 3 times …` is relayed once', '`PushNotification`',
-    "technical reason I'll decide how to carry on and continue it automatically (up to 2 times", '`DRIVER continue --workspace "<ws>" --json`', 'stopped for a technical reason (<the entry\'s `why`>), so autopilot <the entry\'s `did`>, as you asked.', '**A technical stop at its limit.**', '`Leave it for now` is this question\'s `Decide later`', '**Decided for you** comes from `decidedForYou`', 'An entry with `auto` is a fix to the product itself',
+    "technical reason I'll decide how to carry on and continue it automatically (up to 2 times", '`DRIVER continue --workspace "<ws>" --json`', 'stopped for a technical reason (<the entry\'s `why`>), so autopilot <the entry\'s `did`>, as you asked.', '**A technical stop at its limit.**', '`Leave it for now` is this question\'s `Decide later`', '**Decided for you** comes from `decidedForYou`', 'An entry with `weakened` names a test it\nchanged that now checks less'.replace(/\s+/g, ' '),
     'Only `DRIVER continue` applies it', 'you never record "resume" on a gate yourself', '"autoContinue": 2', '"endBy": null',
     'The popup hides the chat: put what the owner must read inside the question text.',
     'A `still …` heartbeat is relayed as it is', '**You are the announcer, not the commentator.**', '`DRIVER configure --project "<root>" --run-budget <n>`', '**Do it for them.**', '`git branch -D autopilot/<integration>`', '`Commit it for me (Recommended)`', 'Never stage anything else.', 'Never hand them a terminal command', '`Bring it in for me (Recommended)`', '`Combine them for me (Recommended)`', 'run `git merge --abort`',
     '**Screens merged without your look:**', '`DRIVER configure --project "<root>" --look after`', 'never set it unasked',
-    '**Small fixes, said in the same question.**', '`"smallFixes": false`', '**Fixed during the final check, without asking:**',
+    '**Fixes the final check makes are listed at the end.**', 'There is nothing to turn on or off.', '**Fixed during the final check, without asking:**',
     '**What must be seen for real.**', '`Start it so I can check for real (Recommended)`', 'never record a yes for them from the pictures', '"how": "live" | "pictures"',
     'Write `relaunch.config` exactly as given to `<relaunch.runDir>/config.json`', 'ask nothing again', 'except what `relaunch.ask` names', 'add each answer to the config under that key',
     '## Closing screen', '**Things autopilot got in the way of:**', '**Do this next:** <exactly one thing>',
@@ -275,7 +275,7 @@ test('SKILL.md: one command, one session — Step 0 follows the driver\'s `next`
     // The owner decides about real money once, at launch; no session decides it silently.
     '**Not proven for real:** <only when `unproven` has entries>', 'Never soften it, never leave one out, and never fold it into a count.',
     // Seen live: a defect the final check saw sat under "not proven", and the epic merged unasked.
-    '**Seen wrong and left as is:** <only when `left` has entries>', 'It is not "not proven"', '(`kind` `defect`;',
+    '**Seen wrong and left as is:** <only when `left` has entries>', 'It is not "not proven"', '(`kind` `defect`, from runs before 3.1.0)',
     // #40 item 16: a reviewer that barely looked was passed like a careful one.
     '**A `thin-review` gate, in plain words.**', 'The reviewer barely looked', 'the independent reviewer barely looked, twice; the final check ran anyway', '(`kind` `thin-review`;',
     '**Real money, asked before the proof spends it.**', '**Real money, only if Step 1 did not ask it.**', '`Yes — when a check needs it (Recommended)`', '`No — never spend`', '"realSpend": true', 'Never write `true` unasked.',

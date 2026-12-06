@@ -148,9 +148,10 @@ test('events: a happy run writes one line per milestone, in order, and each read
   assert.equal(ev({ type: 'epic-start', resumedAt: 'CHECK_BUILD' }), `Continuing ${E1.id} — CSV import from where it stopped`);
   assert.equal(ev({ type: 'check', name: 'build', pass: false, failed: ['tests-green', 'clean-tree'] }), "Autopilot's checks on the build found a problem: the tests do not pass; files were left uncommitted");
   assert.equal(ev({ type: 'check', name: 'verify', pass: false, failed: ['verdict'] }), 'Final checks after the merge found a problem: the merge was not made the expected way');
-  assert.equal(ev({ type: 'check', name: 'verify', pass: false, failed: ['verdict'], verdict: verdictWords(['the fix made on the standing answer changes 99 lines (the limit is 80)']) }), 'Final checks after the merge found a problem: the fix the final check made changes 99 lines (the limit is 80)');
-  assert.equal(verdictWords(['the fix made on the standing answer changes 6 files (the limit is 5): src/a.js, src/b.js', 'the fix made on the standing answer removes checks from a test (test/a.test.js)']), 'the fix the final check made changes 6 files (the limit is 5), and removes checks from a test');
-  assert.equal(verdictWords(['develop advanced by 2 first-parent commits, not exactly one merge']), null);
+  assert.equal(ev({ type: 'check', name: 'verify', pass: false, failed: ['verdict'], verdict: verdictWords(['changes a requirement file outside an approved amendment (docs/requirements/01-a.feature.md)']) }), 'Final checks after the merge found a problem: the final check changed a requirement file outside an approved amendment');
+  // A refusal under a rule dropped in 3.1.0 (an old record) has no words; the merge's own shape and changes do (H2).
+  assert.equal(verdictWords(['the fix made on the standing answer changes 6 files (the limit is 5): src/a.js, src/b.js', 'commits added during verify touch files outside docs/: src/a.js']), null);
+  assert.equal(verdictWords(['develop advanced by 2 first-parent commits, not exactly one merge', 'the merge commit itself changes files']), 'the merge commit itself changes files; the merge was not one --no-ff merge of the epic branch');
   assert.equal(ev({ type: 'parked', kind: 'human-check', gate: 'gates/x-1.json', question: 'UI epic. Does what was built look right?', reason: 'human check needed before verify' }), `Waiting for you: ${E1.id} — CSV import — UI epic. Does what was built look right?`);
   assert.equal(ev({ type: 'parked', kind: 'resume', gate: 'gates/x-1.json', question: 'x stopped: budget: build-1 hit wall clock. Continue it in the next run?', reason: 'budget: build-1 hit wall clock' }), `Stopped: ${E1.id} — CSV import — a step reached its time limit`);
   assert.equal(ev({ type: 'failed', reason: 'verify-2 FAIL after the fix round: no' }), `Did not pass: ${E1.id} — CSV import — it did not pass its independent check, even after the one repair`);
@@ -307,7 +308,7 @@ test('bad merge (an extra commit on develop) is rolled back and the epic parks',
 
   const e = p.epic(E1.id);
   assert.equal(e.state, 'PARKED');
-  assert.match(e.reason, /merge gate failed \(verdict\); develop rolled back/);
+  assert.equal(e.reason, 'merge gate failed (verdict: the merge was not one --no-ff merge of the epic branch); develop rolled back');
   assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha);
   assert.equal(git(p.clone, 'rev-parse', E1.branch), e.preVerify.branchTip);
   assert.equal(git(p.clone, 'branch', '--show-current'), 'develop');
@@ -317,7 +318,7 @@ test('bad merge (an extra commit on develop) is rolled back and the epic parks',
   assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence[0], /advanced by 2 first-parent commits/);
 });
 
-test('merge gate: a commit added during verify may touch only docs/', async (t) => {
+test('merge gate: a commit added during verify outside docs/ merges, and the file is listed (the final check is trusted)', async (t) => {
   const p = makeProject(t);
   const code = [{ do: 'write', path: 'src/sneaky.js', content: 'export const late = 1;\n' }, { do: 'commit', message: 'fix: change code at wrapup' }];
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: wrapupScript(E1, { extraOnBranch: code }) });
@@ -325,9 +326,9 @@ test('merge gate: a commit added during verify may touch only docs/', async (t) 
   await go(p);
 
   const e = p.epic(E1.id);
-  assert.equal(e.state, 'PARKED');
-  assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence[0], /outside docs\/: src\/sneaky\.js/);
-  assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence.fixedDuringWrapup, ['src/sneaky.js']);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/sneaky.js']);
 });
 
 test('merge gate: no waivers — the Deferrals Count line is parsed, and a waived: line fails', async (t) => {

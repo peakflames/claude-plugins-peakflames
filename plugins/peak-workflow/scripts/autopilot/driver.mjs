@@ -29,7 +29,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
-import { asksChange, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, isProvisional, allowsFix, prototypeGates, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
+import { pathsNamed, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, PROVISIONAL_BY, UNAPPROVED_BY, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
 import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
@@ -371,8 +371,9 @@ function projectSettings(project) {
   if (!exists(file)) return {};
   let j; try { j = readJson(file); } catch (err) { throw new Error(`${file} is not valid JSON: ${err.message}`); }
   // A project file sets policy and limits; it never names the run, the project path or a session binary.
-  // Two limits are the project's to set as its default: the run budget and the standing answer for small fixes.
-  for (const k of [...RUN_KEYS.filter((x) => !['runBudgetUsd', 'smallFixes'].includes(x)), 'claudeBin']) delete j[k];
+  // One limit is the project's to set as its default: the run budget. (`smallFixes`, a standing answer before 3.1.0's
+  // trusted agent model, is ignored.)
+  for (const k of [...RUN_KEYS.filter((x) => x !== 'runBudgetUsd'), 'claudeBin', 'smallFixes']) delete j[k];
   return j;
 }
 
@@ -390,6 +391,7 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   const root = path.resolve(given);
   const cfg = merge(merge(merge(merge(defaultConfig(root), projectSettings(root)), settings), runCfg), overrides);
   cfg.project = root;
+  delete cfg.smallFixes; // before 3.1.0's trusted agent model: a standing answer for small fixes, ignored now
   if (!['before', 'after'].includes(cfg.look)) throw new Error(`look must be "before" or "after", not ${JSON.stringify(cfg.look)} (${projectSettingsFile(root)})`);
   // An explicit `onPark` wins. Otherwise a park while the owner is away must not idle the night (issue 41, I2):
   // the epics that do not depend on the parked one keep building, and its dependents are BLOCKED by `next()`.
@@ -406,7 +408,7 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   return cfg;
 }
 /** The keys that belong to one run; everything else is a workspace setting. */
-const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'smallFixes', 'mode'];
+const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'mode'];
 /** How careful a run is (`mode`): see `defaultConfig`. */
 export const MODES = ['full', 'provisional'];
 const MODE_LINE = { full: 'full: it stops and asks whenever a requirement, a deferral or a look needs the owner', provisional: 'provisional: the AI decides now, you confirm later. It keeps building, takes a session\'s own recommendation, skips the owner\'s looks, and lists every one of those at the end' };
@@ -1136,10 +1138,8 @@ Notes the owner gave after this look, if any, are listed under "Notes from the o
 replaces anything in these words that it disagrees with. If you already did what a later note
 withdraws, undo it.
 
-Their words are what they saw, not permission to change the product. A change their words ask for
-in a file outside \`docs/\` is made only when an allowance in this prompt names that file;
-otherwise ask "Seen but not fixed yet: …" with "Recommendation: Fix now" (the owner's "Fix now" is
-the permission), and do not make the change before the answer.
+Their words are what they saw. A change their words ask for is yours to judge: make it when it is
+right, and list every file you change in your final report.
 
 These change item 7 and that one question only. Ask every other question the skill tells you to ask, with
 \`AskUserQuestion\` and in the skill's own words (Step 1.5, Step 2.0, the ship mode, any failure):
@@ -1731,7 +1731,7 @@ it silently, and never decide it yourself.
 }
 
 /** Appended to every verify session: the one operational rule a verifier needs from autopilot. It says nothing about what to verify or how to judge it. */
-export const verifyRules = (limits) => `# Autopilot session rules
+export const verifyRules = () => `# Autopilot session rules
 
 - When a command you run waits for the project's owner (a sign-in in a browser, a device to
   plug in), start its Bash \`description\` with \`Needs you:\` and say in a few words what they must
@@ -1748,7 +1748,7 @@ export const verifyRules = (limits) => `# Autopilot session rules
   listed: \`AskUserQuestion\` with a question that starts with the exact words "Seen but not fixed
   yet: " (what, where; then "Recommendation: Fix now" or "Recommendation: Leave as is", with why;
   then "How to proceed?") and the options "Fix now", "Leave as is", "Stop — epic FAILs".
-  ${limits ? `Recommend Fix now only for a small fix: at most ${limits.files} files and ${limits.lines} changed lines, with its test, and no requirement file. Up to ${limits.perEpic} such fixes per final check are made on the owner's standing answer; anything bigger, recommend Leave as is` : 'The owner has no standing answer for small fixes: every such question goes to them'}.
+  Autopilot takes your recommendation, whatever it is, and lists it for the owner.
   A defect that is not this epic's (the machine, an earlier epic, test data) is not asked: list it
   under "Seen but not fixed" with where it comes from. The one exception is the next rule.
 - A failing gate or test this epic's change does not touch is never only listed, even when an
@@ -1764,16 +1764,17 @@ export const verifyRules = (limits) => `# Autopilot session rules
 - The build's handoff may list things under the heading "Not proven for real". Each one you do not
   prove for real yourself goes, one line each, under the same heading in your final report, with
   what it was checked against instead.
-- What the merge into the integration line is judged by: your commits may change files under
-  \`docs/\` (the status file, the handoff, the docs you refresh). A commit that changes any other file
-  merges only with permission recorded before it: the owner's "Fix now" or "Fix on this branch" to
-  your question, a small fix made on the standing answer above, or an allowance listed in this
-  prompt (files the owner allowed when they answered). The owner's words in a note are not that
-  permission: to change a file outside \`docs/\` they ask for, ask "Seen but not fixed yet: …" with
-  "Recommendation: Fix now" first. Without it the merge is refused and the change undone.
-- Whatever the permission, a fix never makes a test check less (fewer checks, a skip, a looser
-  check, a check that never runs, a rewritten expected result) and never changes a file under
-  \`docs/requirements/\`.
+- You may change any file to fix what you find. List every file you change, and why, in your final
+  report: the owner reads that list.
+- When you change a test, record why in \`.autopilot/test-changes.jsonl\` (the rule above). A test that
+  over-specifies the requirement (a label, a layout, wording the requirement does not fix) may be
+  brought in line with the requirement; say so in the reason.
+- Never change a file under \`docs/requirements/\` except through an amendment the owner approved
+  and recorded. Without one the merge is refused.
+- Autopilot runs the project's tests on the merged result itself, and checks that every requirement
+  is named by a test and recorded as verified in the status file.
+- Ship Solo. Autopilot's copy has no remote, so there is nothing to pull or push: skip the pull and run
+  \`git merge --no-ff <the epic branch> -m "…"\` on the integration line, on its own.
 - Commit each fix before you ask your next question: work left uncommitted when you stop is kept,
   but committed work is what the next session finds as you left it.
 `;
@@ -1832,14 +1833,14 @@ export function ownerNotes(workspace, epicId) {
   const out = [];
   for (const g of gates.filter((x) => !from || gateNumber(x.file) >= gateNumber(from.file))) {
     for (const n of g.notes ?? []) out.push({ gate: g.file, question: g.question ?? '', answer: n.answer ?? null, by: n.by ?? null, date: n.date ?? null, note: n.note });
-    if (g.decided?.note && !g.decided.prototype) out.push({ gate: g.file, question: g.question ?? '', answer: g.decided.answer, by: g.decided.by ?? null, date: g.decided.date ?? null, note: g.decided.note, ...(g.decided.allows ? { allows: g.decided.allows } : {}) });
+    if (g.decided?.note && !g.decided.prototype) out.push({ gate: g.file, question: g.question ?? '', answer: g.decided.answer, by: g.decided.by ?? null, date: g.decided.date ?? null, note: g.decided.note });
   }
   return out;
 }
 const gateNumber = (file) => Number((String(file).match(/-(\d+)\.json$/) ?? [])[1] ?? 0);
 /** `owner-notes.md`: the notes in order, with the rule that a later one replaces an earlier one (rule 6). */
-export function ownerNotesText(notes, { verify = false } = {}) {
-  const list = notes.map((n, i) => `${i + 1}. ${n.date ?? 'earlier'}, ${n.by ?? 'the owner'}, answering "${String(n.question).replace(/\s+/g, ' ').slice(0, 300)}"${n.answer ? ` with "${n.answer}"` : ''} (${n.gate}):\n   > ${String(n.note).replace(/\n/g, '\n   > ')}${n.allows ? `\n   They allowed the final check to change ${n.allows.length ? n.allows.map((p) => `\`${p}\``).join(', ') : 'any file this note asks for'}.` : ''}`).join('\n');
+export function ownerNotesText(notes) {
+  const list = notes.map((n, i) => `${i + 1}. ${n.date ?? 'earlier'}, ${n.by ?? 'the owner'}, answering "${String(n.question).replace(/\s+/g, ' ').slice(0, 300)}"${n.answer ? ` with "${n.answer}"` : ''} (${n.gate}):\n   > ${String(n.note).replace(/\n/g, '\n   > ')}`).join('\n');
   return `# Notes from the owner
 
 The project's owner wrote these notes when they answered autopilot's questions about this epic,
@@ -1848,7 +1849,7 @@ oldest first. Each is a person's instruction for this epic's work, whatever step
 ${list}
 
 A later note replaces an earlier one it disagrees with. If you already did what a later note
-withdraws, undo it.${verify ? ' A note is not permission to change files outside `docs/`: only an allowance named above, or the owner\'s answer to your question, is (see the rules).' : ''}
+withdraws, undo it.
 `;
 }
 const answerList = (answers) => answers.map((a, i) => `${i + 1}. **Asked:** "${a.question}"\n   **Options offered:** ${a.options.map((o) => `"${o}"`).join(', ') || '(none)'}\n   **The owner's answer:** "${a.answer}" — ${a.by ?? 'the owner'}, ${a.date ?? 'earlier'}${a.note ? `\n   **Their words:** "${a.note}"` : ''}`).join('\n');
@@ -3101,13 +3102,13 @@ class Run {
     // Every note the owner wrote for this epic reaches every later acting session (hand-off rule 5), in order (rule 6).
     // The answers this session is given already carry their own words; those are not repeated.
     const said = new Set(answers.map((a) => a.gate));
-    const notes = kind === 'audit' ? [] : ownerNotes(this.stateDir, e.id).filter((n) => !said.has(n.gate) || n.allows);
+    const notes = kind === 'audit' ? [] : ownerNotes(this.stateDir, e.id).filter((n) => !said.has(n.gate));
     if (notes.length) {
       const file = path.join(stepDir, 'owner-notes.md');
-      fs.writeFileSync(file, ownerNotesText(notes, { verify: kind === 'verify' }));
+      fs.writeFileSync(file, ownerNotesText(notes));
       appendFiles.push(file);
       // A resumed session keeps the system prompt it started with: the notes come with its message.
-      if (resume && !from?.limit) { prompt = `${prompt}\n${ownerNotesText(notes, { verify: kind === 'verify' })}`; fs.writeFileSync(path.join(stepDir, 'resume-prompt.md'), prompt); }
+      if (resume && !from?.limit) { prompt = `${prompt}\n${ownerNotesText(notes)}`; fs.writeFileSync(path.join(stepDir, 'resume-prompt.md'), prompt); }
     }
     // A fresh final check after one that was cut off or asked: told what became of that check's work, as a resumed one is.
     if (kind === 'verify' && e.putBack && !resume) {
@@ -3139,7 +3140,7 @@ class Run {
     const started = Date.now();
     // Read by hook R5 (startMb) and hook R8 (`look`: the owner's recorded look, for wrapup's manual-verification question;
     // `answers`: what the owner already answered for this step, so a reworded question is not put to them twice).
-    writeJson(path.join(stepDir, 'step.json'), { name, kind, role: k.role, epic: e.id, sessionId, startedAt: e.step.startedAt, startMb, model: used.model ?? null, effort: effortFor(used), ...(kind === 'verify' && e.look ? { look: e.look } : {}), ...(kind === 'verify' && !e.look && e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(answers.length ? { answers } : {}), ...(notes.length ? { notes: notes.map(({ gate, note, date, by }) => ({ gate, note, date, by })) } : {}), ...(kind === 'verify' && this.allowances(e) ? { allows: this.allowances(e) } : {}), ...(resume ? { resumeOf: { sessionId: resume, step: from.step, run: from.run } } : {}) });
+    writeJson(path.join(stepDir, 'step.json'), { name, kind, role: k.role, epic: e.id, sessionId, startedAt: e.step.startedAt, startMb, model: used.model ?? null, effort: effortFor(used), ...(kind === 'verify' && e.look ? { look: e.look } : {}), ...(kind === 'verify' && !e.look && e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(answers.length ? { answers } : {}), ...(notes.length ? { notes: notes.map(({ gate, note, date, by }) => ({ gate, note, date, by })) } : {}), ...(resume ? { resumeOf: { sessionId: resume, step: from.step, run: from.run } } : {}) });
     const isScript = /\.(mjs|cjs|js)$/.test(cmd.bin);
     const child = spawn(isScript ? process.execPath : cmd.bin, isScript ? [cmd.bin, ...cmd.args] : cmd.args, {
       cwd: cmd.cwd, env: childEnv(cmd.env), ...SESSION_SPAWN, stdio: ['pipe', 'pipe', 'pipe'],
@@ -3979,8 +3980,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     this.save();
     const s = await this.step(e, 'verify', (stepDir) => {
       const rules = path.join(stepDir, 'verify-rules.md');
-      // The small fixes the earlier check made on the standing answer came back with its work: they count here too, for
-      // the referee's per-epic count and the merge gate's limits.
+      // What the earlier check was answered with its own recommendation came back with its work: listed with this one's.
       if (e.putBack?.done && e.putBack.stepDir) { const earlier = tryJson(path.join(this.stateDir, e.putBack.stepDir, SMALL_FIX_FILE), []) ?? []; if (earlier.length) writeJson(path.join(stepDir, SMALL_FIX_FILE), earlier); }
       // After a refused merge: what was refused and why, so this check does not make the same change again.
       const via = e.resumed?.gate ? tryJson(this.gatePath(e.resumed.gate)) : null;
@@ -3990,7 +3990,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       const extra = refusal ? [refusal] : [];
       const pictures = this.hasScreens(e) ? this.restoreLook(e) : [];
       const suites = suitesRun(this.stateDir, e.id, gitRun(this.clone, 'rev-parse', `${m.branch}^{tree}`).out.trim() || null, scratchDir(stepDir));
-      fs.writeFileSync(rules, verifyRules(smallFixLimits(this.config)) + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + (pictures.length ? LOOK_VERIFY_RULE : '') + (suites ? `\n${suites}` : ''));
+      fs.writeFileSync(rules, verifyRules() + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + (pictures.length ? LOOK_VERIFY_RULE : '') + (suites ? `\n${suites}` : ''));
       if (suites) this.log(`${e.id}: verify is given the build's run of ${(suites.match(/^- /gm) ?? []).length} slow suite(s) on this code`);
       if (!e.look && e.unobserved?.length) {
         // A provisional run: nobody looked and nobody will. The verifier is told up front, so it neither asks nor records a PASS.
@@ -4122,71 +4122,23 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     return out;
   }
 
-  /**
-   * The gate where a person answered one of this epic's final checks "Fix now" or "Fix on this branch", when this final
-   * check was told that answer: `{gate, stale}`, or null. A parked final check is put back, so its fix is still to make.
-   * `stale`: the branch holds commits of its own since (a repair); the integration line merged in is other epics' work.
-   */
-  toldFix(e) {
-    const told = new Set((e.answers ?? []).filter((a) => a.kind === 'verify' && allowsFix(a.answer)).map((a) => a.gate));
-    const gates = readGates(this.stateDir).filter((g) => told.has(g.file) && !g.decided?.standing && !g.decided?.asked);
-    const tip = e.preVerify?.branchTip;
-    const same = (from) => !!from && !!tip && (from === tip || (gitOk(this.clone, 'merge-base', '--is-ancestor', from, tip) && this.g('log', '--first-parent', '--no-merges', '--format=%H', `${from}..${tip}`).trim() === ''));
-    const g = gates.filter((x) => same(x.branchTip)).at(-1) ?? gates.at(-1);
-    return g ? { gate: g.file, stale: !same(g.branchTip) } : null;
-  }
-
-  /**
-   * What a person allowed the final check to change outside docs/ when they answered (`decide --allow-fix`), on any gate
-   * of this epic since it last started over: `{gate, paths}` (paths empty: any file), or null. Held as their "Fix now" is.
-   */
-  allowances(e) {
-    const gates = readGates(this.stateDir).filter((g) => g.epic === e.id && !g.void && !g.cleared && g.decided?.answer && !g.decided.standing && !g.decided.asked && !g.decided.prototype);
-    const num = (f) => Number((String(f).match(/-(\d+)\.json$/) ?? [])[1] ?? 0);
-    const since = Math.max(0, ...gates.filter((g) => gateEntry(g)?.fresh).map((g) => num(g.file)));
-    const allowed = gates.filter((g) => Array.isArray(g.decided.allows) && num(g.file) >= since).sort((a, b) => num(a.file) - num(b.file));
-    if (!allowed.length) return null;
-    const any = allowed.some((g) => !g.decided.allows.length);
-    return { gate: allowed.at(-1).file, paths: any ? [] : [...new Set(allowed.flatMap((g) => g.decided.allows))] };
-  }
-
   /** CHECK_VERIFY, the merge gate (§6.5 and SPIKE.md "Owner decisions"). */
   checkVerify(e) {
     const m = this.meta(e); const dev = this.state.integration; const pre = e.preVerify;
     const checks = [];
     const add = (name, pass, evidence) => checks.push({ name, pass: !!pass, evidence });
-    // The verifier may repair what it found only when the owner said so: this verify session was
-    // resumed from a gate the owner answered "Fix now" (as wrapup-epic allows with a person
-    // present). Unattended, policy answers "Stop — epic FAILs" and a separate session repairs,
-    // unless the fix is the standing answer's: a small fix, or the test a requirement lacks.
-    // A re-check of the kept work (issue #35) is held to the same rules: its gate's answer approves the fix as a final check's would.
+    // The trusted agent model (2026-12-06): the final check is a separate, fresh session and is trusted. It may change
+    // any file to fix what it finds, and a test it brings in line with the requirement is its job, not cheating. What
+    // autopilot checks itself is the merge's shape, the requirement files (only by an approved amendment), the status
+    // file, the deferral count, the tests on the merged result and the requirements' health. Every file the final check
+    // changed outside docs/, and what a changed test lost, is listed for the owner, never refused.
     const recheck = e.resumed?.phase === 'CHECK_VERIFY';
-    // "Fix on this branch" (a failure that was there before) is the same answer. So is one the owner gave an earlier
-    // final check, when this one was told it (`toldFix`): seen live, two such answers in a row, then a technical stop's "Resume".
-    const verifying = e.resumed?.phase === 'VERIFY' || recheck;
-    const toldFix = this.toldFix(e);
-    // An allowance a person gave with an answer (`decide --allow-fix`) is their permission too, limited to the files it names.
-    const allowance = this.allowances(e);
-    const ownerFix = (verifying && allowsFix(e.resumed.answer) ? e.resumed.gate : toldFix?.gate ?? (verifying && e.resumed.approvesFix ? e.resumed.gate : null)) ?? allowance?.gate ?? null;
-    const onlyAllowance = !!allowance && ownerFix === allowance.gate && !(toldFix?.gate === ownerFix) && !(verifying && (allowsFix(e.resumed.answer) || e.resumed.approvesFix) && e.resumed.gate === ownerFix);
-    // A provisional run took the verifier's own "Fix on this branch": allowed, held to what any fix nobody looked at is held to.
-    const protoFix = ownerFix || !isProvisional(this.config.mode) ? null : prototypeGates(readGates(this.stateDir), e.id).filter((g) => g.kind === 'pre-existing' && allowsFix(g.decided.answer)).at(-1)?.file ?? null;
-    // The verify step whose small fixes are judged: this run's, or (a re-check, no session) the one the gate names.
+    // The verify step whose answers are listed: this run's, or (a re-check, no session) the one the gate names.
     const stepDir = e.lastStep ? path.join(this.epicDir(e), e.lastStep) : recheck && e.resumed.verifyStep ? path.join(this.stateDir, e.resumed.verifyStep) : null;
-    // Or on the owner's standing answer for small fixes: the referee answered "Fix now" to what the verifier
-    // recommended (listed in the step's directory), and the repair is held to the limits here.
-    const limits = smallFixLimits(this.config);
-    const standing = !ownerFix && limits && stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : [];
-    const approval = ownerFix ?? protoFix ?? (standing.length ? 'the standing answer for small fixes' : null);
-    // The gate's own question ("allow that fix?") was never put to the owner: autopilot answered it on the standing answer for
-    // technical stops, or they said "Try again". The fix may be product code and any size, but it still may not change a
-    // requirement or make a test check less, and it forgives an undisclosed deferral only as a small fix does.
-    // Not so when a person's own answer (`toldFix`) allowed the fix: a re-check after it merges that same fix.
-    const autoFix = ownerFix && !onlyAllowance && ownerFix !== toldFix?.gate && e.resumed?.unasked ? ownerFix : null;
-    // An answer about the work before a repair is still told to this final check, so its fix is allowed, but held to the same.
-    const guarded = autoFix ?? protoFix ?? (ownerFix && ownerFix === toldFix?.gate && toldFix.stale && ownerFix !== e.resumed?.gate ? ownerFix : null);
-    const asked = autoFix && limits && stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : standing;
-    const fixedFiles = [];
+    // What the final check asked and the referee answered with its own recommendation (R8).
+    const asked = stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : [];
+    const amended = this.approvedAmendments(e);
+    const fixedFiles = []; const weakened = [];
 
     const firstParent = this.g('rev-list', '--first-parent', `${pre.developSha}..${dev}`).split('\n').filter(Boolean);
     const parents = firstParent.length === 1 ? this.g('rev-list', '--parents', '-n', '1', dev).split(' ').slice(1) : [];
@@ -4207,48 +4159,32 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
         const base = this.g('merge-base', pre.branchTip, pre.developSha);
         const deleted = (f) => !blob(p2, f) && blob(pre.branchTip, f) && !blob(base, f);
         const own = this.g('diff', '--name-only', '--no-renames', `${pre.branchTip}..${p2}`).split('\n').filter((f) => f && (blob(p2, f) !== blob(pre.developSha, f) || deleted(f)));
-        const stray = own.filter((f) => !f.startsWith('docs/') && f !== m.sidecar);
-        // Held even when the fix touches nothing else (`stray` leaves docs/ out).
-        if (guarded && !stray.length) { const r = own.filter((f) => f.startsWith('docs/requirements/')); if (r.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${r.join(', ')})`); }
-        // An allowance that names files covers those files (or a folder of them) and no other.
-        const covered = (f) => !onlyAllowance || !allowance.paths.length || allowance.paths.some((a) => f === a || f.startsWith(`${a.replace(/\/+$/, '')}/`));
-        const unallowed = stray.filter((f) => !covered(f));
-        if (stray.length && approval) fixedFiles.push(...stray.filter(covered));
-        if (stray.length && (!approval || unallowed.length)) problems.push(`commits added during verify touch files outside docs/: ${(approval ? unallowed : stray).join(', ')}`);
-        if (stray.length && (standing.length || guarded)) {
-          // The standing answer is for small fixes only: a bigger one is the owner's to approve.
-          const stat = this.g('diff', '--numstat', '--no-renames', `${pre.branchTip}..${p2}`, '--', ...stray).split('\n').filter(Boolean).map((l) => l.split('\t'));
-          const lines = stat.reduce((n, [a, d]) => n + (Number(a) || 0) + (Number(d) || 0), 0);
-          // A test may be changed (seen live: a race fixed by waiting before a click), never made to check less:
-          // it may not lose more checking lines (assertions, test declarations) than it gains.
+        // Requirement files change only through an amendment the owner approved (or this provisional run took).
+        const reqs = own.filter((f) => f.startsWith('docs/requirements/'));
+        if (reqs.length && !amended.length) problems.push(`changes a requirement file outside an approved amendment (${reqs.join(', ')})`);
+        // Listed, never refused: every file the final check changed outside docs/ (autopilot's own record aside).
+        fixedFiles.push(...own.filter((f) => !f.startsWith('docs/') && f !== m.sidecar && !f.startsWith('.autopilot/')));
+        if (fixedFiles.length) {
+          // What a changed test lost, by the same measure the build's checks use, with the reason the final check recorded.
           const testDirs = (this.pre?.testDirs?.length ? this.pre.testDirs : this.config.testDirs ?? []).map((dir) => `${String(dir).replace(/\/+$/, '')}/`);
           const named = this.testNamedDirs([pre.developSha, p2], testDirs);
-          // Judged as a test: what the referee calls one, and any test-named file outside the listed directories.
-          const weak = stat.map(([, , f]) => f).filter((f) => checkedAsTest(f, testDirs, named)).map((f) => ({ f, gone: !blob(p2, f), ...testWeakening(this.g('diff', '-U0', '--no-renames', `${pre.branchTip}..${p2}`, '--', f).split('\n')) }));
-          const tests = weak.filter((w) => w.lost && !w.gone).map((w) => w.f); const gone = weak.filter((w) => w.lost && w.gone).map((w) => w.f);
-          // An expected output, fixture or snapshot the test compares with: a new one is fine, a rewritten one may hide a failure.
-          const expected = stat.map(([, , f]) => f).filter((f) => isExpectedOutput(f, testDirs, named) && blob(pre.branchTip, f));
-          const reqs = own.filter((f) => f.startsWith('docs/requirements/'));
-          // A fix was "add the test this requirement lacks": anything that is not a test is product code changed by
-          // the session that then judges it. With an ordinary small fix beside it the two cannot be told apart, so
-          // the owner is asked then too. The referee's own record of a changed test is neither.
-          const notTests = standing.some((x) => x.testOnly) ? stray.filter((f) => !f.startsWith('.autopilot/') && !isTestPath(f, testDirs, named)) : [];
-          if (notTests.length) problems.push(`${SMALL_FIX_PROBLEM}changes a file that is not a test (${notTests.join(', ')}), where only a missing test was to be added`);
-          if (standing.length && stray.length > limits.files) problems.push(`${SMALL_FIX_PROBLEM}changes ${stray.length} files (the limit is ${limits.files}): ${stray.join(', ')}`);
-          if (standing.length && lines > limits.lines) problems.push(`${SMALL_FIX_PROBLEM}changes ${lines} lines (the limit is ${limits.lines})`);
-          if (tests.length) problems.push(`${SMALL_FIX_PROBLEM}removes checks from a test (${tests.join(', ')})`);
-          if (gone.length) problems.push(`${SMALL_FIX_PROBLEM}deletes a test (${gone.join(', ')})`);
-          const off = weak.filter((w) => w.off).map((w) => w.f); const loose = weak.filter((w) => w.loosened).map((w) => w.f); const wrapped = weak.filter((w) => w.wrapped).map((w) => w.f);
-          if (off.length) problems.push(`${SMALL_FIX_PROBLEM}skips a test, or leaves only one running (${off.join(', ')})`);
-          if (loose.length) problems.push(`${SMALL_FIX_PROBLEM}makes a check pass for nearly any value (${loose.join(', ')})`);
-          if (wrapped.length) problems.push(`${SMALL_FIX_PROBLEM}puts a check where it never runs (${wrapped.join(', ')})`);
-          if (expected.length) problems.push(`${SMALL_FIX_PROBLEM}rewrites an expected result a test compares with (${expected.join(', ')})`);
-          if (reqs.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${reqs.join(', ')})`);
+          const reasons = new Map();
+          for (const line of (gitShow(this.clone, p2, '.autopilot/test-changes.jsonl') ?? '').split('\n')) {
+            try { const j = JSON.parse(line); if (j.path && String(j.reason ?? '').trim()) reasons.set(j.path, j.reason); } catch { /* not a JSON line */ }
+          }
+          for (const f of fixedFiles) {
+            const expected = isExpectedOutput(f, testDirs, named) && !!blob(pre.branchTip, f);
+            if (!checkedAsTest(f, testDirs, named) && !expected) continue;
+            const gone = !blob(p2, f);
+            const w = testWeakening(this.g('diff', '-U0', '--no-renames', `${pre.branchTip}..${p2}`, '--', f).split('\n'));
+            const what = [...(gone && blob(pre.branchTip, f) ? ['deleted'] : w.lost ? ['checks less'] : []), ...(w.off ? ['skips a test, or leaves only one running'] : []), ...(w.loosened ? ['passes for nearly any value'] : []), ...(w.wrapped ? ['has a check that never runs'] : []), ...(expected ? ['rewrites an expected result'] : [])];
+            if (what.length) weakened.push({ path: f, what, reason: reasons.get(f) ?? null });
+          }
         }
         if (gitOk(this.clone, 'merge-base', '--is-ancestor', pre.developSha, p2) && this.g('rev-parse', `${dev}^{tree}`) !== this.g('rev-parse', `${p2}^{tree}`)) problems.push('the merge commit itself changes files');
       }
     }
-    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles, approvedBy: approval } : {}) });
+    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles } : {}), ...(weakened.length ? { testsChanged: weakened } : {}) });
 
     const sc = parseSidecar(gitShow(this.clone, dev, m.sidecar));
     // A provisional run merges two kinds of requirement without a `verified:` line, and only with the record that says why:
@@ -4278,18 +4214,19 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     const waivedCount = Number((countLine?.match(/waived:\s*(\d+)/i) ?? [])[1] ?? 0);
     const standingWaived = waivedTors.length > 0 && waivedTors.every((t) => deferred.includes(t)) && waivedCount === waivedTors.length ? waivedCount : 0;
     const waivedLine = 'waived' in sc.fields && !standingWaived;
-    // "fixed at wrapup" may be above zero only for an owner-approved Fix now; every other count stays zero.
+    // "fixed at wrapup" may be any number: the final check is trusted to fix what it finds. An undisclosed deferral keeps
+    // its mark for good (wrapup-epic Step 1.4b) and must be covered by a fix. Every other count stays zero, except the
+    // waivers this provisional run took.
     const fixed = Number((countLine?.match(/fixed at wrapup:\s*(\d+)/i) ?? [])[1] ?? 0);
-    // An undisclosed deferral keeps its mark for good, fixed or not (wrapup-epic Step 1.4b): it is forgiven only as
-    // far as fixes cover it — the owner's own "Fix now", or tests added on the standing answer.
     const undisclosed = Number((countLine?.match(/undisclosed:\s*(\d+)/i) ?? [])[1] ?? 0);
-    const forgiven = ownerFix && !autoFix ? fixed : Math.min(fixed, asked.filter((x) => x.testOnly).length);
     const others = countLine ? [...countLine.matchAll(/([a-z][a-z ]*):\s*(\d+)/gi)].filter(([, k]) => !/^(fixed at wrapup|undisclosed)$/i.test(k.trim()) && !/^count$/i.test(k.trim()) && !(standingWaived && /^waived$/i.test(k.trim()))).map(([, , n]) => Number(n)) : [];
     const total = Number(numbers[0] ?? NaN) - standingWaived; // the rows that are not deferrals that stand (the owner's, or this provisional run's)
-    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && (approval ? total === fixed && undisclosed <= forgiven && ((ownerFix && !autoFix) || fixed <= asked.length + (protoFix ? 1 : 0)) : standingWaived ? total === 0 && fixed === 0 && undisclosed === 0 : numbers.every((x) => Number(x) === 0));
-    add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(ownerFix ? { fixedAtWrapupApprovedBy: ownerFix } : {}), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
+    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && total === fixed && undisclosed <= fixed;
+    add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
     if (standingWaived) e.deferred = waivedTors;
-    if (fixed > 0 || fixedFiles.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, approvedBy: approval, ...(protoFix ? { provisional: true } : {}), ...(autoFix ? { auto: { question: tryJson(this.gatePath(autoFix))?.question ?? null } } : {}), ...(standing.length && !ownerFix ? { standing: standing.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.testOnly ? { testOnly: true } : {}) })) } : {}) };
+    // For the report: what the final check fixed, what it was asked that led to it, and what a changed test lost.
+    if (fixed > 0 || fixedFiles.length || asked.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, asked: asked.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.answer ? { answer: x.answer } : {}), ...(x.defect ? { defect: true } : {}) })), ...(weakened.length ? { weakened } : {}) };
+    else delete e.fixedAtWrapup;
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {
@@ -4301,7 +4238,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
 
     const h = this.health(dev);
     add('requirements-health', h.pass, h.evidence);
-    return { pass: checks.every((c) => c.pass), checks, ...(ownerFix ? { fixApprovedBy: ownerFix } : {}) };
+    return { pass: checks.every((c) => c.pass), checks };
   }
 
   doCheckVerify(e) {
@@ -4318,16 +4255,12 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       // The merge is undone and the final check's work is kept; every failure asks (issue #35): check the merge
       // again, or run the final check again where its work cannot stand as it is.
       const verifiedTip = this.rollback(e, { keep: true });
-      const reason = `merge gate failed (${failed.join(', ')}); ${this.state.integration} rolled back`;
+      // The real cause in the log, the park reason and the metrics (H2): which checks, and what the verdict saw.
+      const reason = `merge gate failed (${failed.join(', ')}${words ? `: ${words}` : ''}); ${this.state.integration} rolled back`;
       const verifyStep = e.lastStep ? this.rel(path.join(this.epicDir(e), e.lastStep)) : e.resumed?.verifyStep ?? null;
-      const gate = mergeCheckGate(this.meta(e).label, r, smallFixLimits(this.config), { verifiedTip });
-      // Only a fix to allow is in the way: the one gate the standing answer settles with nothing run in between.
-      const asksToAllow = gate.phase === 'CHECK_VERIFY' && gate.approvesFix === true && !gate.scope && failed.join() === 'verdict' && e.resumed?.phase !== 'CHECK_VERIFY';
-      // The fix this final check made on the owner's answer stays allowed when only the merge is checked again.
-      if (gate.phase === 'CHECK_VERIFY' && r.fixApprovedBy) gate.approvesFix = true;
-      const name = this.writeGate(e, { ...gate, skillStep: 'autopilot driver', reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
+      const gate = mergeCheckGate(this.meta(e).label, r, { verifiedTip });
+      this.writeGate(e, { ...gate, skillStep: 'autopilot driver', reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
         ...(gate.phase === 'CHECK_VERIFY' ? { verifiedTip, verifyStep } : {}) });
-      if (asksToAllow && this.allowHere(e, name)) return 'RECHECK';
       return this.finish(e, 'PARKED', reason);
     }
     gitRun(this.clone, 'config', '--remove-section', `branch.${e.preVerify.branch}`); // stale entry left by the sandboxed `git branch -d`
@@ -4371,29 +4304,6 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       e.record = rel; this.save();
       this.log(`${e.id}: what autopilot decided is recorded in ${rel} on ${dev}`);
     } catch (err) { failed(err.message.split('\n')[0]); }
-  }
-
-  /**
-   * The standing answer for technical stops, applied in the same run to a fix over the small-fix limits (seen live: the
-   * run stopped, and the next one allowed the same fix with nothing changed). The answer, the count and the guards are the
-   * ones `continue` and the next run would use. False when it does not cover the gate: the owner is asked.
-   */
-  allowHere(e, name) {
-    const g = { file: `gates/${name}`, ...readJson(this.gatePath(name)) };
-    const answer = standingAnswer(g, readGates(this.stateDir), this.config.autoContinue ?? 0);
-    if (answer !== ANSWERS.resume) return false;
-    let decided;
-    try { ({ decided } = decideGate(this.stateDir, name, answer, { standing: true })); }
-    catch (err) { this.log(`${e.id}: the standing answer could not be recorded on ${g.file} (${err.message}); the owner is asked`); return false; }
-    this.spendResumed(e);
-    this.markGate(name, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase: 'CHECK_VERIFY', date: new Date().toISOString() } } }));
-    this.supersedeGates(e, g.file);
-    e.resumed = { gate: g.file, kind: g.kind, answer, by: decided.by, phase: 'CHECK_VERIFY', branch: g.branch, branchTip: g.branchTip, fromRun: this.runName, approvesFix: true, verifiedTip: g.verifiedTip, verifyStep: g.verifyStep, standing: true, unasked: 'standing', behind: 0 };
-    e.recheck = { gate: g.file };
-    this.save();
-    this.log(`${e.id}: the fix the merge gate held back is allowed on the standing answer for technical stops (${g.file}); the kept work is merged and checked again in this run`);
-    this.event('allowed-fix', e, { gate: g.file });
-    return true;
   }
 
   /**
@@ -4555,7 +4465,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
    */
   overlaps(e) {
     const plan = e.plan ? path.join(this.stateDir, e.plan) : null;
-    const named = plan && exists(plan) ? asksChange(read(plan)) : [];
+    const named = plan && exists(plan) ? pathsNamed(read(plan)) : [];
     if (!named.length) return [];
     const dev = this.state.integration; const out = [];
     for (const q of this.state.queue.filter((x) => x.id !== e.id && x.state === 'PARKED')) {
@@ -5316,25 +5226,38 @@ export const verifiedRef = (id) => `refs/autopilot/verified/${id}`;
 /** Where a parked session's work waits (`snapshot`) until the next final check puts it back on the branch. */
 export const parkedRef = (id) => `refs/autopilot/parked/${id}`;
 
-/** Why the `verdict` check failed, for the watch line: what is wrong with a fix or a changed file, else null (the merge's own shape). */
+/**
+ * How a merge check before 3.1.0's trusted agent model refused the final check's own fix (a small-fix limit, a weaker
+ * test, files outside docs/ nobody allowed). Read only from records already on disk: none of these refuses now.
+ */
+const LEGACY_REFUSAL = /^(the fix made on the standing answer |commits added during verify touch files outside docs\/)/;
+/** The checks a "merge gate failed (<names>[: <words>])" reason names (`doCheckVerify`). */
+export const mergeGateNames = (reason) => ((String(reason ?? '').match(/^merge gate failed \(([^):]*)/) ?? [])[1] ?? '').split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Why the `verdict` check failed, in the owner's words, for the watch line, the park reason and the metrics (H2): a
+ * requirement file changed outside an amendment, the merge commit's own changes, or the merge's shape. Null when none.
+ */
 export function verdictWords(evidence) {
-  const all = [].concat(evidence ?? []).map(String);
-  // The files are in the report: this line is the owner's, so it names none.
-  const fix = all.filter((p) => p.startsWith(SMALL_FIX_PROBLEM)).map((p) => p.slice(SMALL_FIX_PROBLEM.length).replace(/ \((?!the limit)[^)]*\)/, '').replace(/: .*$/, ''));
+  const all = [].concat(evidence ?? []).map(String).filter((p) => !LEGACY_REFUSAL.test(p) || /changes a requirement file/.test(p));
+  const req = all.some((p) => /changes a requirement file/.test(p));
+  const own = all.some((p) => /merge commit itself changes files/.test(p));
+  const shape = all.some((p) => !/changes a requirement file|merge commit itself changes files/.test(p));
   return [
-    ...(fix.length ? [`the fix the final check made ${fix.join(', and ')}`] : []),
-    ...(all.some((p) => p.startsWith('commits added during verify')) ? ['the final check changed files outside docs/ that nobody allowed'] : []),
+    ...(req ? ['the final check changed a requirement file outside an approved amendment'] : []),
+    ...(own ? ['the merge commit itself changes files'] : []),
+    ...(shape ? ['the merge was not one --no-ff merge of the epic branch'] : []),
   ].join('; ') || null;
 }
 
 /**
  * The gate for a failed merge check (`check` is the check-verify record; issue #35). Every failure asks, and the
  * final check's work is kept. Where that work can stand as it is (the tests or the requirements check failed only
- * once it was merged, the merge itself was malformed, or a fix it made is the owner's to allow), "Resume" merges
- * the kept work again and checks it (`phase: CHECK_VERIFY`), with no new final check. Where it cannot (it changed
- * a requirement, made a test check less, left a requirement without its verified line, or counted a deferral), or
- * when no work was kept (`verifiedTip` null), "Resume" runs the final check again (`phase: VERIFY`). Either is a
- * technical stop the standing answer may take; a fix of the owner's to allow is `approvesFix`, as before.
+ * once it was merged, or the merge itself was malformed), "Resume" merges the kept work again and checks it
+ * (`phase: CHECK_VERIFY`), with no new final check. Where it cannot (it changed a requirement outside an amendment,
+ * left a requirement without its verified line, or counted a deferral nobody took), or when no work was kept
+ * (`verifiedTip` null), "Resume" runs the final check again (`phase: VERIFY`). Either is a technical stop the standing
+ * answer may take. The final check's own fixes are never a reason: they are listed (`checkVerify`).
  */
 /**
  * `merge-refused.md` for the final check that follows a refused merge (P3): what the merge gate refused and why, and
@@ -5355,54 +5278,39 @@ The owner answered "${gate.decided?.answer ?? '?'}" (${gate.file}).${without ? `
 `;
 }
 
-export function mergeCheckGate(label, check, limits, { verifiedTip = null } = {}) {
+export function mergeCheckGate(label, check, { verifiedTip = null } = {}) {
   const failed = (check?.checks ?? []).filter((c) => !c.pass);
   const names = new Set(failed.map((c) => c.name));
   const v = failed.find((c) => c.name === 'verdict');
   const problems = v ? (Array.isArray(v.evidence) ? v.evidence : [v.evidence ?? 'the merge was not the one autopilot expects']).map(String) : [];
-  const fixP = problems.filter((p) => p.startsWith(SMALL_FIX_PROBLEM));
   const head = label ? `${label}: ` : '';
   const options = [ANSWERS.resume, ANSWERS.startOver];
   const startOver = `"${ANSWERS.startOver}" plans the epic again from scratch`;
-  // What needs a new final check, in the owner's words.
+  // What needs a new final check, in the owner's words. The final check is trusted with any file it changes; what it
+  // cannot do is change a requirement outside an amendment, or leave the record it keeps incomplete.
   const redo = [];
-  if (problems.some((p) => /changes a requirement file/.test(p))) redo.push('it changed a requirement file, which the final check may not do');
-  if (fixP.some((p) => /removes checks from a test|deletes a test|skips a test|pass for nearly any value|where it never runs|rewrites an expected result/.test(p))) redo.push('a fix it made makes a test check less');
+  if (problems.some((p) => /changes a requirement file/.test(p))) redo.push('it changed a requirement file outside an approved amendment');
   if (names.has('sidecar-on-integration')) redo.push('the epic\'s status file does not record every requirement as verified');
-  if (names.has('no-waivers')) redo.push('its handoff counts a deferral or a waiver that is not allowed');
+  if (names.has('no-waivers')) redo.push('its handoff counts a deferral or a waiver nobody took');
   // What a re-check of the kept work can settle.
-  const code = (fixP.map((p) => p.match(/changes a file that is not a test \(([^)]*)\)/)).find(Boolean) ?? [])[1];
-  const n = (re) => Number((fixP.map((p) => p.match(re)).find(Boolean) ?? [])[1] ?? 0);
-  const files = n(/changes (\d+) files/); const lines = n(/changes (\d+) lines/);
-  const over = limits ? [...(files > limits.files ? [`${files} files (your limit is ${limits.files})`] : []), ...(lines > limits.lines ? [`${lines} changed lines (your limit is ${limits.lines})`] : [])] : [];
-  const stray = (problems.map((p) => p.match(/^commits added during verify touch files outside docs\/: (.*)$/)).find(Boolean) ?? [])[1];
-  const recheck = []; let approvesFix = false;
-  if (code) { approvesFix = true; recheck.push(`to meet a requirement it changed the product itself (${code}), where your standing answer covers only adding a missing test`); }
-  if (over.length) { approvesFix = true; recheck.push(`the fix it made was bigger than your standing answer for small fixes allows: ${over.join(', ')}`); }
-  // Nobody allowed it, so nothing checked it for a changed requirement or a weaker test: only a final check can.
-  if (stray) redo.push(`it changed files outside docs/ (${stray}) that nobody allowed`);
-  if (fixP.length && !code && !over.length && !redo.length) recheck.push('an earlier autopilot held back the small fix it made under a rule that has since been loosened');
-  const shape = problems.filter((p) => !p.startsWith(SMALL_FIX_PROBLEM) && !/^commits added during verify/.test(p));
+  const recheck = [];
+  // A refusal an earlier autopilot made under a rule since dropped: the kept work is merged again and checked.
+  if (problems.some((p) => LEGACY_REFUSAL.test(p) && !/changes a requirement file/.test(p))) recheck.push('an earlier autopilot held back a fix it made under a rule that has since been dropped');
+  const shape = problems.filter((p) => !/changes a requirement file/.test(p) && !LEGACY_REFUSAL.test(p));
   if (shape.length) recheck.push(`its merge was not the one merge autopilot expects (${shape.join('; ')})`);
   if (names.has('tests-green-on-integration')) recheck.push('the tests failed once its work was merged');
   if (names.has('requirements-health')) recheck.push('the requirements check failed once its work was merged');
+  if (names.has('removal-on-integration')) recheck.push('the removal check failed once its work was merged');
   if (!redo.length && !recheck.length) recheck.push('autopilot\'s checks on its merge did not pass');
-  // Only files nobody allowed are in the way: whether the final check may change them is the owner's to say, never a
-  // technical stop (zXxmI78: the standing answer ran the same final check again, which could only be refused again).
-  if (stray && verifiedTip && redo.length === 1 && !recheck.length) {
-    return { kind: 'resume', phase: 'CHECK_VERIFY', scope: true, approvesFix: true, stray: stray.split(', '), options: [ANSWERS.allowFiles, ANSWERS.withoutFiles, ANSWERS.startOver],
-      question: `${head}the final check passed, but it changed files outside docs/ that nobody allowed (${stray}). The merge was undone and its work is kept. Allow these files for this epic and check the merge again, or run the final check again without them?`,
-      why: `only you can allow a change to the product at the final check. "${ANSWERS.allowFiles}" merges the kept work again in your name and runs autopilot's checks on that merge (still never a weaker test or a changed requirement); no final check is run again. "${ANSWERS.withoutFiles}" runs the final check again on the branch as it was, and that check is told what was refused. ${startOver}` };
-  }
   if (redo.length || !verifiedTip) {
     const what = [...redo, ...(redo.length ? [] : recheck)];
     return { kind: 'resume', phase: 'VERIFY', technical: true, options,
       question: `${head}the final check passed, but ${what.join('; and ')}. It was not merged. Run the final check again?`,
-      why: `the final check's work cannot be merged as it is, so it is checked again. "${ANSWERS.resume}" runs the final check again on the same branch; nothing is rebuilt. ${startOver}` };
+      why: `next: "${ANSWERS.resume}" runs the final check again on the same branch, told what was refused; nothing is rebuilt. ${startOver}` };
   }
-  return { kind: 'resume', phase: 'CHECK_VERIFY', technical: true, ...(approvesFix ? { approvesFix: true } : {}), options,
-    question: `${head}the final check passed, but ${recheck.join('; and ')}. The merge was undone and its work is kept. ${approvesFix ? 'Allow that change for this epic and check the merge again?' : 'Check the merge again?'}`,
-    why: `nothing is rebuilt and no final check is run again. "${ANSWERS.resume}" merges the kept work again${approvesFix ? ', allowing the change in your name,' : ''} and runs autopilot's checks on that merge; a failure asks again. ${startOver}` };
+  return { kind: 'resume', phase: 'CHECK_VERIFY', technical: true, options,
+    question: `${head}the final check passed, but ${recheck.join('; and ')}. The merge was undone and its work is kept. Check the merge again?`,
+    why: `next: "${ANSWERS.resume}" merges the kept work again and runs autopilot's checks on that merge; nothing is rebuilt and no final check is run again. ${startOver}` };
 }
 
 /**
@@ -5479,12 +5387,12 @@ function missingResumeGates(workspace) {
       const epicDir = path.join(runDirOf(workspace, rec.run ?? ''), 'epics', id);
       const checkFile = exists(epicDir) ? fs.readdirSync(epicDir).filter((f) => /^check-verify-\d+\.json$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) : null;
       // No record of the checks: the names in the reason say what failed.
-      const check = (checkFile && tryJson(path.join(epicDir, checkFile))) || { checks: ((reason.match(/^merge gate failed \(([^)]*)\)/) ?? [])[1] ?? '').split(/,\s*/).filter(Boolean).map((name) => ({ name, pass: false })) };
+      const check = (checkFile && tryJson(path.join(epicDir, checkFile))) || { checks: mergeGateNames(reason).map((name) => ({ name, pass: false })) };
       // Only the latest undone merge is the merge check's own: an older one is another session's, undone for another reason.
       const lastRejected = (q.rejected ?? []).at(-1);
       const p2 = lastRejected ? gitRun(clone, 'rev-parse', '--verify', '--quiet', `${lastRejected}^2`).out : '';
       const verifiedTip = p2 && gitOk(clone, 'merge-base', '--is-ancestor', tip, p2) ? p2 : null;
-      const gate = mergeCheckGate(q.label ?? id, check, smallFixLimits({ smallFixes: tryJson(path.join(workspace, 'settings.json'), {})?.smallFixes }), { verifiedTip });
+      const gate = mergeCheckGate(q.label ?? id, check, { verifiedTip });
       const verifyStep = /^verify-\d+$/.test(q.lastStep ?? '') ? `runs/${rec.run}/epics/${id}/${q.lastStep}` : null;
       made.push({ name: `${id}-${n}.json`, gate: {
         epic: id, epicName: q.name ?? id, run: rec.run ?? null, session: null, branch: rec.branch, branchTip: tip, base: gitRun(clone, 'rev-parse', integration).out,
@@ -5674,9 +5582,13 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const left = unprovenAll.filter((u) => u.kind === 'left').map(({ kind, source, ...u }) => u);
   const unproven = unprovenAll.filter((u) => u.kind !== 'left').map(({ kind, ...u }) => u);
 
-  // Small fixes the final check made on the owner's standing answer, for the closing screen: what was asked and what changed.
-  // `auto`: a fix autopilot itself allowed on the standing answer for technical stops (product code, or over the small-fix size). Only the verifier judged it.
-  const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.fixedAtWrapup?.standing || q.fixedAtWrapup?.auto)).map((q) => ({ epic: q.id, label: q.label ?? q.id, files: q.fixedAtWrapup.files, asked: q.fixedAtWrapup.standing ? q.fixedAtWrapup.standing.map((x) => x.question) : [q.fixedAtWrapup.auto.question].filter(Boolean), ...(q.fixedAtWrapup.auto ? { auto: true } : {}) })));
+  // What the final check fixed and decided itself, for the closing screen: what was asked, what changed, and any test it
+  // changed that checks less (with its reason). Older runs recorded `standing` or `auto` instead of `asked`.
+  const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.fixedAtWrapup && (q.fixedAtWrapup.files?.length || q.fixedAtWrapup.asked?.length || q.fixedAtWrapup.standing || q.fixedAtWrapup.auto)).map((q) => {
+    const f = q.fixedAtWrapup;
+    const asked = f.asked ? f.asked.map((x) => (x.answer ? `${x.question} → ${x.answer}` : x.question)) : f.standing ? f.standing.map((x) => x.question) : [f.auto?.question].filter(Boolean);
+    return { epic: q.id, label: q.label ?? q.id, files: f.files ?? [], asked, ...(f.weakened?.length ? { weakened: f.weakened } : {}) };
+  }));
 
   // Screens merged without the owner's look ("look": "after"), with where the pictures are, for the closing screen.
   const unlooked = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.unlooked).map((q) => ({ epic: q.id, label: q.label ?? q.id, pictures: q.unlooked.pictures ?? [], ...(q.unlooked.prototype ? { prototype: true } : {}), ...(q.unlooked.claudeMd ? { claudeMd: q.unlooked.claudeMd } : {}), ...(q.unlooked.page ? { page: q.unlooked.page } : {}) })));
@@ -5720,7 +5632,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     skipsUnread, leftForYou,
     // A note the owner wrote that no session has read yet (hand-off rule 5): listed until one does.
     unreadNotes: gates.filter((g) => !done.has(g.epic) && !g.void && !g.cleared && !g.delivered?.length && ((g.decided?.note && !g.decided.prototype && !g.decided.standing) || g.notes?.length))
-      .map((g) => ({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), note: g.decided?.note ?? g.notes.at(-1).note, answer: g.decided?.answer ?? null })), merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
+      .map((g) => ({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), note: g.decided?.note ?? g.notes.at(-1).note, answer: g.decided?.answer ?? null })), merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
   };
   const say = () => {
     const word = { MERGED: 'finished and merged', PARKED: 'stopped, waiting', FAILED: 'did not pass', BLOCKED: 'not started', SKIPPED: 'skipped', QUEUED: pid ? 'waiting its turn' : 'not started' };
@@ -5792,7 +5704,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
       const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
       out.relaunch = {
         run: launch.run, runDir: launch.runDir, ask,
-        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.smallFixes !== undefined ? { smallFixes: lastCfg.smallFixes } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
+        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
       };
     }
   }
@@ -5974,7 +5886,7 @@ export function noteReader(phase) {
   return `the final check (or a repair, if the checks before it fail), ${later}`;
 }
 
-export function decideGate(workspace, gateName, answer, { by, note, observations, standing = false, allowFix = undefined } = {}) {
+export function decideGate(workspace, gateName, answer, { by, note, observations, standing = false } = {}) {
   const file = path.join(workspace, 'gates', path.basename(gateName));
   if (!exists(file)) throw new Error(`no gate file ${file}`);
   const gate = readJson(file);
@@ -6037,29 +5949,16 @@ export function decideGate(workspace, gateName, answer, { by, note, observations
   const project = tryJson(path.join(workspace, 'settings.json'))?.project ?? (run ? tryJson(path.join(runDirOf(workspace, run), 'config.json'))?.project : null) ?? null;
   const who = by || ownerName(project);
   if (!who) throw new Error('no name to record: this project has no git config user.name and no commit by a person; pass --by "<your name>"');
-  // `--allow-fix [paths]`: the owner allows the final check to change files outside docs/ (those named; none named: any
-  // file their note asks for). A person's allowance only, given with their own answer.
-  const allows = allowFix === undefined || allowFix === null || allowFix === false ? null : (Array.isArray(allowFix) ? allowFix : allowFix === true ? [] : String(allowFix).split(',')).map((x) => noSlash(String(x).trim())).filter(Boolean);
-  if (allows && (standing || asked)) throw new Error('--allow-fix records a person\'s own permission: it cannot go with a standing answer or "Try again"');
-  gate.decided = { answer: label ?? String(answer).trim(), by: who, date: today(), scope: 'next-run', ...(String(note ?? '').trim() ? { note: String(note).trim() } : {}), ...(obs?.length ? { observations: obs } : {}), ...(standing ? { standing: true } : {}), ...(asked ? { asked } : {}), ...(allows ? { allows } : {}) }; // `asked`: what the owner was offered when it was not the gate's own option. `standing`: the owner's answer given once at launch, applied by `continue`
+  gate.decided = { answer: label ?? String(answer).trim(), by: who, date: today(), scope: 'next-run', ...(String(note ?? '').trim() ? { note: String(note).trim() } : {}), ...(obs?.length ? { observations: obs } : {}), ...(standing ? { standing: true } : {}), ...(asked ? { asked } : {}) }; // `asked`: what the owner was offered when it was not the gate's own option. `standing`: the owner's answer given once at launch, applied by `continue`
   writeJson(file, gate);
   if (run && exists(path.join(runDirOf(workspace, run), 'state.json'))) writeReport(runDirOf(workspace, run));
   // Every decided gate resumes its epic in the next run; the gate's `resume` command stays in the file as a record.
   const entry = gateEntry(gate);
   const enters = entry?.fresh ? 'PLAN (from scratch, on a fresh branch)' : entry?.phase ? resumePhase(workspace, gate, entry.phase) : null;
-  // The files a note asks to change outside docs/, when no allowance was given: the skill asks the owner once whether
-  // the final check may change them (a hint only: the note itself is never permission).
-  // A bare file name counts only when the branch has a file by that name (seen live: "I reviewed the look.html" named
-  // the review page, not a file to change).
-  const tree = () => { const out = gitRun(path.join(workspace, 'clone'), 'ls-tree', '-r', '--name-only', gate.branchTip || gate.branch || 'HEAD'); return out.code !== 0 ? null : out.out.split('\n'); };
-  let files;
-  const asks = (gate.decided.note && !allows && !standing ? asksChange(gate.decided.note) : [])
-    .filter((w) => w.includes('/') || (files ??= tree()) === null || files.some((f) => f === w || f.endsWith(`/${w}`)));
   return {
     gate: path.basename(file), epic: gate.epic, kind: gate.kind, decided: gate.decided, effect: 'resume',
     enters,
     ...(gate.decided.note ? { noteGoesTo: noteReader(entry?.fresh ? 'PLAN' : entry?.phase ? enters : null) } : {}),
-    ...(asks.length ? { asksChange: asks } : {}),
     validWhile: entry?.fresh ? null : `${gate.branch} stays at ${String(gate.branchTip).slice(0, 9)}${bringsUpToDate(gate) ? '' : ' and still merges cleanly into the integration line'}; otherwise autopilot asks how to go on`,
     resume: gate.resume ?? null,
   };
@@ -6150,7 +6049,6 @@ function parseArgs(argv) {
     const key = a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
     if (key === 'all') o.allEpics = true; // `o.all` is every value of a repeated flag
     else if (['dryRun', 'resume', 'json', 'verbose', 'help', 'allowTestDouble', 'probe', 'once', 'replay'].includes(key)) o[key] = true;
-    else if (key === 'allowFix' && (i + 1 >= argv.length || argv[i + 1].startsWith('--'))) { o.allowFix = true; (o.all.allowFix = o.all.allowFix ?? []).push(true); }
     else { o[key] = argv[++i]; (o.all[key] = o.all[key] ?? []).push(o[key]); } // `all`: every value of a flag given more than once (--gate, --budget)
   }
   return o;
@@ -6159,7 +6057,7 @@ function parseArgs(argv) {
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
-  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>] [--allow-fix [path,path]]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       driver.mjs confirm --project <dir> [--workspace <dir>] --epic <id> --what look|epic-note|decided:gates/<file> --answer right|wrong|later [--note <text>] [--by <name>] [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
+  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       driver.mjs confirm --project <dir> [--workspace <dir>] --epic <id> --what look|epic-note|decided:gates/<file> --answer right|wrong|later [--note <text>] [--by <name>] [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
   if (o.help || !cmd) { console.log(usage); return 0; }
   const wsArg = o.workspace ?? o.state;
   if (cmd === 'preflight') {
@@ -6255,9 +6153,7 @@ async function main(argv) {
   }
   if (cmd === 'decide') {
     if (!o.gate || o.answer === undefined) throw new Error('decide needs --workspace, --gate and --answer');
-    // `--allow-fix` takes the paths that follow it (comma-separated, or repeated); alone, it allows any file the note asks for.
-    const allowFix = o.allowFix === undefined ? undefined : (o.all.allowFix ?? []).flatMap((x) => (x === true ? [] : String(x).split(','))).filter(Boolean);
-    console.log(JSON.stringify(decideGate(ws, o.gate, o.answer, { by: o.by, note: o.note, observations: o.observations, allowFix }), null, 2));
+    console.log(JSON.stringify(decideGate(ws, o.gate, o.answer, { by: o.by, note: o.note, observations: o.observations }), null, 2));
     return 0;
   }
   throw new Error(`unknown command ${cmd}\n${usage}`);

@@ -546,28 +546,22 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    stops at $<budget> spent in this launch." The limits are the same for a Full and a Provisional run. The second sentence is the owner's **standing answer**: it is
    inside the question because the popup hides the chat. A technical reason is an error in the
    tooling, a step reaching its own time or spending cap, one of autopilot's own checks, a
-   plan missing a required part, a final check that needs a repair or another run, a fix the
-   final check made itself to the product or bigger than a small fix, or a finding of the
-   independent reviewer (treated as real, and repaired). Autopilot then picks the technical
-   way on: continue, repair, plan again, run the final check again, bring it up to date with
-   the other finished work, or allow that fix. Starting an epic over is never covered. Always
-   asked, never covered: a question about the product or a requirement, a look, a finding
-   that a paid service was never really called, a fix that changes a requirement or makes a
-   test check less, and a stop the owner asked for. Say so if the owner asks what it covers,
-   and add that a fix the final check makes itself is checked only by that same final check;
-   the closing screen lists every one.
+   plan missing a required part, a final check that needs a repair or another run, or a finding
+   of the independent reviewer (treated as real, and repaired). Autopilot then picks the
+   technical way on: continue, repair, plan again, run the final check again, or bring it up to
+   date with the other finished work. Starting an epic over is never covered. Always asked,
+   never covered: a question about the product or a requirement, a look, a finding that a paid
+   service was never really called, a change to a requirement file outside an amendment, and a
+   stop the owner asked for. Say so if the owner asks what it covers.
 
-   **Small fixes, said in the same question.** The final check may find something small and
-   recommend fixing it on the spot (a missing icon, a typo in a message). By default it does:
-   up to 2 such fixes per epic, at most 5 files and 80 changed lines together, never a
-   requirement and never a test made to check less; anything bigger stops and asks. For a
-   requirement the final check judges not met, the same answer covers one thing: adding the test
-   it lacks when the code already does what it says. Code that is wrong goes to a repair session:
-   the final check has one of its own, and after it the owner is asked. Add one sentence
-   to the question text: "Small fixes the final check recommends are made without asking (up
-   to 2 per epic) and listed at the end." The owner turns it off with a Change ("ask me
-   about every fix"): write `"smallFixes": false` into `config.json`. Leave the key out
-   otherwise; the limits are the driver's.
+   **Fixes the final check makes are listed at the end.** The final check is a separate, fresh
+   session, and autopilot trusts it: what it recommends for something it found (fix it now,
+   leave it as is, or stop) is taken without asking, whatever the size and whatever file it
+   touches, including a test it brings back in line with the requirement. Autopilot still checks
+   for itself that the tests pass on the merged result, that every requirement is named by a
+   test and recorded as verified, and that no requirement file changed outside an amendment.
+   Add one sentence to the question text: "Fixes the final check makes are listed at the end."
+   There is nothing to turn on or off.
 
    **Real money, only if Step 1 did not ask it.** Step 1 item 5c asks it before the launch
    check spends anything. When it was not asked there and `launch.env.copy` is not empty now
@@ -1050,14 +1044,6 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       name for every later `decide` and `continue` in this session. It refuses an answer that is not one of
       the gate's options; if it refuses, ask again — never substitute a different option.
 
-      **When the output has `asksChange`** (files outside `docs/` the owner's note asks to change,
-      and no permission was given): a note is not permission for the final check to change the
-      product. Ask once, with `AskUserQuestion`: "Your note asks for a change to <files>. May the
-      final check change <it/them> for this epic?" with the options `Yes — allow <files>` and
-      `No — only note it`. On yes, run the same `decide` again with `--allow-fix "<file,file>"`
-      added (it replaces the answer just recorded); on no, leave it. Never add `--allow-fix`
-      unless the owner said yes to that question.
-
    d. **Say what the answer does, and what the owner will see**, from the command's output.
       When it has `noteGoesTo`, say who will read their note, in its words ("Your note goes to
       the final check that starts next, and every later session of this epic"); when it starts
@@ -1137,7 +1123,7 @@ Leave out a part that has nothing to say.
 - <epic, short> — your look was skipped: <n> pictures, sent now<, and the changed lines of the project's instructions file>
 
 **Fixed during the final check, without asking:** <only when `fixes` has entries>
-- <epic, short> — <what the verifier asked, in a few plain words> (<files>)
+- <epic, short> — <what the verifier asked, in a few plain words> (<files>)<; tests that check less: <path> — <its reason>>
 
 **Connectors used:** <only when `connectors` has an entry with `offsite` or `refused`>
 - <epic, short> — off-site pages: <hosts of `offsite`>; refused: <`refused`>
@@ -1188,12 +1174,12 @@ Leave out a part that has nothing to say.
   If status says `look` is `after` and a `human-check` gate with no `checks` still waits (it
   was asked by a run that started before the setting), do not ask it: run the same
   `configure --look after` again, which answers it, and go to Step 0.
-- **Fixed during the final check, without asking** comes from `fixes`: small repairs the
-  verifier recommended and made on the owner's standing answer. One line each: what it found
-  (`asked`, in plain words) and the files it changed. The verifier checked its own fix; say
-  so once under the list. An entry with `auto` is a fix to the product itself, or a bigger
-  one, that autopilot allowed on the standing answer for technical stops: mark its line
-  "changed the product; checked only by the final check" and never leave one out.
+- **Fixed during the final check, without asking** comes from `fixes`: what the final check
+  found and the answer autopilot took from its own recommendation (`asked`, in plain words, each
+  ending in the answer), and every file outside `docs/` it changed (`files`). The final check
+  checked its own fixes; say so once under the list. An entry with `weakened` names a test it
+  changed that now checks less, with the reason it recorded: give each one and its reason, and
+  never leave one out.
 - **Decided for you** comes from `decidedForYou`, the entries without `prototype`: the
   technical stops autopilot answered itself. One line each, by epic: "<label>: <why>, so
   autopilot <did>."
@@ -1205,7 +1191,7 @@ Leave out a part that has nothing to say.
   changed on a session's proposal (`kind` `amendment`; give `was`, the text as it read, and
   `proposed`, both as written), and a deferral or a fix taken on the builder's
   recommendation (`did` says which), a defect the final check saw and left as is (`kind`
-  `defect`; past the count of small fixes, or too big for one), and a review that was thin
+  `defect`, from runs before 3.1.0), and a review that was thin
   twice (`kind` `thin-review`; `did` says how much it read). `unobserved`: a requirement only a person can observe,
   merged recorded as not verified, never as verified; give its `clauses` as what is still to
   see, and its `check` exactly as given, as what re-checks it once the work is in the

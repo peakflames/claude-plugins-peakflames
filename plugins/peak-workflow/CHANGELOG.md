@@ -13,7 +13,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot "What needs you" on the closing screen** — every look skipped, decision made for you, and thing unproven or left, one line each with the one action that clears it (`status --json` `leftForYou`). A guided pass clears looks and decisions one epic at a time; also shown on coming back.
 - **`driver.mjs confirm`** — the owner's "right", "wrong" or "later" on a look, a "not proven" note or a decision, before bring-in. "Right" removes the note in autopilot's copy, so the project's status drops it; once brought in, it names `wrapup-epic <id> reverify`.
 
-- **`decide --allow-fix [paths]`** — the owner can allow the final check to change named files outside `docs/` with their answer; the merge gate counts it as their approval for those files only. The skill asks first when a note names such files.
 - **Autopilot decision record per merged epic** — at the merge, autopilot commits
   `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
   itself, fixes made without asking, the look, and what its checks left. It arrives with the
@@ -69,10 +68,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot `report.md` catches up with the closing screen** — whether the owner was there,
   pictures and lines seen for real at the look, the verifier's words on the pictures, approved
   amendments, small fixes made without asking, and sign-ins nobody answered.
-- **Autopilot standing answer for small fixes** — a fix the verifier recommends is made without
-  stopping: up to 2 per epic, 5 files and 80 changed lines, never a requirement file or a
-  test made to check less. A bigger fix is rolled back and put to the owner to approve. Listed in the report and closing
-  screen; `"smallFixes": false` turns it off.
 - **Autopilot clone environment** — `setup` (a command) and `copy` (git-ignored files) in
   `.claude/peak-workflow/autopilot.json` give the private clone what git does not carry; the driver
   applies them at run start and after each merge.
@@ -264,6 +259,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
+
 - **Autopilot's reviewer reports less noise** — it no longer reports what the build's handoff already discloses and the spec allows, and a low finding stays in the epic's report instead of the "Not proven for real" list and the project's status file.
 
 - **Autopilot's final check reuses the build's slow suite run** — build and repair run an end-to-end suite through a recorder; when the code is unchanged, verify reads that output instead of running the suite again (10–20 min an epic on Pilot Light).
@@ -357,7 +354,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A requirement autopilot's look skipped names its pictures** — the status-file note gives the page of pictures, and reverify sends it.
 - **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.
 - **A continued session is told the truth about its branch** — the continue lead mentions a `wip(autopilot)` commit only when the branch has one.
-- **`decide` flags only real files in a note** — a bare file name the note mentions (such as the look page) is offered for `--allow-fix` only when the branch has that file.
 - **A rejected catch-up is not pinned as parked work** — its commits stay under `refs/autopilot/rejected/` only; `parked/` holds a final check's work.
 - **Shared files no longer clash** — `CHANGELOG.md` and `docs/design-notes.md` merge keeping both epics' entries, so two epics built side by side no longer need a catch-up for them.
 - **A catch-up is judged against the same merge it made** — the check builds git's merge in the session's order (branch first), so union-merged files no longer differ in line order and a correct catch-up is kept.
@@ -380,8 +376,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **The look opens on Windows from Git Bash** — the skill opens pages with PowerShell's `Start-Process`; `cmd.exe /c` opened only a bare prompt.
 - **Grouped verifier lists are kept** — bold group titles inside a "What the pictures show", "Seen but not fixed" or "Not proven for real" section no longer end it.
 - **A flaky test no longer undoes a merge** — a failed test command on the merged result runs once more first; one that then passes merges and is listed in the report.
-- **A fix over the small-fix limits no longer ends the run** — with a standing answer for technical stops, it is allowed and the merge checked again in the same run, still counted and guarded.
-- **The watch says why a fix was held back** — its size or what it changed, not "the merge was not made the expected way".
 - **The look page says what an epic was built without** — parked epics not merged yet are named, so missing screens are explained.
 - **Plans carry no commit signature** — the session that commits signs with its own model.
 - **The launch screen shows each step's model** — with its effort, on one line.
@@ -503,9 +497,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot keeps an approved amendment across a rebuild** — when an epic is started over, the
   owner's approval to amend a requirement is handed to the new plan and build sessions; the same
   contradiction is no longer asked again.
-- **Autopilot final check adds a missing test** — a requirement that fails only because no test
-  covers it gets that test on the standing answer for small fixes, test files only; the epic is
-  no longer rebuilt. Product code changed that way is rolled back and put to the owner.
 - **Autopilot final check has its own fix round** — a repair spent on the build's checks no
   longer leaves a failed final check with none. A final check that still fails after its repair
   parks with "repair it once more?" instead of FAILED with nothing to answer.

@@ -1,13 +1,13 @@
 // Hand-off faults (docs/autopilot-rca): work and instructions lost where a session, the driver and the owner hand off.
 // Root cause 9: a repair that was cut off is skipped on resume. Root cause 1: a parked final check loses its work.
-// Root cause 2: an owner's note reaches nobody, or does not count as permission. All against fake-claude.
+// Root cause 2: an owner's note reaches nobody. All against fake-claude.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ANSWERS, ownerLook, status, verifyRules } from '../driver.mjs';
-import { LEAVE_IT, asksChange } from '../lib.mjs';
+import { LEAVE_IT, pathsNamed } from '../lib.mjs';
 import { DRIVER, E1, alive, buildActions, git, happy, makeProject, planScript, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
 import { gate, decide, again, ask, addLookEpic, buildWithManual, appended, audit, finding, cli, confirmed } from './resume-helpers.mjs';
 
@@ -128,7 +128,8 @@ const verifierEdits = [{ do: 'checkout', name: E1.branch }, { do: 'write', path:
 /** Fails the session (an infra error) unless both edits are on the epic branch when it starts. */
 const editsOnBranch = { do: 'exec', cmd: `test "$(git show ${E1.branch}:src/index.js)" = "// the verifier's change" && git cat-file -e ${E1.branch}:test/rows.test.js` };
 const showPin = (p, file, ref = PIN) => git(p.clone, 'show', `${ref}:${file}`);
-const refused = (p, n = 1) => readJson(p.dir(E1.id, `check-verify-${n}.json`)).checks.find((c) => c.name === 'verdict').evidence;
+/** What the merge gate lists as changed by the final check itself: the earlier check's put-back work is judged as this one's. */
+const listed = (p, n = 1) => readJson(p.dir(E1.id, `check-verify-${n}.json`)).checks.find((c) => c.name === 'verdict').evidence.fixedDuringWrapup;
 
 /** After a final check parked: its work is in the pin, the gate names it, the branch and develop are where they were. */
 function parkedAndKept(p, { n = 1, files = ['src/index.js', 'test/rows.test.js'] } = {}) {
@@ -156,8 +157,8 @@ test('T1: a final check that edits a tracked file, adds a test and asks: both ar
   const told = fs.readFileSync(p.dir(E1.id, 'verify-1', 'resume-prompt.md'), 'utf8');
   assert.match(told, /the work you had done was put back on `feature\/epic-Lg1Csv7-csv-import`: commit `[0-9a-f]{9}` wip\(autopilot\): uncommitted work kept when the final check was undone\. The last holds what you had not committed\./);
   assert.doesNotMatch(told, /may have been put back/);
-  // T4: what the earlier check changed is judged as this one's: the merge gate refuses it without an approval, by name.
-  assert.match(refused(p).join(' '), /commits added during verify touch files outside docs\/: src\/index\.js, test\/rows\.test\.js/);
+  // T4: what the earlier check changed is judged as this one's: merged, and listed by name.
+  assert.deepEqual(listed(p), ['src/index.js', 'test/rows.test.js']);
 });
 
 test('T2: a final check that committed, merged and then asked: its commits are kept and come back; the undone merge is under rejected/', async (t) => {
@@ -211,7 +212,7 @@ test('T4 (J1): a final check that ends by itself with no verdict: its edit is no
   p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
   await again(p);
   assert.match(fs.readFileSync(p.dir(E1.id, 'verify-1', 'earlier-check.md'), 'utf8'), /the work it had done was put back on/);
-  assert.match(refused(p).join(' '), /touch files outside docs\/: src\/index\.js, test\/rows\.test\.js/);
+  assert.deepEqual(listed(p), ['src/index.js', 'test/rows.test.js']);
 });
 
 test('T4: with the record of the parked work lost, nothing is put back (it fails closed) and the ref still holds the work', async (t) => {
@@ -241,7 +242,7 @@ test('T7: a driver killed during a final check with a dirty tree: after the rest
   p.scenario({ [`${E1.id}/verify`]: { actions: [editsOnBranch, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
   const r = await again(p, { run: p.runName(), resume: true });
   assert.deepEqual(r.steps, [`${E1.id}/verify-2`]);
-  assert.match(refused(p).join(' '), /src\/index\.js, test\/rows\.test\.js/);
+  assert.deepEqual(listed(p), ['src/index.js', 'test/rows.test.js']);
 });
 
 test('T9: a build that moved develop and left uncommitted work on its branch: develop is put back, the work is on the branch as a wip commit', async (t) => {
@@ -266,8 +267,8 @@ test('T5: "Fix on this branch", the fix made, a second question, park, answer, f
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(PRE_Q, PRE_OPTS)] } });
   await p.go();
   decide(p, E1.id, PRE_OPTS[1]);
-  // The fix is made and committed, and a standing small fix is on record for this check; then a second question parks it.
-  const smallFix = { do: 'write', path: '{{step}}/small-fixes.json', content: '[{"at":"2026-12-03T00:00:00Z","question":"a small fix","tor":null}]\n', unchecked: 'stands for the referee\'s own record of a standing small fix' };
+  // The fix is made and committed, and an answer the referee took from the final check is on record; then a second question parks it.
+  const smallFix = { do: 'write', path: '{{step}}/small-fixes.json', content: '[{"at":"2026-12-03T00:00:00Z","question":"a small fix","tor":null}]\n', unchecked: 'stands for the referee\'s own record of an answer it took' };
   p.scenario({ [`${E1.id}/verify`]: { actions: [...repairOf(E1), smallFix, ask(PRE_Q2, PRE_OPTS)] } });
   await again(p);
   assert.equal(gate(p, E1.id, 2).kind, 'pre-existing', p.epic(E1.id).reason);
@@ -278,14 +279,14 @@ test('T5: "Fix on this branch", the fix made, a second question, park, answer, f
   await again(p);
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
-  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [['src/ledger.js', 'test/ledger.test.js'], `gates/${E1.id}-1.json`]);
+  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.asked], [['src/ledger.js', 'test/ledger.test.js'], [{ question: 'a small fix', tor: null }]]);
   assert.equal(git(p.clone, 'log', '--format=%s', 'develop').split('\n').filter((x) => x === `fix(epic-${E1.id}): the ledger total`).length, 1, 'made once');
-  // The standing small fix made before the park counts after it too.
+  // The answer taken before the park is listed after it too.
   assert.equal(readJson(p.dir(E1.id, 'verify-1', 'small-fixes.json')).length, 1);
   assert.equal(git(p.clone, 'for-each-ref', 'refs/autopilot/parked/'), '', 'the pin goes once the epic merges');
 });
 
-// ---- root cause 2: every note has a reader; permission is an answer, never prose -----------------
+// ---- root cause 2: every note has a reader; the final check is trusted with what a note asks -----
 
 /** The notes a session was given, as the session sees them (its appended system prompt, or its resume message). */
 const notesOf = (call) => `${appended(call)}\n${call.prompt ?? ''}`;
@@ -338,93 +339,61 @@ test('T14 (N4): "Leave it for now" with a note keeps the note, and the session t
   assert.deepEqual(status(p.project, p.state).unreadNotes, []);
 });
 
-test('T15: a later note withdraws an earlier one: both reach the next final check in order, with the rule and why the merge was refused; the file does not merge (zXxmI78 gates 3-5)', async (t) => {
+test('T15: a later note withdraws an earlier one: both reach the next final check in order; what the first note asked merges and is listed (zXxmI78 gates 3-5)', async (t) => {
   const p = makeProject(t);
   const A = 'Also restore src/legend.js as it was on the old screen.';
   const B = 'Withdrawn: do not restore src/legend.js after all. Leave it out.';
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
   await p.go();
   const a = decideCli(p, 1, ANSWERS.resume, '--note', A);
-  assert.deepEqual(a.asksChange, ['src/legend.js'], 'decide names what the note asks to change, as a question for the owner');
-  // The final check does what the note asked, and the merge gate refuses it: nobody allowed it.
+  assert.equal(a.asksChange, undefined, 'no permission question: the final check is trusted');
+  // The final check does what the note asked: trusted, so it merges and the file is listed.
   const restore = [{ do: 'write', path: 'src/legend.js', content: 'export const legend = true;\n' }, { do: 'commit', message: 'fix: restore the legend' }];
   p.scenario({ [`${E1.id}/verify`]: { actions: wrapupActions(E1, { extraOnBranch: restore }), result: { result: 'Verdict: PASS' } } });
-  await again(p);
-  const g2 = gate(p, E1.id, 2);
-  assert.deepEqual([g2.scope, g2.technical, g2.options], [true, undefined, [ANSWERS.allowFiles, ANSWERS.withoutFiles, ANSWERS.startOver]], p.epic(E1.id).reason);
-  assert.equal(decideCli(p, 2, ANSWERS.withoutFiles, '--note', B).enters, 'VERIFY');
-  p.scenario({ [`${E1.id}/verify`]: wrapupScript(E1) });
   const r = await again(p);
-  const told = notesOf(r.calls[0]);
+  assert.doesNotMatch(notesOf(r.calls[0]), /not permission/);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/legend.js']);
+
+  // Withdrawn by a later note: both reach the next final check, oldest first.
+  const q = makeProject(t);
+  q.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await q.go();
+  decideCli(q, 1, LEAVE_IT, '--note', A);
+  decideCli(q, 1, ANSWERS.resume, '--note', B);
+  q.scenario({ [`${E1.id}/verify`]: wrapupScript(E1) });
+  const r2 = await again(q);
+  const told = notesOf(r2.calls[0]);
   assert.ok(told.indexOf(A) >= 0 && told.indexOf(B) > told.indexOf(A), 'A, then B');
   assert.match(told, /A later note replaces an earlier one it disagrees with\. If you already did what a later note\s+withdraws, undo it\./);
-  // T19: the next final check is told what was refused and why.
-  assert.match(told, /# Why the last merge was refused[\s\S]*src\/legend\.js[\s\S]*do not change it again/);
-  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.throws(() => git(p.clone, 'cat-file', '-e', 'develop:src/legend.js'));
+  assert.equal(q.epic(E1.id).state, 'MERGED', q.epic(E1.id).reason);
 });
 
-test('asksChange at decide: a bare file name counts only when the branch has that file (live: "I reviewed the look.html")', async (t) => {
+test('T16: decide records no allowance and asks no permission question about files a note names', async (t) => {
   const p = makeProject(t);
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
   await p.go();
-  const real = git(p.clone, 'ls-tree', '-r', '--name-only', gate(p, E1.id).branchTip).split('\n').find((f) => f.includes('/') && !f.startsWith('docs/') && /\.[a-z]+$/.test(f));
-  const name = path.basename(real);
-  const out = decideCli(p, 1, ANSWERS.resume, '--note', `I have reviewed the look.html. Please also tidy ${name}.`);
-  assert.deepEqual(out.asksChange, [name], `look.html is not on the branch; ${real} is`);
+  const out = decideCli(p, 1, ANSWERS.resume, '--note', 'restore src/legend.js');
+  assert.deepEqual([out.decided.allows, out.asksChange], [undefined, undefined]);
 });
 
-test('T16: --allow-fix records the owner\'s permission with the answer: the allowed file merges, approved by that gate; another file is still refused', async (t) => {
-  for (const extra of [false, true]) {
-    const p = makeProject(t);
-    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
-    await p.go();
-    const out = decideCli(p, 1, ANSWERS.resume, '--note', 'restore src/legend.js', '--allow-fix', 'src/legend.js');
-    assert.deepEqual([out.decided.allows, out.asksChange], [['src/legend.js'], undefined]);
-    const writes = [{ do: 'write', path: 'src/legend.js', content: 'export const legend = true;\n' }, ...(extra ? [{ do: 'write', path: 'src/stray.js', content: 'x\n' }] : []), { do: 'commit', message: 'fix: restore the legend' }];
-    p.scenario({ [`${E1.id}/verify`]: { actions: wrapupActions(E1, { extraOnBranch: writes }), result: { result: 'Verdict: PASS' } } });
-    const r = await again(p);
-    assert.match(appended(r.calls[0]), /They allowed the final check to change `src\/legend\.js`/);
-    const e = p.epic(E1.id);
-    if (!extra) {
-      assert.equal(e.state, 'MERGED', e.reason);
-      assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [['src/legend.js'], `gates/${E1.id}-1.json`]);
-    } else {
-      assert.equal(e.state, 'PARKED');
-      assert.deepEqual(refused(p).filter((x) => /outside docs/.test(x)), ['commits added during verify touch files outside docs/: src/stray.js']);
-    }
-  }
-});
-
-test('T18: a "files nobody allowed" refusal is the owner\'s question: the standing answer does not take it; "Allow…" merges the kept work with no new final check', async (t) => {
-  const p = makeProject(t);
-  const stray = [{ do: 'write', path: 'src/stray.js', content: 'export const x = 1;\n' }, { do: 'commit', message: 'fix: stray' }];
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: wrapupActions(E1, { extraOnBranch: stray }), result: { result: 'Verdict: PASS' } } });
-  await p.go({ run: confirmed(p, 2) });
-  const e = p.epic(E1.id);
-  assert.equal(e.state, 'PARKED', e.reason);
-  const g = gate(p, E1.id, e.gates.length);
-  assert.deepEqual([g.scope, g.decided, g.stray], [true, null, ['src/stray.js']], 'not answered by the standing answer');
-  assert.equal(status(p.project, p.state).waiting.length, 1);
-  assert.equal(decideCli(p, e.gates.length, ANSWERS.allowFiles).enters, 'CHECK_VERIFY');
-  const r = await again(p);
-  assert.deepEqual(r.steps, [], 'no final check is run again');
-  assert.equal(p.epic(E1.id).state, 'MERGED', p.epic(E1.id).reason);
-  assert.equal(git(p.clone, 'show', 'develop:src/stray.js'), 'export const x = 1;');
-});
-
-test('T17: the final check is told the rule it is judged by, and how to get the permission', () => {
-  const rules = verifyRules({ files: 5, lines: 80, perEpic: 2 });
-  assert.match(rules, /A commit that changes any other file\s+merges only with permission recorded before it/);
-  assert.match(rules, /The owner's words in a note are not that\s+permission/);
-  assert.match(rules, /a fix never makes a test check less[\s\S]*never changes a file under\s+`docs\/requirements\/`/);
+test('T17: the final check is told up front what autopilot checks itself, and that it may change any file and must list it', () => {
+  const rules = verifyRules();
+  assert.match(rules, /You may change any file to fix what you find\. List every file you change, and why, in your final\s+report/);
+  assert.match(rules, /A test that\s+over-specifies the requirement .* may be\s+brought in line with the requirement/);
+  assert.match(rules, /Never change a file under `docs\/requirements\/` except through an amendment the owner approved/);
+  assert.match(rules, /Autopilot runs the project's tests on the merged result itself/);
+  assert.match(rules, /Ship Solo\. Autopilot's copy has no remote, so there is nothing to pull or push: skip the pull and run\s+`git merge --no-ff <the epic branch> -m "…"` on the integration line, on its own\./);
+  assert.match(rules, /Autopilot takes your recommendation, whatever it is, and lists it for the owner/);
+  assert.doesNotMatch(rules, /small fix|permission|standing answer/);
   assert.match(rules, /Commit each fix before you ask your next question/);
   const look = ownerLook({ by: 'Pat', date: '2026-12-03', note: 'restore the legend', branchTip: 'abc', artifacts: [] }, { reasons: [] });
-  assert.match(look, /Their words are what they saw, not permission to change the product/);
+  assert.match(look, /A change their words ask for is yours to judge: make it when it is\s+right, and list every file you change in your final report/);
   assert.match(look, /a later note\s+replaces anything in these words that it disagrees with/);
 });
 
-test('asksChange: the paths a note names outside docs/, never a URL or a phrase', () => {
-  assert.deepEqual(asksChange('Restore tests/manual/TOR-13-RgSXiBj.md, fix src/ui/row.tsx; see docs/x.md and https://a.b/c/d.js. package.json too, and/or not.'), ['tests/manual/TOR-13-RgSXiBj.md', 'src/ui/row.tsx', 'package.json']);
-  assert.deepEqual(asksChange('looks right'), []);
+test('pathsNamed: the paths a text names outside docs/, never a URL or a phrase', () => {
+  assert.deepEqual(pathsNamed('Restore tests/manual/TOR-13-RgSXiBj.md, fix src/ui/row.tsx; see docs/x.md and https://a.b/c/d.js. package.json too, and/or not.'), ['tests/manual/TOR-13-RgSXiBj.md', 'src/ui/row.tsx', 'package.json']);
+  assert.deepEqual(pathsNamed('looks right'), []);
 });

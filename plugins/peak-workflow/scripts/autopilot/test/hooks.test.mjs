@@ -574,7 +574,7 @@ test('R8 wrapup-epic: each pre-approved question gets its one answer', (t) => {
   const cases = [
     [`${E1.tors[2]} is FAIL: the description is trimmed. Recommendation: Stop — the builder should fix it. How to proceed?`, ['Fix now', 'Defer — depends on a later epic', 'The requirement may be wrong, not the code', 'Stop — epic FAILs'], 'Stop — epic FAILs'],
     [`${E1.tors[0]} is CANNOT VERIFY: no test exercises the When. Recommendation: Fix now — small. How to proceed?`, ['Fix now', 'Defer — depends on a later epic', 'Stop — epic FAILs'], 'Stop — epic FAILs'], // a requirement nobody could judge is never settled by the verifier's own test
-    // A failing gate the verifier recommends fixing is fixed on the owner's standing answer for small fixes.
+    // A failing gate the verifier recommends fixing is fixed: autopilot trusts the final check's recommendation.
     ['Tests failed: node --test: 2 failing. Recommendation: Fix now — one assertion. How to proceed?', ['Fix now', 'Stop — epic FAILs'], 'Fix now'],
     ['Lint failed: 1 error. Recommendation: Stop — it needs a design change. How to proceed?', ['Fix now', 'Stop — epic FAILs'], 'Stop — epic FAILs'],
     ['Verdict PASS. Proceed to Phase 2 (complete and ship)?', ['Proceed', 'Stop'], 'Proceed'],
@@ -582,12 +582,12 @@ test('R8 wrapup-epic: each pre-approved question gets its one answer', (t) => {
     ['Epic Lg3Sum9 (monthly summary) verdict is PASS: 5/5 requirements pass and all 20 tests pass. Proceed to Phase 2 (complete and ship)?', ['Proceed', 'Stop'], 'Proceed'],
     ['Did you perform any manual verification beyond the automated gates I ran?', ['Yes — I performed manual verification', 'No — only automated gates were run'], 'No — only automated gates were run'],
     ['Ship mode — solo (merge locally to the base branch) or team (push the branch and open a pull request)?', ['Team — push and open PR', 'Solo — local merge only'], 'Solo — local merge only'],
-    // The test a requirement lacks is added on the same standing answer (issue #41 B5); where the code is wrong (the first line) it stops.
+    // A requirement the final check judged FAIL is fixed on its own recommendation (issue #41 B5); where it recommends Stop (the first line) it stops.
     [E1.tors[1] + ' is FAIL: no test mirrors the Then; the code looks right. Recommendation: Fix now — one small test. How to proceed?', ['Fix now', 'Defer — depends on a later epic', 'Stop — epic FAILs'], 'Fix now'],
   ];
   for (const [q, opts, want] of cases) answered(h.ask(q, opts), q, want);
-  // The fix for a requirement is marked as a test and nothing else; the merge gate holds it to that.
-  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.tor, x.testOnly ?? false]), [[null, false], [E1.tors[1], true]]);
+  // Each answer taken on the final check's recommendation is recorded for the merge gate and the report; no test-only mark.
+  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.tor, x.answer, x.testOnly ?? false]), [[null, 'Fix now', false], [E1.tors[1], 'Fix now', false]]);
   parked(referee(t, { role: 'verifier' }).ask('TOR-09-Zzzzzz9 is FAIL: no test. Recommendation: Fix now. How to proceed?', ['Fix now', 'Stop — epic FAILs'])); // not this epic's requirement
   // A label typed with a plain hyphen still matches, and the answer is the label as offered.
   const q = 'Verdict PASS. Proceed to Phase 2 (complete and ship)?';
@@ -951,55 +951,49 @@ test('R10 a catch-up session merges the integration line into its branch and set
 const DEFECT_OPTS = ['Fix now', 'Leave as is', 'Stop — epic FAILs'];
 const defectQ = (what, rec = 'Fix now — one line of copy') => `Seen but not fixed yet: ${what}. Recommendation: ${rec}. How to proceed?`;
 
-test('R8 defect: "Fix now" recommended is answered from the standing answer for small fixes; one past the count parks in a full run', (t) => {
+test('R8 defect: the final check\'s recommendation is taken whatever it is, with no count, in a full run', (t) => {
   const h = referee(t, { role: 'verifier' });
-  const a = defectQ('the "Page not found" screen says "Lost?" instead of the copy the spec gives');
-  const b = defectQ('a stray "·" at 320 px on the Run Report');
-  const c = defectQ('the footer link is underlined twice');
-  answered(h.ask(a, DEFECT_OPTS), a, 'Fix now');
-  answered(h.ask(b, DEFECT_OPTS), b, 'Fix now');
-  assert.equal(readJson(path.join(h.step, 'small-fixes.json')).length, 2);
-  parked(h.ask(c, DEFECT_OPTS));
-  const g = h.gate(1);
-  assert.equal(g.kind, 'defect');
-  assert.match(g.why, /the final check saw this wrong in the epic's own work; past the count .*yours to decide/);
-});
-
-test('R8 defect: "Leave as is" recommended parks in a full run; a defect that says "looks wrong" or " failed: " is not an amendment or a failing gate', (t) => {
-  const h = referee(t, { role: 'verifier' });
+  const qs = [defectQ('the "Page not found" screen says "Lost?" instead of the copy the spec gives'), defectQ('a stray "·" at 320 px on the Run Report'), defectQ('the footer link is underlined twice')];
+  for (const q of qs) answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
   const leave = defectQ('the chart legend overlaps at 320 px', 'Leave as is — it needs a layout change');
-  parked(h.ask(leave, DEFECT_OPTS));
-  assert.equal(h.gate(1).kind, 'defect');
-  assert.match(h.gate(1).why, /it recommends leaving it: yours to decide/);
+  const r = h.ask(leave, DEFECT_OPTS);
+  answered(r, leave, 'Leave as is');
+  assert.match(r.out.hookSpecificOutput.permissionDecisionReason, /answered with your own recommendation.*Leave as is: do not fix it; list it in your final report under "Seen but not fixed"/);
+  const stop = defectQ('the screen is unusable', 'Stop — it cannot ship');
+  answered(h.ask(stop, DEFECT_OPTS), stop, 'Stop — epic FAILs');
+  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.defect, x.answer]), [...qs.map(() => [true, 'Fix now']), [true, 'Leave as is'], [true, 'Stop — epic FAILs']]);
+  assert.equal(fs.existsSync(path.join(h.state, 'gates')), false, 'nothing parks');
+  // No recommendation, or one not on offer: the owner's.
+  parked(h.ask('Seen but not fixed yet: the header wraps. How to proceed?', DEFECT_OPTS));
+  assert.match(h.gate(1).why, /it recommends no option: yours to decide/);
+  parked(h.ask(defectQ('the logo is blurry'), ['Leave as is', 'Stop — epic FAILs']));
+  assert.match(h.gate(2).why, /the option it recommends \("Fix now"\) is not on offer/);
+  // A defect that says "looks wrong" or " failed: " is not an amendment or a failing gate.
   const odd = defectQ('the empty state looks wrong: the icon is cut off. How to proceed? The upload failed: ');
-  answered(h.ask(odd, DEFECT_OPTS), odd, 'Fix now');
+  answered(referee(t, { role: 'verifier' }).ask(odd, DEFECT_OPTS), odd, 'Fix now');
 });
 
 test('R8 defect: an owner\'s recorded answer answers that defect alone, matched on its text', (t) => {
   const h = referee(t, { role: 'verifier' });
-  const leave = defectQ('the chart legend overlaps at 320 px', 'Leave as is — layout');
-  parked(h.ask(leave, DEFECT_OPTS));
+  const open = 'Seen but not fixed yet: the chart legend overlaps at 320 px. How to proceed?';
+  parked(h.ask(open, DEFECT_OPTS));
   const file = path.join(h.state, 'gates', `${E1.id}-1.json`);
   fs.writeFileSync(file, JSON.stringify({ ...readJson(file), decided: { answer: 'Fix now', by: 'Todd', date: '2026-11-24', scope: 'next-run' } }));
-  parked(h.ask(defectQ('the header wraps at 320 px', 'Leave as is — layout'), DEFECT_OPTS)); // another defect, same null TOR: not covered
-  answered(h.ask(leave, DEFECT_OPTS), leave, 'Fix now');
+  parked(h.ask('Seen but not fixed yet: the header wraps at 320 px. How to proceed?', DEFECT_OPTS)); // another defect, same null TOR: not covered
+  answered(h.ask(open, DEFECT_OPTS), open, 'Fix now');
 });
 
-test('R8 defect, provisional: past the count, or "Leave as is" recommended, is answered "Leave as is" and recorded as decided for the owner', (t) => {
+test('R8 defect, provisional: the recommendation is taken as in a full run, recorded in the step, and no gate is written', (t) => {
   const h = referee(t, { role: 'verifier', config: { mode: 'provisional' } });
   const qs = [defectQ('one'), defectQ('two'), defectQ('three')];
-  answered(h.ask(qs[0], DEFECT_OPTS), qs[0], 'Fix now');
-  answered(h.ask(qs[1], DEFECT_OPTS), qs[1], 'Fix now');
-  const r = h.ask(qs[2], DEFECT_OPTS);
-  answered(r, qs[2], 'Leave as is');
-  assert.match(r.out.hookSpecificOutput.permissionDecisionReason, /provisional setting.*"Seen but not fixed"/);
-  const g = h.gate(1);
-  assert.deepEqual([g.kind, g.tor, g.question, g.decided.answer, g.decided.by, g.decided.prototype], ['defect', null, qs[2], 'Leave as is', 'autopilot (provisional run)', true]);
+  for (const q of qs) answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
   const leave = defectQ('four', 'Leave as is — layout');
   answered(h.ask(leave, DEFECT_OPTS), leave, 'Leave as is');
-  // "Stop" recommended is still the owner's.
-  parked(h.ask(defectQ('five', 'Stop — the screen is unusable'), DEFECT_OPTS));
-  // Defects left as is do not use up the provisional answers for requirements.
+  const stop = defectQ('five', 'Stop — the screen is unusable');
+  answered(h.ask(stop, DEFECT_OPTS), stop, 'Stop — epic FAILs');
+  assert.equal(readJson(path.join(h.step, 'small-fixes.json')).length, 5);
+  assert.equal(fs.existsSync(path.join(h.state, 'gates')), false);
+  // Defects do not use up the provisional answers for requirements.
   const DEF = ['Fix now', 'Defer — depends on a later epic', "Stop — I'll take it from here"];
   const amend = `${E1.tors[0]} — The tool shall import every row looks wrong: banks export a BOM. Proposed: skip the BOM. How to proceed?`;
   answered(h.ask(amend, [`Amend ${E1.tors[0]} (owner approval)`, 'Implement as written', DEF[2]]), amend, `Amend ${E1.tors[0]} (owner approval)`);
@@ -1045,20 +1039,12 @@ test('R8 defect: the opening is matched whatever its case and punctuation, so a 
   answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
 });
 
-test('R8 defect: in a step the owner already answered, a defect worded anew is reminded of their answers once, then parks', (t) => {
+test('R8 defect: in a step the owner already answered, a defect with no recommendation worded anew is reminded of their answers once, then parks', (t) => {
   const h = referee(t, { role: 'verifier' });
-  fs.writeFileSync(path.join(h.step, 'step.json'), JSON.stringify({ answers: [{ gateKind: 'defect', question: defectQ('the legend overlaps', 'Leave as is — layout'), answer: 'Leave as is' }] }));
-  const reworded = defectQ('the chart legend overlaps the bars at 320 px', 'Leave as is — layout');
+  fs.writeFileSync(path.join(h.step, 'step.json'), JSON.stringify({ answers: [{ gateKind: 'defect', question: 'Seen but not fixed yet: the legend overlaps. How to proceed?', answer: 'Leave as is' }] }));
+  const reworded = 'Seen but not fixed yet: the chart legend overlaps the bars at 320 px. How to proceed?';
   denied(h.ask(reworded, DEFECT_OPTS), 'R8', /not put to the owner yet\. They have already answered 1 question/);
   parked(h.ask(reworded, DEFECT_OPTS));
-});
-
-test('R8 defect, provisional: the same defect asked again gets the same answer and no second record', (t) => {
-  const h = referee(t, { role: 'verifier', config: { mode: 'provisional' } });
-  const leave = defectQ('four', 'Leave as is — layout');
-  answered(h.ask(leave, DEFECT_OPTS), leave, 'Leave as is');
-  answered(h.ask(leave, DEFECT_OPTS), leave, 'Leave as is');
-  assert.ok(!fs.existsSync(path.join(h.state, 'gates', `${E1.id}-2.json`)));
 });
 
 // ---- R11: connectors (#43) -------------------------------------------------------------------------

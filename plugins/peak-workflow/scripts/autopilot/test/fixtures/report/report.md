@@ -14,7 +14,7 @@ Workspace: <workspace> — run 20261112-220500. Paths below are relative to the 
 Integration line: develop in <workspace>/clone (not pushed). Spent $41.20 of the $80 budget for this launch.
 Real money on outside services: not decided at launch; a session that needs it asks you.
 Whether you were there: you said you would be away; no session started anything that waits for a person.
-Small fixes made without asking, on your standing answer: Lg1Csv7 (src/usage.js) — what was asked is under each epic below.
+Files the final check changed itself, checked only by itself: Lg1Csv7 (src/usage.js) — what it was asked, and any test it made check less, is under each epic below.
 How careful this run was: a full run: it stopped and asked whenever a requirement, a deferral or a look needed you.
 Waited for you and nobody came: Lg1Csv7 ×1 — each is under its epic below. Run autopilot when you are at the computer and it will take you through them.
 
@@ -54,7 +54,7 @@ The detail behind each row of Results: what ran, what was checked, and anything 
 
 verify PASS, merge gate green
 
-Fixed during verification, on your standing answer for small fixes: src/usage.js. What the verifier asked: "Console error: 404 for /favicon.ico. Recommendation: Fix now. How to proceed?". The verifier checked its own fix; no separate audit ran on it.
+Fixed by the final check, checked by itself: src/usage.js. What it asked, answered with its own recommendation: "Console error: 404 for /favicon.ico. Recommendation: Fix now. How to proceed?" → Fix now. No separate review ran on these changes.
 
 Requirement amended with your approval: TOR-01-Lg1Csv7. The build rewrote it in your name and the checks followed the amended text.
 

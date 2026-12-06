@@ -104,15 +104,16 @@ export const ANSWERS = {
   approvePlan: 'Approve this plan', replan: 'Re-plan',
   resume: 'Resume from where it stopped', startOver: 'Start over',
   verifyAsBuilt: 'Verify as built', reviewAgain: 'Review again',
-  // The merge gate refused files outside docs/ that nobody allowed (`mergeCheckGate`): the owner's question, never a technical stop.
+  // Legacy: the merge gate's question about files outside docs/ nobody allowed, before the trusted agent model
+  // (3.1.0). No gate asks it now; `gateEntry` still resolves one already on disk.
   allowFiles: 'Allow these files and check the merge again', withoutFiles: 'Run the final check again without them',
 };
 /**
- * Paths an owner's note names outside `docs/` (a word with a slash, or a file name with an extension). A hint for the
- * question asked when the note is recorded ("may the final check change these?"), never permission by itself.
+ * Paths a text names outside `docs/` (a word with a slash, or a file name with an extension): the code files a plan
+ * writes out, for `overlaps` in the driver. A hint, never permission.
  */
-export function asksChange(note) {
-  const words = String(note ?? '').replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, ' ').match(/[A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)+|\b[A-Za-z0-9_-]+\.(?:[cm]?[jt]sx?|json|ya?ml|toml|py|rb|go|rs|cs|java|kt|swift|css|s[ac]ss|html?|vue|svelte|sh|sql|md|txt|feature)\b/g) ?? [];
+export function pathsNamed(text) {
+  const words = String(text ?? '').replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, ' ').match(/[A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_.@-]+)+|\b[A-Za-z0-9_-]+\.(?:[cm]?[jt]sx?|json|ya?ml|toml|py|rb|go|rs|cs|java|kt|swift|css|s[ac]ss|html?|vue|svelte|sh|sql|md|txt|feature)\b/g) ?? [];
   const paths = words.map((w) => w.replace(/^[./]+(?=[A-Za-z0-9_])/, '').replace(/[.,;:]+$/, '')).filter((w) => w && !/^https?:/.test(w) && !w.startsWith('docs/') && !/^\/\//.test(w) && (/\.[A-Za-z0-9]+$/.test(w) || (w.match(/\//g) ?? []).length >= 2));
   return [...new Set(paths)];
 }
@@ -132,14 +133,6 @@ export const postpones = (answer) => /^\W*(not now|not yet|not today|later\b|dec
 /** A verify session's last words when it ended without judging anything (the owner put a check off, or it could not start). */
 export const NO_VERDICT = /\b(without|no)\s+(recording\s+)?(any\s+)?verdicts?\b|\bno\s+verdicts?\s+(was|were)\s+recorded\b/i;
 
-/**
- * The owner's standing answer for small fixes the verifier recommends (`smallFixes` in the run's
- * config or the workspace's settings; `false` turns it off): how many per final check, and how big
- * the whole repair may be. Null when off.
- */
-export const SMALL_FIXES = { perEpic: 2, files: 5, lines: 80 }; // seen live: a test race (4 files, 20 lines), a layout fix with its test (2 files, 48 lines)
-/** Every problem the merge gate reports about a fix made on the standing answer starts with this. */
-export const SMALL_FIX_PROBLEM = 'the fix made on the standing answer ';
 /** A line that checks something or declares a test: a fix may change how a test waits, never how much it checks. */
 export const TEST_CHECK_LINE = /\b(assert\w*|expect\w*|should\w*|verify\w*)\b|\bXCTAssert\w*|\bt\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(|#\[(tokio::)?test\]|\[(Fact|Theory|Test|TestMethod|TestCase|InlineData)\b|^\s*(test|it|describe)\s*\(|\bdef test_|\bfunc Test/i;
 /** A test that no longer runs: skipped, marked as expected to fail, or the one test of its file that runs. */
@@ -211,12 +204,6 @@ const CONFIG_NAME = /(^|\/)(\.[^/]*|[tj]sconfig[^/]*)$/i;
 /** A data file a test compares with (an expected output, a fixture, a snapshot): rewriting one can make a test pass unseen. */
 export const isExpectedOutput = (rel, dirs, named) => EXPECTED_DATA.test(rel) && !CONFIG_NAME.test(rel) && !MANIFEST.test(rel) && (checkedAsTest(rel, dirs, named) || EXPECTED_FOLDER.test(rel));
 
-export function smallFixLimits(config) {
-  const v = config?.smallFixes;
-  if (v === false || v === 0) return null;
-  const l = { ...SMALL_FIXES, ...(v && typeof v === 'object' ? v : {}) };
-  return Number(l.perEpic) > 0 ? l : null;
-}
 /**
  * The verifier's question about a defect it saw in this epic's own work that no requirement or gate covers (wrapup-epic
  * Step 1.4b): `Seen but not fixed yet: <what, where>. Recommendation: <Fix now | Leave as is> — <why>. How to proceed?`
@@ -224,7 +211,18 @@ export function smallFixLimits(config) {
 export const DEFECT_Q = /^\W*seen but not fixed yet\b\s*[:—–-]/i;
 /** The answer that leaves such a defect for the owner to read about, listed in the report. */
 export const LEAVE_AS_IS = 'Leave as is';
-/** The file in a verify step's directory that lists the questions the standing answer answered "Fix now". */
+/**
+ * What the final check recommends for a defect it saw (`DEFECT_Q`): "Fix now", "Leave as is" or "Stop", else null.
+ * Autopilot trusts the final check and takes it (the referee's R8).
+ */
+export function defectRecommended(question) {
+  const m = String(question ?? '').match(/\bRecommendation:\s*\**\s*(Fix now|Leave as is|Stop)\b/i);
+  return m ? { 'fix now': 'Fix now', 'leave as is': LEAVE_AS_IS, stop: 'Stop' }[m[1].toLowerCase()] : null;
+}
+/**
+ * The file in a verify step's directory that lists the questions the referee answered with the final check's own
+ * recommendation (the name is from when that was a standing answer for small fixes; older step directories keep it).
+ */
 export const SMALL_FIX_FILE = 'small-fixes.json';
 
 const STEP_PHASE = { plan: 'PLAN', 'plan-fix': 'FIX_BUILD', build: 'BUILD', fix: 'FIX_BUILD', audit: 'AUDIT', verify: 'VERIFY', catchup: 'CATCH_UP' };
@@ -254,7 +252,8 @@ export function gateEntry(g) {
   if (g.reask) return a === g.reask.took && g.reask.phase ? { phase: g.reask.phase, question: true } : STEP_PHASE[asked] ? { phase: STEP_PHASE[asked], question: true } : null;
   // Resuming a build whose checks still fail after its repair is one more repair, briefed with those checks: a person's answer only.
   if (g.kind === 'resume' && a === ANSWERS.resume && g.phase === 'CHECK_BUILD' && stuckAfterFix(gateReason(g))) return { phase: 'FIX_BUILD', fix: 'checks' };
-  // Files outside docs/ nobody allowed (`scope`): allowed, the kept work is merged again; without them, the final check runs again.
+  // Legacy (before 3.1.0's trusted agent model; no gate is written with `scope` now): files outside docs/ nobody
+  // allowed. Allowed, the kept work is merged again; without them, the final check runs again.
   if (g.kind === 'resume' && g.scope) return a === ANSWERS.allowFiles ? { phase: 'CHECK_VERIFY' } : a === ANSWERS.withoutFiles ? { phase: 'VERIFY' } : a === ANSWERS.startOver ? { fresh: true } : null;
   if (g.kind === 'resume') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.resume && g.phase ? { phase: g.phase } : null;
   if (g.kind === 'audit') return a === ANSWERS.startOver ? { fresh: true } : a === ANSWERS.auditNotReal ? { phase: 'VERIFY' } : a === ANSWERS.auditReal ? { phase: 'FIX_BUILD', fix: 'audit' } : null;

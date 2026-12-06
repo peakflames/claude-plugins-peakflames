@@ -33,7 +33,7 @@ Left for a later epic: TOR-05-Zz9Yy8X. The epic's status file lists each as `wai
 Every requirement change has its change record in `docs/requirements/changes/`.
 
 ## Code changed without asking
-Run 20261202-090000: Fixed during verification, on your standing answer for small fixes: src/chart.js. What the verifier asked: "The legend overlaps the axis. Recommendation: Fix now. How to proceed?". The verifier checked its own fix; no separate audit ran on it.
+Run 20261202-090000: Fixed by the final check, checked by itself: src/chart.js. What it asked, answered with its own recommendation: "The legend overlaps the axis. Recommendation: Fix now. How to proceed?" → Fix now. No separate review ran on these changes.
 
 Existing tests changed:
 - `test/chart.test.js` — the axis label now names the currency

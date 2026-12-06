@@ -339,65 +339,48 @@ test('audit gate, "Real" that no person gave (a standing answer) when the one fi
   assert.match(p.epic(E1.id).reason, /one fix round is already used/);
 });
 
-test('unattended, a verifier that repairs code on its own and merges is rolled back, whatever it reports', async (t) => {
+test('unattended, a verifier that repairs code on its own and merges: trusted, merged, and the file is listed', async (t) => {
   const p = makeProject(t);
   const inline = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/usage.js', content: 'export const usage = 1;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): usage text` }];
-  // Unattended: a verifier that changes code on its own and merges is rolled back, whatever it reports.
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [...inline, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p.go();
-  assert.equal(p.epic(E1.id).state, 'PARKED');
-  assert.match(p.epic(E1.id).reason, /merge gate/);
-  const failed = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.filter((c) => !c.pass).map((c) => c.name);
-  assert.deepEqual(failed, ['verdict', 'no-waivers']);
-  assert.equal(merged(p, git(p.clone, 'rev-parse', E1.branch)), false, 'the merge was rolled back');
-  // Nothing checked that change for a weaker test or a changed requirement, so only a new final check can take it on (issue #35).
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.phase, g.technical, g.approvesFix ?? false, g.verifiedTip ?? null], ['VERIFY', true, false, null]);
-  assert.match(g.question, /it changed files outside docs\/ \(src\/usage\.js\) that nobody allowed/);
-});
-
-test('owner-approved "Fix now" in verify: the inline repair merges and the report names it', async (t) => {
-  const p = makeProject(t, { config: { smallFixes: false } }) /* the standing answer off: every fix is asked */;
-  const q = 'Code-review finding in Epic Lg1Csv7: the usage text omits a command. Recommendation: Fix now. How to proceed?';
-  const options = ['Fix now (Recommended)', 'Leave as is', 'Stop — epic FAILs'];
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options)] } });
-  await p.go();
-  assert.deepEqual([p.epic(E1.id).state, gate(p, E1.id).kind], ['PARKED', 'unmatched']);
-  assert.equal(decide(p, E1.id, 'Fix now (Recommended)').enters, 'VERIFY');
-
-  const inline = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/usage.js', content: 'export const usage = 1;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): usage text` }];
-  p.scenario({ [`${E1.id}/verify`]: { actions: [ask(q, options), ...inline, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
-  const r = await again(p);
-  assert.deepEqual(r.steps, [`${E1.id}/verify-1`]);
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
-  assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy], [1, ['src/usage.js'], `gates/${E1.id}-1.json`]);
+  assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.asked], [1, ['src/usage.js'], []]);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/usage\.js\. No separate review ran on these changes\./);
+});
+
+test('"Fix now" recommended in verify: taken without asking, the inline repair merges and the report names it; a re-check after red tests merges it too', async (t) => {
+  const q = 'Code-review finding in Epic Lg1Csv7: the usage text omits a command. Recommendation: Fix now. How to proceed?';
+  const options = ['Fix now (Recommended)', 'Leave as is', 'Stop — epic FAILs'];
+  const inline = [{ do: 'checkout', name: E1.branch }, { do: 'write', path: 'src/usage.js', content: 'export const usage = 1;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): usage text` }];
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options), ...inline, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
+  await p.go();
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), 'nobody is asked');
+  assert.deepEqual([e.fixedAtWrapup.count, e.fixedAtWrapup.files, e.fixedAtWrapup.asked.map((x) => x.question)], [1, ['src/usage.js'], [q]]);
   const verdict = readJson(p.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict');
   assert.deepEqual(verdict.evidence.fixedDuringWrapup, ['src/usage.js']);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on your answer to fix it \(`gates\/Lg1Csv7-1\.json`\): src\/usage\.js\. The verifier checked its own fix/);
 
-  // The owner's "Fix now" still covers its fix when only the merge is checked again (tests red once merged, then green).
-  const p3 = makeProject(t, { config: { smallFixes: false, testCommand: 'test ! -e ledger.json' } });
-  p3.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options)] } });
+  // Tests red once merged, then green: only the merge is checked again, and the fix merges.
+  const p3 = makeProject(t, { config: { testCommand: 'test ! -e ledger.json' } });
+  p3.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options), { do: 'exec', cmd: 'touch ledger.json' }, ...inline, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p3.go();
-  decide(p3, E1.id, 'Fix now (Recommended)');
-  p3.scenario({ [`${E1.id}/verify`]: { actions: [ask(q, options), { do: 'exec', cmd: 'touch ledger.json' }, ...inline, ...wrapupActions(E1, { counts: [1, 0, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
-  await again(p3);
-  const g3 = gate(p3, E1.id, 2);
-  assert.deepEqual([p3.epic(E1.id).state, g3.phase, g3.approvesFix], ['PARKED', 'CHECK_VERIFY', true]);
+  const g3 = gate(p3, E1.id);
+  assert.deepEqual([p3.epic(E1.id).state, g3.phase, g3.approvesFix], ['PARKED', 'CHECK_VERIFY', undefined]);
   fs.rmSync(path.join(p3.clone, 'ledger.json'));
-  decide(p3, E1.id, ANSWERS.resume, { n: 2 });
+  decide(p3, E1.id, ANSWERS.resume);
   p3.scenario({});
   assert.deepEqual((await again(p3)).steps, []);
   assert.equal(p3.epic(E1.id).state, 'MERGED', p3.epic(E1.id).reason);
+  assert.deepEqual(p3.epic(E1.id).fixedAtWrapup.files, ['src/usage.js']);
 
-  // The same approval does not cover a waiver or an undisclosed deferral.
-  const p2 = makeProject(t, { config: { smallFixes: false } });
-  p2.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options)] } });
+  // A fix does not cover a deferral it does not fix: the count must match.
+  const p2 = makeProject(t);
+  p2.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(q, options), ...inline, ...wrapupActions(E1, { counts: [2, 1, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
   await p2.go();
-  decide(p2, E1.id, 'Fix now (Recommended)');
-  p2.scenario({ [`${E1.id}/verify`]: { actions: [ask(q, options), ...inline, ...wrapupActions(E1, { counts: [2, 1, 0, 1, 0, 0] })], result: { result: 'Verdict: PASS' } } });
-  await again(p2);
   assert.equal(p2.epic(E1.id).state, 'PARKED');
   assert.deepEqual(readJson(p2.dir(E1.id, 'check-verify-1.json')).checks.filter((c) => !c.pass).map((c) => c.name), ['no-waivers']);
 });

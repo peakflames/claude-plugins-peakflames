@@ -485,39 +485,29 @@ test('provisional: a run launched as "prototype" (the name before 3.1.0) takes t
 // ---- a defect the final check sees in the epic's own work (handoff Step 4 box 2) -----------------
 
 const DEFECT = ['Fix now', 'Leave as is', 'Stop — epic FAILs'];
-const defectQ = (what) => `Seen but not fixed yet: ${what}. Recommendation: Fix now — one line. How to proceed?`;
+const defectQ = (what, rec = 'Fix now — one line') => `Seen but not fixed yet: ${what}. Recommendation: ${rec}. How to proceed?`;
+const DEFECTS = [defectQ('the 404 copy says "Lost?"'), defectQ('a stray "·" at 320 px'), defectQ('the footer link is underlined twice', 'Leave as is — a layout change')];
 /** A final check that asks about three defects in the epic's own work, then merges and says which it left. */
 const defectWrapup = (e) => {
   const a = wrapupActions(e);
-  const asks = ['the 404 copy says "Lost?"', 'a stray "·" at 320 px', 'the footer link is underlined twice'].map((w) => ask(defectQ(w), DEFECT));
-  return { actions: [a[0], ...asks, ...a.slice(1)], result: { total_cost_usd: 1.3, result: 'Verdict: PASS\n\n## Seen but not fixed\n- the footer link is underlined twice (footer.css)' } };
+  return { actions: [a[0], ...DEFECTS.map((q) => ask(q, DEFECT)), ...a.slice(1)], result: { total_cost_usd: 1.3, result: 'Verdict: PASS\n\n## Seen but not fixed\n- the footer link is underlined twice (footer.css)' } };
 };
 
-test('a defect the final check sees: a provisional run fixes two on the standing answer, leaves the third as is, merges and lists it as decided for the owner', async (t) => {
-  const p = makeProject(t, PROTO);
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: defectWrapup(E1) });
-  const s = await p.go();
-  assert.deepEqual(s.queue.map((q) => [q.id, q.state]), [[E1.id, 'MERGED']], s.queue[0].reason);
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.kind, g.decided.answer, g.decided.by], ['defect', 'Leave as is', 'autopilot (provisional run)']);
-  const st = status(p.project, p.state);
-  assert.deepEqual(st.decidedForYou.map((x) => [x.kind, x.did]), [['defect', 'left a defect as is: the footer link is underlined twice']]);
-  assert.deepEqual([st.left.map((x) => x.text), st.unproven], [['the footer link is underlined twice (footer.css)'], []]);
-  const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
-  assert.match(md, /## Decided for you in this provisional run[\s\S]*\*\*Defects left as is, on the final check's own judgement\*\*[\s\S]*underlined twice/);
-  assert.match(md, /Seen wrong and left as is \(said by the final check[^\n]*\n- the footer link is underlined twice/);
-  assert.ok(!/Not proven for real \(said/.test(md), 'a left defect is not "not proven"');
-  assert.match(md, /## Do this next[\s\S]*Read the 1 thing the final check saw wrong and left/);
-});
-
-test('a defect the final check sees: a full run parks on the one past the standing answer\'s count', async (t) => {
-  const p = makeProject(t);
-  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: defectWrapup(E1) });
-  const s = await p.go();
-  assert.equal(s.queue[0].state, 'PARKED');
-  const g = gate(p, E1.id);
-  assert.deepEqual([g.kind, g.decided, g.question], ['defect', null, defectQ('the footer link is underlined twice')]);
-  assert.match(g.why, /past the count/);
+test('a defect the final check sees: its recommendation is taken in a full run and a provisional one; it merges and lists each answer and what was left', async (t) => {
+  for (const opts of [{}, PROTO]) {
+    const p = makeProject(t, opts);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: defectWrapup(E1) });
+    const s = await p.go();
+    assert.deepEqual(s.queue.map((q) => [q.id, q.state]), [[E1.id, 'MERGED']], s.queue[0].reason);
+    assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), 'nobody is asked, and no gate is written');
+    const st = status(p.project, p.state);
+    assert.deepEqual(st.fixes.map((f) => f.asked), [[`${DEFECTS[0]} → Fix now`, `${DEFECTS[1]} → Fix now`, `${DEFECTS[2]} → Leave as is`]]);
+    assert.deepEqual([st.left.map((x) => x.text), st.unproven, st.decidedForYou], [['the footer link is underlined twice (footer.css)'], [], []]);
+    const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+    assert.match(md, /What it asked, answered with its own recommendation: [^\n]*underlined twice[^\n]*→ Leave as is/);
+    assert.match(md, /Seen wrong and left as is \(said by the final check[^\n]*\n- the footer link is underlined twice/);
+    assert.match(md, /## Do this next[\s\S]*Read the 1 thing the final check saw wrong and left/);
+  }
 });
 
 const PRE_OPTS = ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'];
@@ -542,7 +532,7 @@ test('a test that already fails on develop at the final check: a provisional run
   assert.match(md, /## Decided for you in this provisional run[\s\S]*\*\*Failing checks this epic did not change, already failing the same way on the base\*\*[\s\S]*"Accept as pre-existing": Tests failed on test\/ledger\.test\.js/);
 });
 
-test('"Fix on this branch" taken by a provisional run: the fix merges, is held to the guards on tests, and the report says who answered', async (t) => {
+test('"Fix on this branch" taken by a provisional run: the fix merges, a test it made check less is listed, and the report names the files', async (t) => {
   const FIX_Q = PRE_Q.replace('Recommendation: Accept as pre-existing', 'Recommendation: Fix on this branch');
   const run = async (fix) => {
     const p = makeProject(t, PROTO);
@@ -553,13 +543,12 @@ test('"Fix on this branch" taken by a provisional run: the fix merges, is held t
   const p = await run([{ do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }]);
   const e = p.epic(E1.id);
   assert.equal(e.state, 'MERGED', e.reason);
-  assert.deepEqual([e.fixedAtWrapup.files, e.fixedAtWrapup.approvedBy, e.fixedAtWrapup.provisional], [['src/ledger.js'], `gates/${E1.id}-1.json`, true]);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed during verification, on this provisional run's own answer \(`gates\/Lg1Csv7-1\.json`\): src\/ledger\.js\./);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/ledger.js']);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/ledger\.js\./);
 
   const w = await run([{ do: 'write', path: `test/${E1.slug}.test.js`, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }]);
-  assert.equal(w.epic(E1.id).state, 'PARKED');
-  const v = readJson(w.dir(E1.id, 'check-verify-1.json')).checks.find((c) => c.name === 'verdict');
-  assert.match([].concat(v.evidence).join(' | '), /puts a check where it never runs/);
+  assert.equal(w.epic(E1.id).state, 'MERGED', w.epic(E1.id).reason);
+  assert.deepEqual(w.epic(E1.id).fixedAtWrapup.weakened, [{ path: `test/${E1.slug}.test.js`, what: ['has a check that never runs'], reason: null }]);
 });
 
 test('a second final check\'s "Seen but not fixed" list replaces the first\'s', async (t) => {
