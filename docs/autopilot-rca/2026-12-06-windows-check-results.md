@@ -8,9 +8,11 @@ Done on 2026-12-06 on the owner's Windows PC, following `2026-12-06-windows-chec
 - There were no parks, no retries, no time-outs, and no referee refusals in any of the 8 sessions.
 - No `sh`/`du` failures, no leftover processes, and no leftover worktrees.
 
-The full suite (step 3) was **not completed**: the owner stopped it about 17 minutes in, so the step 3.4 tests
-were not recorded. One failure was found: `scripts/autopilot-lab/metrics.mjs` crashes on a workspace with no `gates`
-folder (step 6.4).
+The owner stopped the first full-suite run about 17 minutes in, before the real run. A second full run, after
+the real run, took 49.9 min: 467 tests, 449 pass, **2 fail**, 16 skipped. One failure is the accepted "sync, C ahead of
+P". The other is new and fails again when run alone: "with "look": "after", a run resumed after the driver was
+killed mid-review still keeps the screens for the owner" (`resume-leftovers.test.mjs`). Every named Windows test in
+step 3.4 passed. `scripts/autopilot-lab/metrics.mjs` also crashes on a workspace with no `gates` folder (step 6.4).
 
 **Tools:**
 - node `v26.13.1`
@@ -27,10 +29,18 @@ folder (step 6.4).
 | 2.2 | `shellProblem()` | pass | It prints `null` |
 | 2.3 | `run-tree.mjs 3000 "sleep 4321 & sleep 4321"` | pass, but slower | Exit 124 and the marker line. It took 5.61 s on the first run and 4.69 s on the second; the prompt expects about 3 s. Node starts in 0.39 s |
 | 2.3 | Nothing left running | pass | 0 `sleep.exe` processes with `4321` |
-| 3 | Full suite | **not completed** | The owner stopped it at about 17 min. Before the stop, 160 `✔` lines. The three `✖` lines are the files still running when it was killed (`attend`, `driver` and `handoff`, about 1040 s each), not test failures. No `node --test` process was left behind |
-| 3.4 | Named Windows tests | not recorded | The suite was stopped before its results |
-| 4.1 | Referee, path case | not recorded | Windows reports `C:\projects\github\peakflames\claude-plugins-peakflames`. Its test is in the suite that was stopped |
-| 4.2 | Review count, Git Bash paths | **pass (live)** | Both audits: "read 5 of 5 changed code file(s)", N = 5, M = 5. The test is in the stopped suite |
+| 3 (first run) | Full suite | stopped | The owner stopped it at about 17 min so the real run could go ahead. The three `✖` lines are the files still running when it was killed, not test failures |
+| 3 (second run) | Full suite, after the real run | **fail (1 new)** | 467 tests, 449 pass, 2 fail, 16 skipped. Took 49.9 min (`duration_ms 2994580`). The failures are "sync, C ahead of P" (accepted) and `resume-leftovers.test.mjs` "with "look": "after", a run resumed after the driver was killed mid-review…" (new; see below) |
+| 3.4 | R2 scratch folder (case-insensitive compare) | pass | "R2 scratch folder: a resumed session may keep using the scratch folder of an earlier step…" ✔ |
+| 3.4 | Every R2 path jail test | pass | 3 of 3 ✔: file tools, symlink, Bash absolute paths |
+| 3.4 | `reviewCoverage` (Git Bash paths) | pass | ✔ |
+| 3.4 | Worktree cleanup (`1a0e0aa`) | pass | "…removed when the step ends, long paths included" ✔ (44.7 s). "…removed when the next run starts" ✔ (83.3 s) |
+| 3.4 | Bun skipped test | pass, really run | Bun 1.4.5 is installed. "a Bun project: a build that adds a skipped test fails tests-green" ✔ (25.5 s) |
+| 3.4 | `weakening.test.mjs` | pass | 13 of 13 ✔ |
+| 3.4 | H1 tests | pass | "verified but not merged (H1): the driver makes the one --no-ff merge itself…" ✔. "verified but not merged, and the branch conflicts with develop…" ✔. "R3 git (H1): wrapup-epic's guarded Solo pull…" ✔ |
+| 3.5 | Stop rule | would not stop | Two failures, none in `handoff`, `resume-park`, `resume-fixes` or `test-runs` |
+| 4.1 | Referee, path case | pass | Windows reports `C:\projects\github\peakflames\claude-plugins-peakflames`; its step 3.4 test passed |
+| 4.2 | Review count, Git Bash paths | **pass** | Its step 3.4 test passed, and live both audits logged "read 5 of 5 changed code file(s)" (N = 5, M = 5) |
 | 4.3 | `windowsHide` on the report's git calls | **pass** | The owner watched the run end and write its report (17:50); no console window flashed |
 | 5.1 | Lab built in `C:\ap\ledger` | pass | `lab.mjs reset --run A --dir C:\ap\ledger --force` (the owner allowed `--force`) → `f9f8fda`, tests green. It ran on the normal PATH, without adding `sh` by hand as on 12-04 |
 | 5.2 | Budget source (H5) | pass | `launch.budgetFrom` = `default`, `launch.config.runBudgetUsd` = `250` |
@@ -104,21 +114,46 @@ Lab run A expects all six epics to be queued. This check queues two, so the four
 
 ## Failures in full
 
-### Step 3: the suite was not completed
+### Step 3: the suite order, and one new failure
 
 The suite ran from `plugins/peak-workflow` as `node --test scripts/autopilot/test/ > $env:TEMP\autopilot-suite.txt 2>&1`.
-The owner stopped it about 17 minutes in so the real run could go ahead. The partial output has 179 lines,
-including 160 `✔` lines. The three `✖` lines are whole files cut off by the stop:
+The first run was stopped by the owner about 17 minutes in so the real run could go ahead. Its three `✖` lines
+(`attend`, `driver` and `handoff`, about 1040 s each) are whole files cut off by the stop. Step 3.5's gate was
+therefore not applied before the real run. The second full run, started at 21:46 after the real run, ended with:
 
 ```
-✖ scripts\autopilot\test\attend.test.mjs (1040236.7058ms)
-✖ scripts\autopilot\test\driver.test.mjs (1040212.7456ms)
-✖ scripts\autopilot\test\handoff.test.mjs (1040203.5701ms)
+ℹ tests 467
+ℹ suites 0
+ℹ pass 449
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 16
+ℹ todo 0
+ℹ duration_ms 2994580.0552
 ```
 
-Step 3.5's gate (stop before the real run on more than three failures or a failure in the key files) was
-therefore not applied: the owner chose to go on. The tests for `aa2afdb`, `1a0e0aa`, `2fd16b6`, `177e749` and
-H1 still need a full suite run on Windows.
+**New failure**, `scripts\autopilot\test\resume-leftovers.test.mjs:32`:
+
+```
+✖ with "look": "after", a run resumed after the driver was killed mid-review still keeps the screens for the owner (61186.6551ms)
+  Error: waitFor: timed out
+      at waitFor (file:///C:/projects/github/peakflames/claude-plugins-peakflames/plugins/peak-workflow/scripts/autopilot/test/helpers.mjs:235:35)
+```
+
+The timeout is at `resume-leftovers.test.mjs:38`. That line waits for the epic's state to show step `audit-1` with
+a session pid, using Windows' 60 s `WAIT_MS`. After the results were recorded, it was run alone
+(`--test-name-pattern="killed mid-review"`). It failed the same way in 60.4 s, so it is not suite load. The test
+file has not changed since `1a0e0aa`, and that commit is before `1dad50d`, whose diff does not touch this test. The
+cause was not looked into further, and no code was changed.
+
+**Accepted failure**, `sync.test.mjs:82`, "sync, C ahead of P": the assertion expects the clone's newest
+commit to be the merge. It is `cea5207 docs(epic-Lg1Csv7): record what autopilot decided and what a person should
+confirm`, with the merge `bd9698e` below it. This failure also happens on macOS.
+
+The 16 skips are:
+- 14 live tests, because `AUTOPILOT_LIVE=1` was not set;
+- the tor-lifecycle "old python3" test;
+- "a process a session leaves running out of the clone is stopped…", skipped because "Windows cannot tell".
 
 ### Step 6.4: `metrics.mjs` crashes without a `gates` folder
 
@@ -158,14 +193,14 @@ the comparison below.
   The two items are probably the two "seen wrong and left as is" notes (the `LOG_LEVEL` gap). The report does not
   say so.
 - **Both verifiers merged the branch themselves.** H1's driver-made merge (`mergeForCheck`) was not needed, so it is
-  still proven by the suite only, and the suite was not completed here.
+  still proven by the suite only. Its tests passed on Windows in the second suite run.
 
 ## Compared with 2026-12-04
 
 | | 2026-12-04 rerun (`6056eb3`) | 2026-12-06 (`b7ae7dd`) |
 |---|---|---|
-| Suite time | 52.9 min | stopped by the owner at about 17 min |
-| Suite counts | 457 tests, 440 pass, 1 fail ("sync, C ahead of P"), 16 skipped | not completed (160 `✔` before the stop) |
+| Suite time | 52.9 min | 49.9 min (a first run was stopped at about 17 min) |
+| Suite counts | 457 tests, 440 pass, 1 fail ("sync, C ahead of P"), 16 skipped | 467 tests, 449 pass, 2 fail ("sync, C ahead of P", and `resume-leftovers` "killed mid-review"), 16 skipped |
 | `run-tree` tree kill | 3.54 s, exit 124 | 4.69–5.61 s, exit 124 |
 | Lab build | needed Git's `usr\bin` on PATH by hand | ran on the normal PATH |
 | Run | `20261204-213818`, 16 min | `20261206-172723`, 22 min |
