@@ -811,10 +811,15 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    (`git diff <base>...HEAD -- <test-directories>` plus untracked test files, and any other `tests/*`
    directory Step 1.2 item 2 listed). Older tests are
    left alone; below-level ones among them are already Code Review findings (Step 1.2 item 3).
-2. **Classify and delete** each in-scope test that is an `orphan` (cites no TOR — always deleted;
-   helpers for setup, support, fixtures and doubles are not tests and are never orphans),
-   `below-level`, `duplicate-case`, `same-level` or `overlap`. Delete the test (or the whole file
-   when every test in it goes).
+2. **Classify and delete** each in-scope test that is `below-level`, `duplicate-case`,
+   `same-level` or `overlap`, and apply the `orphan` rule cite-first (helpers for setup, support,
+   fixtures and doubles are not tests and are never orphans): a below-level orphan is deleted; a
+   system-level orphan that checks a live TOR's promise gets that TOR cited in it and is kept;
+   only a system-level orphan matching no live TOR is deleted (with a
+   `/peak-workflow:capture-requirements <behavior>` suggestion in the report when it checks
+   behavior worth keeping). An orphan a `CLAUDE.md` line names, or that enforces a `CLAUDE.md`
+   convention, is not deleted here: list it under Code Review notes for the owner. Delete the test
+   (or the whole file when every test in it goes).
 3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
    test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
@@ -826,14 +831,16 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    -- <path>`) and leave that test in place.
 6. **Test Reference.** Correct each affected Requirements Implemented `Test Reference` entry to a
    kept test (`path:line`) so no entry cites a deleted one.
-7. **Record.** Every removal is a `FIXED DURING WRAPUP` row in the Deferrals table, so the human
+7. **Record.** Every removal and every cite is a `FIXED DURING WRAPUP` row in the Deferrals table, so the human
    sees it:
    - one row per TOR that lost tests: TOR ID as the key, Disclosed `n/a (redundant)`, Verifier
      finding `FIXED DURING WRAPUP — redundant: <TOR> already covered by <kept test path:line>;
      removed <path[:name]>, …`. A TOR that already has a row (a Step 1.4b conversion or fix)
      keeps that one row, with `; redundant: … removed …` added to its Verifier finding;
-   - one row per orphan test: TOR ID `—`, Unmet `—`, Disclosed `n/a (redundant)`, Verifier
-     finding `FIXED DURING WRAPUP — redundant: orphan (cites no TOR); removed <path[:name]>`.
+   - one row per orphan test deleted: TOR ID `—`, Unmet `—`, Disclosed `n/a (redundant)`,
+     Verifier finding `FIXED DURING WRAPUP — redundant: orphan (cites no TOR); removed <path[:name]>`;
+   - one row per orphan test cited: TOR ID the cited TOR, Unmet `—`, Disclosed `n/a (cited)`,
+     Verifier finding `FIXED DURING WRAPUP — cited: <path:name> now cites <TOR>`.
 
    These rows are counted in the Step 1.5 `Count:` and in `fixed at wrapup` **only** — never add
    a new key to that line: autopilot's merge check (`driver.mjs`, "no-waivers") requires `Count:`
@@ -842,7 +849,8 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    Under autopilot (`AUTOPILOT_SCRATCH` is set), also append one line per deleted file —
    including files this epic added — to `.autopilot/test-changes.jsonl`:
    `{"path":"<file>","reason":"redundant: <kind>; <TOR> kept by <path:line>"}` (an orphan:
-   `redundant: orphan, cites no TOR`), and commit that file with the deletions; the closing screen
+   `redundant: orphan, cites no TOR`; a cited test, though not deleted: `cited: <TOR>`), and
+   commit that file with the deletions; the closing screen
    lists each deleted test with this reason. Step 1.4b conversions append their deletions with
    `"reason":"converted: below-level; <TOR> now covered by <path:line>"`.
 

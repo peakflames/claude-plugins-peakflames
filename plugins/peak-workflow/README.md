@@ -450,8 +450,9 @@ The key distinction between peak-workflow and a typical Agile workflow:
 
 Under DO-330 TQL-5 a tool is verified against its requirements, black-box. Every test cites a
 TOR, drives the running product through an interface a person or another system uses, and
-checks a case the requirement states (normal or robustness). Unit and component tests, and
-tests that cite no TOR, are removed; a TOR whose only tests are below that level gets a
+checks a case the requirement states (normal or robustness). Unit and component tests are
+removed; a system-level test that cites no TOR is cited to the requirement it checks, and removed
+only when it matches none; a TOR whose only tests are below that level gets a
 system-level test first. Doubles stand in only for boundaries the product doesn't own, each
 verified against the real thing by its own requirement. The rule is defined once, in the
 "Requirements-based tests" block of `start-epic`'s plan template. `/quick-fix` adds no tests.

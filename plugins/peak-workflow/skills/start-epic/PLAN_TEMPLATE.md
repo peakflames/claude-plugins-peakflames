@@ -158,7 +158,14 @@ next to the middle steps.
 - **Citing.** The TOR ID appears literally in the test, as above. A test that cites no TOR
   is an orphan.
 - **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
-  - `orphan` — cites no TOR. Always deleted.
+  - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
+    first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
+    behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
+    comment) and keep it — a distinct case of that TOR. Only a system-level orphan that matches no
+    live TOR is deleted; if it checks behavior the product should keep, suggest
+    `/peak-workflow:capture-requirements <behavior>`. An orphan that a `CLAUDE.md` line names, or
+    that enforces a `CLAUDE.md` convention (changelog style, a release workflow), is never deleted
+    silently: it is listed for the owner.
   - `below-level` — a unit or component test.
   - `duplicate-case` — the same TOR, the same case, as another test.
   - `same-level` — the same TOR at two system levels checking the same thing.
@@ -381,7 +388,8 @@ Middle step example:
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
      Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`). A test file citing
-     no TOR is an orphan (Requirements-based tests above): give it a TOR or delete it.
+     no TOR is an orphan (Requirements-based tests above): cite the live TOR it checks, or, if it
+     matches none, delete it.
   - ```bash
     files=$(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -inHE \

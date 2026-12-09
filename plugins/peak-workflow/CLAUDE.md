@@ -198,7 +198,8 @@ Supersede, never a quick-fix.
 **Requirements-based testing only:** every test drives the running product through an interface
 a person or another system uses (Playwright UI, the API against a running server and real
 database, the CLI binary, a library's public exports, the HIL harness, or embedded host-side
-tests in `tests/host`). No unit tests, no component tests. Doubles only at boundaries the product
+tests in `tests/host`). No unit tests, no component tests. A system-level test citing no TOR is
+cited to the live TOR it checks, and deleted only when it matches none. Doubles only at boundaries the product
 doesn't own, each with a TOR verified against the real thing. One definition — the
 "Requirements-based tests" block in `start-epic/PLAN_TEMPLATE.md`; `doctor`, `wrapup-epic`,
 `quick-fix`, `setup` and the stack sheets cite it and never restate it. No deletion may leave a

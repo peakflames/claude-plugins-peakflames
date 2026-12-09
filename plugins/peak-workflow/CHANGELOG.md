@@ -10,9 +10,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **`/doctor` tests audit** — a second, parallel section lists tests that over-test (orphan, below-level, duplicate-case, same-level, overlap), keeps legacy extras that check a distinct case, and plans deletion and convert batches for `/quick-fix`. `/doctor tests` runs it alone; still read-only.
+- **`/doctor` tests audit** — a second, parallel section lists tests that over-test (orphan, below-level, duplicate-case, same-level, overlap), cites a system-level orphan to the TOR it checks, keeps legacy extras that check a distinct case, and plans deletion and convert batches for `/quick-fix`. `/doctor tests` runs it alone; still read-only.
 - **Requirements-based testing rule** — one definition in `start-epic`'s plan template: every test drives the running product at a system level, cites a TOR, and checks a distinct case. A coverage guard stops any deletion that leaves a TOR without a system-level test.
-- **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes orphan, below-level and duplicate tests this epic added; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
+- **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes below-level and duplicate tests this epic added, and cites or deletes its orphans; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
 - **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
 - **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
 - **`tests/host`** — embedded projects get host-side tests that drive the firmware's command interface with hardware faked.
@@ -271,7 +271,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Stack sheets drop unit and component tests** — no `tests/unit`, `tests/components`, happy-dom, Testing Library or `fake-indexeddb`. Web keeps `tests/api` plus E2E; static SPA and desktop run E2E only, so autopilot test runs take longer (`budgets.testRunMin`).
 - **`setup` test defaults** — `Test directories` are `tests/api tests/e2e` (web), `tests/e2e` (static SPA, desktop), `tests/host tests/hil` (embedded).
 - **`quick-fix` adds no tests** — UI fixes are confirmed by before/after screenshots kept outside the repo; it runs the fast gates plus candidate tests, then offers the full suite (default no).
-- **Autopilot auditor** — deleting an orphan or below-level test whose TOR keeps a system-level test is not a weakening; a deletion that leaves a TOR untested is high.
+- **Autopilot auditor** — citing a test's TOR, or deleting a below-level test whose TOR keeps a system-level test, is not a weakening; deleting a system-level test that checks a live TOR is a finding, and leaving a TOR untested is high.
 - **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it; `NODE_ENV=production` was the wrong gate, since E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
 - **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` now ask for the provider instead of skipping it.
 - **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, so they no longer read as orphans.
