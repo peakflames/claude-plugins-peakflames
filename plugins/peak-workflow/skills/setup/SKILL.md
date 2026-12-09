@@ -406,11 +406,9 @@ that has them:
 Always write this line, for every project type — it is a plugin convention, not a question:
 *"Verification runs against the real, running project with its real local data. Never mock the
 project's own API or database to make a check pass."* Then append: *"Tests are requirements-based
-only: every test drives the running product through an interface a person or another system
-uses (a CLI is tested by running its binary as a subprocess), cites the TOR it checks, and
-there are no unit or component tests. Doubles stand in only for boundaries the product does not
-own, and each faked boundary has a real-thing TOR (see peak-workflow's start-epic plan template,
-'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded also appends: *"Host-side
+only: every test traces to a TOR and drives the running product through an interface a person or
+another system uses; no unit or component tests (the full rule: peak-workflow's start-epic plan
+template, 'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded also appends: *"Host-side
 tests in `tests/host` run the whole firmware on the computer with the hardware faked (sensors,
 motors, relays); real-hardware, Safety and device-identity requirements are verified on the
 connected board (`tests/hil`) — the same plan template block says which."*
@@ -854,7 +852,7 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
 Run every applicable check before marking an epic Implemented or Complete:
 
 - **Build:** `[build command]`
-- **Tests:** `[test command]` (tests/api); `[e2e command]` (tests/e2e) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
+- **Tests:** `[test command]` ([its directory: tests/api, tests/host, or the toolchain table's]); `[e2e command]` (tests/e2e) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
 - **Lint / format:** `[lint command]`
 - **Run the tool:** `[invocation with known input]` → `[expected output]` *(CLI: the walking-skeleton epic uses the `--version` invocation here; Embedded: the boot banner read from the connected board — domain inputs apply once the owning epic ships)*
 - **Visual / console (UI only):** [`playwright-cli` against the running app / the Playwright Electron harness in `tests/e2e/`]

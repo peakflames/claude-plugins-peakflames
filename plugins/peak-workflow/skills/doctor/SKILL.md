@@ -31,8 +31,9 @@ in Step 6, which runs `/peak-workflow:quick-fix` or `/peak-workflow:capture-requ
 its own branch after the owner confirms.
 
 **The rules are not restated here.**
-- What stays exact and what moves to the outcome form — including the kinds `copy`, `label`,
-  `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` — is defined once, in
+- What stays exact and what moves to the outcome form — including the kinds `copy`, `procedure`, `over-constrained` and
+  `bundled`, which this audit reports with `copy` split into its forms `copy` (quoted copy),
+  `label`, `layout` and `diagnostic` (an error or hint's wording) — is defined once, in
   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md` Step 3A.2a (its table and "How to
   write the outcome form").
 - What a test may be — the levels, the doubles, citing, the over-testing kinds (`orphan`,

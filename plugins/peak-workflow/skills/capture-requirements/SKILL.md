@@ -123,10 +123,8 @@ current format.
    or indicator on a device. Automated tests still cover everything they can; the tag routes only
    the unobservable part to a person in `wrapup-epic`.
 
-0d. **Faked boundaries.** Automated tests drive the real product and fake only boundaries the
-   product does not own — an identity provider, payment, email, third-party APIs, OS-native
-   dialogs, and, in host-side embedded runs, the hardware (`start-epic`'s PLAN_TEMPLATE.md,
-   "Requirements-based tests"). For each boundary the ConOps or `CLAUDE.md` implies such a test
+0d. **Faked boundaries.** Automated tests drive the real product and fake only the boundaries
+   the **Doubles** bullet of `start-epic`'s PLAN_TEMPLATE.md, "Requirements-based tests", allows. For each boundary the ConOps or `CLAUDE.md` implies such a test
    will fake, write one TOR for the real thing: the product working against the live provider,
    tenant, service, dialog, or board — *"The product shall deliver the invitation email through
    the configured mail provider"*. Tag it `# Verification: operator-observed` (0c) when no
@@ -515,9 +513,9 @@ requirement must be:
 - **Observable from the outside** — black-box, testable without reading source code.
 - **Traceable** — maps to at least one of: a ConOps scenario step, a PV section/goal, or a
   legitimate implicit user expectation surfaced by the PM persona.
-- **Faked boundaries and the other Step 1 items** — also write the TORs Step 1 items 0, 0b and 0d
-  require (a sign-in provider's round-trip, a hazard's Safety TOR, each faked boundary's
-  real-thing TOR); derivation from the ConOps alone does not reach them.
+- **Faked boundaries and the other Step 1 items** — also write the TORs Step 1 items 0, 0b, 0d
+  and 0e require (a sign-in provider's round-trip, a hazard's Safety TOR, each faked boundary's
+  real-thing TOR, a static SPA's backup round-trip); derivation from the ConOps alone does not reach them.
 - **Not an idea already decided against** — run the re-litigation check (L4) once per
   functional area before writing its requirements.
 - **At the outcome level** — exact only where the detail is the requirement (3A.2a). UI copy,
@@ -605,7 +603,7 @@ between"), one kind at a time:
 | Kind | Bad | Good |
 |---|---|---|
 | `procedure` | `When the user opens the Conversation (S-08) for that step, chooses to show all entries, moves focus to the control that jumps to the end with Tab and activates it with Enter` | `When the user opens the Conversation (S-08) for that step and jumps to the end` |
-| `over-constrained` | `Then the parts of the stream between the first part and the last should not have been sent, and no single response should carry the whole stream` — the title promises "without loading the parts in between", but not the response size, which is `TOR-10-QgkAPGs`'s promise | `Then the message "Message 1400 of 1400" should be shown in view, and the parts in between should not have been loaded` |
+| `over-constrained` | `Then the parts of the stream between the first part and the last should not have been sent, and no single response should carry the whole stream` — the title promises "without loading the parts in between", but not the response size, which is `TOR-10-QgkAPGs`'s promise | `Then the stream's last entry should be shown in view, and the parts in between should not have been loaded` |
 | `bundled` | a second `When the user opens the Conversation (S-08) for "CSV import / build-1" … whose whole stream fits in one part` / `Then no control that jumps to the end should be offered` — a different promise under a title that states only the long-stream case | split into its own TOR: `The Conversation shall offer no way to jump to the end when the whole stream fits in one part` (or drop it) |
 
 ### 3A.2.1: Baseline Tool Hygiene TORs
@@ -857,7 +855,10 @@ After all feature files are written, invoke a Haiku sub-agent using the `Agent` 
 > listed below as `<TOR ID> — <boundary name>` are real-thing TORs written for faked boundaries:
 > record each under `traces_to.claude_md` with `section: "Faked boundaries"` and `line` the
 > boundary name verbatim, in addition to any vision or ConOps trace; never as
-> `orphan_requirement`. <list the `<TOR ID> — <boundary name>` pairs from Step 1 item 0d, or "none"> If no credible
+> `orphan_requirement`. <list the `<TOR ID> — <boundary name>` pairs from Step 1 item 0d, or "none">
+> <static SPA only:> `<TOR ID>` is the backup round-trip TOR (Step 1 item 0e): record it under
+> `traces_to.claude_md` with `section: "Tech Stack"` and `line` `bun-static-spa-stack.md — backup`,
+> plus any vision or ConOps trace; never as `orphan_requirement`. If no credible
 > trace can be found for a requirement, record it under `coverage_gaps` with
 > `gap_type: "orphan_requirement"`. Also enumerate ConOps scenario steps and PV goals not
 > covered by any TOR ID and record those under `coverage_gaps` with
@@ -934,7 +935,7 @@ Read all existing `.feature.md` files. For each input from 3B.1:
 - **Genuinely new?** → Run the re-litigation check (L4), then add it as a new TOR requirement
   per 3A.2 rules.
 - **A boundary the new work fakes in tests?** → Step 1 item 0d: add its real-thing TOR unless one
-  exists (with items 0 and 0b, the same as in 3A.2).
+  exists (with items 0, 0b and 0e, the same as in 3A.2).
 
 **UX Baseline added after the baseline (UI projects only).** If
 `ux_baseline_section_present = true` and no existing TOR traces to any `UX Baseline` line
@@ -1298,6 +1299,7 @@ unpromised count/order/timing/internal detail, one When/Then) when a successor i
 - [ ] Every TOR this run wrote has one When/Then, unless its title promises the second; a Then
   about behavior the title does not state is split into its own TOR or dropped.
 - [ ] Each boundary that automated tests will fake (Step 1 item 0d) has a TOR for the real thing.
+- [ ] Static SPA: a backup round-trip TOR exists (Step 1 item 0e).
 
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
   line), a change marker, a version tag, or a dated banner (`FEATURE_TEMPLATE.md` "Lifecycle
