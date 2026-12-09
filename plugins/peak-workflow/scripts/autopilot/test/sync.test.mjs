@@ -89,7 +89,8 @@ test('sync, C ahead of P: the run builds on the clone; readiness reads the clone
   // Not fetched. Readiness sees E1 as merged in the clone, so its dependent is runnable, not blocked.
   const pre = preflight(p);
   assert.equal(pre.launch.sync.state, 'clone-ahead');
-  assert.match(pre.launch.sync.waiting.join('\n'), /^[0-9a-f]+ Merge branch 'feature\/epic-Lg1Csv7-csv-import' into develop$/);
+  // The merge, and the epic's decision record committed on top of it at the merge.
+  assert.match(pre.launch.sync.waiting.join('\n'), /^[0-9a-f]+ docs\(epic-Lg1Csv7\): record what autopilot decided and what a person should confirm\n[0-9a-f]+ Merge branch 'feature\/epic-Lg1Csv7-csv-import' into develop$/);
   assert.match(pre.launch.warn.join('\n'), /has merged work the project has not fetched yet; the run builds on top of it\. Waiting in the clone: .*Bring it in with: git fetch ".*clone" develop:autopilot\/develop/);
   assert.deepEqual(pre.epics.map((e) => [e.id, e.eligibility]), [[E1.id, 'complete'], [e2.id, 'eligible']]);
   assert.match(pre.epics[0].reasons[0], /already Complete in the autopilot clone/);
@@ -99,8 +100,8 @@ test('sync, C ahead of P: the run builds on the clone; readiness reads the clone
   assert.deepEqual([s.sync.state, s.queue.map((q) => [q.id, q.state])], ['clone-ahead', [[e2.id, 'MERGED']]]);
   assert.deepEqual(p.steps().slice(4).map((k) => k.split('/')[0]), [e2.id, e2.id, e2.id, e2.id], 'E1 is not built again');
   const report = readJson(path.join(p.runDir(), 'report.json'));
-  assert.match(report.next.join('\n'), /bring in the merged work \(Lg2Cat4, and 1 commit from earlier runs still waiting in the clone\)\. Run `\/peak-workflow:autopilot`/);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /this run built on top of it: [0-9a-f]+ Merge branch 'feature\/epic-Lg1Csv7-csv-import' into develop\./);
+  assert.match(report.next.join('\n'), /bring in the merged work \(Lg2Cat4, and 2 commits from earlier runs still waiting in the clone\)\. Run `\/peak-workflow:autopilot`/);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /this run built on top of it: [0-9a-f]+ docs\(epic-Lg1Csv7\): record what autopilot decided and what a person should confirm; [0-9a-f]+ Merge branch 'feature\/epic-Lg1Csv7-csv-import' into develop\./);
   assert.equal(tip(p.project), P, 'the project is never written');
   // One fetch brings both runs' work in.
   ownerFetches(p);
