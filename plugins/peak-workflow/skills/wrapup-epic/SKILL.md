@@ -829,15 +829,16 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    never an orphan; it is removed only as dead, and its helper checks go with it.)
 5. **Re-check.** Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
    every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
-   -- <path>`) and leave that test in place.
+   HEAD -- <path>`, which also works after `git rm`) and leave that test in place.
 6. **Test Reference.** Correct each affected Requirements Implemented `Test Reference` entry to a
    kept test (`path:line`) so no entry cites a deleted one.
 7. **Record.** Every removal and every cite is a `FIXED DURING WRAPUP` row in the Deferrals table, so the human
    sees it:
-   - one row per TOR that lost tests: TOR ID as the key, Disclosed `n/a (redundant)`, Verifier
+   - one row per TOR that lost tests: TOR ID as the key, Unmet `—`, Implementer decision `—`, Disclosed `n/a (redundant)`, Verifier
      finding `FIXED DURING WRAPUP — redundant: <TOR> already covered by <kept test path:line>;
      removed <path[:name]>, …`. A TOR that already has a row (a Step 1.4b conversion or fix)
-     keeps that one row, with `; redundant: … removed …` added to its Verifier finding;
+     keeps that one row, with `; redundant: … removed …` added to its Verifier finding; a cite of
+     a TOR that has a row is added to it the same way (`; cited: <path:name>`);
    - one row per orphan test deleted: TOR ID `—`, Unmet `—`, Disclosed `n/a (redundant)`,
      Verifier finding `FIXED DURING WRAPUP — redundant: orphan (cites no TOR); removed <path[:name]>`;
    - one row per orphan test cited: TOR ID the cited TOR (several separated by `, `), Unmet `—`,
@@ -1047,7 +1048,7 @@ Then locate the epic spec file — `grep -rl "epic-<id>" docs/implementation-pla
 Automatically commit all changes made during verification and completion without
 asking the user for permission:
 
-1. Stage the handoff file, updated `docs/implementation-plan/status/epic-<id>.md`, the updated epic spec file, any Change Record written here with the feature file and tracing sidecar it changed, and any other files modified during verification (specific file paths, not `git add -A`). Stage the test deletions of Steps 1.4b and 1.4c too (`git add -u -- <deleted path>` for each), with the removed exports' edits and, under autopilot, `.autopilot/test-changes.jsonl`
+1. Stage the handoff file, updated `docs/implementation-plan/status/epic-<id>.md`, the updated epic spec file, any Change Record written here with the feature file and tracing sidecar it changed, and any other files modified during verification (specific file paths, not `git add -A`). Stage the test deletions of Steps 1.4b and 1.4c too (`git rm --cached -q --ignore-unmatch -- <deleted path>` for each — it stages a deletion whether the file was removed with `git rm` or from disk), with the removed exports' edits and, under autopilot, `.autopilot/test-changes.jsonl`
 2. Commit message format:
    ```
    chore(epic-<id>): verify and complete — <brief summary>
