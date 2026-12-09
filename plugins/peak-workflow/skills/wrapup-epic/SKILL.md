@@ -681,7 +681,8 @@ rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md
    the implementation does not satisfy the Then, that is an ordinary FAIL — ask as above and keep
    the old tests.
 3. Only then delete the below-level tests it replaces (the coverage guard of Step 1.4c holds),
-   and the helpers only they used, then re-run the **Tests** gate (Step 1.3).
+   and the helpers only they used, apply Step 1.4c items 4–5 to those deletions (dead exports,
+   emptied-directory tooling, the deadcode gate), then re-run the **Tests** gate (Step 1.3).
 4. Record one Deferrals row: Disclosed `n/a (converted)`, Verifier finding
    `FIXED DURING WRAPUP — converted: <TOR> had only below-level tests; <level> test <path:line>
    now covers it; removed <old paths>`, `Waived by / Date / Reason` `—`; Unmet and Implementer decision are `—` (as on every
@@ -815,17 +816,20 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
 2. **Classify and delete** each in-scope test that is `below-level`, `duplicate-case`,
    `same-level` or `overlap`, and apply the `orphan` rule cite-first (helpers for setup, support,
    fixtures and doubles are not tests and are never orphans; nor is a helper check, which goes
-   only with its helper): a below-level orphan is deleted; a system-level orphan that checks a
-   live TOR's promise gets every live TOR it checks cited in it and is kept;
-   only a system-level orphan matching no live TOR is deleted (with a
-   `/peak-workflow:capture-requirements <behavior>` suggestion in the report when it checks
-   behavior worth keeping). A **convention check** (as the block's `orphan` kind defines it) is
+   only with its helper), exactly as the block's `orphan` kind says — cite every live TOR it
+   checks (`(in part)` for a partial match), a duplicate of an already-citing case is
+   `duplicate-case`, and only an orphan matching no live TOR is deleted (with the block's
+   capture suggestion when it applies). A **convention check** (as the block's `orphan` kind defines it) is
    not deleted here: list it under Code Review notes for the owner. Delete the test
    (or the whole file when every test in it goes).
-3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
-   test that checks its Then (one citing it `(in part)` does not count), a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A `# Safety` TOR also keeps its last automated `tests/hil` test, whatever other cover remains (the block's **Coverage guard**). A
-   deletion that would break either is not made (the TOR needs the Step 1.4b conversion first).
-4. **Dead exports.** Remove an export, or a helper, that no remaining test or code (its own helper checks aside) imports once
+3. **Coverage guard.** Apply the block's **Coverage guard**, as it stands there, to every live TOR
+   the deleted test cites — what counts as cover (a checklist only for an operator-observed TOR,
+   never an `(in part)` cite or a helper check) and the `# Safety` TOR's last `tests/hil` test. A
+   deletion that would fail it is not made (the TOR needs the Step 1.4b conversion first).
+4. **Dead exports and tooling** (also after Step 1.4b's conversion deletions). When the deletions
+   empty a test directory, remove its tooling as doctor Step 4 lists it (the `test` script and its
+   call from `check`, the runner config, devDependencies, Knip `entry` globs), and name any
+   `CLAUDE.md` Test directories / Tests line to change in the report as a hand edit. Remove an export, or a helper, that no remaining test or code (its own helper checks aside) imports once
    the deleted tests are gone — in this epic's diff, or older when the deadcode gate (item 5)
    reports it; leave any other older code alone. (A helper is
    never an orphan; it is removed only as dead, and its helper checks go with it.)

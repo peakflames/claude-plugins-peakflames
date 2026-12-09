@@ -395,10 +395,9 @@ fails `bun run check` even when the code is clean. Three of them bite here:
 
 Knip is also the reason the first epic should ship `src/db/backup.ts` **with its route and an
 E2E test** that exports and re-imports a backup through the UI: the route imports
-`importBackup` and the civil-day helpers, so they register as used instead of dead. A spec never
-imports `src` to satisfy Knip — that would be a below-level test. The test cites the TOR that
-promises the backup; if the baseline has none, the epic suggests
-`/peak-workflow:capture-requirements backup` rather than ship an orphan.
+`exportBackup` and `importBackup`, so they register as used instead of dead. A spec never
+imports `src` to satisfy Knip — that would be a below-level test. Ship `lib/day.ts` only once a
+feature uses days. The test cites the backup TOR (capture-requirements Step 1 item 0e).
 
 ### 4.7 `index.html`
 

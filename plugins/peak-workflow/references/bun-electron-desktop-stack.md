@@ -1194,7 +1194,7 @@ through the app, not imported by a test.
 | Scope                                                        | Runner              | Notes                                                                 |
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------- |
 | Everything the product promises, including `packages/core` logic | Playwright Electron | Runs the built `out/` with a fresh data directory per test. |
-| Native OS dialogs                                            | Playwright Electron + `tests/e2e/doubles.ts` | The OS is a boundary the product does not own, so it is the one thing doubled (an OS setting such as reduced motion is emulated with `page.emulateMedia`, the same kind of boundary). Give each doubled dialog a TOR verified by hand on a real OS. |
+| Native OS dialogs                                            | Playwright Electron + `tests/e2e/doubles.ts` | The OS is a boundary the product does not own, so it is the one thing doubled (an OS setting such as reduced motion is emulated with `page.emulateMedia` — that is not a double and needs no TOR of its own). Give each doubled dialog a TOR verified by hand on a real OS. |
 
 ### Test-only fault switch and data directory (`src/main/test-env.ts`)
 

@@ -18,6 +18,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Safety requirements keep their board test** — no test removal (doctor, quick-fix, wrapup) may delete a `# Safety` requirement's last automated `tests/hil` test; a host-side test and a board test of one requirement are distinct cases.
 - **Shorter doctor test hand-offs** — entries carry only path, kind and TOR; quick-fix's coverage guard finds the kept tests itself, so deletion batches stay about 30 files with no length cap.
 - **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
+- **Backup requirement for static web apps** — `capture-requirements` Step 1 item 0e writes one export-and-restore TOR when the project uses the static SPA sheet, so the skeleton's backup test has a requirement to cite.
 - **`tests/host`** — embedded projects get host-side tests that drive the firmware's command interface with hardware faked.
 
 - **Autopilot "What needs you" on the closing screen** — every look skipped, decision made for you, and thing unproven or left, one line each with the one action that clears it (`status --json` `leftForYou`). A guided pass clears looks and decisions one epic at a time; also shown on coming back.

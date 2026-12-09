@@ -141,6 +141,12 @@ current format.
    Desktop conventions file-dialog baseline TOR, say) is the functional one, not the real-thing
    one. Each OS-native dialog the tests double (Open Folder, Save) gets its own real-thing TOR.
 
+0e. **Backup (static SPA).** When `CLAUDE.md`'s Tech Stack names `bun-static-spa-stack.md`, the
+   browser's own storage is the only copy of the user's data, and the sheet makes JSON export and
+   import the walking skeleton's job. Write one TOR for that round-trip — *"The application shall
+   restore every saved record from a backup file it exported"* — unless one exists, so the
+   skeleton's backup E2E test has a TOR to cite.
+
 **TOR-ID mode** (the first word of `$ARGUMENTS` is a TOR ID — Step 2) amends one existing
 requirement and derives nothing new: skip item 1's two missing-section questions (no baseline TORs
 are derived), and read the vision and ConOps in items 2–3 only as context for L3 and the
@@ -784,8 +790,6 @@ Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before d
     When the user starts to delete "Q3 Report"
     Then a dialog with role "dialog" and aria-modal="true" should be visible asking to confirm deleting "Q3 Report"
     And focus should be on the dialog's cancel control
-    When the user presses Escape
-    Then the dialog should not be visible and "Q3 Report" should still be listed
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall focus the running instance when launched a second time
     Given the application is running with its main window minimized

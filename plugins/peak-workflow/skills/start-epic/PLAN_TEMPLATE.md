@@ -154,19 +154,21 @@ next to the middle steps.
   alias, `src/…` or `@core/…`) to call one function. A UI test performs its When through the
   screen: one that does it by calling the app's IPC from the page (`window.api.invoke`) or
   main-process code through `app.evaluate` is below level (setting up a double through
-  `app.evaluate` is fine). The directory name is only a hint; what the test drives decides its level.
+  `app.evaluate` is fine, and so is activating a native surface Playwright cannot reach — the
+  application menu, the tray). The directory name is only a hint; what the test drives decides its level.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
   against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
-  only evidence (capture-requirements Step 1 item 0d).
+  only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
+  media query (`page.emulateMedia` for reduced motion) is not a double.
 - **Several tests per TOR are allowed** — a normal case plus robustness cases (DO-178C §6.4.2,
   §6.4.4.1). Each extra test must check a distinct case. There is no case-label convention: the
   test's name mirrors its Given/When/Then, and doctor and wrapup judge by reading the tests
   whether an extra test checks a distinct case. A level tag in a name, such as `(component)`,
   means nothing.
-- **Citing.** The TOR ID appears literally in the test, as above. A test that cites no TOR
-  is an orphan.
+- **Citing.** The TOR ID appears literally in the test, as above, on its enclosing `describe`,
+  or in a `${tor}` template the test's name is built from. A test that cites no TOR is an orphan.
 - **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
   - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a

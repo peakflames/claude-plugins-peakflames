@@ -138,8 +138,9 @@ second behavior and whether it is a TOR of its own or should be dropped.
 
 The **level** of a test is judged by what it drives, never by its directory name (the directory
 is only a hint):
-- **Below level** — it renders a component (`render(`, Testing Library), or imports `src`
-  modules directly and calls them.
+- **Below level** — what the block's **No unit tests** bullet names: it renders a component,
+  imports the product's own modules (any path or alias) and calls them, or performs its When
+  through the app's IPC or `app.evaluate`.
 - **System level** — it drives the product at a level the block's **Levels** list names
   (`page.`, `_electron`, HTTP or `app.request`, a CLI subprocess, …).
 
@@ -224,15 +225,15 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
 - **helper check** — kept with its helper; listed under Delete only when its helper goes (every
-  test using the helper is deleted).
+  test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
   check script, or delete it).
 - **convert** — a below-level test whose TOR has no system-level test (and no `tests/manual`
   checklist, `tests/hil` test or `Deferred:` marker). A cite counts only when the cited test
   checks the TOR's whole Then: then the TOR is not converted and its below-level tests are plain
-  `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus a
-  checklist is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
+  `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus other
+  cover the guard counts (a checklist only for an operator-observed TOR) is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
   (Playwright, API, CLI, library export, HIL, host — the block's **Levels** decide host vs HIL)
   and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
   convert to HIL, whatever other cover it has. A TOR whose
@@ -242,9 +243,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 The rules behind every kind are the **Requirements-based tests** block's; this step only applies
 them.
 
-**Apply the coverage guard** to every proposed deletion, as the block defines it: no deletion
-may leave a live TOR without a system-level test, a `tests/manual/<TOR>.md` checklist, a
-`tests/hil` test, or a `Deferred:` test. A `# Safety` TOR also keeps its last automated `tests/hil` test, whatever other cover remains (the block's **Coverage guard**). Helpers are not tests. A deletion that fails the guard
+**Apply the block's Coverage guard** to every proposed deletion, as it stands there — what counts
+as cover (a checklist only for an operator-observed TOR, never an `(in part)` cite or a helper
+check) and the `# Safety` TOR's last `tests/hil` test. Helpers are not tests. A deletion that fails the guard
 becomes a **convert** (the TOR needs a system-level test first) or is dropped to **Not
 batchable** with the reason.
 
