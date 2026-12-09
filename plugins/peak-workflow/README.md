@@ -457,9 +457,10 @@ only when it matches none; a TOR whose only tests are below that level gets a
 system-level test first. Doubles stand in only for boundaries the product doesn't own, each
 verified against the real thing by its own requirement. The rule is defined once, in the
 "Requirements-based tests" block of `start-epic`'s plan template. `/quick-fix` adds no tests, except the system-level tests of a doctor convert batch.
-An existing project finds its extra tests with `/doctor tests`. On static-SPA and desktop
-projects the `**Tests:**` command is now E2E, so autopilot's test runs take longer; raise
-`budgets.testRunMin` if a run times out.
+An existing project finds its extra tests with `/doctor tests`. Static web app and desktop
+projects now test real requirements through the running app with Playwright, instead of unit
+and component tests that covered little. The test run may take longer as a result: if an
+autopilot run times out on its tests, raise `budgets.testRunMin` (default 10 minutes).
 
 ## Requirements lifecycle
 
