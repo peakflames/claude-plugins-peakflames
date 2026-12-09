@@ -128,7 +128,7 @@ Follow these steps exactly:
    continue with the rest; when none is left, stop. Evaluate the guard against the batch's end state (every item deleted together), not item by item. A test the args call an orphan must really cite no TOR: one that does is dropped as `Dropped: <item> — not an orphan (cites <TOR>)`. A **convert** item is write-then-delete: it passes the guard once its new system-level test
    exists, so a TOR with no system-level test yet is the normal case for it, not a drop — unless
    a system-level test already cites that TOR at re-check time and checks its whole Then (a cite
-   earlier in the run gave it one): then skip the convert, delete its old tests as plain `below-level` items under this guard,
+   earlier in the run gave it one): then skip the convert — except a `# Safety` TOR's convert to HIL, skipped only when an automated `tests/hil` test already cites it — delete its old tests as plain `below-level` items under this guard,
    and report `Skipped convert: <TOR> — already has <path::name>`.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
@@ -418,7 +418,7 @@ Enter plan mode (a session without plan mode, such as a sub-agent, writes the pl
 
 ## Test-Batch Mode (from `/peak-workflow:doctor`)
 
-Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Step 2 (ship mode), Step 3 (branch), and Step 4's items 4 and 6 (manual verification, ship) stay. **Board.** Any kept or new test in `tests/hil` — in a delete or a convert batch — needs the board and follows the **Bench only** rule (Step 4 item 3). Check the board as `start-epic` Step 1 does (the `CLAUDE.md` Local Environment `HIL port:` line); with none connected, stop before committing, keep the hotfix branch, and say the batch waits for the board — re-run the same hand-off once it is connected. The plan lists these numbered items:
+Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Step 2 (ship mode), Step 3 (branch), and Step 4's items 4 and 6 (manual verification, ship) stay. **Board.** Any kept or new test in `tests/hil` — in a delete or a convert batch — needs the board and follows the **Bench only** rule (Step 4 item 3). Check the board as `start-epic` Step 2 does ("Hardware on the desk", item 3) (the `CLAUDE.md` Local Environment `HIL port:` line); with none connected, stop before committing, keep the hotfix branch, and say the batch waits for the board — re-run the same hand-off once it is connected. The plan lists these numbered items:
 
 1. **Re-check the coverage guard** (Step 1 item 5c) and print what was dropped.
 2. **Delete batch** (`Remove redundant tests — batch k of n: <entry> (<kind>; N tests | <TOR>[, <TOR>…]), …`):

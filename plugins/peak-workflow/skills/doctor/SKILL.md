@@ -140,7 +140,8 @@ The **level** of a test is judged by what it drives, never by its directory name
 is only a hint):
 - **Below level** — what the block's **No unit tests** bullet names: it renders a component,
   imports the product's own modules (any path or alias) and calls them, or performs its When
-  through the app's IPC or `app.evaluate`.
+  through the app's IPC or `app.evaluate` (not setting up a double or opening the application
+  menu or tray — the block's exceptions).
 - **System level** — it drives the product at a level the block's **Levels** list names
   (`page.`, `_electron`, HTTP or `app.request`, a CLI subprocess, …).
 
@@ -166,7 +167,7 @@ Each tests worker returns, for its files:
   — changelog style, a release workflow, a test seam, a quality gate).
 - **neither level** — a test that reads static files (workflow YAML, changelog, CSS) drives no
   running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if another system-level
-  test, checklist, `tests/hil` test or `Deferred:` marker carries it.
+  test, an operator-observed TOR's checklist, a `tests/hil` test or a `Deferred:` marker carries it.
 
 **Second wave.** For each TOR with more than one test, read the tests and judge, by what each
 checks (a test's name mirrors its Given/When/Then; there is no case-label convention and a
@@ -229,8 +230,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
   check script, or delete it).
-- **convert** — a below-level test whose TOR has no system-level test (and no `tests/manual`
-  checklist, `tests/hil` test or `Deferred:` marker). A cite counts only when the cited test
+- **convert** — a below-level test whose TOR has no system-level test (and no operator-observed
+  `tests/manual` checklist, `tests/hil` test or `Deferred:` marker). A cite counts only when the cited test
   checks the TOR's whole Then: then the TOR is not converted and its below-level tests are plain
   `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus other
   cover the guard counts (a checklist only for an operator-observed TOR) is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
@@ -331,7 +332,8 @@ the full Kept by table for the reader). Entries:
   `Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`
 
 **The batch that empties a directory also removes its tooling**, whether it is a deletion or a
-convert batch — the preload, the devDependencies only those tests used, the `test` script path
+convert batch — the preload, the devDependencies only those tests used, the build system's
+registration of the directory (a CMake `add_subdirectory`, a test target), the `test` script path
 (the whole `test` script, and its call from `check`, when no unit-runner directory is left — a
 bare `bun test` would collect the Playwright specs), the test-runner config (`bunfig.toml`
 preload) and Knip `entry` globs that now match nothing, and exports that only those tests used — unless a kept test still needs a piece of it (name the

@@ -205,6 +205,8 @@ skeleton must:
   Destructive actions, and Progress feedback TORs need; a file-dialog TOR needs one Export
   action on it. The screens the note names are skeleton-owned: a later slice that extends one
   of them does not re-list it. "No domain logic" means no business rules, not no data.
+- Static SPA: the skeleton owns the backup round-trip TOR (capture-requirements Step 1 item 0e)
+  and ships the export/import pair with the E2E test that cites it.
 - Ship a **test-only fault / latency injection switch**: an environment variable read at
   startup (a build-time `import.meta.env` flag for a static SPA, which has no process
   environment), honored only when the E2E run sets it (a dedicated variable such as
