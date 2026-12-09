@@ -72,6 +72,9 @@ Apply throughout when authoring Scenarios:
   Record replaces it; an outcome survives a copy edit.
 - **One requirement per Scenario.** Do not split a single requirement across multiple
   Scenarios; do not bundle multiple requirements into one Scenario.
+- **State, one action, the promise.** The Given sets the state, the When is one domain action,
+  the Then asserts only what the title promises — no click-path, no incidental counts, one
+  When/Then (`SKILL.md` Step 3A.2a).
 
 ---
 

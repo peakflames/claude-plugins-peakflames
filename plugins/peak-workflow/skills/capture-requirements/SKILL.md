@@ -123,6 +123,18 @@ current format.
    or indicator on a device. Automated tests still cover everything they can; the tag routes only
    the unobservable part to a person in `wrapup-epic`.
 
+0d. **Faked boundaries.** Automated tests drive the real product and fake only boundaries the
+   product does not own — an identity provider, payment, email, third-party APIs, OS-native
+   dialogs, and, in host-side embedded runs, the hardware (`start-epic`'s PLAN_TEMPLATE.md,
+   "Requirements-based tests"). For each boundary the ConOps or `CLAUDE.md` implies such a test
+   will fake, write one TOR for the real thing: the product working against the live provider,
+   tenant, service, dialog, or board — *"The product shall deliver the invitation email through
+   the configured mail provider"*. Tag it `# Verification: operator-observed` (0c) when no
+   automated check can reach the real boundary (a real tenant, a paid service, a native dialog);
+   hardware boundaries are checked through the HIL harness. This generalizes 0a's provider
+   round-trip and 0c's observed tag to every faked boundary. Skip a boundary that already has such
+   a TOR.
+
 **TOR-ID mode** (the first word of `$ARGUMENTS` is a TOR ID — Step 2) amends one existing
 requirement and derives nothing new: skip item 1's two missing-section questions (no baseline TORs
 are derived), and read the vision and ConOps in items 2–3 only as context for L3 and the
@@ -380,7 +392,12 @@ requirement the removal does not actually touch; name it in the summary with the
 **A requirement that quotes UI copy** (written before 3A.2a, or by hand): when the change is only
 to that copy, a control label, or layout, recommend **Supersede** with the successor written in
 the outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
-text — and say *"one new ID now; later changes to this text need none."* Then name what still
+text, and every procedure, over-constrained, or bundled detail in it too — and say *"one new ID
+now; later changes to this text need none."* A lift that removes a `procedure`,
+`over-constrained`, or `bundled` detail is always a Supersede and is never handed to quick-fix
+(it changes what the verification asks, not only its wording). A `bundled` block is split into
+separate TORs only on the owner's answer; without one, the successor keeps the title's promise
+and drops the rest, and the summary names what was dropped. Then name what still
 quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
 `none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
 owning epic is **Complete**, the requirement is not under `# Safety` (quick-fix never amends
@@ -488,7 +505,8 @@ requirement must be:
 - **Not an idea already decided against** — run the re-litigation check (L4) once per
   functional area before writing its requirements.
 - **At the outcome level** — exact only where the detail is the requirement (3A.2a). UI copy,
-  control labels, and layout stay out of the TOR.
+  control labels, and layout stay out of the TOR; so do click-by-click procedure, counts, order,
+  or timings the title does not promise, and a second When/Then the title does not state.
 
 One ConOps scenario step often yields **multiple requirements**:
 - The positive/happy path
@@ -505,7 +523,7 @@ negative-path requirements, one TOR each, asserting what the state tells the use
 offers the call-to-action or retry — the state's visible text stays in `ux/screens.md` — except
 the reference screen(s), whose empty and error states are already the 3A.2.2 Screen states TORs.
 
-### 3A.2a: Specify the Outcome, Not the Wording
+### 3A.2a: Specify the Outcome, Not the Wording or the Procedure
 
 A TOR is both the requirement and its acceptance test, so every detail written into it is fixed
 until a Change Record replaces it — L3 counts a changed literal string as a meaning change. Put a
@@ -527,6 +545,9 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
 | Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
 | | A marker the app derives for display (not a recorded value), and heading text other than the inventory's screen name |
+| State plus one domain action — `When the user opens the Conversation (S-08) and chooses to show all entries` | Procedure — keys, clicks, focus moves, or a control sequence (`moves focus with Tab and activates it with Enter`); the keyboard path is exact only when the title is about the keyboard |
+| A count, order, or timing the title promises (`shows the last entry`, `within 2 s`) | Over-constrained assertions — a count, order, timing, or internal detail (which request was sent, how many parts) the title does not promise |
+| One When/Then per scenario, unless the title promises the second | Bundled scenarios — a second When/Then, or a Then about behavior the title does not state; split it into its own TOR, or drop it |
 
 How to write the outcome form:
 - **Unquoted labels count too.** A title or step that names a control by its label without
@@ -547,6 +568,27 @@ How to write the outcome form:
   quick-fix: code, test, `ux/screens.md`, and wireframe together — no Change Record.
 - **The action verb is domain vocabulary; the label may differ.** A TOR says "checks out the
   item" while the button reads "Borrow" — `ux/screens.md` maps each action to its control.
+- **State plus one action.** A Given sets the state; the When is one domain action. A When that
+  lists keys, clicks, focus moves, or a control sequence is a `procedure`: write the action
+  ("jumps to the end"), and let the test choose the keys. Keep the keyboard path only when the
+  title is about the keyboard ("The dialog shall be dismissable with Escape").
+- **Assert only what the title promises.** Every Then must follow from the title. A count, an
+  order, a timing, or an internal detail (which requests were sent, how many parts) the title
+  does not promise is `over-constrained`: drop it, or promote it to a title of its own if it
+  matters.
+- **One When/Then.** A scenario with a second When/Then, or a Then about behavior the title does
+  not state, is `bundled`. Split it into its own TOR (own title, own ID) or drop it.
+- **A Then repeating another TOR's promise belongs to that TOR.** Do not restate it here.
+
+Worked example — `TOR-10-IqaCBmf` ("The Conversation shall offer, on a long stream, a way to
+jump to the end that shows the stream's last entry without the user loading the parts in
+between"), one kind at a time:
+
+| Kind | Bad | Good |
+|---|---|---|
+| `procedure` | `When the user opens the Conversation (S-08) for that step, chooses to show all entries, moves focus to the control that jumps to the end with Tab and activates it with Enter` | `When the user opens the Conversation (S-08) for that step and jumps to the end` |
+| `over-constrained` | `Then the parts of the stream between the first part and the last should not have been sent, and no single response should carry the whole stream` — the title promises "without loading the parts in between", but not the response size, which is `TOR-10-QgkAPGs`'s promise | `Then the message "Message 1400 of 1400" should be shown in view, and the parts in between should not have been loaded` |
+| `bundled` | a second `When the user opens the Conversation (S-08) for "CSV import / build-1" … whose whole stream fits in one part` / `Then no control that jumps to the end should be offered` — a different promise under a title that states only the long-stream case | split into its own TOR: `The Conversation shall offer no way to jump to the end when the whole stream fits in one part` (or drop it) |
 
 ### 3A.2.1: Baseline Tool Hygiene TORs
 
@@ -892,6 +934,9 @@ existing TOR are skipped.
   section banner (`FEATURE_TEMPLATE.md` "Brownfield Append Note"). A supersede successor goes in
   its predecessor's place instead (L5 choice 3). Never reorder scenarios; change a merged one
   only through L5.
+- Write every successor in the outcome form (3A.2a): lift the block's quoted copy, procedure,
+  unpromised counts, order, timings, and internal details, not only the one that prompted the
+  change.
 
 ### 3B.3b: Brownfield Grouping Review Gate
 
@@ -1019,6 +1064,12 @@ greenfield files.
    reason. After **Change it** applies a Supersede or
    Reword, ask the settle question from step 3 too; on No, follow its renewal rule.
 5. **Apply** the answer per L5, with these specifics:
+   - **Supersede (any case):** write the successor in the outcome form (3A.2a). Lift every
+     quoted copy or label, every `procedure` (keys, clicks, focus moves), every `over-constrained`
+     Then, and — only on the owner's answer — split every `bundled` second When/Then into its own
+     TOR. Never leave one of these details in the successor because it was not what the owner
+     asked about; name each lifted detail in the summary. Such a lift is never handed to
+     quick-fix (L5).
    - **Changed since verified / Edited without a record:** the *old* text is the verified (or
      merged) version, not today's text. When the state row has `historical_records` (an edit
      before 3.0, recorded by the upgrade), the new record's `refs` lists them and, with no
@@ -1064,6 +1115,7 @@ internal scratch.
 | 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y | — |
 | 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N | N |
 | 4 | UX screens: S-01 empty | TOR-03-Ghk8812 | 03-supplier-map.feature.md | Y | N | Y — Then quotes "No suppliers yet" |
+| 5 | ConOps S3.2: "user jumps to the end of a long stream" | TOR-10-IqaCBmf | 10-conversation.feature.md | Y | N | Y — procedure (When names Tab and Enter), over-constrained (Then counts parts sent), bundled (second When/Then for a short stream) |
 ```
 
 **What the columns mean:**
@@ -1074,11 +1126,15 @@ internal scratch.
   ambiguity — `ux/screens.md` and the wireframe settle those (3A.2a). A vague quality word with
   no check ("fast", "intuitive", "appropriate", "user-friendly") is ambiguous: replace it with a
   number from `CLAUDE.md` or the vision, or with an observable outcome.
-- **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out (quoted copy, a control label,
-  layout, the wording of an error or hint) and no row of 3A.2a's left column makes that detail the
-  requirement (a business rule, machine-read interface, quality floor, screen name, platform
-  convention, declared format, display format, command name, test data, owner- or
-  regulation-fixed text).
+- **Over-specified? Y** — the TOR fixes a detail 3A.2a keeps out and no row of 3A.2a's left
+  column makes that detail the requirement (a business rule, machine-read interface, quality
+  floor, screen name, platform convention, declared format, display format, command name, test
+  data, owner- or regulation-fixed text, a keyboard path when the title is about the keyboard).
+  Name the kind: **copy** (quoted copy, a control label, layout, the wording of an error or
+  hint), **procedure** (keys, clicks, focus moves, or a control sequence in the Given or When),
+  **over-constrained** (a count, order, timing, or internal detail in a Then that the title does
+  not promise), or **bundled** (a second When/Then, or a Then about behavior the title does not
+  state).
 
 **Input sources to enumerate (be granular — one ConOps step that says "X and Y" is two rows):**
 - Every numbered step in every ConOps Section 5 scenario
@@ -1210,6 +1266,14 @@ tracing-sidecar, and `validate` / `check` items apply — nothing new was derive
   any row of 3A.2a's left column puts the detail there (e.g. a business rule, machine-read
   interface, quality floor, screen name, platform convention, or owner-fixed text).
 
+- [ ] No TOR this run wrote names keys, clicks, or focus moves in its Given or When, unless its
+  title is about the keyboard: the When is one domain action.
+- [ ] No TOR this run wrote asserts a count, order, timing, or internal detail its title does not
+  promise; every Then follows from the title.
+- [ ] Every TOR this run wrote has one When/Then, unless its title promises the second; a Then
+  about behavior the title does not state is split into its own TOR or dropped.
+- [ ] Each boundary that automated tests will fake (Step 1 item 0d) has a TOR for the real thing.
+
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
   line), a change marker, a version tag, or a dated banner (`FEATURE_TEMPLATE.md` "Lifecycle
   Rules") — written by this run. A section banner that upgrade step 0002 kept (its first text
@@ -1264,6 +1328,9 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 
 [Brownfield, when any:] Outcome-form candidates (predating): <IDs in feature files this run edited
 that quote UI copy> — convert with /peak-workflow:quick-fix or audit all with /peak-workflow:doctor.
+A candidate with a `procedure`, `over-constrained`, or `bundled` detail is never a quick-fix:
+convert it with `/peak-workflow:capture-requirements <TOR>` (a Supersede), and list it as
+`Outcome-form candidates (procedure / over-constrained / bundled): <IDs>`.
 
 ### Coverage Gaps (explicitly deferred)
 [List any out-of-scope deferrals with rationale, or "None"]
