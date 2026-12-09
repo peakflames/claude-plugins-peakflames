@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.2.0] — UNDER DEVELOPMENT
 
+### Removed
+
+- **Housekeeping cleanup** — retired working documents removed from the repository: the autopilot proof-of-concept plan, handoffs and UAT notes, the autopilot root-cause analyses, the 3.0 design note and the video storyboard. Code comments no longer cite them. No behavior change.
+
 ## [3.1.0] — 2026-12-09
 
 ### Added
