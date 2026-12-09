@@ -386,9 +386,9 @@ implement this epic. Do not trust the implementer's self-assessment.
      `git grep --untracked -l "<TOR-ID>" -- ':!docs'` (`--untracked` so a test file created by a
      Step 1.4b Fix now is found on the re-run).
    Also list the other `tests/*` directories that are not on that line or under one that is
-   (`ls -d tests/*/`, ignoring `__pycache__`, `tests/manual` and `tests/hil`) and grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
-   "no test names TOR" — it is below-level (item 3 **Level**), so it follows the below-level rules
-   rather than the FAIL below. Read the matching files.
+   (`ls -d tests/*/`, ignoring `__pycache__`, `tests/manual` and `tests/hil`) and grep them the same way: a TOR cited only there is not "no test names TOR" — judge each
+   matching test's level by item 3 **Level** (often a leftover below-level directory such as
+   `tests/components`, which then follows the below-level rules rather than the FAIL below). Read the matching files.
    **Operator-observed TORs.** A TOR whose feature-file scenario carries the comment
    `# Verification: operator-observed` is traced by a checklist instead of an automated test:
    also grep `tests/manual/` (and `tests/hil/` when present) for it, whether or not those are on
@@ -423,12 +423,12 @@ implement this epic. Do not trust the implementer's self-assessment.
      test (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based
      tests"; the directory name is only a hint — judge by what the test drives). It is **not
      evidence**: only a system-level test, a `tests/manual/<TOR>.md` checklist or a `tests/hil`
-     test counts toward PASS. When every test citing this TOR is below level, the verdict is
-     **FAIL** (`only below-level tests`) — but this is a **gap** only for a test the work under
-     review added or changed (same diff-hunk measure as the exact-copy rule: a hunk that only
-     swaps TOR IDs does not count). Where the below-level tests are older, they are a Code Review
-     finding in Step 1.5 (in reverify mode, which runs no code review, note it beside that
-     requirement's evidence), and the TOR's verdict rests on what else item 4 and item 5 show.
+     test counts toward PASS. When every test citing this TOR is below level, whoever wrote them,
+     the verdict is **FAIL** (`only below-level tests`), which Step 1.4b converts. A below-level
+     test beside a system-level one is not a FAIL: Step 1.4c removes it when the work under review
+     added or changed it (same diff-hunk measure as the exact-copy rule: a hunk that only swaps TOR
+     IDs does not count); an older one is a Code Review finding in Step 1.5 (in reverify mode,
+     which runs no code review, note it beside that requirement's evidence).
    A test that does not faithfully mirror the Gherkin is a gap regardless of whether it passes.
 4. **Run the test** yourself: the test command CLAUDE.md lists for that directory, followed by
    the specific test. The test must pass — a skipped, xfail, or xpass result is not a pass
@@ -476,8 +476,8 @@ Report each TOR ID:
   whatever its tag; the observation confirms only the physical part.
 - **FAIL** — test fails, OR no test mirrors the Then (e.g., the test only checks a flag is
   accepted when the Then names an outcome), OR test passes but implementation does not realize
-  the requirement (describe specifically what is wrong), OR every test citing it that this work
-  added or changed is below level (item 3, **Level**).
+  the requirement (describe specifically what is wrong), OR every test citing it is below level
+  (item 3, **Level**).
 - **CANNOT VERIFY** — only when the test environment cannot start after a genuine attempt, or
   when the check requires an environment that does not exist locally (e.g., Kubernetes, CI/CD).
   Never use this for checks that can be run against the live local API, and never because a
@@ -812,8 +812,9 @@ applies them to this epic's own tests. Judge a distinct case by reading the test
 mirrors its Given/When/Then, and an extra test that checks a different case is kept.
 
 1. **Scope.** The tests this branch added or changed, by diff hunk against the base
-   (`git diff <base>...HEAD -- <test-directories>` plus untracked test files, and any other `tests/*`
-   directory Step 1.2 item 2 listed). Older tests are
+   (`git diff <base>...HEAD -- <test-directories>`, tracked test files changed in the working tree
+   (`git diff HEAD -- <test-directories>`, e.g. by a Step 1.4b Fix now), untracked test files, and
+   any other `tests/*` directory Step 1.2 item 2 listed). Older tests are
    left alone; below-level ones among them are already Code Review findings (Step 1.2 item 3).
 2. **Classify and delete** each in-scope test that is `below-level`, `duplicate-case`,
    `same-level` or `overlap`, and apply the `orphan` rule cite-first (helpers for setup, support,
@@ -838,7 +839,9 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    (an export only the deleted tests imported, older ones included; drop just the `export` keyword
    when the symbol is still used in its own file). Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
    every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
-   HEAD -- <path>`, which also works after `git rm`) and leave that test in place.
+   HEAD -- <path>`, which also works after `git rm`) and leave that test in place. An untracked
+   test file has nothing in `HEAD` to restore: move it to a temporary directory instead of
+   deleting it, and remove it there only once this item passes.
 6. **Test Reference.** Correct each affected Requirements Implemented `Test Reference` entry to a
    kept test (`path:line`) so no entry cites a deleted one.
 7. **Record.** Every removal and every cite is a `FIXED DURING WRAPUP` row in the Deferrals table, so the human

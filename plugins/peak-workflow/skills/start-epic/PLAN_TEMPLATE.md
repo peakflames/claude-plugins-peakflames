@@ -190,12 +190,13 @@ next to the middle steps.
   - `duplicate-case` — the same TOR, the same case, as another test.
   - `same-level` — the same TOR at two system levels checking the same thing. A `tests/host` test
     and a `tests/hil` test of one TOR are never same-level: faked and real hardware are distinct cases.
-  - `overlap` — TOR A's test fully exercises TOR B, so B's own test adds nothing.
+  - `overlap` — TOR A's test fully exercises TOR B, so B's own test adds nothing; cite B in A's
+    test before B's own test is deleted.
 - **Convert, then delete.** When a TOR's only tests are below level, write the system-level test
   first, run it, and delete the old tests only once it passes. When an epic changes an anchor
   whose existing test is below level, it replaces that test with a system-level one.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
-  test that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
+  test citing it that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
   `Deferred:` test. A checklist counts only for a TOR tagged `# Verification: operator-observed`.
   A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
   keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
@@ -404,7 +405,7 @@ Middle step example:
      is already present); a run failing with *Executable doesn't exist* means run it again and
      continue — a missing browser is not CANNOT VERIFY.
 
-  Before reporting, run two mechanical checks against the working tree (nothing is committed
+  Before reporting, run these mechanical checks against the working tree (nothing is committed
   yet, so `git diff <base-branch>` alone would miss new files):
   - `for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done` must hit in at least one
      directory for every TOR ID. A miss means the test is not traceable — fix the test before
@@ -419,8 +420,9 @@ Middle step example:
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
      Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. A convention check goes to the owner. (This check is per file; wrapup Step 1.4c judges each test.) Any other test file citing
-     no TOR is an orphan (Requirements-based tests above): cite the live TOR it checks, or, if it
-     matches none, delete it.
+     no TOR is an orphan: apply the `orphan` kind (Requirements-based tests above). A file whose
+     tests cite through a `${tor}` template built from an imported constant is listed too — read it
+     before acting.
   - ```bash
     files=$(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -inHE \

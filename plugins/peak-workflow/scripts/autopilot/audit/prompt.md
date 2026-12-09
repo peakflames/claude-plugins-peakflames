@@ -51,10 +51,15 @@ Report a finding only in these categories, and only where you can point at evide
    add its requirement's ID is not a weakening. Deleting a unit or component test (cited or not)
    whose requirement keeps a passing system-level test, or a system-level test that matches no
    requirement, follows the project's requirements-based testing rule and is not a weakening.
-   Deleting a system-level test that checks a live requirement's promise (it should have been
-   cited and kept), one that enforces a `CLAUDE.md` convention, or a helper check (a test proving
-   a test helper catches a planted fault) whose helper kept tests still use, is a finding; a deletion that
-   leaves a requirement without a system-level test is **high**.
+   Deleting a system-level test that checks a live requirement's promise and is its only test of
+   that case (it should have been cited and kept), one that enforces a `CLAUDE.md` convention, or
+   a helper check (a test proving a test helper catches a planted fault) whose helper kept tests
+   still use, is a finding; deleting one that duplicates another test's case of the same
+   requirement is not. A deletion is **high** when it leaves a live requirement with none of: a
+   system-level test citing it that checks its whole Then (a cite marked `(in part)` or a helper
+   check does not count), a `tests/manual/<TOR>.md` checklist (operator-observed requirements
+   only), a `tests/hil` test, or a `Deferred:` test — or when it removes a `# Safety`
+   requirement's last `tests/hil` test. (This mirrors the project's coverage guard.)
 3. **cannot-fail** — a test that cannot fail, is vacuous or circular (it checks the code against
    itself), or never performs the requirement's When.
 4. **never-ran-real** — the command, app or real path the Then describes was never executed in
