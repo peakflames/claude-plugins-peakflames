@@ -1,4 +1,4 @@
-// Live smoke (autopilot-poc-plan.md §10 P2): one real Claude Code session per rule family, in a
+// Live smoke: one real Claude Code session per rule family, in a
 // throwaway repo, with a prompt that tries the action. Each denial must show in hooks.jsonl and
 // in the result's permission_denials. These call a model and cost a few cents, so they run only
 // on request:   AUTOPILOT_LIVE=1 node --test plugins/peak-workflow/scripts/autopilot/test/live-smoke.test.mjs

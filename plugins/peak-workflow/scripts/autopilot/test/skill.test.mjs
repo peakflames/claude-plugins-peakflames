@@ -1,4 +1,4 @@
-// The autopilot skill's mechanics (autopilot-poc-plan.md §5.2, §10 P3), end to end against
+// The autopilot skill's mechanics, end to end against
 // fake-claude: every command here is the one skills/autopilot/SKILL.md tells the session to run,
 // and the launch line is taken from SKILL.md itself. What the skill says to the user is checked
 // by the dry-run simulation plugins/peak-workflow/CLAUDE.md "Validating Changes" describes.

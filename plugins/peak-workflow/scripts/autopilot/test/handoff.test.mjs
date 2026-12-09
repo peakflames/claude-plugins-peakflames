@@ -1,4 +1,4 @@
-// Hand-off faults (docs/autopilot-rca): work and instructions lost where a session, the driver and the owner hand off.
+// Hand-off faults: work and instructions lost where a session, the driver and the owner hand off.
 // Root cause 9: a repair that was cut off is skipped on resume. Root cause 1: a parked final check loses its work.
 // Root cause 2: an owner's note reaches nobody. All against fake-claude.
 import assert from 'node:assert/strict';

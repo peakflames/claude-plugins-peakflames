@@ -1,7 +1,7 @@
 # Autopilot PoC — P0 spike results
 
 *Run 2026-11-11 on macOS (Darwin 27.2), Claude Code 2.1.322, Node 26.8.1, against peak-workflow
-3.0.1 (this branch). Plan: `plugins/peak-workflow/docs/autopilot-poc-plan.md` §10 P0. All runs
+3.0.1 (this branch). All runs
 used a throwaway directory and a minimal `ledger` seed with epic E1 (`Lg1Csv7`, 5 TORs) only. The
 seed is kept in `scripts/autopilot-lab/fixtures/ledger/`, and the spike's stdio host and hook
 scripts in `scripts/autopilot-lab/spike/` (`host.mjs`, `pretool.mjs`, `log.mjs`, `full.json`) as

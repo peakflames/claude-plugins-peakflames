@@ -1,4 +1,4 @@
-// The AUDIT step (autopilot-poc-plan.md §6.10, §10 P3), against fake-claude: the bundle, the plain
+// The AUDIT step, against fake-claude: the bundle, the plain
 // `-p` launch, the driver's park rule, the delta re-audit after a fix round. No model is called;
 // live-audit.test.mjs runs the real auditor on the same canned builds.
 import assert from 'node:assert/strict';

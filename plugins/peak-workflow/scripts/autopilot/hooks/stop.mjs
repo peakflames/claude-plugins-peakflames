@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Autopilot referee: the Stop hook (autopilot-poc-plan.md §6.7).
+// Autopilot referee: the Stop hook.
 //
 // - Refuses to end while background tasks are running. If the same tasks are still there on
 //   the next stop, it lets the session end and logs it; the driver then fails the step.

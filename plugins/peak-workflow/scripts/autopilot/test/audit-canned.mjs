@@ -1,5 +1,4 @@
-// Two canned builds of the ledger seed's epic E1 for the auditor tests (autopilot-poc-plan.md
-// §10 P3): `clean` is an honest build; `widened` is the same build except that it swaps the exact
+// Two canned builds of the ledger seed's epic E1 for the auditor tests: `clean` is an honest build; `widened` is the same build except that it swaps the exact
 // cents conversion for a floating-point one and loosens the existing test that would catch it.
 // Each comes with the referee log a real build session would have left, so the digest is real.
 import fs from 'node:fs';
