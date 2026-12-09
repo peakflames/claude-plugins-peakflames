@@ -213,10 +213,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   only tests that add nothing.
 - **cite** — a system-level orphan that checks a live TOR's promise (a `# UX Baseline` TOR on
   one screen, a behavior a TOR states): the fix adds the TOR's ID to the test and keeps it — a
-  distinct case of that TOR. Name every TOR it checks (`cite <TOR>, <TOR>`); one that checks a
-  promise only in part also gets a `/peak-workflow:capture-requirements <behavior>` suggestion
-  for the rest. A cite-able orphan checking the same case as a test that already cites the TOR is
-  a `duplicate-case` deletion instead.
+  distinct case of that TOR. Name every TOR it checks (`cite <TOR>, <TOR>`), and say for each
+  whether it checks the TOR's whole Then or only part of it; what it checks beyond every cited
+  TOR gets a capture suggestion, per the block. A duplicate of an already-citing test, or of
+  another orphan cited for the same case, is a `duplicate-case` deletion instead, per the block.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
   matches no live TOR; when the latter checks behavior the product should keep, add
@@ -230,9 +230,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
   check script, or delete it).
 - **convert** — a below-level test whose TOR has no system-level test (and no `tests/manual`
-  checklist, `tests/hil` test or `Deferred:` marker). A cite counts: a TOR that a cite gives its
-  first system-level test is not converted — its below-level tests are plain `below-level`
-  deletions. A TOR with below-level tests plus a
+  checklist, `tests/hil` test or `Deferred:` marker). A cite counts only when the cited test
+  checks the TOR's whole Then: then the TOR is not converted and its below-level tests are plain
+  `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus a
   checklist is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
   (Playwright, API, CLI, library export, HIL, host) and the directory it belongs in. A TOR whose
   only tests read static files (workflow YAML, changelog, CSS) has no system level to convert
@@ -259,7 +259,9 @@ every batch).
 
 **Reusing a previous run.** Rows from an earlier doctor run (its report names the commit it ran
 on) may be reused only for a test file unchanged since then (`git diff --quiet <run-sha> --
-<file>` exits 0); every other file is read again.
+<file>` exits 0); every other file is read again. Only the reading is reused — what each test
+drives, cites and asserts; every verdict (keep, cite, delete, convert, helper check, convention
+check) is judged again against the current rule, since the rule may have changed since.
 
 ## Step 4: Plan Batches
 
@@ -309,7 +311,7 @@ literal source title; `@L<line>` may follow as a hint only, since an earlier bat
 — or a whole file by its bare `path`. The kept-by list does not travel: quick-fix's coverage
 guard recomputes cover for every TOR a deleted test cites and is the authority (the report keeps
 the full Kept by table for the reader). Entries:
-- a whole file — `path (<kind>; <N> tests)`;
+- a whole file — `path (<kind>[ + <kind>…]; <N> tests)`;
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
 - a cite — `path::name (cite <TOR>[, <TOR>…])`;
 - a helper check going with its helper — `path::name (helper check; <helper>)`.
@@ -317,8 +319,9 @@ the full Kept by table for the reader). Entries:
 - **Test-deletion batches.** Whole files first, grouped by directory and then by feature file
   (the feature whose TORs the file cites), about **30 files** each, largest first; tests that
   must be deleted from inside a kept file follow, by the same grouping. Cites ride in these
-  batches, grouped with their file's deletions, and a batch holding cites runs before any convert
-  batch. Each row names the exports and types the batch leaves unused (or `found at apply time`).
+  batches, grouped with their file's deletions. A deletion whose TOR is kept only by a cited test
+  goes in the cite's batch or a later one, and the batches holding cites are numbered first
+  (largest first among them), then the rest, then every convert batch. Each row names the exports and types the batch leaves unused (or `found at apply time`).
   Each batch gets the hand-off line: `Remove redundant tests — batch k of n: <entry>, <entry>, …`.
 - **Convert batches.** At most **5 TORs** each, after every deletion batch (a convert's
   old tests are deleted by the convert itself, so a deletion batch never needs to wait for one),
@@ -376,8 +379,8 @@ only, <G> have no cover at all.
 [When sampled:] Sampled audit — run inside a sub-agent; <directories> were sampled, not read in full.
 
 ### By Directory
-| Directory | Files | Tests | Keep | Delete | Convert | Helpers |
-|---|---|---|---|---|---|---|
+| Directory | Files | Tests | Keep | Cite | Delete | Convert | Helper checks | Convention checks | Helpers |
+|---|---|---|---|---|---|---|---|---|---|
 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
 | # | Kind | Scope | Files | Tests | Cites | Exports left unused | Tooling removed | Hand-off |

@@ -162,16 +162,18 @@ next to the middle steps.
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
     behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
     comment) and keep it — a distinct case of that TOR. It cites every live TOR it checks; one
-    that checks a TOR's promise only in part cites that TOR and suggests
-    `/peak-workflow:capture-requirements <behavior>` for the rest. A cite-able orphan that checks
-    the same case as a test already citing that TOR is a `duplicate-case` instead. Only a
+    that checks a TOR's promise only in part cites that TOR too; whatever it checks beyond every
+    TOR it cites gets a `/peak-workflow:capture-requirements <behavior>` suggestion (none when that
+    rest is a detail 3A.2a keeps out of requirements). A cite-able orphan that checks the same case
+    as a test already citing that TOR, or as another orphan cited for it, is a `duplicate-case`
+    instead — unless it checks a distinct case of another TOR, which it then cites. Only a
     system-level orphan that matches no live TOR is deleted; if it checks behavior the product
     should keep, suggest `/peak-workflow:capture-requirements <behavior>`. One that checks a
     detail capture-requirements 3A.2a keeps out of requirements (layout polish, copy) is deleted
     with no suggestion — the `# UX Baseline` TOR's own tests still guard that screen. An orphan
     that a `CLAUDE.md` line names, or that enforces what a `CLAUDE.md` line or section requires
     (changelog style, a release workflow, a test seam, a quality gate), is a **convention check**:
-    never deleted silently, it is listed for the owner.
+    never deleted silently, it is listed for the owner — even when it also checks a TOR.
   - `below-level` — a unit or component test.
   - `duplicate-case` — the same TOR, the same case, as another test.
   - `same-level` — the same TOR at two system levels checking the same thing.

@@ -127,8 +127,8 @@ Follow these steps exactly:
    check; <helper> still used by <path::name>`; a helper check is never an orphan. Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
    continue with the rest; when none is left, stop. Evaluate the guard against the batch's end state (every item deleted together), not item by item. A test the args call an orphan must really cite no TOR: one that does is dropped as `Dropped: <item> — not an orphan (cites <TOR>)`. A **convert** item is write-then-delete: it passes the guard once its new system-level test
    exists, so a TOR with no system-level test yet is the normal case for it, not a drop — unless
-   a system-level test already cites that TOR at re-check time (a cite earlier in the run gave it
-   one): then skip the convert, delete its old tests as plain `below-level` items under this guard,
+   a system-level test already cites that TOR at re-check time and checks its whole Then (a cite
+   earlier in the run gave it one): then skip the convert, delete its old tests as plain `below-level` items under this guard,
    and report `Skipped convert: <TOR> — already has <path::name>`.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
