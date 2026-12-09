@@ -101,8 +101,10 @@ Test directories line, on Yes) are the only other skills that add to it.
 (unless existing code declares another strategy) and leaves it checked out. Publishing is always
 asked, never defaulted: on Yes, `setup` installs `gh` if needed, creates the repository in the
 chosen organization or personal account, makes `develop` the default branch, and protects `main`
-and `develop` (pull request + 1 approval, no force-push, no deletion) with `enforce_admins: false`
-so administrators bypass — which is what solo-mode merges and the Release Protocol push rely on.
+and `develop` (pull request + 1 approval kept across new pushes, every review thread resolved, no
+force-push, no deletion) with `enforce_admins: false` so administrators bypass — which is what
+solo-mode merges and the Release Protocol push rely on. A branch that already has its own rules
+(classic protection or a ruleset) is left as it is.
 A free-plan private repository cannot be protected; that is a warning, not a failure. The outcome
 is recorded as a `**Remote:**` line in the project's Git Workflow section.
 

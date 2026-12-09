@@ -905,7 +905,8 @@ confirmation**:
 - *Default branch:* `develop` on the hosting service, so pull requests target it without anyone
   remembering `--base`. Step 9.2 sets it when the project is published.
 - *Branch protection* (published projects): `main` and `develop` both require a pull request with
-  one approval, and refuse force-pushes and deletion. **Administrators may bypass** — that is what
+  one approval (kept when new commits are pushed) and every review thread resolved, and refuse
+  force-pushes and deletion. A branch that already has its own rules is left as it is. **Administrators may bypass** — that is what
   lets a solo owner's local `--no-ff` merge (`/peak-workflow:wrapup-epic` solo mode) and the
   Release Protocol push go straight to a protected branch. Someone without admin rights uses team
   mode (a pull request) instead. Once CI exists, add its check as a required status check.
@@ -1697,7 +1698,11 @@ a first commit exists.
 report it and skip to the reminders. Otherwise the repository is probably shared, and changing its
 default branch changes it for everyone — ask once via `AskUserQuestion`:
 `"This repository's default branch on GitHub is <branch>. Switch it to develop and protect main and develop?"`
-— options `["Yes — switch and protect", "No — leave GitHub as it is"]`. On Yes, push `develop`
+— options `["Yes — switch and protect", "No — leave GitHub as it is"]`. The Yes option's
+description names every rule in plain words: *"A pull request and 1 approval to change `main` or
+`develop`. Approvals stay when new commits are pushed. Every review comment must be resolved. No
+force-push or deletion. Admins can skip these rules. A branch that already has its own rules is
+left as it is."* On Yes, push `develop`
 (the answer is the consent for that push), then follow *Default branch* and *Protect* below —
 only when `viewerPermission` is `ADMIN`; otherwise print those commands for an administrator to
 run and continue. A remote that is not on GitHub (GitLab, Azure DevOps, a bare server), or a
@@ -1708,7 +1713,11 @@ not install `gh` for it.
 directory's name, slugified, as `<name>`:
 
 - Question 1: `"Put this project on GitHub now, as <name>? It's how you back it up and share it."`
-  Options: `["Yes — in my organization's GitHub", "Yes — in my personal GitHub account", "Not now — keep it on this computer"]`
+  Options: `["Yes — in my organization's GitHub", "Yes — in my personal GitHub account", "Not now — keep it on this computer"]`.
+  Each Yes option's description says that `main` and `develop` are protected next, and lists the
+  rules in the same plain words: *"Then protects `main` and `develop`: a pull request and 1
+  approval to change them. Approvals stay when new commits are pushed. Every review comment must
+  be resolved. No force-push or deletion. Admins can skip these rules."*
 - Question 2: `"Who should be able to see it?"`
   Options: `["Only people I invite (private) (Recommended)", "Everyone in my organization (internal)", "Anyone on the internet (public)"]`
 
@@ -1759,16 +1768,30 @@ gh repo edit <owner>/<name> --default-branch develop
 ```
 
 **Protect** `main` and `develop` — the same rules on both. `enforce_admins: false` is what lets
-administrators bypass:
+administrators bypass. `dismiss_stale_reviews: false` keeps an approval when new commits are
+pushed; `required_conversation_resolution: true` still makes every review thread be resolved.
+
+**Leave existing rules alone.** Before protecting a branch, check whether rules already apply to
+it. The PUT below **replaces** a branch's classic protection, so it must never run over rules the
+repository already has:
 
 ```bash
-for branch in main develop; do
+gh api "repos/<owner>/<name>/rules/branches/$branch" --jq length   # more than 0 = a ruleset applies (org rulesets too)
+gh api "repos/<owner>/<name>/branches/$branch/protection" >/dev/null 2>&1 && echo has-classic-protection
+```
+
+If either check finds rules, skip that branch: report
+`[N/A] Branch protection — <branch> already has its own rules; left as it is`, and protect only
+the other branch. A brand-new repository has no rules, so this matters only on the *Already has a
+remote* path. For each branch with no rules:
+
+```bash
 gh api -X PUT "repos/<owner>/<name>/branches/$branch/protection" --input - <<'JSON'
 {
   "required_status_checks": null,
   "enforce_admins": false,
   "required_pull_request_reviews": {
-    "dismiss_stale_reviews": true,
+    "dismiss_stale_reviews": false,
     "required_approving_review_count": 1
   },
   "restrictions": null,
@@ -1778,7 +1801,6 @@ gh api -X PUT "repos/<owner>/<name>/branches/$branch/protection" --input - <<'JS
   "required_conversation_resolution": true
 }
 JSON
-done
 ```
 
 A private repository on a free GitHub plan cannot have branch protection — the call returns 403
@@ -1786,11 +1808,15 @@ with a message about upgrading or making the repository public. That is not a se
 report `[WARN] Branch protection — not available for a private repository on this GitHub plan`,
 explain it in one plain sentence, and continue. Any other error: relay it and continue.
 
-**Verify:**
+**Verify** (skip the protection reads for a branch left as it is):
 
 ```bash
 gh api repos/<owner>/<name> --jq .default_branch                                       # develop
 gh api repos/<owner>/<name>/branches/develop/protection --jq .enforce_admins.enabled   # false
+gh api repos/<owner>/<name>/branches/develop/protection \
+  --jq .required_pull_request_reviews.dismiss_stale_reviews                             # false
+gh api repos/<owner>/<name>/branches/develop/protection \
+  --jq .required_conversation_resolution.enabled                                        # true
 ```
 
 **Record it.** Add one line to the Git Workflow section of `CLAUDE.md`, reflecting what actually
@@ -1798,16 +1824,21 @@ happened:
 
 ```markdown
 **Remote:** https://github.com/<owner>/<name> (<visibility>) — default branch `develop`; `main` and
-`develop` protected (pull request with 1 approval, no force-push, no deletion; admins may bypass).
+`develop` protected (pull request with 1 approval (kept across new pushes), all review threads
+resolved, no force-push, no deletion; admins may bypass).
 ```
 
-(or `— branch protection not available on this plan` in place of the protection clause), add the
+(or `— branch protection not available on this plan` in place of the protection clause). A branch
+left as it is reads `` `develop` protected by its own existing rules (left as it is) `` in place of
+its part of the clause. Add the
 matching protection note to the Release Protocol section, commit both on `develop` as
 `chore: record GitHub remote`, and `git push`. That push goes through the administrator bypass;
-GitHub printing *"Bypassed rule violations"* is expected and confirms the bypass works.
+GitHub printing *"Bypassed rule violations"* is expected and confirms the bypass works. On
+`develop` left as it is, its own rules decide; if they refuse the push, relay GitHub's message and
+leave the commit for the user to land through a pull request.
 
 Report `[PASS] GitHub — published to <url>, default branch develop, main and develop protected`
-(or the `[WARN]` variant).
+(or the `[WARN]` variant, or name a branch left as it is).
 
 ### 9.3: Summary
 

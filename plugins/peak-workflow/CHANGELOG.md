@@ -12,6 +12,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Housekeeping cleanup** — retired working documents removed from the repository: the autopilot proof-of-concept plan, handoffs and UAT notes, the autopilot root-cause analyses, the 3.0 design note and the video storyboard. Code comments no longer cite them. No behavior change.
 
+### Fixed
+
+- **`setup` branch protection keeps approvals and existing rules** — an approval now survives new pushes, every review thread must still be resolved, a branch with its own rules (classic or ruleset) is left as it is, and the publish question names every rule before Yes. Refs #50.
+
 ## [3.1.0] — 2026-12-09
 
 ### Added
