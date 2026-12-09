@@ -1916,6 +1916,7 @@ services:
       DATABASE_PATH: /data/app.db
       S3_ENDPOINT: http://s3:9000
       S3_FORCE_PATH_STYLE: "true"
+      E2E_HOOKS: ${E2E_HOOKS:-}   # test-only hooks gate: empty unless the E2E run sets it (see below)
     volumes:
       - appdata:/data
     depends_on:
@@ -2062,8 +2063,12 @@ function lastLinkTo(email: string) {
 
 // Signs a person in on this context through the app's real email/password path (log mode: the
 // link comes from the server log). Pass an earlier `email` to sign the same person in again.
-// There is no `role` option, unlike `signInForTest`: a test that needs another role sets it through the
-// API, or the database, before the first request.
+// There is no `role` option, unlike `signInForTest`: the org role comes only from the identity provider
+// (6.3) and the only role writer, `PATCH /api/users/:id/role`, needs an org-role caller, so an E2E person
+// is always the default role. Role-dependent rules (access, role change) are verified in the API tests,
+// where `signInForTest(app, role)` writes the role straight to the database (9); the org-role sign-in
+// itself is the operator-observed provider TOR (6.3). A UI test that must see an org-role screen needs a
+// seed route the project adds behind the `E2E_HOOKS` gate (8.2).
 export async function signInE2E(context: BrowserContext, baseURL: string, email?: string) {
   const api = context.request;
   const headers = { Origin: baseURL }; // Better Auth checks the origin of a POST (6.3)
@@ -2273,15 +2278,19 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",      // otherwise Playwright also collects the bun:test files
-  webServer: { command: "docker compose up --build", url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: true },
+  webServer: { command: "docker compose up --build", env: { E2E_HOOKS: "1" }, url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: false },
   use: { baseURL: "http://localhost:3000" },
 });
 ```
 
-> If the E2E stack is brought up with a flag the ordinary stack does not set (the test-only fault
-> / latency switch the walking skeleton ships), set `reuseExistingServer: false`. Otherwise a
-> compose stack left running from an ordinary `bun run compose:up` gets reused and the hooks are
-> silently absent — the error-state and Progress feedback checks then fail for the wrong reason.
+> **The test-only hooks gate is `E2E_HOOKS=1`, not `NODE_ENV`.** The runtime image sets
+> `NODE_ENV=production` (8.1), and the E2E harness runs that same image, so "ignored in production"
+> cannot be the gate. The walking skeleton's test-only hooks — the fault / latency switch, the data
+> reset, a scheduled job's run-now route — are honored only when `process.env.E2E_HOOKS === "1"`.
+> Compose passes the variable through empty (8.2), the Playwright `webServer` sets it, and no
+> deploy sets it. The E2E stack therefore needs `reuseExistingServer: false`: otherwise a stack
+> left running from an ordinary `bun run compose:up` is reused and the hooks are silently absent,
+> so the error-state and Progress feedback checks fail for the wrong reason.
 
 `webServer` starts the compose stack, so Docker must be running and `.env` must exist
 (`cp .env.example .env`) — compose reads it through `env_file`.

@@ -340,7 +340,13 @@ the user in the single confirmation at the end of this step as a few short plain
 runs, where data lives, how people sign in, how it is checked — technical names in parentheses),
 not as its own question and not as one line per layer. Record the accepted picks in
 `CLAUDE.md`'s Tech Stack table, and note in the section which sheet it came from so
-`plan-project` can read the same one. Sections 3 (Repository Layout), 4 (Configuration Files),
+`plan-project` can read the same one. **A provider that costs money is written as a decision still to
+make:** when the sheet leaves the concrete provider open — the web sheet's Hosting row and, when
+kept, its Email delivery row — the Tech Stack row carries the sheet's pick as the candidate and
+ends `— TBD — set by the walking-skeleton epic (provider confirmed with the user)`, so `plan-project`
+lists it in the skeleton and `start-epic` asks which provider before anything is bought. A row the
+sheet already settles at no cost (the static sheet's GitHub Pages hosting) is written as decided.
+Sections 3 (Repository Layout), 4 (Configuration Files),
 and the later sections are for `plan-project` to apply when it builds the walking skeleton —
 not to be dumped into the conversation here.
 

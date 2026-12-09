@@ -207,10 +207,10 @@ skeleton must:
   of them does not re-list it. "No domain logic" means no business rules, not no data.
 - Ship a **test-only fault / latency injection switch**: an environment variable read at
   startup (a build-time `import.meta.env` flag for a static SPA, which has no process
-  environment), honored by the E2E harness, and ignored in anything a user runs — a packaged
-  desktop app (`app.isPackaged`), a production server (`NODE_ENV=production`,
-  `ASPNETCORE_ENVIRONMENT=Production`), a deployed static build. The harness runs
-  the production build, so "ignored in production builds" is the wrong gate. The error-state and
+  environment), honored only when the E2E run sets it (a dedicated variable such as
+  `E2E_HOOKS=1` that no deployment sets) and ignored in anything a user runs — a packaged desktop
+  app, a production server, a deployed static build. The harness runs the production build, so
+  `NODE_ENV=production`, `app.isPackaged` and `ASPNETCORE_ENVIRONMENT=Production` are the wrong gate. The error-state and
   Progress feedback TORs cite it in their Givens — an app with a local database has nothing else
   to throttle or fail. Ship a **test-only data reset** beside it, in the form the stack actually
   has: a desktop app redirects the database location (normally `app.getPath('userData')`) to a
@@ -218,8 +218,8 @@ skeleton must:
   database file the same way; a static SPA has no process environment and no data directory, so it
   deletes and recreates its IndexedDB database in the harness's per-test setup (the static sheet's
   Section 7 shows this). Either way, empty-state, populated-state, and destructive-action Givens
-  start from an empty database instead of the developer's live data. A scheduled job's test-only run-now route is gated the same way as the fault switch (ignored in
-  production, never reachable by a user). Name these switches in Key Components.
+  start from an empty database instead of the developer's live data. A scheduled job's test-only run-now route is gated the same way as the fault switch (honored only when the
+  E2E run enables it, never reachable by a user). Name these switches in Key Components.
 - Make the **E2E harness self-contained**: its `globalSetup` (or the `test:e2e` script) runs the
   production build the entry point needs (reference-sheet desktop stack: `bun run build`, whose
   electron-vite output is the `out/main/index.js` that `package.json#main` points at, and the sheet's Section 7 E2E example launches the app directory (`args: ["."]`) so Electron reads that `package.json`;
