@@ -97,7 +97,9 @@ output and stop.
 launches all of them itself, together, with the `Agent` tool (`general-purpose`), each told to
 modify nothing and to run no test. Each is given the paths of the rule sections named above, the
 files it reads, and the row format below. With few enough scenarios and files, read them
-yourself instead.
+yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
+do the worker passes inline, directory by directory, sampling a directory's files rather than
+reading every one, and say in the report that the audit was sampled and which directories were.
 
 - **Requirements workers** — with more than about 80 scenarios in scope, one per feature file
   (or group of files); also given the `screens.md` path.
@@ -123,7 +125,7 @@ Classify each candidate against 3A.2a:
 
 | Class | Meaning | Examples |
 |---|---|---|
-| **Exact** | 3A.2a's left column — note which row. The keyboard path counts as Exact when the title is about the keyboard | JSON key, test data the Given creates, machine enum, path, business-rule number, declared log format, screen name from the inventory, platform convention, the keys of a shortcut the title names |
+| **Exact** | 3A.2a's left column — note which row. The keyboard path counts as Exact when the title is about the keyboard | JSON key, test data the Given creates, machine enum, path, business-rule number, declared log format (a Then quoting a log level such as `warn` counts only when `CLAUDE.md`'s Tool Hygiene section declares the levels; otherwise it is `diagnostic`), screen name from the inventory, platform convention, the keys of a shortcut the title names |
 | **Over-specified** | 3A.2a's right column — note the kind: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained`, or `bundled` | an empty-state sentence, a `"Retry"` control, a tooltip, an error message's words, `presses Tab three times`, `exactly 3 rows in order`, a second When/Then |
 | **Borderline** | 3A.2a does not settle it | text a regulation might fix but no source says so |
 
@@ -154,14 +156,16 @@ Each tests worker returns, for its files:
   its name, a `${tor}` template string, or an enclosing `describe`. A test of a helper (a
   `control:` test, for instance) that cites no TOR is an orphan.
 - **neither level** — a test that reads static files (workflow YAML, changelog, CSS) drives no
-  running product: report it as `below-level`, and its TOR is covered only if another system-level
+  running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if another system-level
   test, checklist, `tests/hil` test or `Deferred:` marker carries it.
 
 **Second wave.** For each TOR with more than one test, read the tests and judge, by what each
 checks (a test's name mirrors its Given/When/Then; there is no case-label convention and a
 `(component)` tag means nothing):
 - `duplicate-case` — same TOR, same case;
-- `same-level` — same TOR at two system levels checking the same thing;
+- `same-level` — same TOR at two system levels asserting the same observable outcome at the
+  same granularity. A UI test that checks what a person sees and an API test that checks the
+  payload or status are distinct cases: keep both;
 - `overlap` — TOR A's test fully exercises TOR B.
 
 A test that checks a distinct case of its TOR (a normal case and a robustness case, per the
@@ -286,7 +290,7 @@ Print the part(s) the run covers, in this order. `requirements` prints only the 
 
 TL;DR: <N> of <M> live requirements in scope are over-specified (<c> copy, <l> label, <y> layout,
 <d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); converting the <B> batchable ones takes
-<K> batches, <E> epic reverifies (summed per batch; <D> distinct epics), and <T> distinct test files retargeted. Largest saving: <shared text> (<n> requirements).
+<K> batches, <E> epic reverifies (distinct epics across the whole run, each counted once; per-batch numbers appear only in the Batches table), and <T> distinct test files retargeted. Largest saving: <shared text> (<n> requirements).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |
@@ -305,7 +309,7 @@ Advisory plan: any grouping within 15 requirements / 4 epics is valid; a re-run 
 - <TOR> — "<text>": <why 3A.2a does not settle it>; recommended: <exact | outcome>, because <one clause>
 
 ### Examples
-<three over-specified rows with their proposed outcome wording, covering different kinds, and two Exact rows with the 3A.2a row that keeps them exact>
+<three over-specified rows with their proposed outcome wording, covering different kinds, and two Exact rows, each naming the 3A.2a left-column category that keeps it exact (its short name, such as `machine-read interface` or `declared format`, not the table cell)>
 
 ## Doctor — Tests
 
