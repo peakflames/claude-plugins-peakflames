@@ -384,8 +384,8 @@ implement this epic. Do not trust the implementer's self-assessment.
      Quality Gates section. If the user declines, replace the loop with
      `git grep --untracked -l "<TOR-ID>" -- ':!docs'` (`--untracked` so a test file created by a
      Step 1.4b Fix now is found on the re-run).
-   Also list the other `tests/*` directories that are not on that line (`ls -d tests/*/`) and
-   grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
+   Also list the other `tests/*` directories that are not on that line or under one that is
+   (`ls -d tests/*/`, ignoring `__pycache__`) and grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
    "no test names TOR" — it is below-level (item 3 **Level**), so it follows the below-level rules
    rather than the FAIL below. Read the matching files.
    **Operator-observed TORs.** A TOR whose feature-file scenario carries the comment

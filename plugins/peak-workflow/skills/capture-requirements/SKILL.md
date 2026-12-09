@@ -664,13 +664,11 @@ Scenario: [TOR-NN-{XXXXXXX}] The tool shall emit a log line at startup containin
     Given the declared log-level switch is set (`--verbose`, or `LOG_LEVEL=info`) and the user passes '--version'
     When the Tool is Run
     Then the standard error log should contain an INFO record matching /^\[INFO\] myapp v\d+\.\d+\.\d+ /
-    And the log record should be the first record emitted
 
 Scenario: [TOR-NN-{XXXXXXX}] The tool shall exit with code 2 on invalid invocation
     Given the user passes the commandline args '--bogus-flag'
     When the Tool is Run
     Then the exit code should be 2
-    And the standard error should name the unrecognized flag and point the user to '--help'
 ```
 
 The exit-code baseline TOR proves code 2 only; code 0 is proven by the `--version` TOR, and code 1
@@ -1271,12 +1269,13 @@ unpromised count/order/timing/internal detail, one When/Then) when a successor i
   states whose meaning changed on this branch; list the rest as predating): every data-bearing
   screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
   `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
-- [ ] If `screens_present = true` (a project with no `ux/screens.md` — CLI, Service, Library,
-  Embedded — has the tests alone carry the exact text; skip this item): every state, message, or control an
+- [ ] If `screens_present = true`: every state, message, or control an
   outcome-form Then this run wrote has its exact text in
   that screen's `ux/screens.md` row or States block (the tests assert it there). If it does not —
   common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen
-  before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch.
+  before Step 7, or add the text to `ux/screens.md` and the wireframe on this branch. (A project
+  with no `ux/screens.md` — CLI, Service, Library, Embedded — has `screens_present = false`; its
+  tests alone carry the exact text.)
 - [ ] No TOR this run wrote quotes UI copy, names a control by its label, or fixes layout, unless
   any row of 3A.2a's left column puts the detail there (e.g. a business rule, machine-read
   interface, quality floor, screen name, platform convention, or owner-fixed text).
