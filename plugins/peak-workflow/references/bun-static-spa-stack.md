@@ -4,7 +4,7 @@ A reference stack for a browser-only application: no server, no database of your
 container. All data lives on the person's device, and the built output is a folder of static
 files served by GitHub Pages (or any static host).
 
-Bun is the **toolchain** here — package manager, script runner, test runner. The app itself runs
+Bun is the **toolchain** here — package manager and script runner; Playwright runs the tests. The app itself runs
 in the browser and has no runtime of its own.
 
 > **How to use this sheet — read before acting on it.**
@@ -86,7 +86,7 @@ survive that move.
 
 | Layer | Pick | Why |
 |---|---|---|
-| Toolchain | Bun 1.2+ | Package manager, script runner and test runner. One fast binary. |
+| Toolchain | Bun 1.2+ | Package manager and script runner. One fast binary. |
 | Build | Vite 6 | Fast HMR, Tailwind v4 plugin, static output ready for any host. |
 | UI | React 19 + TypeScript 5 (strict) | Boring and correct. |
 | Styling | Tailwind CSS v4 + shadcn/ui | Components copied into the repo, no version lock. |
@@ -393,9 +393,12 @@ fails `bun run check` even when the code is clean. Three of them bite here:
 - `src/routeTree.gen.ts` is detected as generated on its own; listing it under `ignore` is
   "removable".
 
-Knip is also the reason the first epic should ship `src/db/backup.ts` **with an E2E test** that
-exports and re-imports a backup through the UI: a spec file counts as an entry point, so
-`importBackup` and the civil-day helpers register as used instead of dead.
+Knip is also the reason the first epic should ship `src/db/backup.ts` **with its route and an
+E2E test** that exports and re-imports a backup through the UI: the route imports
+`importBackup` and the civil-day helpers, so they register as used instead of dead. A spec never
+imports `src` to satisfy Knip — that would be a below-level test. The test cites the TOR that
+promises the backup; if the baseline has none, the epic suggests
+`/peak-workflow:capture-requirements backup` rather than ship an orphan.
 
 ### 4.7 `index.html`
 
@@ -660,8 +663,8 @@ Rules that follow from this:
 
 - Anything the person thinks of as "a day" is a `DayKey`, never a `Date` or an epoch number.
 - Anything that is a real instant (`createdAt`, `archivedAt`) stays an ISO datetime string.
-- Tests inject the day rather than reading the clock: domain functions take `today: string` as a
-  parameter. A streak function that calls `new Date()` internally cannot be tested.
+- Domain functions take `today: string` as a parameter rather than reading the clock, so the
+  day is decided in one place; E2E tests fix the browser's clock with `page.clock` (Section 7).
 
 ### 5.4 Backup — `src/db/backup.ts`
 
@@ -1015,7 +1018,7 @@ Each of these is already handled by the configuration above.
 | Data loss on "clear site data" | IndexedDB is gone with no warning and no copy. | Export/import ships in the first epic (5.4). |
 | Data does not follow the person | A second device starts empty; users read this as a bug. | Say so in the UI once, and offer export/import as the transfer path. |
 | Day boundaries and DST | An 11pm action lands on tomorrow; streaks break across DST. | `DayKey` strings in local time (5.3). |
-| Untestable clock | Streak logic reads `new Date()` and fails at month ends. | Domain functions take `today: string` (5.3, 7). |
+| Untestable clock | Streak logic reads `new Date()` and fails at month ends. | Domain functions take `today: string`; E2E fixes the clock with `page.clock` (5.3, 7). |
 | Stored data from an older build | Shapes drift as the schema changes. | Zod parse at the boundary (5.1); Dexie `upgrade()` per version (5.2). |
 | Editing a released Dexie version | Existing installs silently skip the migration. | Versions are append-only — add `version(2)`, never edit `version(1)`. |
 | Stale PWA cache after deploy | The person keeps seeing the old app. | `registerType: "autoUpdate"` (4.4). |

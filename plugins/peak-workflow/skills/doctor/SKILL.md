@@ -140,10 +140,8 @@ The **level** of a test is judged by what it drives, never by its directory name
 is only a hint):
 - **Below level** — it renders a component (`render(`, Testing Library), or imports `src`
   modules directly and calls them.
-- **System level** — it drives a Playwright page or Electron app (`page.`, `_electron`), HTTP or
-  `app.request` against the running pipeline and the real database, the CLI binary as a
-  subprocess, a library's public exports, a HIL harness, or the firmware's command interface in
-  `tests/host`.
+- **System level** — it drives the product at a level the block's **Levels** list names
+  (`page.`, `_electron`, HTTP or `app.request`, a CLI subprocess, …).
 
 Each tests worker returns, for its files:
 - **one summary row** for a file whose every test is below level: `path | N tests | TORs cited |
@@ -158,7 +156,7 @@ Each tests worker returns, for its files:
   fault for a checker): `path::name | helper check | <helper>`, per the block's **Helper checks**.
   Never an orphan, never cover;
 - **orphans** — a test citing no TOR. Judge per test, not per file: a test inherits a TOR from
-  its name, a `${tor}` template string, or an enclosing `describe`. For a **system-level** orphan,
+  its name, a `${tor}` template string, an enclosing `describe`, or a comment on the test. For a **system-level** orphan,
   also return what it checks; every live TOR whose promise it checks, if any (a `# UX Baseline`
   TOR applied to one screen, a behavior a TOR states), and whether it checks each in full or in
   part; any test already citing that TOR that checks the same case; whether what it checks is a
@@ -329,8 +327,10 @@ the full Kept by table for the reader). Entries:
   `Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`
 
 **The batch that empties a directory also removes its tooling**, whether it is a deletion or a
-convert batch — the preload, the devDependencies only those tests used, the `test` script path,
-and exports that only those tests used — unless a kept test still needs a piece of it (name the
+convert batch — the preload, the devDependencies only those tests used, the `test` script path
+(the whole `test` script, and its call from `check`, when no unit-runner directory is left — a
+bare `bun test` would collect the Playwright specs), the test-runner config (`bunfig.toml`
+preload) and Knip `entry` globs that now match nothing, and exports that only those tests used — unless a kept test still needs a piece of it (name the
 piece and the test), and says so in its row.
 
 Both are run by `/peak-workflow:quick-fix` in its test-batch mode; its amendment path never

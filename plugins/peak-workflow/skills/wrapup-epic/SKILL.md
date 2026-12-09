@@ -825,9 +825,12 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    test that checks its Then (one citing it `(in part)` does not count), a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports.** Remove an export, or a helper, that no remaining test or code imports once
-   the deleted tests are gone, if it is in this epic's diff; leave anything older. (A helper is
+   the deleted tests are gone — in this epic's diff, or older when the deadcode gate (item 5)
+   reports it; leave any other older code alone. (A helper is
    never an orphan; it is removed only as dead, and its helper checks go with it.)
-5. **Re-check.** Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
+5. **Re-check.** Re-run the project's deadcode gate when it has one and remove what it now reports
+   (an export only the deleted tests imported, older ones included; drop just the `export` keyword
+   when the symbol is still used in its own file). Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
    every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
    HEAD -- <path>`, which also works after `git rm`) and leave that test in place.
 6. **Test Reference.** Correct each affected Requirements Implemented `Test Reference` entry to a

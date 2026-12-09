@@ -1023,8 +1023,8 @@ something different.
 What it is: A habit tracker for one person, used in the browser on their own devices.
 How it's built (the recommended stack): runs entirely in the browser (React + Vite), saves to
   the browser's own storage (IndexedDB), published free on GitHub Pages.
-How it's checked before each commit (standard for this stack): type check, lint, tests
-  (`bun run check`), plus browser tests (`bun run test:e2e`).
+How it's checked before each commit (standard for this stack): type check, lint, dead-code
+  check (`bun run check`), plus browser tests (`bun run test:e2e`).
 Version: shown in the app footer and the first console line (from package.json).
 Screens: follow standard accessibility rules — keyboard use, readable contrast, clear error
   messages, confirmation before deleting.

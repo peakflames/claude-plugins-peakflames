@@ -136,7 +136,8 @@ next to the middle steps.
     counts: the full in-process pipeline against the real database);
   - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
     own process is below-level — the in-process exception covers HTTP apps only);
-  - a library's public exports;
+  - a library's public exports (Project type Library only — elsewhere an exported `src` module
+    is an internal);
   - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: honored only when the E2E run enables it, ignored in
     production) — never by calling the job function from the test;
   - the HIL harness (`tests/hil`);
@@ -401,7 +402,7 @@ Middle step example:
     files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
-     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`). A test file citing
+     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. Any other test file citing
      no TOR is an orphan (Requirements-based tests above): cite the live TOR it checks, or, if it
      matches none, delete it.
   - ```bash
