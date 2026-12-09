@@ -500,6 +500,27 @@ for (const [what, fix, listed] of [
   });
 }
 
+// wrapup-epic Step 1.4c: a test removed as redundant under the requirements-based testing rule, and a kept test
+// cited to its requirement, are each listed on their own line, not as a test that checks less (seen live, dogfood run).
+for (const [what, fix, key, listed, line] of [
+  ['removes a redundant test', [{ do: 'exec', cmd: `git rm -q ${testFile}` }, { do: 'write', path: '.autopilot/test-changes.jsonl', content: `${JSON.stringify({ path: testFile, reason: 'redundant: duplicate-case; TOR-01 kept by test/other.test.js:4' })}\n` }],
+    'redundant', [{ path: testFile, kind: 'duplicate-case', reason: 'TOR-01 kept by test/other.test.js:4' }], `Redundant tests removed by the final check (the project's requirements-based testing rule): ${testFile} (duplicate-case; TOR-01 kept by test/other.test.js:4).`],
+  ['cites a kept test to its requirement', [{ do: 'write', path: testFile, content: `import test from 'node:test';\n// ${E1.tors[0]}\n${testLines()}\n` }, { do: 'write', path: '.autopilot/test-changes.jsonl', content: `${JSON.stringify({ path: testFile, reason: `cited: ${E1.tors[0]}` })}\n` }],
+    'cited', [{ path: testFile, tors: E1.tors[0] }], `Tests it cited to their requirement: ${testFile} → ${E1.tors[0]}.`],
+]) {
+  test(`the final check ${what}: listed on its own line, not as checking less`, async (t) => {
+    const p = makeProject(t);
+    p.scenario({ ...happy(E1), [`${E1.id}/build`]: withFixture, [`${E1.id}/verify`]: onRecommendation(fix) });
+    await p.go();
+    const e = p.epic(E1.id);
+    assert.equal(e.state, 'MERGED', e.reason);
+    assert.deepEqual([e.fixedAtWrapup[key], e.fixedAtWrapup.weakened], [listed, undefined]);
+    const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+    assert.ok(md.includes(line), md);
+    assert.doesNotMatch(md, /now check less/);
+  });
+}
+
 test('a fix that only waits before a click, with a new fixture beside it, merges with nothing listed as checking less', async (t) => {
   const p = makeProject(t);
   const fix = [{ do: 'write', path: testFile, content: `import test from 'node:test';\nconst settle = () => new Promise((r) => setImmediate(r));\n${testLines(' await settle(); ')}\n` }, { do: 'write', path: 'test/fixtures/more.json', content: '[3]\n' }];

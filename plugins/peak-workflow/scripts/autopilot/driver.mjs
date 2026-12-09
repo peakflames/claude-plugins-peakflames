@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
 import { pathsNamed, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, PROVISIONAL_BY, UNAPPROVED_BY, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
-import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, writeReport } from './report.mjs';
+import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, testChangeKind, writeReport } from './report.mjs';
 import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
 export { ANSWERS, atLimit, eventLine, gateEntry, gateLive, gateReason, lintPlan, parseSidecar, standingAnswer, unprovenLines, watch };
@@ -4100,7 +4100,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // What the final check asked and the referee answered with its own recommendation (R8).
     const asked = stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : [];
     const amended = this.approvedAmendments(e);
-    const fixedFiles = []; const weakened = [];
+    const fixedFiles = []; const weakened = []; const redundant = []; const cited = [];
 
     const firstParent = this.g('rev-list', '--first-parent', `${pre.developSha}..${dev}`).split('\n').filter(Boolean);
     const parents = firstParent.length === 1 ? this.g('rev-list', '--parents', '-n', '1', dev).split(' ').slice(1) : [];
@@ -4130,23 +4130,32 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
           // What a changed test lost, by the same measure the build's checks use, with the reason the final check recorded.
           const testDirs = (this.pre?.testDirs?.length ? this.pre.testDirs : this.config.testDirs ?? []).map((dir) => `${String(dir).replace(/\/+$/, '')}/`);
           const named = this.testNamedDirs([pre.developSha, p2], testDirs);
-          const reasons = new Map();
+          // A `cited:` line (wrapup-epic Step 1.4c) names the requirement a kept test now cites; it is not a reason for a change.
+          const reasons = new Map(); const cites = new Map();
           for (const line of (gitShow(this.clone, p2, '.autopilot/test-changes.jsonl') ?? '').split('\n')) {
-            try { const j = JSON.parse(line); if (j.path && String(j.reason ?? '').trim()) reasons.set(j.path, j.reason); } catch { /* not a JSON line */ }
+            try {
+              const j = JSON.parse(line); if (!j.path || !String(j.reason ?? '').trim()) continue;
+              const k = testChangeKind(j.reason);
+              if (k?.kind === 'cited') cites.set(j.path, k.tors); else reasons.set(j.path, j.reason);
+            } catch { /* not a JSON line */ }
           }
+          for (const f of fixedFiles) if (cites.has(f) && blob(p2, f)) cited.push({ path: f, tors: cites.get(f) });
           for (const f of fixedFiles) {
             const expected = isExpectedOutput(f, testDirs, named) && !!blob(pre.branchTip, f);
             if (!checkedAsTest(f, testDirs, named) && !expected) continue;
             const gone = !blob(p2, f);
             const w = testWeakening(this.g('diff', '-U0', '--no-renames', `${pre.branchTip}..${p2}`, '--', f).split('\n'));
             const what = [...(gone && blob(pre.branchTip, f) ? ['deleted'] : w.lost ? ['checks less'] : []), ...(w.off ? ['skips a test, or leaves only one running'] : []), ...(w.loosened ? ['passes for nearly any value'] : []), ...(w.wrapped ? ['has a check that never runs'] : []), ...(w.guarded ? ['checks only on some platforms'] : []), ...(expected ? ['rewrites an expected result'] : [])];
-            if (what.length) weakened.push({ path: f, what, reason: reasons.get(f) ?? null });
+            // A test deleted as redundant under the requirements-based testing rule (wrapup-epic Steps 1.4b/1.4c) is listed on its own.
+            const k = gone && what.includes('deleted') ? testChangeKind(reasons.get(f)) : null;
+            if (k && k.kind !== 'cited') redundant.push({ path: f, kind: k.kind, reason: k.reason });
+            else if (what.length) weakened.push({ path: f, what, reason: reasons.get(f) ?? null });
           }
         }
         if (gitOk(this.clone, 'merge-base', '--is-ancestor', pre.developSha, p2) && this.g('rev-parse', `${dev}^{tree}`) !== this.g('rev-parse', `${p2}^{tree}`)) problems.push('the merge commit itself changes files');
       }
     }
-    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles } : {}), ...(weakened.length ? { testsChanged: weakened } : {}) });
+    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles } : {}), ...(weakened.length ? { testsChanged: weakened } : {}), ...(redundant.length ? { redundantTests: redundant } : {}) });
 
     const sc = parseSidecar(gitShow(this.clone, dev, m.sidecar));
     // A provisional run merges two kinds of requirement without a `verified:` line, and only with the record that says why:
@@ -4187,7 +4196,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
     if (standingWaived) e.deferred = waivedTors;
     // For the report: what the final check fixed, what it was asked that led to it, and what a changed test lost.
-    if (fixed > 0 || fixedFiles.length || asked.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, asked: asked.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.answer ? { answer: x.answer } : {}), ...(x.defect ? { defect: true } : {}) })), ...(weakened.length ? { weakened } : {}) };
+    if (fixed > 0 || fixedFiles.length || asked.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, asked: asked.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.answer ? { answer: x.answer } : {}), ...(x.defect ? { defect: true } : {}) })), ...(weakened.length ? { weakened } : {}), ...(redundant.length ? { redundant } : {}), ...(cited.length ? { cited } : {}) };
     else delete e.fixedAtWrapup;
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
@@ -5564,7 +5573,7 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.fixedAtWrapup && (q.fixedAtWrapup.files?.length || q.fixedAtWrapup.asked?.length || q.fixedAtWrapup.standing || q.fixedAtWrapup.auto)).map((q) => {
     const f = q.fixedAtWrapup;
     const asked = f.asked ? f.asked.map((x) => (x.answer ? `${x.question} → ${x.answer}` : x.question)) : f.standing ? f.standing.map((x) => x.question) : [f.auto?.question].filter(Boolean);
-    return { epic: q.id, label: q.label ?? q.id, files: f.files ?? [], asked, ...(f.weakened?.length ? { weakened: f.weakened } : {}) };
+    return { epic: q.id, label: q.label ?? q.id, files: f.files ?? [], asked, ...(f.weakened?.length ? { weakened: f.weakened } : {}), ...(f.redundant?.length ? { redundant: f.redundant } : {}), ...(f.cited?.length ? { cited: f.cited } : {}) };
   }));
 
   // Screens merged without the owner's look ("look": "after"), with where the pictures are, for the closing screen.

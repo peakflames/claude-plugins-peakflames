@@ -345,6 +345,23 @@ export function thinLines(e) {
   return (e.thinReviews ?? []).map((x) => `The independent review (${x.step}) read ${x.read ?? '?'} of ${x.of ?? '?'} changed code files${x.seconds == null ? '' : ` in ${x.seconds} s`}${(x.untested ?? []).length ? `, and named no test for ${x.untested.join(', ')}` : ''}: a thin review. It stopped nothing; the final check read the work itself.`);
 }
 
+/** The kinds of redundant test wrapup-epic removes under the requirements-based testing rule (Steps 1.4b/1.4c). */
+const REDUNDANT_KINDS = new Set(['below-level', 'duplicate-case', 'same-level', 'overlap', 'orphan']);
+/**
+ * What a `.autopilot/test-changes.jsonl` reason records, as wrapup-epic writes it: `redundant: <kind>; <rest>` (an
+ * orphan: `redundant: orphan, cites no TOR`), `converted: <rest>`, or `cited: <TOR>[, <TOR>…]`. Null for any other
+ * reason (a test changed for some other cause).
+ */
+export function testChangeKind(reason) {
+  const r = String(reason ?? '').trim();
+  const red = r.match(/^redundant:\s*([a-z-]+)\s*[;,]?\s*(.*)$/i);
+  if (red && REDUNDANT_KINDS.has(red[1].toLowerCase())) return { kind: red[1].toLowerCase(), reason: red[2].trim() };
+  const conv = r.match(/^converted:\s*(.*)$/i);
+  if (conv) return { kind: 'converted', reason: conv[1].trim() };
+  const cite = r.match(/^cited:\s*(.+)$/i);
+  if (cite) return { kind: 'cited', tors: cite[1].trim() };
+  return null;
+}
 /**
  * What the final check changed and decided itself (the trusted agent model): every file outside docs/ it changed, the
  * question that led to it, and any test it changed that checks less, with its reason. Null when it did none of that.
@@ -357,11 +374,15 @@ export function fixedLine(e) {
   if (!files && !asked.length && !f.auto && !f.approvedBy) return null;
   const said = asked.map((x) => `"${x.question}"${x.answer ? ` → ${x.answer}` : ''}`).join('; ');
   const weak = (f.weakened ?? []).map((w) => `${w.path} (${w.what.join(', ')}; ${w.reason ? `its reason: "${w.reason}"` : 'no reason recorded'})`).join('; ');
+  const redundant = (f.redundant ?? []).map((x) => `${x.path} (${x.kind}${x.reason ? `; ${x.reason}` : ''})`).join(', ');
+  const cited = (f.cited ?? []).map((x) => `${x.path} → ${x.tors}`).join(', ');
   return [
     files ? `Fixed by the final check, checked by itself: ${files}.` : 'The final check changed no code file.',
     said ? ` What it asked, answered with its own recommendation: ${said}.` : f.approvedBy ? ` On the answer in \`${f.approvedBy}\`.` : '',
     weak ? ` Tests it changed that now check less: ${weak}.` : '',
     files ? ' No separate review ran on these changes.' : '',
+    redundant ? ` Redundant tests removed by the final check (the project's requirements-based testing rule): ${redundant}.` : '',
+    cited ? ` Tests it cited to their requirement: ${cited}.` : '',
   ].join('');
 }
 /** The owner's look: who, when, the pictures, and each line with how it was seen. */

@@ -1194,7 +1194,9 @@ Leave out a part that has nothing to say.
   ending in the answer), and every file outside `docs/` it changed (`files`). The final check
   checked its own fixes; say so once under the list. An entry with `weakened` names a test it
   changed that now checks less, with the reason it recorded: give each one and its reason, and
-  never leave one out.
+  never leave one out. An entry with `redundant` names tests it removed under the project's
+  requirements-based testing rule (kind and reason each), and one with `cited` names tests it
+  cited to their requirement (`path → TOR`): list them on their own lines, not as checking less.
 - **Decided for you** comes from `decidedForYou`, the entries without `prototype`: the
   technical stops autopilot answered itself. One line each, by epic: "<label>: <why>, so
   autopilot <did>."
