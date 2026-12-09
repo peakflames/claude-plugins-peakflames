@@ -173,7 +173,8 @@ checks (a test's name mirrors its Given/When/Then; there is no case-label conven
 - `duplicate-case` — same TOR, same case;
 - `same-level` — same TOR at two system levels asserting the same observable outcome at the
   same granularity. A UI test that checks what a person sees and an API test that checks the
-  payload or status are distinct cases: keep both;
+  payload or status are distinct cases: keep both; so are a `tests/host` and a `tests/hil` test
+  of one TOR (faked and real hardware);
 - `overlap` — TOR A's test fully exercises TOR B.
 
 A test that checks a distinct case of its TOR (a normal case and a robustness case, per the
@@ -232,7 +233,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   checks the TOR's whole Then: then the TOR is not converted and its below-level tests are plain
   `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus a
   checklist is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
-  (Playwright, API, CLI, library export, HIL, host) and the directory it belongs in. A TOR whose
+  (Playwright, API, CLI, library export, HIL, host — the block's **Levels** decide host vs HIL)
+  and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
+  convert to HIL, whatever other cover it has. A TOR whose
   only tests read static files (workflow YAML, changelog, CSS) has no system level to convert
   to: it goes to Not batchable with `/peak-workflow:capture-requirements <TOR>`.
 
@@ -241,7 +244,7 @@ them.
 
 **Apply the coverage guard** to every proposed deletion, as the block defines it: no deletion
 may leave a live TOR without a system-level test, a `tests/manual/<TOR>.md` checklist, a
-`tests/hil` test, or a `Deferred:` test. Helpers are not tests. A deletion that fails the guard
+`tests/hil` test, or a `Deferred:` test. A `# Safety` TOR also keeps its last automated `tests/hil` test, whatever other cover remains (the block's **Coverage guard**). Helpers are not tests. A deletion that fails the guard
 becomes a **convert** (the TOR needs a system-level test first) or is dropped to **Not
 batchable** with the reason.
 

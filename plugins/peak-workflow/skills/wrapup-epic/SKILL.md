@@ -417,7 +417,8 @@ implement this epic. Do not trust the implementer's self-assessment.
      is a Code Review finding, not a gap (in reverify mode, which runs no code review, note it
      beside that requirement's evidence).
    - **Level.** A test that drives a component or function in isolation (`render(`, Testing
-     Library, a DOM shim, importing `src` internals to call one function) is a **below-level**
+     Library, a DOM shim, importing the product's own modules to call one function — the block's
+     **No unit tests** bullet) is a **below-level**
      test (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based
      tests"; the directory name is only a hint — judge by what the test drives). It is **not
      evidence**: only a system-level test, a `tests/manual/<TOR>.md` checklist or a `tests/hil`
@@ -822,8 +823,8 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    not deleted here: list it under Code Review notes for the owner. Delete the test
    (or the whole file when every test in it goes).
 3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
-   test that checks its Then (one citing it `(in part)` does not count), a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
-   deletion that would is not made (the TOR needs the Step 1.4b conversion first).
+   test that checks its Then (one citing it `(in part)` does not count), a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A `# Safety` TOR also keeps its last automated `tests/hil` test, whatever other cover remains (the block's **Coverage guard**). A
+   deletion that would break either is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports.** Remove an export, or a helper, that no remaining test or code (its own helper checks aside) imports once
    the deleted tests are gone — in this epic's diff, or older when the deadcode gate (item 5)
    reports it; leave any other older code alone. (A helper is

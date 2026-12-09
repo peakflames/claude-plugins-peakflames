@@ -362,12 +362,12 @@ confirmation; where no clear standard exists, write `TBD — set by the walking-
 | Rust | `cargo run --` | `cargo test` (`tests/`) | `cargo clippy -- -D warnings` / `cargo fmt` | `cargo build --release` | `Cargo.toml [package.version]` | `tracing` to stderr (`src/main.rs`) |
 | Go | `go run .` | `go test ./...` (`.`) | `go vet ./...` / `gofmt -w .` | `go build ./...` | `const Version` in `version.go` | `log/slog` to stderr (`main.go`) |
 | C# / .NET | `dotnet run --project src/<Name>` | `dotnet test` (`tests/`) | `dotnet format --verify-no-changes` / `dotnet format` | `dotnet build` | `<Version>` in the app's `.csproj` (or `Directory.Build.props`) | `Microsoft.Extensions.Logging` JSON console (`Program.cs`) |
-| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side tests in `tests/host` that drive the firmware's own command interface with the hardware faked, hardware-in-the-loop in `tests/hil`) (`tests/host tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
+| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side tests in `tests/host` that run the whole firmware with the hardware faked, hardware-in-the-loop in `tests/hil`) (`tests/host tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
 
 The toolchain table is the *language* default and exists only for projects no sheet covers; it
 never overrides a sheet or existing code. Embedded values that depend on the board are all `TBD`
 until the skeleton confirms the board — a bare CMake guess would be wrong for most boards.
-`tests/host` holds the host-side tests that drive the firmware's command interface with the hardware faked; `tests/hil` holds the hardware-in-the-loop checks that need the board connected.
+`tests/host` holds the host-side tests that run the whole firmware with the hardware faked; `tests/hil` holds the hardware-in-the-loop checks that need the board connected (which requirements go where: start-epic's plan template, "Requirements-based tests" block).
 
 Every project type that stores data: start with SQLite unless the user names another database,
 the product has no persistence, or it is Embedded (record storage as `TBD — set by the

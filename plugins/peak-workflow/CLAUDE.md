@@ -148,8 +148,9 @@ columns and role field in `plan-project`, the sign-in Security Baseline reminder
 operator-observed against the real tenant; automated tests sign in through the email-and-password
 helper.
 
-**Hardware and safety are first-class for Embedded.** Device-side TORs are verified through a
-hardware-in-the-loop harness under `tests/hil/` that the skeleton builds; a missing board (or
+**Hardware and safety are first-class for Embedded.** Real-hardware, Safety and device-identity
+TORs are verified through a hardware-in-the-loop harness under `tests/hil/` that the skeleton
+builds (every other TOR runs host-side in `tests/host`, the whole firmware with hardware faked); a missing board (or
 provider credentials, or observer) ends the `start-epic` / `wrapup-epic` session with no verdict
 until it is available, and an observation no harness can capture is recorded
 `operator-observed: <words>` and surfaced in wrapup's Highlights. `discover` drafts what must never
@@ -204,7 +205,7 @@ doesn't own, each with a TOR verified against the real thing. One definition —
 "Requirements-based tests" block in `start-epic/PLAN_TEMPLATE.md`; `doctor`, `wrapup-epic`,
 `quick-fix`, `setup` and the stack sheets cite it and never restate it. No deletion may leave a
 live TOR without a system-level test, a `tests/manual/<TOR>.md` checklist, a `tests/hil` test, or
-a `Deferred:` test.
+a `Deferred:` test, and a `# Safety` TOR always keeps an automated `tests/hil` test.
 
 **quick-fix adds no tests:** a fix is confirmed by the TOR's existing tests, before/after
 screenshots saved outside the repo for UI changes (never committed), and an uncommitted probe

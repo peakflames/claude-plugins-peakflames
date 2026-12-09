@@ -272,7 +272,9 @@ line, and name the harness, the `HIL_BENCH` refusal, and the fault mechanism in 
 The skeleton owns the **host-side harness** too: a host build of the whole firmware with a fake
 hardware layer (sensors it can set, outputs it can read) and a driver for the command interface,
 under `tests/host/`, with one host test proving the loop end to end — the level the
-PLAN_TEMPLATE **Requirements-based tests** block names for `tests/host`.
+PLAN_TEMPLATE **Requirements-based tests** block names for `tests/host`. That test cites a
+skeleton-owned TOR it checks through the faked hardware and the command interface (a status
+read, a sensor-fault diagnostic); never an uncited smoke test, which wrapup would delete as an orphan.
 
 **Reference stacks (greenfield only).** The sheet named in `CLAUDE.md`'s Tech Stack — under the
 installed plugin's `references/` directory (`${CLAUDE_PLUGIN_ROOT}/references/`, not a path

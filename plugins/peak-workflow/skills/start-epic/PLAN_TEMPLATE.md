@@ -146,8 +146,9 @@ next to the middle steps.
     interface, and observed at faked hardware (a motor output) or the command interface. Calling
     one firmware function from the test is below level.
   - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
-    device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil`; every other TOR in
-    `tests/host`, plus `tests/hil` where the epic also wants it on the board.
+    device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil` (a `tests/host` test
+    may add cases); every other TOR in `tests/host`, plus `tests/hil` where the epic also wants it
+    on the board.
 - **No unit tests and no component tests** — nothing that renders a component in isolation
   (`render(`, Testing Library, a DOM shim) or imports the product's own modules (by any path or
   alias, `src/…` or `@core/…`) to call one function. A UI test performs its When through the
