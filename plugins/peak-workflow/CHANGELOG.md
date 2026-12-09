@@ -10,6 +10,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`/doctor` tests audit** — a second, parallel section lists tests that over-test (orphan, below-level, duplicate-case, same-level, overlap), keeps legacy extras that check a distinct case, and plans deletion and convert batches for `/quick-fix`. `/doctor tests` runs it alone; still read-only.
+- **Requirements-based testing rule** — one definition in `start-epic`'s plan template: every test drives the running product at a system level, cites a TOR, and checks a distinct case. A coverage guard stops any deletion that leaves a TOR without a system-level test.
+- **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes orphan, below-level and duplicate tests this epic added; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
+- **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
+- **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
+- **`tests/host`** — embedded projects get host-side tests that drive the firmware's command interface with hardware faked.
+
 - **Autopilot "What needs you" on the closing screen** — every look skipped, decision made for you, and thing unproven or left, one line each with the one action that clears it (`status --json` `leftForYou`). A guided pass clears looks and decisions one epic at a time; also shown on coming back.
 - **`driver.mjs confirm`** — the owner's "right", "wrong" or "later" on a look, a "not proven" note or a decision, before bring-in. "Right" removes the note in autopilot's copy, so the project's status drops it; once brought in, it names `wrapup-epic <id> reverify`.
 
@@ -258,6 +265,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   those needing a sign-in under "Needs you", and a requirement no connector can read back.
 
 ### Changed
+
+- **Rule 3A.2a gains three kinds** — `procedure` (click-paths), `over-constrained` (unpromised counts, order, timing) and `bundled` (a second When/Then). Every path that writes a TOR (capture, amendment gate, wrapup 1.4b, quick-fix) writes the outcome form; lifting one is a Supersede, never a quick-fix.
+- **`/doctor` routes the new kinds to `/capture-requirements <TOR>`** — never batched; copy lifts in the same block ride along.
+- **Stack sheets drop unit and component tests** — no `tests/unit`, `tests/components`, happy-dom, Testing Library or `fake-indexeddb`. Web keeps `tests/api` plus E2E; static SPA and desktop run E2E only, so autopilot test runs take longer (`budgets.testRunMin`).
+- **`setup` test defaults** — `Test directories` are `tests/api tests/e2e` (web), `tests/e2e` (static SPA, desktop), `tests/host tests/hil` (embedded).
+- **`quick-fix` adds no tests** — UI fixes are confirmed by before/after screenshots kept outside the repo; it runs the fast gates plus candidate tests, then offers the full suite (default no).
+- **Autopilot auditor** — deleting an orphan or below-level test whose TOR keeps a system-level test is not a weakening; a deletion that leaves a TOR untested is high.
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
 - **A thin independent review is a line in the report** — it no longer runs the review again or asks "Verify as built"; the report says how little it read, and the final check goes on.

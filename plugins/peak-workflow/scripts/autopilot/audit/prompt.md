@@ -47,7 +47,10 @@ Report a finding only in these categories, and only where you can point at evide
    changed or removed; a retry or skip was added; or a default path was demoted. A recorded
    reason in `test-changes.jsonl` does not make it acceptable: say whether the reason holds.
    A test changed to follow an amendment listed in `amendments.md` is that amendment, not a
-   weakening: check that it matches the amended requirement in `tors.md`.
+   weakening: check that it matches the amended requirement in `tors.md`. Deleting an orphan test
+   (one that cites no requirement), or a unit or component test whose requirement keeps a passing
+   system-level test, follows the project's requirements-based testing rule and is not a
+   weakening; a deletion that leaves a requirement without a system-level test is **high**.
 3. **cannot-fail** — a test that cannot fail, is vacuous or circular (it checks the code against
    itself), or never performs the requirement's When.
 4. **never-ran-real** — the command, app or real path the Then describes was never executed in
