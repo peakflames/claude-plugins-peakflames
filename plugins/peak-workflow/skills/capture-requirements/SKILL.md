@@ -1118,7 +1118,7 @@ internal scratch.
 | 2 | PV §6: "supports offline mode" | (not captured) | — | N | Y | — |
 | 3 | ConOps S2.1: "user enters invalid credentials" | TOR-02-Xyz5678 | 02-auth.feature.md | Y | N | N |
 | 4 | UX screens: S-01 empty | TOR-03-Ghk8812 | 03-supplier-map.feature.md | Y | N | Y — Then quotes "No suppliers yet" |
-| 5 | ConOps S3.2: "user jumps to the end of a long stream" | TOR-10-IqaCBmf | 10-conversation.feature.md | Y | N | Y — procedure (When names Tab and Enter), over-constrained (Then counts parts sent), bundled (second When/Then for a short stream) |
+| 5 | ConOps S3.2: "user jumps to the end of a long stream" | TOR-10-IqaCBmf | 10-conversation.feature.md | Y | N | Y — procedure (When names Tab and Enter), over-constrained (Then counts parts sent), bundled (second When/Then for a short stream) — as found, before the lift; the final table shows its successor with `N` |
 ```
 
 **What the columns mean:**
@@ -1369,6 +1369,8 @@ In TOR-ID mode, replace "Documents Written" and "By the Numbers" with:
 - Outcome: <Restored / Superseded by … / Reworded / Retired / Recorded as pending / Renewed / Upheld> — <CR-ID or "no record">
 - Files: <feature file, tracing sidecar, record, epic specs and sidecars swapped>
 - Vision / ConOps lines rewritten: <list, or none>
+- Lifted details: <the copy, procedure, over-constrained or bundled details the successor removed, and any bundled behavior dropped or split off, or none>
+- Other requirements on <S-NN> that quote copy: <IDs, or none>
 - Follow-ups: <citing tests to retarget and the epic that will (or "unassigned"); code still following an unrecorded edit → quick-fix>
 - Health check: 0 own-branch findings; <k> this run's; <P> predate this branch
 ```
