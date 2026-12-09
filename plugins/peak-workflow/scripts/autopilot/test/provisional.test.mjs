@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { loadConfig, parseSidecar, status } from '../driver.mjs';
+import { confirmItem, loadConfig, parseSidecar, status, deferralRows } from '../driver.mjs';
+import { addScreenEpic } from './resume-helpers.mjs';
 import { eventLine } from '../attend.mjs';
 import { PROTOTYPE_LIMIT } from '../lib.mjs';
 import { DRIVER, E1, TL, addEpic, buildActions, buildScript, git, happy, makeProject, planScript, readJson, wrapupActions, wrapupScript } from './helpers.mjs';
@@ -26,7 +27,7 @@ const deferQ = (tor, rec = 'Defer — the export screen is built by a later epic
 const amendQ = (tor) => `${tor} — The tool shall import every row looks wrong: the sample data has a header row. Proposed: same title / Then: "rows after the header are imported". How to proceed?`;
 const AMEND = (tor) => [`Amend ${tor} (owner approval)`, 'Implement as written', "Stop — I'll take it from here"];
 
-/** An epic with one operator-observed requirement (as resume.test.mjs builds it). */
+/** An epic with one operator-observed requirement (as resume-helpers.mjs builds it). */
 function addLookEpic(p, spec = { id: 'Lg5Chr8', slug: 'chart', name: 'Spending chart', nn: '05' }) {
   const e = addEpic(p.project, spec);
   const file = path.join(p.project, 'docs', 'requirements', `${spec.nn}-${spec.slug}.feature.md`);
@@ -42,7 +43,7 @@ const wrapupMarking = (e, mark, opts = {}) => {
   return { actions: a, result: { total_cost_usd: 1.3, result: `Verdict: PASS\n\n## Not proven for real\n- ${e.tors[0]}: nobody opened the chart` } };
 };
 /** The implemented handoff of a build that deferred `tors`, each to epic `succ`. */
-const handoffDeferring = (tors, succ) => `# Epic handoff\n\n## Deferrals\n\nCount: ${tors.length}\n\n| TOR ID | Unmet | Why | Decision | Successor epic |\n|---|---|---|---|---|\n${tors.map((t) => `| ${t} | the export | needs the export screen | Defer | ${succ} |`).join('\n')}\n\n## Key Files\n\n- src\n`;
+const handoffDeferring = (tors, succ) => `# Epic handoff\n\n## Deferrals\n\nCount: ${tors.length}\n\n| TOR ID | Unmet | Why | Decision | Successor epic |\n|---|---|---|---|---|\n${tors.map((t) => `| ${t} | the export | needs the export screen, which is ${succ}'s (TOR-02-Zz9Yy8X) | Defer | ${succ} |`).join('\n')}\n\n## Key Files\n\n- src\n`;
 /** A build that asks the deferral question(s), then leaves what the skill leaves after "Defer": the row, and the skipped test. */
 function deferringBuild(e, questions, deferredTors, succ) {
   const a = buildActions(e, { commit: false });
@@ -146,7 +147,7 @@ test('provisional: the planner\'s proposed correction is taken; the gate is reco
   const scope = check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'scope');
   assert.equal(scope.pass, true, JSON.stringify(scope));
   assert.match(scope.evidence, /requirement files changed under the amendment this provisional run took, not yet seen by the owner, of /);
-  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').pass, true);
+  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record'), undefined, 'the record is the session\'s to write: no check of its own');
   assert.match(tools(p, E1.id, 'plan-1')[0].hookSpecificOutput.permissionDecisionReason, /approved_by = "autopilot \(provisional run\)"/);
   assert.deepEqual(q.amendedUnseen, [tor]);
   assert.equal(q.state, 'MERGED', q.reason);
@@ -450,19 +451,19 @@ test('full run: a deferral the owner answers "Defer" to goes through the build c
   assert.match(s2.queue[0].reason, /CHECK_BUILD: the handoff records 2 deferral\(s\): a human decision/);
 });
 
-test('provisional: an amendment whose change record names a person as approver does not pass the build check', async (t) => {
+test('provisional: an amendment whose change record names a person as approver is not refused; the session was told the rule up front', async (t) => {
   const p = makeProject(t, PROTO);
   const tor = E1.tors[0];
   const build = buildActions(E1, { commit: false });
   p.scenario({
     [`${E1.id}/plan`]: { actions: [ask(amendQ(tor), AMEND(tor)), ...planScript(E1).actions], result: planScript(E1).result },
     [`${E1.id}/build`]: { actions: [...build, { do: 'exec', cmd: "printf '\\n# amended\\n' >> docs/requirements/01-csv-import.feature.tracing.json.note" }, { do: 'write', path: 'docs/requirements/changes/CR-test.md', content: '# change record\napproved_via = "epic-branch"\napproved_by = "Pat Owner"\n' }, { do: 'commit', message: `feat(epic-${E1.id}): implement ${E1.slug}` }] },
-    [`${E1.id}/fix`]: { actions: [{ do: 'exec', cmd: 'true' }] },
+    [`${E1.id}/verify`]: wrapupScript(E1),
   });
   const s = await p.go();
-  assert.equal(s.queue[0].state, 'PARKED');
-  assert.match(s.queue[0].reason, /CHECK_BUILD still fails after the fix round \(.*amendment-record/);
-  assert.match(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').evidence, /must say approved_by = "autopilot \(provisional run\)"/);
+  assert.equal(s.queue[0].state, 'MERGED', s.queue[0].reason);
+  assert.equal(check(p, E1.id, 'check-build-1.json').pass, true);
+  assert.deepEqual(s.queue[0].amendedUnseen, [tor], 'the closing screen still lists the amendment this provisional run took');
 });
 
 test('provisional: a run launched as "prototype" (the name before 3.1.0) takes the correction, and a change record that says "autopilot (prototype run)" still passes', async (t) => {
@@ -477,6 +478,211 @@ test('provisional: a run launched as "prototype" (the name before 3.1.0) takes t
   const s = await p.go();
   assert.equal(s.mode, 'provisional');
   assert.equal(s.queue[0].state, 'MERGED', s.queue[0].reason);
-  assert.equal(check(p, E1.id, 'check-build-1.json').checks.find((c) => c.name === 'amendment-record').pass, true);
   assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /## Decided for you in this provisional run/);
+});
+
+// ---- a defect the final check sees in the epic's own work (handoff Step 4 box 2) -----------------
+
+const DEFECT = ['Fix now', 'Leave as is', 'Stop — epic FAILs'];
+const defectQ = (what, rec = 'Fix now — one line') => `Seen but not fixed yet: ${what}. Recommendation: ${rec}. How to proceed?`;
+const DEFECTS = [defectQ('the 404 copy says "Lost?"'), defectQ('a stray "·" at 320 px'), defectQ('the footer link is underlined twice', 'Leave as is — a layout change')];
+/** A final check that asks about three defects in the epic's own work, then merges and says which it left. */
+const defectWrapup = (e) => {
+  const a = wrapupActions(e);
+  return { actions: [a[0], ...DEFECTS.map((q) => ask(q, DEFECT)), ...a.slice(1)], result: { total_cost_usd: 1.3, result: 'Verdict: PASS\n\n## Seen but not fixed\n- the footer link is underlined twice (footer.css)' } };
+};
+
+test('a defect the final check sees: its recommendation is taken in a full run and a provisional one; it merges and lists each answer and what was left', async (t) => {
+  for (const opts of [{}, PROTO]) {
+    const p = makeProject(t, opts);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: defectWrapup(E1) });
+    const s = await p.go();
+    assert.deepEqual(s.queue.map((q) => [q.id, q.state]), [[E1.id, 'MERGED']], s.queue[0].reason);
+    assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)), 'nobody is asked, and no gate is written');
+    const st = status(p.project, p.state);
+    assert.deepEqual(st.fixes.map((f) => f.asked), [[`${DEFECTS[0]} → Fix now`, `${DEFECTS[1]} → Fix now`, `${DEFECTS[2]} → Leave as is`]]);
+    assert.deepEqual([st.left.map((x) => x.text), st.unproven, st.decidedForYou], [['the footer link is underlined twice (footer.css)'], [], []]);
+    const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+    assert.match(md, /What it asked, answered with its own recommendation: [^\n]*underlined twice[^\n]*→ Leave as is/);
+    assert.match(md, /Seen wrong and left as is \(said by the final check[^\n]*\n- the footer link is underlined twice/);
+    assert.match(md, /## Do this next[\s\S]*Read the 1 thing the final check saw wrong and left/);
+  }
+});
+
+const PRE_OPTS = ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'];
+const PRE_Q = 'Tests failed on test/ledger.test.js "totals add up", which this epic did not change, and they fail the same way on develop: 1 failing, expected 10 got 9. Recommendation: Accept as pre-existing — the ledger epic owns it. How to proceed?';
+/** A final check that meets a test another epic owns, already failing on develop: asks the one question, then merges and lists it. */
+const preExistingWrapup = (e) => {
+  const a = wrapupActions(e);
+  return { actions: [a[0], ask(PRE_Q, PRE_OPTS), ...a.slice(1)], result: { total_cost_usd: 1.3, result: 'Verdict: PASS\n\n## Seen but not fixed\n- test/ledger.test.js "totals add up" — fails the same way on develop: expected 10 got 9' } };
+};
+
+test('a test that already fails on develop at the final check: a provisional run accepts it as pre-existing, merges, and lists it as decided for the owner (#46 item 2)', async (t) => {
+  const p = makeProject(t, PROTO);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: preExistingWrapup(E1) });
+  const s = await p.go();
+  assert.deepEqual(s.queue.map((q) => [q.id, q.state]), [[E1.id, 'MERGED']], s.queue[0].reason);
+  const g = gate(p, E1.id);
+  assert.deepEqual([g.kind, g.decided.answer, g.decided.by, g.decided.prototype], ['pre-existing', 'Accept as pre-existing', 'autopilot (provisional run)', true]);
+  const st = status(p.project, p.state);
+  assert.deepEqual(st.decidedForYou.map((x) => [x.kind, x.did]), [['pre-existing', 'accepted test/ledger.test.js "totals add up" as already failing on develop']]);
+  assert.deepEqual(st.left.map((x) => x.text), ['test/ledger.test.js "totals add up" — fails the same way on develop: expected 10 got 9']);
+  const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+  assert.match(md, /## Decided for you in this provisional run[\s\S]*\*\*Failing checks this epic did not change, already failing the same way on the base\*\*[\s\S]*"Accept as pre-existing": Tests failed on test\/ledger\.test\.js/);
+});
+
+test('"Fix on this branch" taken by a provisional run: the fix merges, a test it made check less is listed, and the report names the files', async (t) => {
+  const FIX_Q = PRE_Q.replace('Recommendation: Accept as pre-existing', 'Recommendation: Fix on this branch');
+  const run = async (fix) => {
+    const p = makeProject(t, PROTO);
+    p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [ask(FIX_Q, PRE_OPTS), { do: 'checkout', name: E1.branch }, ...fix, { do: 'commit', message: `fix(epic-${E1.id}): the ledger total` }, ...wrapupActions(E1)], result: { result: 'Verdict: PASS' } } });
+    await p.go();
+    return p;
+  };
+  const p = await run([{ do: 'write', path: 'src/ledger.js', content: 'export const total = 10;\n' }]);
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/ledger.js']);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Fixed by the final check, checked by itself: src\/ledger\.js\./);
+
+  const w = await run([{ do: 'write', path: `test/${E1.slug}.test.js`, content: `import test from 'node:test';\nif (false) {\n${E1.tors.map((x) => `test('${x} is met', () => {});`).join('\n')}\n}\n` }]);
+  assert.equal(w.epic(E1.id).state, 'MERGED', w.epic(E1.id).reason);
+  assert.deepEqual(w.epic(E1.id).fixedAtWrapup.weakened, [{ path: `test/${E1.slug}.test.js`, what: ['has a check that never runs'], reason: null }]);
+});
+
+test('a second final check\'s "Seen but not fixed" list replaces the first\'s', async (t) => {
+  const p = makeProject(t);
+  p.scenario({
+    ...happy(E1),
+    [`${E1.id}/verify-1`]: { actions: [], result: { result: 'Verdict: FAIL\nTOR-01-Hd3Yc8L: the description is trimmed\n\n## Seen but not fixed\n- the 404 copy says "Lost?"\n- a stray "·" at 320 px' } },
+    [`${E1.id}/plan-fix`]: planScript(E1),
+    [`${E1.id}/fix`]: { actions: [{ do: 'write', path: 'src/fix.js', content: 'export const fixed = true;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): keep the description verbatim` }] },
+    [`${E1.id}/verify-2`]: { actions: wrapupActions(E1), result: { total_cost_usd: 1.3, result: 'Verdict: PASS\n\n## Seen but not fixed\n- a stray "·" at 320 px\n- the header wraps at 320 px' } },
+  });
+  const s = await p.go();
+  assert.equal(s.queue[0].state, 'MERGED', s.queue[0].reason);
+  assert.deepEqual(status(p.project, p.state).left.map((x) => x.text), ['a stray "·" at 320 px', 'the header wraps at 320 px']);
+});
+
+test('provisional: a thin review goes on as in a full run, with no gate and nothing under "Decided for you"', async (t) => {
+  const p = makeProject(t, PROTO);
+  p.scenario({ ...happy(E1), [`${E1.id}/audit`]: { reads: false, result: { total_cost_usd: 0.5, structured_output: { findings: [], recommend: 'proceed', summary: 'looked fine' } } } });
+
+  const s = await p.go();
+
+  assert.deepEqual(s.queue.map((q) => [q.id, q.state]), [[E1.id, 'MERGED']]);
+  assert.deepEqual(p.steps(), ['plan-1', 'build-1', 'audit-1', 'verify-1'].map((x) => `${E1.id}/${x}`));
+  assert.ok(!fs.existsSync(path.join(p.state, 'gates', `${E1.id}-1.json`)));
+  assert.deepEqual(status(p.project, p.state).decidedForYou, []);
+  const lines = fs.readFileSync(path.join(p.runDir(), 'events.jsonl'), 'utf8').trim().split('\n').map((l) => eventLine(JSON.parse(l))).filter(Boolean);
+  assert.ok(lines.some((l) => /^The independent reviewer barely looked: it read 0 of 2 changed code files\. Listed in the report; going on to the final check$/.test(l)), lines.join('\n'));
+});
+
+test('a requirement a person observes has no test to name: a review that says so is not thin', async (t) => {
+  const p = makeProject(t, PROTO);
+  const e = addLookEpic(p);
+  const checked = e.tors.map((tor) => ({ tor, tests: [], code: [`src/${e.slug}.js`], whenExercised: false, note: 'operator-observed: a person looks' }));
+  p.scenario({ ...happy(E1), [`${e.id}/plan`]: planScript(e), [`${e.id}/build`]: buildWithManual(e), [`${e.id}/audit`]: { result: { structured_output: { checked, findings: [], recommend: 'proceed', summary: 's' } } }, [`${e.id}/verify`]: wrapupMarking(e, `--fail ${e.tors[0]} "NOT OBSERVED — provisional run: open chart.html and look at the bars"`) });
+  await p.go();
+  assert.ok(!p.steps().includes(`${e.id}/audit-2`), p.steps().join(' '));
+  assert.equal(readJson(p.dir(e.id, 'audit-1', 'audit.json')).decision, 'proceed');
+});
+
+
+test('deferralRows: the TOR ID column is what is deferred; an ID a row only mentions is not', () => {
+  const table = ['## Deferrals', '', 'Count: 1', '', '| TOR ID | Unmet | Why | Decision | Successor epic |', '|---|---|---|---|---|', "| TOR-11-bGN2PTk | window state | Saving bounds is Epic Ty3uWzV's (TOR-11-VPAbOxu) | Defer | Ty3uWzV |", ''].join('\n');
+  assert.deepEqual(deferralRows(table), ['TOR-11-bGN2PTk']);
+  assert.deepEqual(deferralRows(['## Deferrals', '', 'Count: 1', '', '- TOR-01-Aaaaaaa: later', ''].join('\n')), ['TOR-01-Aaaaaaa'], 'no table: every ID it names');
+  assert.deepEqual(deferralRows('## Deferrals\n\nCount: 0\n'), []);
+});
+
+// ---- coming back: what needs the owner, and the one thing that clears each ----------------------------------
+
+/** A provisional run whose screen epic merges without the owner's look. */
+async function skippedLook(t) {
+  const p = makeProject(t, PROTO);
+  const { ui, build } = addScreenEpic(p);
+  p.scenario({ [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build, [`${ui.id}/verify`]: wrapupScript(ui) });
+  await p.go({ queue: [ui.id] });
+  assert.equal(p.epic(ui.id).state, 'MERGED', p.epic(ui.id).reason);
+  return { p, ui };
+}
+const looks = (p) => status(p.project, p.state).leftForYou.filter((x) => x.kind === 'look');
+
+test('coming back: a skipped look is listed with its page of pictures and the answer that clears it; "looks right" removes its note in the clone, so the project drops it on bring-in', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  const page = path.join(p.state, 'look', ui.id, 'look.html');
+  assert.ok(fs.existsSync(page), 'the pictures are on one page, as an asked look shows them');
+  const [look] = looks(p);
+  assert.deepEqual([look.epic, look.see, look.pictures, look.confirm], [ui.id, page, 1, 'look']);
+  assert.match(look.clear, /looks right/);
+  // The note in the epic's status file says where the pictures are.
+  assert.ok(sidecar(p, ui).unconfirmed.epic.some((n) => n.includes("its screens were merged without a person's look") && n.includes(`pictures: ${page}`)));
+  const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+  assert.match(md, new RegExp(`To see: \`look/${ui.id}/look\.html\``));
+  assert.match(md, new RegExp(`To clear it: before the work is brought in, answer on autopilot's closing screen[\\s\\S]*wrapup-epic ${ui.id} reverify`));
+  assert.match(md, /Clear what needs you \(\d+ items?\): run `\/peak-workflow:autopilot`/);
+
+  const r = confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'right', by: 'Pat Owner' });
+  assert.ok(r.recorded && r.commit);
+  assert.equal(sidecar(p, ui).unconfirmed.epic, undefined, 'the look note is gone from the clone\'s status file');
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s'), `docs(epic-${ui.id}): Pat Owner confirmed the look (autopilot)`);
+  assert.deepEqual(looks(p), []);
+  assert.deepEqual(readJson(path.join(p.state, 'confirmed.json')).map((c) => [c.epic, c.what, c.answer, c.by]), [[ui.id, 'look', 'right', 'Pat Owner']]);
+  // Brought in, the project's own status file has no note to list.
+  git(p.project, 'fetch', '-q', p.clone, 'develop:autopilot/develop');
+  git(p.project, 'merge', '-q', '--ff-only', 'autopilot/develop');
+  assert.doesNotMatch(git(p.project, 'show', `develop:docs/implementation-plan/status/epic-${ui.id}.md`), /unconfirmed-epic:/);
+});
+
+test('coming back: "not right" keeps the look with the owner\'s words; once the work is in the project, confirm leaves the clone alone and names the reverify', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  assert.throws(() => confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'wrong' }), /"wrong" needs --note/);
+  confirmItem(p.project, p.state, { epic: ui.id, what: 'look', answer: 'wrong', note: 'the header overlaps the menu', by: 'Pat Owner' });
+  const notes = sidecar(p, ui).unconfirmed.epic;
+  assert.ok(notes.some((n) => n.includes("its screens were merged without a person's look")), 'the look note stays');
+  assert.ok(notes.some((n) => /the owner \(Pat Owner\) said the screens are not right: the header overlaps the menu/.test(n)));
+  const [look] = looks(p);
+  assert.deepEqual([look.answered.answer, look.clear], ['wrong', '/peak-workflow:quick-fix (or /peak-workflow:triage): the header overlaps the menu']);
+
+  // Brought in: the answer is the project's reverify now, and the clone is not touched.
+  git(p.project, 'fetch', '-q', p.clone, 'develop:autopilot/develop');
+  git(p.project, 'merge', '-q', '--ff-only', 'autopilot/develop');
+  const tip = git(p.clone, 'rev-parse', 'develop');
+  const cli = spawnSync(process.execPath, [DRIVER, 'confirm', '--project', p.project, '--workspace', p.state, '--epic', ui.id, '--what', 'look', '--answer', 'right', '--json'], { encoding: 'utf8' });
+  assert.equal(cli.status, 1, cli.stderr);
+  const out = JSON.parse(cli.stdout);
+  assert.deepEqual([out.recorded, out.inProject], [false, true]);
+  assert.match(out.say, new RegExp(`already in your project[\\s\\S]*/peak-workflow:wrapup-epic ${ui.id} reverify`));
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), tip, 'the clone is unchanged');
+  const [after] = looks(p);
+  assert.deepEqual([after.confirm, after.clear.startsWith('/peak-workflow:quick-fix')], [null, true], 'still listed, with what the owner said');
+});
+
+test('coming back: "acceptable" on a not-proven note removes only that note; a defect left as is on the same line stays (seen live, shelf Sh2Pag6)', async (t) => {
+  const { p, ui } = await skippedLook(t);
+  // What the reviewer and the final check left on the epic: one "not proven" note and one defect, both under the epic.
+  const unproven = { source: 'reviewer', text: 'The screenshot check ran in headless Chromium only; no person looked at the page.' };
+  const left = { source: 'verifier', kind: 'left', text: 'A book with no author shows undefined on the page.' };
+  const file = path.join(p.runDir(), 'state.json');
+  const st = readJson(file);
+  st.queue.find((q) => q.id === ui.id).unproven = [unproven, left];
+  fs.writeFileSync(file, JSON.stringify(st));
+  for (const u of [unproven, left]) {
+    const r = spawnSync(`${TL} mark ${ui.id} --unconfirmed epic "the final check: ${u.text}"`, { cwd: p.clone, shell: true, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+  }
+  git(p.clone, 'commit', '-qam', 'docs: notes');
+  assert.equal(sidecar(p, ui).unconfirmed.epic.length, 3, 'the look, the note and the defect share one line');
+  const [note] = status(p.project, p.state).leftForYou.filter((x) => x.kind === 'unproven');
+  assert.equal(note.confirm, 'epic-note');
+
+  confirmItem(p.project, p.state, { epic: ui.id, what: 'epic-note', answer: 'right', by: 'Pat Owner' });
+  const kept = sidecar(p, ui).unconfirmed.epic;
+  assert.equal(kept.length, 2, kept.join('\n'));
+  assert.ok(kept.some((n) => n.includes("its screens were merged without a person's look")), 'the look note stays');
+  assert.ok(kept.some((n) => n.includes('A book with no author shows undefined')), 'the defect stays');
+  assert.ok(!kept.some((n) => n.includes('headless Chromium')), 'the confirmed note is gone');
+  const after = status(p.project, p.state).leftForYou;
+  assert.deepEqual(after.filter((x) => ['unproven', 'left', 'look'].includes(x.kind)).map((x) => x.kind).sort(), ['left', 'look']);
 });

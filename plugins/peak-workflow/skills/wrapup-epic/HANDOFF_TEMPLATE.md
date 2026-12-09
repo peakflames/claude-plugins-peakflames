@@ -94,6 +94,15 @@ Retires <CR-ID> — <record title>
 ### Manual verification performed: <Yes | No>
 <if Yes: user-provided description from Step 2.0 on this line>
 
+## Design choices the requirements didn't dictate
+
+- <copied from the report: the choice — path:line — serves TOR-NN-XXXXXXX; or the literal line `None`>
+
+## Seen but not fixed
+
+- <copied from the report's **Seen but not fixed** section — each defect left as is (Step 1.4b
+  "Leave as is") or not this epic's, with where it comes from; or the literal line `None`>
+
 ## Known Issues / Follow-ups
 
 - <non-TOR items only: tech debt, refactors, observations from code review>

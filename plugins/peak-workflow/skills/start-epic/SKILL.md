@@ -111,7 +111,9 @@ Follow these steps exactly:
 4c. **Load Screens (UI epics only).** If the spec has a `## Screens` section, open each listed
     wireframe file (`docs/product-vision-planning/ux/wireframes/S-NN-*.html`, written by
     `/peak-workflow:mockup`) and carry its regions (the `data-component` values), its control
-    texts, and its four `section.state` blocks into the Step 4 middle steps. Skip rows whose
+    texts, and its four `section.state` blocks into the Step 4 middle steps, together with that
+    screen's `ux/screens.md` row and `## States` block — the exact copy the tests assert when a
+    TOR's Then is written in outcome form (`capture-requirements` 3A.2a). Skip rows whose
     Wireframe is `—` (the Application menu and Window rows — their contract is the
     `ux/screens.md` row and the Desktop conventions TORs). The wireframe is
     the **layout contract** — what is on the screen and what it is called; the TOR
@@ -218,8 +220,9 @@ Check the epic's Dependencies section (from the phase index row loaded in Step 1
 `**Not decided yet:**` line or `TBD` rows) and confirm each with the user in one question, with a
 recommended default (e.g. GitHub Actions for a GitHub repository). Never pick one silently.
 
-**Hardware on the desk (Embedded, or any epic whose TORs are verified through `tests/hil/`).** In
-this order:
+**Hardware on the desk (any epic with a TOR verified through `tests/hil/` — on Embedded, every
+real-thing, `# Safety` and device Tool Hygiene TOR, PLAN_TEMPLATE.md "Requirements-based tests",
+**Levels**; an Embedded epic whose TORs are all host-verified skips this).** In this order:
 1. **Board chosen?** If `CLAUDE.md` still records `Board: candidate … — unconfirmed` or
    `Board: not chosen` (walking skeleton), recommend a board in plain words — name, rough price,
    and any parts the product needs with it (e.g. a thermocouple amplifier, a relay module) — and
@@ -228,18 +231,19 @@ this order:
    first. Recording the confirmed board in `CLAUDE.md` is the first plan step after the opening
    steps, on the feature branch.
 2. **Board in hand?** If the user does not have it yet, print a short parts list to keep (board,
-   add-on parts, cable, and — for anything that switches mains power or heat — a low-voltage
+   add-on parts, cable, and — for anything that moves or heats — a low-voltage
    indicator lamp or LED module for the bench setup), end the session, and tell them to run `/peak-workflow:start-epic <id>`
-   again when it arrives (nothing is In Progress yet, so there is nothing to pause). Host-side work may start first only if the user asks.
+   again when it arrives (nothing is In Progress yet, so there is nothing to pause). Host-side work may start first only if the user asks; the epic still cannot be marked
+   Implemented until its `tests/hil` tests (a `# Safety` TOR's above all) pass on the board —
+   when the work reaches that point without one, `/peak-workflow:pause` there.
 3. **Board connected?** Check the port named on the `CLAUDE.md` Local Environment `HIL port:` line
    (e.g. `HIL_PORT=/dev/ttyUSB0`, `COM3` on Windows) exists. If not, tell the user how to connect
    it and how to find the port, and wait. On the walking skeleton the line does not exist yet: ask
    the user to plug the board in, find the port with them, and write the line as a plan step.
 
-**Bench only, for anything that switches mains power or heat.** Every `tests/hil/` run — automated or
-operator-observed — happens on the bench: the equipment unplugged from mains, the output wired to an
-indicator lamp or LED instead of the load. Before each run, ask the user to confirm that setup in one
-plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*); if they cannot
+**Bench only, for anything that moves or heats (mains power, a heater, a motor, a valve, an actuator).** Every `tests/hil/` run — automated or
+operator-observed — happens on the bench: the equipment unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load (an LED or lamp module). Before each run, ask the user to confirm that setup in one
+plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*, *"Is the vent motor uncoupled from the vent?"*); if they cannot
 confirm, do not run it.
 
 ## Step 2.5: Confirm the Epic
@@ -356,6 +360,7 @@ Build the plan from:
 - Step 1 item 6: the anchor decisions (applied in opening step 2), the retarget steps, and — for
   a removal epic — the code and tests to delete
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
+- The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this
 session created the feature branch in Step 3 item 5, it has no commits beyond the base
@@ -367,7 +372,7 @@ those commands for the user to run instead (with `git checkout -- CLAUDE.md` fir
 called for the restore). Step 3's Leftover check (under item 2) also removes such a leftover the next
 time this epic is started, so a closed session does not leave a trap.
 
-**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Bench only** paragraph (products that switch mains power or heat only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
+**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
 
 ## Step 5: Execute the Plan
 

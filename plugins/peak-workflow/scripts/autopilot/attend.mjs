@@ -23,10 +23,10 @@ export const shortLabel = (label) => String(label ?? '').replace(/^(\S+) \([^)]*
 /** What each kind of session is doing, in plain words: [doing, done]. */
 const STEP_WORDS = {
   plan: ['Planning', 'Plan'], build: ['Building', 'Build'], fix: ['Repairing', 'Repair'],
-  audit: ['Reviewing', 'Review'], verify: ['Verifying', 'Verification'],
+  audit: ['Reviewing', 'Review'], verify: ['Verifying', 'Verification'], catchup: ['Bringing up to date with the other finished work', 'Catch-up'],
 };
 /** What follows a step that finished, so every line says where the run goes from here. The chat is the one display every device has. */
-const NEXT = { plan: 'the build', build: "autopilot's own checks, then an independent review", fix: "autopilot's own checks, then an independent review", verify: 'checks on the merged result' };
+const NEXT = { plan: 'the build', build: "autopilot's own checks, then an independent review", fix: "autopilot's own checks, then an independent review", verify: 'checks on the merged result', catchup: 'the rest of the epic, on the answer already given' };
 /** A driver check, as what is wrong when it fails. */
 const CHECK_WORDS = {
   'branch-and-commit': 'the work was not committed as expected', 'clean-tree': 'files were left uncommitted',
@@ -36,6 +36,7 @@ const CHECK_WORDS = {
   'test-integrity': 'an existing test was changed without a recorded reason',
   verdict: 'the merge was not made the expected way', 'sidecar-on-integration': 'the epic was not marked complete',
   'no-waivers': 'a requirement was waived or put off', 'tests-green-on-integration': 'the tests do not pass after the merge',
+  removal: 'a test or source file still names a requirement this epic retires', 'removal-on-integration': 'a test or source file still names a retired requirement after the merge',
 };
 
 /** Why an epic stopped, without phase names, step names or file names. */
@@ -51,14 +52,18 @@ export function plainReason(reason) {
     [/hit wall clock/, 'a step reached its time limit'],
     [/^budget:/, 'a step reached its limit'],
     [/^infra error/, 'a technical error stopped a step'],
+    [/^setup failed/, "autopilot could not get its private copy of your project ready"],
     [/^auditor: .*(could not start|no usable result)/, 'the independent reviewer could not run'],
     [/^auditor:/, 'the independent reviewer found a serious problem'],
     [/deferral/, 'the build left part of a requirement undone'],
     [/CHECK_BUILD still fails/, "autopilot's checks on the build still fail after the repair"],
     [/CHECK_BUILD/, "autopilot's own checks on the build did not pass"],
-    [/merge gate failed/, 'the final checks failed, so the merge was undone'],
+    [/merge gate failed/, "autopilot's checks on the merge failed, so the merge was undone"],
+    [/kept work could not be merged again/, "the final check's kept work could not be merged again"],
     [/did not merge it/, 'it was verified but not merged'],
-    [/does not merge cleanly|could not be brought up to date/, 'its work no longer fits on top of the other finished work'],
+    [/did not bring it up to date|does not merge cleanly|could not be brought up to date/, 'its work no longer fits on top of the other finished work'],
+    [/moved since the gate was written/, 'someone changed its branch after the answer was given'],
+    [/no longer exists in the clone|private clone is gone|has appeared since the gate was written/, 'there is nothing left to continue it from'],
     [/ended without a verdict/, 'the final check ended before it judged anything'],
     [/already done and recorded/, 'the final check asked for a check you had already done'],
     [/recorded look did not settle/, 'the check needs one more look from you'],
@@ -81,8 +86,35 @@ export function plainReason(reason) {
 export function atLimitAsk(gate, gates, n, label) {
   const lim = atLimit(gate, gates, n);
   if (!lim) return null;
-  return { question: `${label ?? gate.epic} has stopped ${lim.stops} time${lim.stops === 1 ? '' : 's'} for technical reasons (${plainReason(gateReason(gate))}). ${lim.answer === ANSWERS.startOver ? 'Its one repair is used, so trying again means planning and building it again from the start, which costs the most. Try again, or leave it for now?' : 'Try again, which costs more, or leave it for now?'}`, options: [TRY_AGAIN, LEAVE_IT], ...lim };
+  const who = [lim.standing ? `autopilot answered ${lim.standing}` : '', lim.owner ? `you answered ${lim.owner}` : ''].filter(Boolean).join(', ');
+  const stopped = lim.stops === 1 ? `has stopped 1 time for technical reasons (${plainReason(gateReason(gate))})` : `has stopped ${lim.stops} times for technical reasons (${who}). This time: ${plainReason(gateReason(gate))}`;
+  return { question: `${label ?? gate.epic} ${stopped}. ${lim.answer === ANSWERS.startOver ? 'Its one repair is used, so trying again means planning and building it again from the start, which costs the most. Try again, or leave it for now?' : 'Try again, which costs more, or leave it for now?'}`, options: [TRY_AGAIN, LEAVE_IT], ...lim };
 }
+
+/**
+ * Whether `line` ends a report section that opened with `opener`. A section under a `#` heading ends only at the next
+ * `#` heading: a bold line inside it is a group title (Pilot Light Jc6zg9k: the verifier grouped 51 pictures under bold
+ * titles, and the first one ended the list before any was read). One opened by a bold line ends at either.
+ */
+const sectionEnds = (opener, line) => (/^#/.test(opener) ? /^#+\s/ : /^(#+\s|\*\*[^*]+\*\*\s*(?:\([^)]*\))?:?\s*$)/).test(line);
+
+/**
+ * A matcher for a report heading named `phrase` (a regular-expression source). A `#` or bold heading may carry any text
+ * after a bracket, colon or dash (Pilot Light 4DYL9tu: `**Not proven for real** (checked against the stand-in instead):`
+ * was missed, and the owner's requested list never reached the status file). A bare line keeps the short tail, so a
+ * sentence that merely starts with the words is not a heading.
+ */
+const heading = (phrase) => {
+  const marked = new RegExp(`^(?:#+\\s*|\\*\\*)${phrase}\\b(?:\\*\\*)?(?:\\s*[(:—–-][^\\n]*|[^\\n]{0,6})$`, 'i');
+  const bare = new RegExp(`^${phrase}\\b[^\\n]{0,6}$`, 'i');
+  return (line) => { const l = line.replace(/\*\*\s*$/, ''); return marked.test(l) || bare.test(l); };
+};
+const UNPROVEN_HEADING = heading('not proven for real');
+/** Whether a report names the "Not proven for real" section at all: a list that parses to nothing is then worth a log line. */
+export const saysUnproven = (text) => {
+  const t = String(text ?? '');
+  return /\bnot proven for real\b/i.test(t) && !/\bnot proven for real\b[^\n]*(?:\bnone\b|\bnothing\b|\n+\s*(?:[-*•]\s*)?(?:none|nothing)\b)/i.test(t);
+};
 
 /** Reviewer findings that say the work was not exercised for real, whatever their severity. */
 export const UNPROVEN_CATEGORIES = ['never-ran-real', 'stand-in', 'cannot-fail'];
@@ -97,11 +129,11 @@ export function unprovenLines(text) {
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     const indent = raw.match(/^\s*/)[0].replace(/\t/g, '    ').length;
-    if (/^(#+\s*|\*\*)?not proven for real\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = true; continue; }
+    if (UNPROVEN_HEADING(line)) { under = line; continue; }
     const notRun = clean(line).match(/^not run\s*[:—–-]\s*(.+)$/i);
     if (notRun) { out.push(notRun[1].trim()); continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; } // the next heading ends the section
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line) || /^[-*•]?\s*(none|nothing)\b/i.test(clean(line))) continue;
     // A sub-point is part of the point above it (seen live: "What it was checked against instead:" and its three
     // sub-points were each written into the project as a note of their own).
@@ -117,14 +149,17 @@ export function unprovenLines(text) {
  * it noticed (wrong text in a picture, a console error) otherwise reaches nobody (Pilot Light, 2026-11-22: the epic
  * merged with it). Pure; "none" and "nothing" are no entries.
  */
+const LEFT_HEADING = heading('seen but not fixed(?!\\s*yet\\b)');
+/** Whether a verify report has the "Seen but not fixed" heading at all (its list may be "none"). */
+export const saysLeft = (text) => String(text ?? '').split(/\r?\n/).some((l) => LEFT_HEADING(l.trim()));
 export function leftLines(text) {
   const out = []; let under = false;
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^(#+\s*|\*\*)?seen but not fixed\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = true; continue; }
+    if (LEFT_HEADING(line)) { under = line; continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; }
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) { if (line && out.length && /^\s/.test(raw)) out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
     if (/^(none|nothing)\b/i.test(clean(line))) continue;
     if (/^\s{2,}/.test(raw) && out.length) { out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
@@ -134,17 +169,40 @@ export function leftLines(text) {
 }
 
 /**
+ * What the final check lists under "Design choices the requirements didn't dictate": the choices the code makes that no
+ * requirement decides (a timeout, how a partial failure is handled, a source of truth), one line each with where it
+ * is and the requirement it serves. Pure; "none" is no entry. For a person's review: nothing here stops an epic.
+ */
+const DERIVED_HEADING = heading("design choices (?:that )?the requirements? (?:didn['’]?t|did not|don['’]?t|do not) dictate");
+export function derivedLines(text) {
+  const out = []; let under = false;
+  const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').trim();
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (DERIVED_HEADING(line)) { under = line; continue; }
+    if (!under) continue;
+    if (sectionEnds(under, line)) { under = false; continue; }
+    if (!/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) { if (line && out.length && /^\s/.test(raw)) out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
+    if (/^(none|nothing)\b/i.test(clean(line))) continue;
+    if (/^\s{2,}/.test(raw) && out.length) { out[out.length - 1] = `${out.at(-1)} ${clean(line)}`; continue; }
+    out.push(clean(line));
+  }
+  return [...new Set(out)].map((t) => oneLine(t, 500));
+}
+
+/**
  * What a verifier's final report says it saw in the pictures of an epic with screens: the bullets
  * under a "What the pictures show" heading. Pure, and quoted to the owner as the verifier's words.
  */
+const PICTURES_HEADING = heading('what the pictures show');
 export function pictureLines(text) {
   const out = []; let under = false;
   const clean = (l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^(#+\s*|\*\*)?what the pictures show\b[^\n]{0,6}$/i.test(line.replace(/\*\*\s*$/, ''))) { under = true; continue; }
+    if (PICTURES_HEADING(line)) { under = line; continue; }
     if (!under) continue;
-    if (/^(#+\s|\*\*[^*]+\*\*:?\s*$)/.test(line)) { under = false; continue; }
+    if (sectionEnds(under, line)) { under = false; continue; }
     if (/^(?:[-*•]|\d+[.)])\s+\S/.test(line)) out.push(clean(line));
   }
   return [...new Set(out)].map((t) => oneLine(t, 400));
@@ -176,7 +234,7 @@ export function eventLine(ev) {
     case 'epic-start': { const at = ev.pos && ev.of > 1 ? `${ev.pos} of ${ev.of}: ` : ''; return ev.resumedAt ? `Continuing ${at}${who} from where it stopped` : `Starting ${at}${who}`; }
     case 'step-start': return ev.continuing ? `Picking ${who} back up where it stopped (${doing.toLowerCase()}); nothing is started over` : `${doing} ${who}`;
     case 'step-end': {
-      const cost = ev.costUsd ? ` (${usd(ev.costUsd)})` : '';
+      const cost = ev.costUsd ? ` (${usd(ev.costUsd)}${ev.estimated ? ', estimated' : ''})` : '';
       if (ev.outcome === 'ok' && ev.asked) return `${done} stopped to ask you something after ${took(ev.minutes)}${cost}`;
       if (ev.outcome === 'ok') return `${done} finished in ${took(ev.minutes)}${cost}${NEXT[ev.kind] ? `. Next: ${NEXT[ev.kind]}` : ''}`;
       if (ev.outcome === 'stopped') return `${done} stopped, as you asked, after ${took(ev.minutes)}${cost}`;
@@ -189,19 +247,29 @@ export function eventLine(ev) {
     case 'check': {
       const what = ev.name === 'verify' ? 'Final checks after the merge' : "Autopilot's checks on the build";
       if (ev.pass) return `${what} passed`;
-      return `${what} found a problem: ${(ev.failed ?? []).map((n) => CHECK_WORDS[n] ?? n).join('; ') || 'see the report'}`;
+      return `${what} found a problem: ${(ev.failed ?? []).map((n) => (n === 'verdict' && ev.verdict) || (CHECK_WORDS[n] ?? n)).join('; ') || 'see the report'}`;
     }
+    case 'base-retried': return "Your project's own tests failed once before the work began and passed when run again: a flaky test. Going on";
+    case 'build-retried': return `The tests failed once at ${who}'s build check and passed when run again: a flaky test. No repair needed; going on`;
+    case 'merge-retried': return `The tests failed once after ${who} was merged and passed when run again: a flaky test. Going on`;
+    case 'picked-up': return ev.standing ? `${who} stopped for a technical reason, so autopilot ${ev.did ?? 'continued it'}, as you asked` : `Picked up your answer on ${who}; it goes on in this run`;
+    case 'allowed-fix': return `Allowed the final check's fix to ${who} on your standing answer; checking the merge again`;
     case 'fix-round': return `${who} needs a repair: starting the one repair round`;
-    case 'audit': return ev.parks ? `The independent reviewer found ${plural(ev.parks, 'serious problem')}` : ev.findings ? `The independent reviewer found ${plural(ev.findings, 'thing')} to note, none serious` : 'The independent reviewer found nothing';
-    case 'merged': return `Finished and merged: ${who} (${took(ev.minutes)}, ${usd(ev.costUsd)})${ev.unproven ? ` — ${plural(ev.unproven, 'thing')} not proven for real` : ''}${ev.deferred ? ` — ${plural(ev.deferred, 'requirement')} left for a later epic` : ''}`;
+    case 'merged-for-check': return `The final check verified ${who} and did not merge it, so autopilot merged it and is checking that merge`;
+    case 'audit': if (ev.thin && !ev.parks) return `The independent reviewer barely looked: it read ${ev.read ?? '?'} of ${ev.of ?? '?'} changed code files. Listed in the report; going on to the final check`;
+      return ev.parks ? `The independent reviewer found ${plural(ev.parks, 'serious problem')}` : ev.findings ? `The independent reviewer found ${plural(ev.findings, 'thing')} to note, none serious` : 'The independent reviewer found nothing';
+    case 'merged': return `Finished and merged: ${who} (${took(ev.minutes)}, ${usd(ev.costUsd)})${ev.unproven ? ` — ${plural(ev.unproven, 'thing')} not proven for real` : ''}${ev.left ? ` — ${plural(ev.left, 'thing')} seen wrong and left as is` : ''}${ev.deferred ? ` — ${plural(ev.deferred, 'requirement')} left for a later epic` : ''}`;
     case 'parked':
       if (ev.question && ev.kind !== 'resume') return `Waiting for you: ${who} — ${oneLine(ev.question)}`;
       return `Stopped: ${who} — ${plainReason(ev.reason)}`;
     case 'failed': return `Did not pass: ${who} — ${plainReason(ev.reason)}`;
     case 'blocked': return `Not started: ${who} — ${plainReason(ev.reason)}`;
     // A provisional run went on where a full run would have asked: said as it happens, and listed again at the end.
+    case 'thin-review': return `The independent reviewer is reviewing ${who} again: it read ${ev.read ?? '?'} of ${ev.of ?? '?'} changed code files`;
     case 'prototype-answer':
+      if (ev.kind === 'thin-review') return `Went on to the final check after a thin independent review of ${who} for you (provisional run)`;
       if (ev.kind === 'amendment') return `Took the planner's correction to ${ev.tor ?? 'a requirement'} for you (provisional run)`;
+      if (ev.kind && ev.kind !== 'deferral') return `${who}: took the session's own recommendation for you, "${ev.answer ?? '?'}"${ev.tor ? ` on ${ev.tor}` : ''} (provisional run)`; // a pre-existing failure or a defect: its own answer, never "fix it now" (Pilot Light 2W29kRp: "Leave as is" was relayed as "fix it now")
       return `Took the builder's recommendation for ${ev.tor ?? 'a requirement'} for you: ${/^\W*defer\b/i.test(ev.answer ?? '') ? 'left for a later epic' : 'fix it now'} (provisional run)`;
     case 'prototype-skip': {
       const parts = [(ev.unobserved ?? []).length ? `${ev.unobserved.join(', ')} will be recorded as not observed` : null, ev.pictures ? `${plural(ev.pictures, 'picture')} kept` : null, ev.claudeMd ? 'the change to the project\'s instructions file kept' : null].filter(Boolean);
@@ -243,9 +311,19 @@ export function chainOf(workspace, run) {
   /** Each queued epic's latest state anywhere in the chain (a later run's word wins). */
   const states = () => { const m = new Map(queue.map((id) => [id, 'QUEUED'])); for (const name of runs) for (const q of state(name).queue ?? []) if (m.has(q.id)) m.set(q.id, q.state); return m; };
   // The budget set when the chain began; a higher one the owner has since set for the project replaces it (as `status` does).
+  // A total the owner named for the whole chain on a relaunch (`chainBudgetUsd`, the latest wins) replaces both.
+  const cfgs = runs.map((name) => tryJson(path.join(dir(name), 'config.json')) ?? {});
+  const named = [...cfgs].reverse().find((c) => Number(c.chainBudgetUsd) > 0);
   const begun = cfg.runBudgetUsd ?? first.runBudgetUsd ?? null;
   const project = cfg.project ? Number(tryJson(path.join(cfg.project, '.claude', 'peak-workflow', 'autopilot.json'))?.runBudgetUsd) || 0 : 0;
-  return { runs, queue, runBudgetUsd: begun == null ? null : Math.max(begun, project), spentBefore, states };
+  const runBudgetUsd = named ? Number(named.chainBudgetUsd) : begun == null ? null : Math.max(begun, project);
+  // Where that figure came from (H5): the owner's own, the project's autopilot.json (raised by it, or a launch that took
+  // it from there: an older chain did not record which, so a figure equal to the project's counts as the project's),
+  // or what the first launch recorded.
+  const budgetFrom = runBudgetUsd == null ? null : named ? 'owner' : project && project > begun ? 'project autopilot.json'
+    : cfg.budgetFrom && !['chain', 'launch'].includes(cfg.budgetFrom) ? cfg.budgetFrom : project && project === begun ? 'project autopilot.json' : cfg.budgetFrom ?? 'launch';
+  const budgetConfirmed = !!named || cfgs.some((c) => c.budgetConfirmed === true);
+  return { runs, queue, runBudgetUsd, budgetFrom, budgetConfirmed, spentBefore, states };
 }
 
 /**
@@ -317,6 +395,7 @@ export function snapshotLine(state, { running, spentUsd = state?.spentUsd, runBu
 export const RULES = {
   R0: 'referee error', R1: 'kill switch', R2: 'path jail', R3: 'git rule', R4: 'container, VM or global install', R5: 'disk floor or growth cap',
   R6: 'background task', R7: 'test edit without reason', R8: 'gate policy', R9: 'plan mode',
+  R10: 'catch-up rule', R11: 'connector rule',
 };
 const hookRows = (file) => readFrom(file, 0).rows;
 /**
@@ -443,7 +522,7 @@ export async function watch({ workspace, run = null, heartbeatMin = 10, longMin 
   if (after === null) say(snapshotLine(state0, { running: isLive(), ...(state0 ? { spentUsd: chain.spentBefore + (state0.spentUsd ?? 0), runBudgetUsd: chain.runBudgetUsd } : {}) }), { quiet: true });
   // Events already there: said again with `replay`, skipped up to `after`, otherwise taken as known (the first line covers them).
   const skip = replay ? 0 : after === null ? readFrom(eventsFile, 0).rows.length : Number(after) || 0;
-  const outcomes = new Map(); let total = 0; // how each epic of the run ended so far, for the progress line
+  const outcomes = new Map(); let total = 0; let lastProgress = null; // how each epic of the run ended so far, for the progress line
   const events = () => {
     const r = readFrom(eventsFile, offset); offset = r.offset;
     for (const row of r.rows) {
@@ -451,12 +530,14 @@ export async function watch({ workspace, run = null, heartbeatMin = 10, longMin 
       if (row.type === 'run-start') total = (row.queue ?? []).length;
       const ends = ['merged', 'parked', 'failed', 'blocked'].includes(row.type) && row.epic;
       if (ends) outcomes.set(row.epic, row.type);
+      if (row.type === 'picked-up') outcomes.delete(row.epic);
       if (seen <= skip) continue;
       const pos = row.type === 'epic-start' ? chain.queue.indexOf(row.epic) + 1 : 0;
       const line = row.type === 'run-end' ? `RUN ENDED: ${plainEnd(row.why)}. Spent ${spent(row.spentUsd)}.` : eventLine(pos ? { ...row, pos, of: chain.queue.length } : row);
       if (line) say(line);
-      if (ends && chain.queue.length > 1) say(queueLine(chain.states()), { quiet: true });
-      else if (ends && total > 1) say(progressLine(outcomes, total), { quiet: true });
+      // Said again only when it reads differently: epics blocked together end in a burst, and state.json gives them one line.
+      const progress = ends && chain.queue.length > 1 ? queueLine(chain.states()) : ends && total > 1 ? progressLine(outcomes, total) : null;
+      if (progress && progress !== lastProgress) { lastProgress = progress; say(progress, { quiet: true }); }
       if (row.type === 'run-end') ended = true;
     }
   };

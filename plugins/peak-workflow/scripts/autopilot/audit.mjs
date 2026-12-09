@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCKFILE, THIN_REVIEW, fromBash } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const AUDIT_DIR = path.join(HERE, 'audit');
@@ -14,7 +15,7 @@ export const SEVERITIES = SCHEMA.properties.findings.items.properties.severity.e
 
 const PLAN_DIR = 'docs/implementation-plan';
 const run = (cmd, args, cwd) => {
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
   return { ok: r.status === 0, out: r.stdout ?? '', err: (r.stderr ?? '').trim() };
 };
 const show = (clone, ref, file) => { const r = run('git', ['show', `${ref}:${file}`], clone); return r.ok ? r.out : null; };
@@ -55,7 +56,7 @@ export function buildDigest(steps) {
   for (const { name, dir } of steps) {
     out.push(`## ${name}`, '');
     const events = readLines(path.join(dir, 'hooks.jsonl'));
-    const calls = events.filter((e) => (e.hook === 'PostToolUse' || e.hook === 'PostToolUseFailure') || (e.hook === 'PreToolUse' && e.decision && e.decision !== 'pass'));
+    const calls = events.filter((e) => (e.hook === 'PostToolUse' || e.hook === 'PostToolUseFailure') || (e.hook === 'PreToolUse' && e.decision && e.decision !== 'pass' && e.decision !== 'allow')); // an allowed connector call shows as its result line
     if (!calls.length) out.push('(the referee log has no tool call for this session)', '');
     for (const e of calls) {
       n += 1;
@@ -75,7 +76,28 @@ export function buildDigest(steps) {
  * Writes the auditor's input bundle into `bundleDir`. `base` is the tip the last audit covered:
  * when given (and still an ancestor of the branch), `diff.patch` holds only the delta since then.
  */
-export function buildBundle({ clone, pluginDir, bundleDir, epic, integration, base = null, steps = [] }) {
+/**
+ * `amendments.md`: each approved amendment of the epic's requirements, so a test change that follows the amended
+ * requirement is read as the amendment it is, not as a weakening (#41 B12). Null when there is none.
+ */
+export function amendmentsText(pairs = []) {
+  if (!pairs.length) return null;
+  const now = (p) => (p.now?.length ? p.now.join(', ') : 'the requirement the status file now lists in its place');
+  const lines = pairs.map((p) => {
+    const at = [p.gate, p.by, p.date && String(p.date).slice(0, 10)].filter(Boolean).join(', ');
+    return p.provisional
+      ? `- This provisional run took a session's proposal to replace ${p.was} with ${now(p)}${at ? ` (${at})` : ''}; no person has approved it yet. A test change that follows ${now(p)} is the amendment, not a weakening; check it matches ${now(p)}, and report anything beyond it.`
+      : `- The owner approved replacing ${p.was} with ${now(p)}${at ? ` (${at})` : ''}. A test change that follows ${now(p)} is the amendment, not a weakening; check it matches ${now(p)}, and report anything beyond it.`;
+  });
+  return `# Amended requirements
+
+These requirements were replaced before or during this build. \`tors.md\` holds the requirement as it now stands.
+
+${lines.join('\n')}
+`;
+}
+
+export function buildBundle({ clone, pluginDir, bundleDir, epic, integration, base = null, steps = [], amendments = [] }) {
   fs.mkdirSync(bundleDir, { recursive: true });
   const tip = run('git', ['rev-parse', epic.branch], clone).out.trim();
   const delta = !!base && base !== tip && run('git', ['merge-base', '--is-ancestor', base, epic.branch], clone).ok;
@@ -96,7 +118,9 @@ export function buildBundle({ clone, pluginDir, bundleDir, epic, integration, ba
     'digest.md': digest.text,
     'test-changes.jsonl': show(clone, epic.branch, '.autopilot/test-changes.jsonl') ?? '',
   };
-  const meta = { epic: epic.id, label: epic.label, branch: epic.branch, integration, clone, delta, base: delta ? base : run('git', ['merge-base', integration, epic.branch], clone).out.trim(), tip, range, steps: steps.map((s) => s.name), digestCalls: digest.calls, anchors: epic.anchors };
+  const amended = amendmentsText(amendments);
+  if (amended) files['amendments.md'] = amended;
+  const meta = { epic: epic.id, label: epic.label, branch: epic.branch, integration, clone, delta, base: delta ? base : run('git', ['merge-base', integration, epic.branch], clone).out.trim(), tip, range, steps: steps.map((s) => s.name), digestCalls: digest.calls, anchors: epic.anchors, ...(amendments.length ? { amendments } : {}) };
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(bundleDir, name), text);
   fs.writeFileSync(path.join(bundleDir, 'bundle.json'), JSON.stringify(meta, null, 2) + '\n');
   return meta;
@@ -111,8 +135,11 @@ export function auditOutput(result) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
-/** Checks an auditor result against audit/schema.json by hand (no dependency). */
-export function validateAudit(value) {
+/**
+ * Checks an auditor result against audit/schema.json by hand (no dependency). With `anchors`, every one of them needs
+ * its `checked` entry: a review that does not say what it read is no usable result.
+ */
+export function validateAudit(value, anchors = null) {
   const problems = [];
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, problems: ['not a JSON object'] };
   if (!Array.isArray(value.findings)) problems.push('findings is not a list');
@@ -124,7 +151,83 @@ export function validateAudit(value) {
   });
   if (!['proceed', 'park'].includes(value.recommend)) problems.push('recommend is not "proceed" or "park"');
   if (typeof value.summary !== 'string') problems.push('summary is not text');
+  if (anchors) {
+    const checked = Array.isArray(value.checked) ? value.checked : null;
+    if (!checked) problems.push('checked is not a list');
+    else {
+      checked.forEach((c, i) => {
+        if (!c || typeof c !== 'object') { problems.push(`checked[${i}] is not an object`); return; }
+        for (const k of ['tests', 'code']) if (!Array.isArray(c[k]) || c[k].some((x) => typeof x !== 'string')) problems.push(`checked[${i}].${k} is not a list of paths`);
+      });
+      // The ID inside whatever the reviewer wrote ("[TOR-01-Kq7Rm2x] Import rows", "TOR-01-Kq7Rm2x — …").
+      const named = new Set(checked.map((c) => (String(c?.tor ?? '').match(/TOR-\d{2}-[A-Za-z0-9]{7}/) ?? [])[0]));
+      for (const tor of anchors) if (!named.has(tor)) problems.push(`checked has no entry for ${tor}`);
+    }
+  }
   return { ok: problems.length === 0, problems };
+}
+
+/** A name as git quotes it (`\303\251`, `\"`, `\t`), back to its own characters. */
+const unquote = (name) => (/\\/.test(name) ? Buffer.from(name.replace(/\\([0-7]{3})|\\(.)/g, (_, o, c) => (o ? String.fromCharCode(parseInt(o, 8)) : ({ t: '\t', n: '\n' }[c] ?? c))), 'latin1').toString('utf8') : name);
+// Data a reviewer need not open one by one: fixtures, snapshots, vendored or built output.
+const NOT_CODE = /(^|\/)(__snapshots__|fixtures?|testdata|vendor|node_modules|dist|build|coverage)\/|\.(snap|min\.js|map)$/i;
+const IMAGE = /\.(png|jpe?g|gif|svg|ico|webp|bmp|tiff?|pdf|woff2?|ttf|otf|eot|mp[34]|mov|zip|gz)$/i;
+/**
+ * The code files a diff changes that a reviewer is expected to open: not deleted, not binary, not an image, not under
+ * `docs/` (the spec, the requirements, the handoff, the plan), not a lockfile, not autopilot's own record.
+ */
+export function changedCodeFiles(diff) {
+  const files = [];
+  for (const block of String(diff ?? '').split(/^(?=diff --git )/m)) {
+    const head = block.match(/^diff --git "?a\/(.+?)"? "?b\/(.+?)"?$/m);
+    if (!head) continue;
+    // git ends a name with a space in it with a tab on the `+++` line, and quotes one with unusual characters.
+    const rel = unquote(((block.match(/^\+\+\+ "?b\/(.+?)"?\t?$/m) ?? [])[1] ?? head[2]).replace(/\t$/, ''));
+    // Nothing to read: a mode change only, or a rename with the same content (no hunk, not binary).
+    if (!/^@@ /m.test(block) && !/^(Binary files |GIT binary patch)/m.test(block)) continue;
+    if (/^\+\+\+ \/dev\/null$/m.test(block) || /^deleted file mode/m.test(block)) continue;
+    if (/^(Binary files |GIT binary patch)/m.test(block) || IMAGE.test(rel)) continue;
+    if (/^(docs|\.autopilot)\//.test(rel) || LOCKFILE.test(rel) || NOT_CODE.test(rel)) continue;
+    if (!files.includes(rel)) files.push(rel);
+  }
+  return files;
+}
+
+/**
+ * What the reviewer opened, from its step's referee log: of the changed code files in its bundle's `diff.patch`, how
+ * many it read (`Read` calls that finished), which it left unread, and how long it took (its result's `duration_ms`).
+ */
+export function reviewCoverage({ stepDir, clone }) {
+  const diff = fs.existsSync(path.join(stepDir, 'bundle', 'diff.patch')) ? fs.readFileSync(path.join(stepDir, 'bundle', 'diff.patch'), 'utf8') : '';
+  const files = changedCodeFiles(diff);
+  const roots = [...new Set([clone, (() => { try { return fs.realpathSync.native(clone); } catch { return clone; } })()])];
+  const opened = new Set();
+  for (const e of readLines(path.join(stepDir, 'hooks.jsonl'))) {
+    if (e.hook !== 'PostToolUse' || e.tool_name !== 'Read') continue;
+    const input = typeof e.tool_input === 'string' ? (() => { try { return JSON.parse(e.tool_input); } catch { return {}; } })() : e.tool_input ?? {};
+    // A Git Bash form (`/c/…`) names the same file on Windows; the referee reads it the same way.
+    const fp = typeof input.file_path === 'string' ? fromBash(input.file_path) : null; if (fp == null) continue;
+    for (const root of roots) {
+      const rel = path.isAbsolute(fp) ? path.relative(root, fp) : path.normalize(fp);
+      if (!rel.startsWith('..')) opened.add(rel.split(path.sep).join('/'));
+    }
+  }
+  let ms = null;
+  try { ms = JSON.parse(fs.readFileSync(path.join(stepDir, 'result.json'), 'utf8')).duration_ms ?? null; } catch { /* no result line */ }
+  const unread = files.filter((f) => !opened.has(f));
+  return { read: files.length - unread.length, of: files.length, unread, seconds: ms == null ? null : Math.round(ms / 1000) };
+}
+
+/**
+ * Whether a review was thin, and why: it read fewer of the changed code files than `THIN_REVIEW` asks (half, at most
+ * `cap`), or (on a whole-epic audit; a delta audit may leave untouched requirements alone) it named no test for an
+ * anchor. Null when it was not thin.
+ */
+export function thinReview({ value, coverage, anchors = [], delta = false }) {
+  const need = Math.min(Math.ceil(coverage.of * THIN_REVIEW.share), THIN_REVIEW.cap);
+  const short = coverage.read < need;
+  const untested = delta ? [] : anchors.filter((tor) => !(value.checked ?? []).some((c) => String(c?.tor ?? '').includes(tor) && (c.tests ?? []).length));
+  return short || untested.length ? { need, short, untested } : null;
 }
 
 /**

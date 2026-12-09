@@ -49,9 +49,10 @@ run, what stops, and what comes next (`DRIVER status`) are the driver's answers,
    question, with its own options, and record exactly what the owner chose. Do not recommend an
    option, mark one as the default, or infer the answer from anything said earlier. One answer
    is given ahead of time, and it is the owner's own: the standing answer for technical stops,
-   agreed in the launch question (Step 2 item 3). Only `DRIVER continue` applies it, to the
+   agreed in the launch question (Step 2 item 3). Only `DRIVER continue` applies it (and a
+   running driver, in the run itself), to the
    stops the driver says it covers, and the driver picks the answer (continue, repair, plan
-   again, run the final check again); you never record "resume" on a gate yourself. When
+   again, run the final check again, bring it up to date with the other finished work); you never record "resume" on a gate yourself. When
    that answer is used up, the driver's own question takes the gate's place: `Try again` or
    `Leave it for now` (Step 4 item 5b).
 4. **It never picks among ready epics.** The proposed queue is every eligible epic in phase and
@@ -116,7 +117,7 @@ do not:
 |---|---|
 | `attend` | A driver is running. Go to Step 3b |
 | `decide` | A question needs the owner (`waiting`). Go to Step 4. If every gate in `waiting` is one the owner chose `Decide later` on in this session, do not ask again: relaunch when `relaunch` is set (Step 3 item 5); otherwise, when `ready` names epics (work no waiting question holds), go to Steps 1–3 for those, and say in one line that the put-off questions stay waiting; otherwise closing screen. A question put off never hides `ready` work |
-| `continue` | Only technical stops are open, and the owner's standing answer covers them (`autoContinue`). Run `DRIVER continue --workspace "<ws>" --json`, say one line for each entry of `continued` — "<label> stopped for a technical reason (<the entry's `why`>), so autopilot <the entry's `did`>, as you asked." — and come back to Step 0 |
+| `continue` | Only technical stops are open, and the owner's standing answer covers them (`autoContinue`). Run `DRIVER continue --workspace "<ws>" --json` (on "no name to record", ask the owner's name once and add `--by "<name>"`, as in Step 4), say one line for each entry of `continued` — "<label> stopped for a technical reason (<the entry's `why`>), so autopilot <the entry's `did`>, as you asked." — and one line for each entry of `retired`, if any: "<label> is already Complete, so its stop no longer counts." Then come back to Step 0 |
 | `readiness` | There is work that can run. If `relaunch` is set **and** you came here from Step 4 or from `continue` in this session, relaunch (Step 3 item 5). Otherwise Steps 1–3 |
 | `fetch` | Everything queued is merged and waits in autopilot's copy. Closing screen |
 | `nothing` | Nothing is left to run. Closing screen |
@@ -126,7 +127,9 @@ If `refuse` is not empty and `next` is `readiness`, Step 1 item 3 says what to d
 **Coming back.** On the first Step 0 of a session, when `run` is set, `running` is null and
 `next` is `readiness`, `fetch` or `nothing`, print `say[0]` and `say[1]` before anything else:
 the owner was away when the last run ended, and should not meet a launch screen with no word
-on what happened.
+on what happened. When `leftForYou` is not empty, show the closing screen's **What needs you**
+section right after them, with its guided pass, and then go on with `next`: the owner may have
+been away for hours, and this is what the run left for them.
 
 **A run that was cut off.** When a line of `refuse` says a run "did not finish" (the computer
 slept, or the driver was killed), do not hand the owner its command. Ask with
@@ -282,10 +285,28 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
       read it, and they have network access, so treat any key in it as one the build could
       use." (With `"sandbox": true`: "…they can reach only the package registries.") Recommend "No" instead when only an optional check needs the file.
 
+      **Real money, asked before the proof spends it.** Item d runs the quality gates with the
+      copied files, and a gate may call a paid service with the keys in them. So when `copy`
+      holds a file (saved now or on an earlier launch), ask the real-money question before item d
+      runs — in the same `AskUserQuestion` call as a copy question when one is asked (if the
+      owner then says no to every file, nothing is copied: drop the answer and leave `realSpend`
+      out): "A check
+      may need to call a real outside service that costs money, using your keys (<the copied
+      file names>). Allow that when it is the only way to prove something works?" — options
+      `Yes — when a check needs it (Recommended)`, with the description "Otherwise that part is
+      only proven against a stand-in, and autopilot tells you so", and `No — never spend`. The
+      answer is the run's `realSpend` (Step 2 item 4). It is asked whether the run will be Full
+      or Provisional: a Provisional run never answers money for the owner. With `No — never
+      spend`, items d and e leave out the `--gate` flag of every gate item b found needing a
+      copied file, and the Step 2 screen says, one line per gate under "Needs you": "<what the
+      check is, in plain words> was not tried at launch: you said never spend". Not asked in
+      `dry-run` mode, and not when `copy` is empty.
+
    d. **Prove it** — not in `dry-run` mode, which writes nothing: say the proof is skipped and
       carry on. Run `DRIVER prepare --project "<root>"` with a ten-minute timeout, adding one
       `--gate '<command>'` for each quality gate item b found runnable (not the tests: they
-      always run). It makes the
+      always run), except one that needs a copied file when the owner said `No — never spend`
+      (item c). It makes the
       clone (or brings it up to date), copies the files, runs `setup`, then runs the project's
       test command in the clone, in the same plain shell a run uses, and then each gate. It
       writes only inside the workspace and prints JSON; exit 1 means the proof failed. A gate
@@ -295,8 +316,11 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
         item c) and prove again. One that still fails becomes one line under "Needs you" on
         the Step 2 screen: "<what the check is, in plain words> does not pass in autopilot's
         copy, so each epic's final check will probably stop for you", with the one thing that
-        would fix it. It is a warning, not a refusal. Then run the item 1 preflight again and
-        use its output: the clone now exists.
+        would fix it. A gate in `gatesFlaky` failed once and passed when run again: say
+        "<what the check is> failed once and passed when run again: a flaky check, which may
+        stop an epic now and then", naming the tests in its `first.failing` when there are any,
+        and do not try to fix it. Neither is a refusal. Then run
+        the item 1 preflight again and use its output: the clone now exists.
       - `tests.skipped` is set (with `ok: true`) → the project has no test files yet in its
         declared test directories, so the test command was not run and the probe is skipped.
         Not a failure. Put one line on the Step 2 screen: "This project has no tests yet, so
@@ -370,6 +394,13 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    words, and what will happen ("will stop and wait for you"). Recommend dropping an epic
    only when it cannot succeed tonight. The full review is given when asked.
 
+   **Connectors.** Sessions can use the owner's connectors (`launch.connectors`), read-only, and a
+   browser on the app's local pages with the owner's saved sign-ins. A requirement that reads a
+   result back from an outside service that no connector in `launch.connectors` reaches, or needs a connector to send, change or delete something, cannot be proven tonight
+   and no answer during the run changes that: it is one "Needs you" line — the epic's label,
+   the requirement in plain words, and "will be listed as not proven for real". Judge it
+   yourself from the Scenario with the connector list in hand; the word flags do not say it.
+
 8. **Nothing runnable.** Before stopping, look at the skipped epics. If any is skipped only
    because its status is not `Not Started` or because it belongs to someone else (the two
    reasons Step 2 item 1 allows), list them and ask with `AskUserQuestion` (`multiSelect: true`, one option per
@@ -384,7 +415,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    for your decision" is not offered: its question is answered first (Step 4). An epic the owner asks to add although preflight skips
    it is allowed only for two reasons — its status is not `Not Started` (for example, paused by
    `/peak-workflow:pause`), or it belongs to someone else — and goes into `explicit` as well as
-   `queue`. Safety, hardware and no-anchor epics are never added. An epic that resumes or starts
+   `queue`. Safety, hardware and no-anchor epics are never added. A removal epic (its sidecar
+   has `retires: CR-…`) is not a no-anchor epic: preflight makes it eligible, and the driver
+   checks that nothing still cites what its record retired. An epic that resumes or starts
    over from a decided gate needs no `explicit` entry.
 
    **The queue from last time.** `launch.lastQueue` is the queue the owner confirmed for the
@@ -408,22 +441,37 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
 
    **Not tonight:** <n> epic(s) wait on #<k>, which needs you first.
 
-   **It stops** at $<run budget> — and at the first epic that needs you. I stay here, tell
-   you what happens, and ask you when it does.
+   **It stops** at $<run budget> for this launch — and at the first epic that needs you. I stay
+   here, tell you what happens, and ask you when it does. <only when `launch.earlierSpend.total`
+   is above 0:> These epics already cost $<total> in <runs> earlier run(s); that is not counted
+   against this launch.
 
    **Set up for you:** <one line: what item 5 saved, in plain words>. Autopilot's copy of your
    project builds and passes your tests.
 
+   **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
+
+   **Connectors:** <only when `launch.connectors.list` is not empty> Sessions can use your connectors, read-only: <names, up to 5, then "and <N> more">. Browser tools work on your app's local pages, with your saved sign-ins.
+
    **Needs you:** <only when there is something: one line each>
 
-   Your project is not changed and nothing is pushed. Ask for "details" to see models and
+   Your project is not changed and nothing is pushed. Ask for "details" to see the
    limits, what autopilot answers for you, and the settings it uses.
    ```
 
    - "Tonight" is the proposed queue. Say what happens to each epic in a few plain words,
      never a phase name: "continues where it stopped", not "resumes at BUILD".
    - "It stops": an attended run has no end time unless the owner gives one — the run budget
-     is the ceiling. When they did give one, the line starts "by <end time, as a clock time>
+     is the ceiling. **The budget is per launch:** a fresh launch gets the whole of it, whatever
+     earlier runs spent. `launch.earlierSpend` (`total`, `byEpic`, `runs`) is what earlier runs
+     already spent on the epics that can run now; when the owner shortens the queue, sum
+     `byEpic` over the epics left in it instead of `total`. Say it beside the budget so the owner
+     never reads one as the other; leave the sentence out when it is 0. **Say where the budget
+     comes from** when `launch.budgetFrom` is not `default` (H5: a project's saved budget was
+     taken as tonight's answer): for `project autopilot.json` add "It comes from your project's
+     autopilot.json — keep it or reset it?" (for `workspace settings`, "from autopilot's settings
+     for this project"). On "reset", run `DRIVER configure --project "<root>" --run-budget ""`,
+     which goes back to autopilot's default, and show the screen again. When they did give one, the line starts "by <end time, as a clock time>
      or at $<run budget>, whichever comes first". The clause about the first epic follows `launch.config.onPark`:
      `null` (the usual case: it follows the owner's answer to "Will you be at this computer")
      — "and at the first epic that needs you while you are here. If you are away, the epics
@@ -435,11 +483,22 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
      say "The end time is <time>, which may not be enough for even the first epic" — the
      owner changes it with `Change the queue or limits`); a `claudeBin` other than `claude`
      (sessions will not be real Claude Code sessions); a `workspaceBudgets` value that
-     overrides what the owner asked for. Nothing else.
+     overrides what the owner asked for; connectors that need a sign-in
+     (`launch.connectors.list` entries with status `needs-sign-in`), as one line: "<names> need you to sign in before they can be used; they are skipped otherwise" (names up to 5, then
+     "and <N> more"). Nothing else.
+   - "Models" is from `launch.caps`, on one line: `plan`, `build`, `audit` (say "review") and
+     `verify` (say "final check"), for example "plan sonnet (high), build opus (medium), …".
+     A `null` model is "your default model"; leave out a `null` effort.
+   - "Connectors" names those with status `connected`, by name, never their tools: an
+     owner may have dozens. When `launch.connectors` is null (they could not be listed), leave
+     the line out; the warning says why.
 
    **Details, only when the owner asks** (any of these, on request, not before):
 
    - The queue with each epic's dependencies, and the full readiness table (Step 1 item 6).
+   - **Connectors**: every entry of `launch.connectors.list`, its name and status in plain
+     words (connected, needs you to sign in, could not be reached). Sessions read through
+     them and never send, change or delete; browser tools open only the app's local pages.
    - **Safety caps** from `launch.caps`, under exactly that heading, with this sentence first:
      "A cap is where autopilot stops a step that has run away. It is a ceiling, not what a step
      usually takes or costs." Then a table with one row per entry — `plan`, `build`, `audit`,
@@ -477,49 +536,44 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    - Where it runs: the private clone at `<launch.clone>`, on `launch.integration`. The clone is
      kept between runs. Merged work is brought into the project once the run is done, on the owner's yes.
    - Anything else in `launch.config` the owner would not expect: any entry in
-     `scope.allow` or `scope.lockfiles`, a `diskFloorGb` under 15, or a `timing` or `audit` key
+     `scope.allow`, a `diskFloorGb` under 15, or a `timing` or `audit` key
      in `<ws>/settings.json`, which applies to every run until the owner edits it.
    - The scope review in full (Step 1 item 7), false alarms included.
 
-3. **Ask** with `AskUserQuestion`: "Launch autopilot on these <N> epics? If it stops for a
-   technical reason I'll decide how to carry on and continue it automatically (up to 2 times
-   per epic)." ("on this 1
-   epic?" for one) — options `Launch`,
+3. **Ask** with `AskUserQuestion`: "Launch autopilot on these <N> epics? It stops at
+   $<budget> spent in this launch or at <end time>, whichever comes first. If it stops for a technical reason
+   I'll decide how to carry on and continue it automatically (up to 2 times per epic)." ("on
+   this 1 epic?" for one) — options `Launch`,
    `Change the queue or limits`, `Cancel`. In `dry-run` mode the first option is
-   `Show the dry run` instead. The second sentence is the owner's **standing answer**: it is
+   `Show the dry run` instead. `<budget>` is `launch.config.runBudgetUsd` (or the amount the
+   owner chose), the figure the "It stops" line uses; `<end time>` is the end time the owner gave
+   (`launch.endByLocal` or theirs, as a clock time). With no end time the sentence reads "It
+   stops at $<budget> spent in this launch." The limits are the same for a Full and a Provisional run. The second sentence is the owner's **standing answer**: it is
    inside the question because the popup hides the chat. A technical reason is an error in the
    tooling, a step reaching its own time or spending cap, one of autopilot's own checks, a
-   plan missing a required part, a final check that needs a repair or another run, a fix the
-   final check made itself to the product or bigger than a small fix, or a finding of the
-   independent reviewer (treated as real, and repaired). Autopilot then picks the technical
-   way on: continue, repair, plan again, run the final check again, or allow that fix. Always
-   asked, never covered: a question about the product or a requirement, a look, a finding
-   that a paid service was never really called, a fix that changes a requirement or makes a
-   test check less, and a stop the owner asked for. Say so if the owner asks what it covers,
-   and add that a fix the final check makes itself is checked only by that same final check;
-   the closing screen lists every one.
+   plan missing a required part, a final check that needs a repair or another run, or a finding
+   of the independent reviewer (treated as real, and repaired). Autopilot then picks the
+   technical way on: continue, repair, plan again, run the final check again, or bring it up to
+   date with the other finished work. Starting an epic over is never covered. Always asked,
+   never covered: a question about the product or a requirement, a look, a finding that a paid
+   service was never really called, a change to a requirement file outside an amendment, and a
+   stop the owner asked for. Say so if the owner asks what it covers.
 
-   **Small fixes, said in the same question.** The final check may find something small and
-   recommend fixing it on the spot (a missing icon, a typo in a message). By default it does:
-   up to 2 such fixes per epic, at most 5 files and 80 changed lines together, never a
-   requirement and never a test made to check less; anything bigger stops and asks. For a
-   requirement the final check judges not met, the same answer covers one thing: adding the test
-   it lacks when the code already does what it says. Code that is wrong goes to a repair session:
-   the final check has one of its own, and after it the owner is asked. Add one sentence
-   to the question text: "Small fixes the final check recommends are made without asking (up
-   to 2 per epic) and listed at the end." The owner turns it off with a Change ("ask me
-   about every fix"): write `"smallFixes": false` into `config.json`. Leave the key out
-   otherwise; the limits are the driver's.
+   **Fixes the final check makes are listed at the end.** The final check is a separate, fresh
+   session, and autopilot trusts it: what it recommends for something it found (fix it now,
+   leave it as is, or stop) is taken without asking, whatever the size and whatever file it
+   touches, including a test it brings back in line with the requirement. Autopilot still checks
+   for itself that the tests pass on the merged result, that every requirement is named by a
+   test and recorded as verified, and that no requirement file changed outside an amendment.
+   Add one sentence to the question text: "Fixes the final check makes are listed at the end."
+   There is nothing to turn on or off.
 
-   **Real money, asked in the same popup.** When `launch.env.copy` is not empty (sessions
-   will hold the project's real keys), add a second question to this same `AskUserQuestion`
-   call: "A check may need to call a real outside service that costs money, using your keys
-   (<the copied file names>). Allow that when it is the only way to prove something works?" —
-   options `Yes — when a check needs it (Recommended)`, with the description "Otherwise that
-   part is only proven against a stand-in, and autopilot tells you so", and
-   `No — never spend`. The answer is the run's `realSpend`. Without it a session decides
-   nothing by itself: it stops and asks. Skip this question when nothing is copied in (no
-   session has a key to spend with), and in `dry-run` mode.
+   **Real money, only if Step 1 did not ask it.** Step 1 item 5c asks it before the launch
+   check spends anything. When it was not asked there and `launch.env.copy` is not empty now
+   (sessions will hold the project's real keys), add it as a second question to this same
+   `AskUserQuestion` call, worded and answered exactly as in item 5c. The answer is the run's
+   `realSpend`. Without it a session decides nothing by itself: it stops and asks. Skip it
+   when nothing is copied in (no session has a key to spend with), and in `dry-run` mode.
 
    **Whether they will be there, asked in the same popup.** Add one more question to this
    same `AskUserQuestion` call: "Will you be at this computer while it runs? Some checks can
@@ -539,7 +593,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    deferral or a look needs you", and `Provisional`, with the description "The AI decides now,
    you confirm later. It keeps building where a Full run would stop and ask: it makes the
    calls that are yours (a requirement correction, a deferral, a screen to look at) and lists
-   every one at the end for you to review". The answer is the run's `mode`: `"full"` or
+   every one at the end for you to review". The epics the screen above says wait for the owner
+   to look do not wait in a Provisional run: their screens are listed at the end (the mode is
+   picked after the readiness table, so the screen cannot say so yet). The answer is the run's `mode`: `"full"` or
    `"provisional"`. In the lines before the popup say once what Provisional trades: a later
    epic may be built on a correction to a requirement that nobody approved, and a requirement
    only a person can observe is merged as not verified. "Confirm later" is an invitation, not a
@@ -558,7 +614,10 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    Work that already merged is not reopened; it stays listed.
    - **Change:** take the change in plain text. (In `dry-run` mode nothing below is saved:
      show the dry run with the change applied in words only.) The owner may remove epics, reorder them (an
-     epic never before one of its dependencies — refuse and say why), change the run budget,
+     epic never before one of its dependencies — refuse and say why), change the run budget
+     for this launch (written into this run's `config.json` only; saved for the project only
+     when the owner says so, as a figure they name — see "The run budget" under the closing
+     screen),
      set an end time, turn the automatic continuing off ("always ask me") or change how many
      times it applies, or change a step's model, effort or cap. With it off, leave the second
      sentence out of the question when you ask again.
@@ -578,7 +637,8 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
      An empty value (`build.model=`) goes back to the default. The command refuses a value out
      of range and prints why. If its output lists `shadowed`, say each line plainly: a value in
      `<ws>/settings.json` still wins, and the owner removes that line there for the change to
-     take effect — you never edit that file. Then run the Step 1 item 1 preflight again and
+     take effect — you never edit that file. A run that is already going picks the change up at
+     its next step; the step running now keeps what it started with. Then run the Step 1 item 1 preflight again and
      show the new caps table. For an end time given as a clock time, compute the next occurrence:
      `node -e 'const d=new Date();d.setHours(H,M,0,0);if(d<=new Date())d.setDate(d.getDate()+1);console.log(d.toISOString(), "=", d.toString())'`.
      Show the block again and ask again.
@@ -612,6 +672,9 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    they will be away, `true` when they are here. `mode` is the owner's answer to how careful
    the run is: `"full"`, or `"provisional"` only when they picked Provisional; leave the key out
    when the question was not asked (the driver then runs a full run). Add `"allowTestDouble": true` only when the owner said yes to a rehearsal in Step 1 item 3.
+   Add `"budgetFrom": <launch.budgetFrom>` (or `"owner"` when they named the amount) and
+   `"budgetConfirmed": true`: the owner saw the budget and where it came from, so a relaunch
+   of this chain does not ask again.
    Write the file with the Write tool, as JSON. Write every path with forward slashes, on
    Windows too (`"C:/Users/pat/app"`): a single backslash makes the file unreadable and the
    driver refuses to start.
@@ -655,7 +718,15 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    technical stop was continued in this session). The owner already confirmed this queue: ask
    nothing again — except what `relaunch.ask` names. It lists the launch questions this chain
    of runs never put to the owner: `attended` (whether they will be at the computer),
-   `realSpend` (real money) and `mode` (how careful the run is). When it is not empty, ask
+   `realSpend` (real money), `mode` (how careful the run is) and `budget`. `attended` is also listed when
+   the last run ended more than an hour ago: whether they are here is about now, not about
+   the night before. `budget` is listed when the chain's budget came from the project's
+   autopilot.json and the owner never confirmed it (H5); `relaunch.budget` has `chainUsd`,
+   `spentUsd` and `leftUsd`. Ask it as "Run budget $<chainUsd> (spent $<spentUsd>, $<leftUsd>
+   left) comes from your project's autopilot.json, not a figure you gave. Keep it, or set a new
+   total?". On keep, add `"budgetConfirmed": true`. On a new total n, add `"chainBudgetUsd": n`,
+   `"runBudgetUsd": n − spentUsd` and `"budgetConfirmed": true`; when n is not above
+   `spentUsd`, say the chain has already spent $<spentUsd> and ask again. When `ask` is not empty, ask
    exactly those, in one `AskUserQuestion` call, in the Step 2 wording, and add each answer to
    the config under that key (`true` or `false`; for `mode`, `"full"` or `"provisional"`) before
    writing it; every later relaunch then carries it. When it is empty, ask
@@ -716,7 +787,7 @@ A driver is running (you launched it, or Step 0 found it). Stay with it until it
      <what, in plain words>; it is working around it."
    - `Waiting for you: …` while the run is still going (independent epics carry on): run
      Step 0; when it lists the question in `waiting`, ask it now (Step 4 item 5) and keep
-     attending. The answer is used when this run has ended.
+     attending. The run picks the answer up after the epic it is working on.
    - `NEEDS YOU: …` — a step is waiting for the owner at this computer right now (a sign-in
      in a browser, usually). Relay it at once, as "Needs you now: <what>", say they run
      nothing themselves, and send the push notification of item 5. This is not a gate: there
@@ -828,20 +899,37 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
       **For a `human-check` gate, do the opening for them.** Many owners are not developers.
       For each path in the gate's `open` list (a built page, a chart), run the system's opener
-      yourself — macOS `open "<path>"`, Windows `cmd.exe /c start "" "<path>"`, Linux
-      `xdg-open "<path>"` — and say: "I've opened `<file name>` for you; it should be in front
+      yourself — macOS `open "<path>"`, Windows `powershell.exe -NoProfile -Command
+      "Start-Process '<path>'"` (a `'` in the path written twice; never `cmd.exe /c`, which Git
+      Bash turns into a bare prompt that opens nothing), Linux `xdg-open "<path>"` — and say: "I've opened `<file name>` for you; it should be in front
       of you now." Then give the full path on its own line in case nothing appeared. If `open`
       is empty, say there is nothing to open and show `run-output.txt` in the chat instead.
       Then print each entry of `checklists` (the steps the build wrote for looking at it) as a
       short numbered list under "How to check it", in plain words. Never ask the owner to find
       or open a file themselves.
 
+      **The app did not start for the look.** When a gate's `artifactNotes` says the run command
+      did not start cleanly, the command autopilot uses to start the app for a person is stale
+      (an epic changed how the app starts). Say so in one line, and offer the start command the
+      epic's handoff or `docs/architecture.md` gives, through `AskUserQuestion`: "Use
+      `<command>` to start the app for the next looks?" (Yes / Not now). On Yes run
+      `DRIVER configure --project "<root>" --human-check "<command>"` (`<epic id>=<command>`
+      sets it for one epic; an empty value removes it). Never set it unasked; the gate's own
+      question is still answered on the pictures.
+
       **Pictures of the screens.** The gate's `pictures` list holds the screenshots the build
       took for this look, each with `path` and `shows` (the build's own caption). They are what
-      the owner judges, so put them in front of the owner before asking anything: when the
-      `SendUserFile` tool exists, send them all in one call with the captions; otherwise open
-      each with the system's opener. Then list them, one line each: "<n>. <shows>". Say that
-      the final check will look at the same pictures and report what it sees.
+      the owner judges, so put them in front of the owner before asking anything. A gate with a
+      `page` (one HTML page with every picture, its caption and the question; also first in
+      `open`): open that page once, as above, and nothing else for the pictures — say "I've
+      opened one page with the <n> pictures." A gate without one (an older gate): open them all
+      in the system's picture viewer with one command, so they can be paged through and zoomed —
+      macOS `open -a Preview "<path>" "<path>" …` (one Preview window), Windows
+      the `Start-Process` command above for each, Linux `xdg-open "<path>"` for each — and say "I've
+      opened the <n> pictures in <Preview / your picture viewer>." When the `SendUserFile` tool
+      exists, also send them in one call with the captions, for an owner on another device. Then
+      list them, one line each: "<n>. <shows>". Say that the final check will look at the same
+      pictures and report what it sees.
 
       If the question says "UI epic" and `pictures` is empty, the build left nothing to judge
       (a build from before pictures were required, or one that failed to take them). Say so in
@@ -852,7 +940,8 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       Taking them reads and runs autopilot's copy; it never changes a file there or in the
       project, and never needs a sign-in from the owner.
 
-      **What must be seen for real.** When the gate has `live`, each entry names a requirement
+      **What must be seen for real.** Read `live` from the gate file itself; `status` (`waiting`)
+      and `report.json` carry it only as a list of requirement IDs. When the gate has `live`, each entry names a requirement
       (`tor`) that only counts when the owner sees it on the running build, the way its
       checklist (`checklist`, printed above under "How to check it") says: a real sign-in, a
       real device, the real service. A picture does not count for it: the pictures were taken
@@ -900,6 +989,14 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       to record — the fix is in the project, and it clears when preflight passes: say what to
       fix (its `question`) and move on.
 
+      **A `thin-review` gate, in plain words.** Only a run before 3.1.0 asks this: a thin
+      review is now one line in the report and never stops an epic. The independent reviewer, run twice, opened
+      too little of the work to vouch for it (its `review`: `read` of `of` changed code files;
+      `unread` names the files it left). Before asking, say in two short lines: "The reviewer barely looked:
+      it opened <read> of <of> changed files." and what each answer does — "Verify as built:
+      the final check runs on the work as it is, without a real review. Review again: a new
+      reviewer reads the whole epic from the start."
+
       **Say what an option asks of the owner.** The run is unattended, and the popup hides
       the chat. When an option can only work with the owner at this computer — it opens a
       browser for a sign-in, needs a device plugged in, wants them to look at something —
@@ -937,7 +1034,9 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       instead?" The note is `<what they did>. <what they saw, verbatim>`; never write it for
       them. The driver refuses a look with neither a note nor the form's answers.
 
-   c. **Record what the owner chose**, exactly, unless it was `Decide later` or `Leave it for now`:
+   c. **Record what the owner chose**, exactly, unless it was `Decide later`, or `Leave it for now`
+      with nothing written (with a note, record it: `decide … --answer "Leave it for now" --note
+      "<their words>"` keeps the note for the session that takes the epic up later):
 
       ```bash
       node "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot/driver.mjs" decide --workspace "<ws>" --gate "<file>" --answer "<the chosen option label>"
@@ -954,12 +1053,19 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
       `<file>` is the gate's `file` value. Add `--note "<their words>"` when the owner explained
       the choice; for a `human-check` gate the note from item b is required unless `--observations` is given with every line a yes. The command writes
       `decided: {answer, by, date, scope: "next-run"}` into the gate file, with `by` taken from
-      `git config user.name`, and re-renders the report. It refuses an answer that is not one of
+      `git config user.name`, else from the newest commit a person made in the project, and
+      re-renders the report. If it refuses with "no name to record", ask the owner once, in
+      plain text, what name to record, and run it again with `--by "<their name>"`; use that
+      name for every later `decide` and `continue` in this session. It refuses an answer that is not one of
       the gate's options; if it refuses, ask again — never substitute a different option.
 
-   d. **Say what the answer does, and what the owner will see**, from the command's output:
+   d. **Say what the answer does, and what the owner will see**, from the command's output.
+      When it has `noteGoesTo`, say who will read their note, in its words ("Your note goes to
+      the final check that starts next, and every later session of this epic"); when it starts
+      with "nobody", say so plainly and that the note is kept:
       "Recorded. I'm continuing this epic from where it stopped." (While a run is still going:
-      "Recorded. It continues once this run has ended.") The session that asked picks up
+      "Recorded. This run picks it up after the epic it is working on." For "Start over":
+     "Recorded. It starts over once this run has ended.") The session that asked picks up
       where it was; it does not start the step over. When the chosen option needs the owner,
       add what to expect, so they are never left waiting on a guess: "Stay at this computer.
       In a minute or two <a browser window will open for you to sign in>. You do not need to
@@ -1003,6 +1109,8 @@ Leave out a part that has nothing to say.
 ## Autopilot is done for now
 
 **Finished and merged:** <each label in `merged`>
+**What autopilot decided, kept with the work:** <only when `merged` has entries> `docs/implementation-plan/session-handoffs/epic-<id>-autopilot.md` for each
+**Design choices no requirement dictated:** <only when `derived` has entries> <the sum of each entry's `count`>, listed in each epic's record
 **Waiting for you:** <each gate in `waiting`: the epic's label and, in a few plain words, what is asked>
 **Not finished:** <each epic of `epics` that is not merged and has no waiting question, with why in plain words>
 **Spent:** $<spentUsd> of $<runBudgetUsd>
@@ -1011,6 +1119,9 @@ Leave out a part that has nothing to say.
 - <epic, short> — <each of its lines, as written>
 
 **Not proven for real:** <only when `unproven` has entries>
+
+**Seen wrong and left as is:** <only when `left` has entries>
+- <epic, short> — <each line, as written>
 
 **Decided for you:** <only when `decidedForYou` has entries>
 - <epic, short> — <why>, so autopilot <did>
@@ -1021,42 +1132,71 @@ Leave out a part that has nothing to say.
 **Decided for you in this provisional run:** <only when `mode` is `provisional`, or one of its four sources has an entry>
 - <requirement, in plain words> — changed as the planner proposed. It read: <was>. Proposed: <proposed>
 - <requirement, in plain words> — left for a later epic, as the builder recommended
+- <epic, short> — a defect the final check saw was left as is (<did>): <the defect, in plain words>
+- <epic, short> — the independent reviewer barely looked, twice; the final check ran anyway (<did>)
 - <requirement, in plain words> — nobody observed it; it is recorded as not verified. Still to see: <clauses>. To check it later: <check>
 - <epic, short> — your look was skipped: <n> pictures, sent now<, and the changed lines of the project's instructions file>
 
 **Fixed during the final check, without asking:** <only when `fixes` has entries>
-- <epic, short> — <what the verifier asked, in a few plain words> (<files>)
+- <epic, short> — <what the verifier asked, in a few plain words> (<files>)<; tests that check less: <path> — <its reason>>
+
+**Connectors used:** <only when `connectors` has an entry with `offsite` or `refused`>
+- <epic, short> — off-site pages: <hosts of `offsite`>; refused: <`refused`>
 
 **Things autopilot got in the way of:** <only when `friction` has entries>
+
+**What needs you, and how to clear each** (<n> items; none of it stopped the work) <only when `leftForYou` has entries>
+- <epic, short> — look at its screens (<n> pictures: <see>). Seen them? Tell me "looks right" / "not right: …" / "later".
+- <epic, short> — decided for you: <what>. Keep it, or change it with /peak-workflow:quick-fix.
+- <TOR> — nobody observed it. When you can: <clear>.
+- …
 
 **Do this next:** <exactly one thing>
 ```
 
+- **What autopilot decided, kept with the work**: when an epic merges, autopilot writes its
+  decision record beside the epic's handoffs (the questions it asked and who answered, what it
+  decided itself, what it changed without asking, the look, and what its checks left), and it
+  comes into the project with the work. Say it in one line, naming the file per merged epic. An
+  epic merged before records existed has none: when the owner asks for one, run
+  `DRIVER record --workspace "<ws>" --all --json`, which writes them into autopilot's copy only
+  (never the project), say in one line which epics it wrote, and go to Step 0, which then
+  offers to bring them in. Refused because a run is going: try again when it has ended.
+- **Design choices no requirement dictated** comes from `derived`: per merged epic, how many
+  choices the final check found the code making that no requirement decides (a timeout, how a
+  partial failure is handled, a source of truth). Give the total in one line and say they are
+  listed in the epic's record, for a person to review; none of them stopped anything. Never
+  list them here.
 - **What the verifier saw in the pictures** comes from `seen`: for an epic with screens, the
   final check opens the build's screenshots itself and says what is in each. These are its
   words; give them as written, and never drop a line that says a picture did not match.
 - **Screens merged without your look** comes from `unlooked`: the project's `autopilot.json`
   has `"look": "after"`, so an epic that only has screens did not stop for the owner; the final
   check judged the pictures. Send each epic's `pictures` with `SendUserFile` when that tool
-  exists (otherwise give the folder), and say that anything wrong is a
-  `/peak-workflow:quick-fix` or `/peak-workflow:triage` away. To turn it on or off the owner
+  exists (otherwise give the folder), and say each is listed under **What needs you**, with
+  how to clear it. To turn it on or off the owner
   says so in plain words ("don't stop to show me screens"): run
   `DRIVER configure --project "<root>" --look after` (or `before`); never set it unasked.
-  **The run budget** works the same way: the default is $250 for the whole chain of runs,
-  and "make the budget $<n>" for the project is
-  `DRIVER configure --project "<root>" --run-budget <n>`. A higher project budget also
-  raises the budget of the chain in progress, so a run that stopped at its budget can go on.
+  **The run budget** works the same way: it is per launch, $250 by default, and "make the
+  budget $<n>" for the project is `DRIVER configure --project "<root>" --run-budget <n>`, with
+  the figure the owner named. Never save a computed remainder ("what is left of $250") as the
+  project's budget: every later launch would start with that. A relaunch that continues a
+  stopped run carries on with what is left of its launch's budget (status `relaunch.config`
+  does this, never the project file). A higher project budget also raises the budget of the
+  chain in progress, so a run that stopped at its budget can go on.
   Turning it on also answers a look at screens that is already waiting (the output's
   `answered`): go to Step 0, which relaunches. It never answers a line a person must observe.
   If status says `look` is `after` and a `human-check` gate with no `checks` still waits (it
   was asked by a run that started before the setting), do not ask it: run the same
   `configure --look after` again, which answers it, and go to Step 0.
-- **Fixed during the final check, without asking** comes from `fixes`: small repairs the
-  verifier recommended and made on the owner's standing answer. One line each: what it found
-  (`asked`, in plain words) and the files it changed. The verifier checked its own fix; say
-  so once under the list. An entry with `auto` is a fix to the product itself, or a bigger
-  one, that autopilot allowed on the standing answer for technical stops: mark its line
-  "changed the product; checked only by the final check" and never leave one out.
+- **Fixed during the final check, without asking** comes from `fixes`: what the final check
+  found and the answer autopilot took from its own recommendation (`asked`, in plain words, each
+  ending in the answer), and every file outside `docs/` it changed (`files`). The final check
+  checked its own fixes; say so once under the list. An entry with `weakened` names a test it
+  changed that now checks less, with the reason it recorded: give each one and its reason, and
+  never leave one out. An entry with `redundant` names tests it removed under the project's
+  requirements-based testing rule (kind and reason each), and one with `cited` names tests it
+  cited to their requirement (`path → TOR`): list them on their own lines, not as checking less.
 - **Decided for you** comes from `decidedForYou`, the entries without `prototype`: the
   technical stops autopilot answered itself. One line each, by epic: "<label>: <why>, so
   autopilot <did>."
@@ -1067,16 +1207,18 @@ Leave out a part that has nothing to say.
   count. It has four sources. The `decidedForYou` entries with `prototype`: a requirement
   changed on a session's proposal (`kind` `amendment`; give `was`, the text as it read, and
   `proposed`, both as written), and a deferral or a fix taken on the builder's
-  recommendation (`did` says which). `unobserved`: a requirement only a person can observe,
+  recommendation (`did` says which), a defect the final check saw and left as is (`kind`
+  `defect`, from runs before 3.1.0), and a review that was thin
+  twice (`kind` `thin-review`, from runs before 3.1.0; `did` says how much it read). `unobserved`: a requirement only a person can observe,
   merged recorded as not verified, never as verified; give its `clauses` as what is still to
   see, and its `check` exactly as given, as what re-checks it once the work is in the
   project and a person is there. The `unlooked` entries with `prototype`: send each epic's
   `pictures` with `SendUserFile` when that tool exists (otherwise give the folder), and when
   the entry has `claudeMd`, show its `lines`: every later session follows that file. An
   entry with `dropped` belongs to an epic that was started over; leave it out. When all
-  four are empty, say "Nothing was decided for you." Then one sentence: if any of these is
-  wrong, the owner says which, and it becomes a `/peak-workflow:quick-fix` or
-  `/peak-workflow:triage`; work built on a wrong correction may need to change with it.
+  four are empty, say "Nothing was decided for you." Then one sentence: each is listed under
+  **What needs you**, with how to clear it; work built on a wrong correction may need to change
+  with it.
 - **Not proven for real** comes from `unproven`: what the independent reviewer or the
   verifier said was never exercised against the real thing — a paid service replaced by a
   stand-in, a call the verifier chose not to make, a check only a person can do. The epic
@@ -1088,9 +1230,20 @@ Leave out a part that has nothing to say.
   say how many more the full report holds. Then one sentence on what the owner can do: run
   autopilot while they are at the computer, so a check that needs a person is done for real,
   or queue work that proves it.
+- **Connectors used** comes from `connectors`: per epic, the pages outside the app a browser
+  call ended on (a sign-in the app sent it to, or a link it followed and then clicked on) and
+  the connector calls refused as writes. Name every off-site host; the owner signed in on that
+  browser, so each is worth a look. An epic whose use stayed on local pages and reads is left
+  out; its `line` is in the report.
+- **Seen wrong and left as is** comes from `left`: what the final check saw wrong in the
+  merged work and did not fix (wrong copy, a stray character, a layout broken at one width),
+  either because it was not this epic's or because it was left as is. It is not "not proven":
+  each one is a known defect. One line each, by epic, as written; never leave one out and never
+  fold it into a count. Then one sentence: any of them is a `/peak-workflow:quick-fix` away.
 - **What is left for later, and where it is kept.** Whenever this screen showed anything
-  under "Decided for you in this provisional run", "Screens merged without your look" or "Not
-  proven for real", end that part with one plain sentence: "What still needs a person is also
+  under "Decided for you in this provisional run", "Screens merged without your look", "Not
+  proven for real" or "Seen wrong and left as is", the **What needs you** section lists each of them
+  with the one thing that clears it; end that section with one plain sentence: "What still needs a person is also
   written into your project. Once the work is brought in, run `/peak-workflow:status` there at
   any time: its 'Left for Later' list shows each one with the one thing that clears it, and an
   item drops off the list when it is done." Say it once. What is written there: a correction
@@ -1104,6 +1257,48 @@ Leave out a part that has nothing to say.
   — "It stopped the build from writing outside its own copy of the project (3 times)" — and
   never the raw `reason`. Leave out a rule that did its job once and cost nothing. This list
   is how the owner learns that a rule is fighting their project: say which one cost the most.
+- **What needs you, and how to clear each** comes from `leftForYou`: everything the work left
+  for a person, every decision made in their name, and every screen to look at, one line each,
+  with the one thing that clears it (`clear`). Never fold an entry into a count and never leave
+  one out. By `kind`:
+  - `look`: "<label> — look at its screens (<pictures> pictures: <see>). Seen them? Tell me
+    "looks right" / "not right: …" / "later"." When the entry has no `confirm` (the work is
+    already in the project), the second sentence is "When you have: <clear>."
+  - `decided`: "<label> — decided for you: <what>. Keep it, or change it with
+    /peak-workflow:quick-fix." `amendment`: "<tor> — changed as the planner proposed (was:
+    <see.was>; now: <see.proposed>). Keep it or change it: <clear>."
+  - `unobserved`: "<tor> — nobody observed it. When you can: <clear>." `unproven`: "<label> —
+    not proven: <what>. <clear>." `left`: "<label> — left as is: <what>. <clear>."
+    `deferred`: "<tor> — left for a later epic; <clear>." `claude-md`: "<label> — <what>.
+    The changed lines: <claudeMd.lines>. <clear>." It never stopped the epic.
+  - `skipsUnread`: one line, "Autopilot could not count skipped tests from your test command's
+    output, so that check was off" — nothing to clear.
+  - An entry with `answered.answer` `wrong` shows the owner's note and its `clear`; one with
+    `later` says "(you said later)".
+
+  **The guided pass.** When an entry has `confirm`, it can be cleared now, before the work is
+  brought in. Offer once with `AskUserQuestion`: "Go through the <n> that can be cleared now?"
+  — options `Yes`, `Later`. On yes, one epic at a time, looks first:
+  1. **Looks:** send `see` (the page of pictures) with `SendUserFile` when that tool exists,
+     otherwise name it; then ask "<label>: do its screens look right?" — options `Looks right`,
+     `Not right`, `Later`. On `Not right`, ask what is wrong in their words.
+  2. **Decided for you:** "<label>: <what>. Keep it?" — options `Keep it`, `Change it`, `Later`.
+     On `Change it`, ask what should change.
+  3. **Not proven** (`confirm` `epic-note`): one question per epic, since one answer covers
+     every "not proven" note of that epic (never its "left as is" defects): "<label>: <each
+     `what`, one per line>. Is this acceptable as it is?" — options `Acceptable`,
+     `Not acceptable`, `Later`.
+
+  Record each answer:
+  `DRIVER confirm --project "<root>" --workspace "<ws>" --epic <epic> --what <confirm> --answer right|wrong|later [--note "<their words>"] --json`
+  (`Looks right`, `Keep it`, `Acceptable` → `right`; `Not right`, `Change it`, `Not acceptable`
+  → `wrong` with their words as the note; `Later` → `later`). Say its `say` in one line. A
+  `right` on a look or a note is written into the epic's status file in autopilot's copy and
+  comes into the project with the work, so the project's `/peak-workflow:status` drops it too.
+  When the output has `inProject`, the work was brought in meanwhile: say its `say` (the
+  reverify to run in the project). Then run the Step 0 status once more and show what is left
+  of the section; "Later" leaves an entry on it, and after bring-in `/peak-workflow:status`
+  keeps it.
 - **Do this next** is one action, chosen in this order:
   1. Questions still wait → "Run `/peak-workflow:autopilot` when you are ready to answer
      <n> question(s). Nothing else runs until then."

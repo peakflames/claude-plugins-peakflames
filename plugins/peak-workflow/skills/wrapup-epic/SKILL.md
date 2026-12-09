@@ -120,7 +120,7 @@ delete it and create it fresh.
 - Run the **Tests** gate from Step 1.3 (the full test command `CLAUDE.md` lists), and the **UX
   Baseline check** only when a scoped requirement names a screen (`S-NN`) or sits under the
   `# UX Baseline` banner — checked on the `S-NN` screens the scoped requirements name, not every
-  screen of the epic. No code review, no docs refresh, no Fix now — reverify records results;
+  screen of the epic. No code review, no docs refresh, no test removal (Step 1.4c), no Fix now — reverify records results;
   code fixes go through `/peak-workflow:quick-fix`.
 
 ### R3.5: Notes a person should confirm
@@ -128,7 +128,8 @@ delete it and create it fresh.
 Skip when neither a scoped requirement has `unconfirmed` nor `unconfirmed_epics` names this
 epic. Otherwise, for each note (several notes on one line are separated by ` | `): say in plain
 words what was noted and why no test could settle it, show what the person can look at to judge
-it (the file, the screen, the data the note names), and ask via `AskUserQuestion`:
+it (the file, the screen, the data the note names; when the note names a `look.html`, send that
+page with `SendUserFile` when the tool exists, otherwise name its path), and ask via `AskUserQuestion`:
 `"<the note>. Is this acceptable as it is?"` with `["Yes — acceptable", "No — it needs work",
 "I can't judge this now"]`.
 - **Yes** for every note on that line → R4 adds `--confirmed <TOR>` (or `--confirmed epic`).
@@ -355,9 +356,10 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 
 ### Step 1.2: Verify Requirements (TOR IDs)
 
-**Bench only (products that switch mains power or heat).** Before any command that flashes the
+**Bench only (products that drive anything that moves or heats — mains power, a heater, a motor, a valve, an actuator).** Before any command that flashes the
 board, runs it, or runs anything under `tests/hil/` — in this step's item 4, item 7, or the Step 1.3 Tests gate — ask the user in one plain question to confirm the bench setup: the equipment
-unplugged from mains, the output wired to an indicator lamp instead of the load. If they do not
+unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load; end stops and limit switches are
+triggered by hand or a bench fixture, never by driving into the real ones. If they do not
 confirm, do not run it. `HIL_BENCH=1` goes on that one command line only, right after the user
 confirms for this run (e.g. `HIL_BENCH=1 <harness command>`) — never exported, never written into
 `CLAUDE.md`, a script, or a config file, and never set without the confirmation. Ask it once at the start of this step when
@@ -372,10 +374,10 @@ implement this epic. Do not trust the implementer's self-assessment.
 1. **Read the Given/When/Then** (loaded in Step 1.1 item 4a).
 2. **Locate the test(s)** for this TOR ID by grep only:
    ```bash
-   for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build} "<TOR-ID>" "$d"; done
+   for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done
    ```
    where `<test-directories>` is every directory listed under **Test directories** in
-   CLAUDE.md's Verification & Quality Gates section, space-separated (e.g., `tests/ e2e/`; if
+   CLAUDE.md's Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if
    the line is absent, the single test directory that section names). If no directory can be
    derived (a legacy Tests row like `pytest` names none), ask once via `AskUserQuestion`:
    - Question: `"Which directories hold tests? (space-separated, E2E last)"`
@@ -383,7 +385,10 @@ implement this epic. Do not trust the implementer's self-assessment.
      Quality Gates section. If the user declines, replace the loop with
      `git grep --untracked -l "<TOR-ID>" -- ':!docs'` (`--untracked` so a test file created by a
      Step 1.4b Fix now is found on the re-run).
-   Read the matching files.
+   Also list the other `tests/*` directories that are not on that line or under one that is
+   (`ls -d tests/*/`, ignoring `__pycache__`, `tests/manual` and `tests/hil`) and grep them the same way: a TOR cited only there is not "no test names TOR" — judge each
+   matching test's level by item 3 **Level** (often a leftover below-level directory such as
+   `tests/components`, which then follows the below-level rules rather than the FAIL below). Read the matching files.
    **Operator-observed TORs.** A TOR whose feature-file scenario carries the comment
    `# Verification: operator-observed` is traced by a checklist instead of an automated test:
    also grep `tests/manual/` (and `tests/hil/` when present) for it, whether or not those are on
@@ -400,7 +405,30 @@ implement this epic. Do not trust the implementer's self-assessment.
 3. **Verify the test mirrors the Gherkin structure:**
    - Given → test arranges the described preconditions
    - When → test performs the described action
-   - Then → test asserts the described observable outcome
+   - Then → test asserts the described observable outcome. A Then about what UI text says
+     (outcome form) is mirrored only by an assertion of the exact copy in that screen's
+     `ux/screens.md` States block or wireframe (placeholders filled with the Given's test data);
+     when the project has no `ux/screens.md` (CLI, Service, Library, Embedded, or a UI that skipped
+     `mockup`), the test's own pinned text is the mirror — judge only that it asserts what the
+     TOR means;
+     where the TOR itself quotes text, the TOR wins. This exact-copy rule is a **gap** only for an
+     assertion the work under review added or changed — by diff hunk in the epic branch's diff
+     against the base, or, in reverify mode, in commits after the epic's last `verified:` change; a
+     hunk that only swaps TOR IDs does not count. An older assertion of a fragment or paraphrase
+     is a Code Review finding, not a gap (in reverify mode, which runs no code review, note it
+     beside that requirement's evidence).
+   - **Level.** A test that drives a component or function in isolation (`render(`, Testing
+     Library, a DOM shim, importing the product's own modules to call one function — the block's
+     **No unit tests** bullet) is a **below-level**
+     test (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based
+     tests"; the directory name is only a hint — judge by what the test drives). It is **not
+     evidence**: only a system-level test, a `tests/manual/<TOR>.md` checklist or a `tests/hil`
+     test counts toward PASS. When every test citing this TOR is below level, whoever wrote them,
+     the verdict is **FAIL** (`only below-level tests`), which Step 1.4b converts. A below-level
+     test beside a system-level one is not a FAIL: Step 1.4c removes it when the work under review
+     added or changed it (same diff-hunk measure as the exact-copy rule: a hunk that only swaps TOR
+     IDs does not count); an older one is a Code Review finding in Step 1.5 (in reverify mode,
+     which runs no code review, note it beside that requirement's evidence).
    A test that does not faithfully mirror the Gherkin is a gap regardless of whether it passes.
 4. **Run the test** yourself: the test command CLAUDE.md lists for that directory, followed by
    the specific test. The test must pass — a skipped, xfail, or xpass result is not a pass
@@ -414,16 +442,23 @@ implement this epic. Do not trust the implementer's self-assessment.
    Playwright Electron harness (`@playwright/test` with `_electron.launch`, in the last entry
    on the Test directories line — setup lists the E2E directory last); `playwright-cli`
    cannot attach to an Electron window.
-7. **For device TOR IDs (Embedded, or any Then observed on physical hardware) and every
-   operator-observed TOR.**
+7. **For device TOR IDs and every operator-observed TOR.** A device TOR is one tested in
+   `tests/hil/` — on Embedded, every real-thing, `# Safety` and device Tool Hygiene TOR (the
+   **Levels** bullet of the "Requirements-based tests" block), plus any TOR this epic also tests
+   there — or one whose Then is observed on physical hardware. An Embedded epic whose TORs are all
+   verified in `tests/host` has no device TOR and needs no board.
    - *Device:* run the project's hardware-in-the-loop harness under `tests/hil/` against the
      connected board for everything it can capture. If the board is not connected, ask the user
-     to connect it. For anything that switches mains power or heat, first ask the user to confirm
-     the bench setup — equipment unplugged, output driving an indicator lamp — and do not run
+     to connect it. For anything that moves or heats, first ask the user to confirm
+     the bench setup — equipment unplugged, motors uncoupled, output driving an indicator lamp or
+     dummy load — and do not run
      until they do.
    - *Named provider sign-in:* the round-trip needs the real provider's credentials configured
      and the app running where its callback URL points. If they are not set up, ask the user to
      set them up.
+   - *Any other real-boundary TOR* (a scheduled digest sent through the real email provider, a
+     payment or third-party API): it needs the real service configured and the app running
+     against it. If it is not set up, ask the user to set it up.
    - Whatever is missing — board, credentials, a person able to observe — if the user cannot
      provide it now, **end the session with no verdicts recorded** and tell them to re-run
      `/peak-workflow:wrapup-epic <id>` once they can. That is neither CANNOT VERIFY nor FAIL, and
@@ -444,7 +479,8 @@ Report each TOR ID:
   whatever its tag; the observation confirms only the physical part.
 - **FAIL** — test fails, OR no test mirrors the Then (e.g., the test only checks a flag is
   accepted when the Then names an outcome), OR test passes but implementation does not realize
-  the requirement (describe specifically what is wrong).
+  the requirement (describe specifically what is wrong), OR every test citing it is below level
+  (item 3, **Level**).
 - **CANNOT VERIFY** — only when the test environment cannot start after a genuine attempt, or
   when the check requires an environment that does not exist locally (e.g., Kubernetes, CI/CD).
   Never use this for checks that can be run against the live local API, and never because a
@@ -500,6 +536,7 @@ failing with *Executable doesn't exist* means run it again and continue — a mi
 CANNOT VERIFY. If `playwright-cli` reports a missing browser, run the install command its
 own `--help` gives):
 - Build check
+- Check (typecheck, lint, deadcode — e.g. `bun run check`), when the section has a **Check** row
 - Visual verification (if UI was changed) — web: `playwright-cli`; desktop: the Playwright Electron harness
 - Brand compliance via the project's brand guidelines skill (if UI was changed and a brand skill is configured)
 - Console check (if UI was changed) — web: `playwright-cli`; desktop: the renderer console captured by the Playwright Electron harness
@@ -615,7 +652,8 @@ Review the implementation for:
 "pass with exceptions". The epic verdict is **PASS** if and only if every TOR is PASS (including
 TORs fixed or amended during this wrapup) or every remaining non-PASS TOR carries a **human
 waiver** or a **pending record** written here, AND every quality gate from Step 1.3 passes
-(including any `GATE DISCREPANCY` and the Removal gate), AND Step 1.1 item 3a left no blocking
+(including any `GATE DISCREPANCY` and the Removal gate; a failure the user accepted as pre-existing,
+below, counts as passing), AND Step 1.1 item 3a left no blocking
 finding or unresolved overdue Disputed requirement. Otherwise the epic verdict is **FAIL**.
 
 **Failing quality gates first.** For each gate that failed in Step 1.3, ask
@@ -623,6 +661,42 @@ finding or unresolved overdue Disputed requirement. Otherwise the epic verdict i
 with options `["Fix now", "Stop — epic FAILs"]` only — a gate cannot be deferred. On Fix
 now, apply the fix and re-run that gate; if it still fails, the epic verdict is FAIL. Record the
 outcome in Code Review Findings (`fixed at wrapup` or `unfixed — epic FAILs`).
+
+**A failing check this epic did not cause.** Before asking about a failing gate or test, check
+whether this epic's change touches it (`git diff --name-only <base>...HEAD` against the failing
+tests and the code they exercise). If it does not, run just the failing tests on the base, in a
+scratch worktree (`git worktree add --detach <scratch> <base>`: detached, so it never holds
+`<base>` itself; remove it after with `git worktree remove --force <scratch>`). Under autopilot,
+`<scratch>` is `"$AUTOPILOT_SCRATCH/wt-base"`. If they fail the same way
+there, ask exactly
+`"<gate> failed on <tests>, which this epic did not change, and they fail the same way on <base>: <evidence>. Recommendation: <Accept as pre-existing | Fix on this branch> — <one clause why>. How to proceed?"`
+with options `["Accept as pre-existing", "Fix on this branch", "Stop — epic FAILs"]`, in place of
+the question above. **Accept as pre-existing** is not a FAIL: the gate counts as passing for the
+verdict rule, and the failure is listed under the report's **Seen but not fixed** section with the
+base evidence (`<tests> — fail the same way on <base> (<base sha>): <evidence>`). **Fix on this
+branch** fixes it as Fix now does. If they pass on the base, or this epic's change touches them, it
+is this epic's failure: ask the question above. This applies to an interactive wrapup too.
+
+**Only below-level tests — converted without asking.** A TOR whose verdict is FAIL for this one
+cause (`only below-level tests`, Step 1.2 item 3 **Level**; a below-level test that itself fails,
+for example a component test run in a directory with no DOM, is the same single cause) is not put to the user: the testing
+rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`,
+"Requirements-based tests"), not a judgment call. Convert it, in this order:
+1. Write the system-level test that mirrors the TOR's Given/When/Then, with the TOR ID in it.
+2. Re-run Step 1.2 for this TOR only. A pass replaces the verdict; if the new test fails because
+   the implementation does not satisfy the Then, that is an ordinary FAIL — ask as above and keep
+   the old tests.
+3. Only then delete the below-level tests it replaces (the coverage guard of Step 1.4c holds),
+   and the helpers only they used, apply Step 1.4c items 4–5 to those deletions (dead exports,
+   emptied-directory tooling, the deadcode gate), then re-run the **Tests** gate (Step 1.3).
+4. Record one Deferrals row: Disclosed `n/a (converted)`, Verifier finding
+   `FIXED DURING WRAPUP — converted: <TOR> had only below-level tests; <level> test <path:line>
+   now covers it; removed <old paths>`, `Waived by / Date / Reason` `—`; Unmet and Implementer decision are `—` (as on every
+   redundant row below). The row counts in `Count:` and `fixed at wrapup` only, and the TOR shows `PASS` in Requirements Implemented. Write each
+   deleted file's reason to the session's test-change record, as Step 1.4c item 7 says.
+
+A TOR whose FAIL has another cause as well is asked as usual; once Fix now brings it to PASS, any
+remaining below-level tests are handled by Step 1.4c.
 
 A substantive finding is never filed as a follow-up by default — it is put to the user as a
 decision, at the moment it is cheapest to act on. For each TOR whose verdict is FAIL or CANNOT
@@ -641,6 +715,17 @@ eligibility rule below is met.
 
 **Only an option the user selects counts.** A free-text reply that does not name one of the
 offered options ("ok", "proceed", "fine") is not consent to defer — re-ask.
+
+**A defect in this epic's own work that no requirement or gate covers is asked too** (wrong copy
+on a screen, a stray character, a broken layout at one width, a console error): never filed as a
+follow-up. Ask `"Seen but not fixed yet: <what, where>. Recommendation: <Fix now | Leave as is> —
+<one clause why>. How to proceed?"` with options `["Fix now", "Leave as is", "Stop — epic FAILs"]`,
+one question per defect, starting with those exact words. On Fix now, fix it, re-run the affected
+gates, and record it in Code Review Findings as `FIXED DURING WRAPUP — <what changed>`. On Leave as
+is, list it in the report's **Seen but not fixed** section. A defect that is not this epic's (the
+machine, an earlier epic, test data) is not asked: list it there with where it comes from. This
+applies to a manual wrapup too. A defect is never a reason to change the epic verdict unless the
+user answers Stop.
 
 - **Fix now** — always offered; the human decides. Apply the fix, remove any
   `Deferred: <TOR-ID>` skip/xfail marking the implementer left on the test, re-run Step 1.3
@@ -671,7 +756,9 @@ offered options ("ok", "proceed", "fine") is not consent to defer — re-ask.
   a display state for a waived FAIL / CANNOT VERIFY, not a fourth verdict.
 - **Amend requirement (owner-approved)** — the owner's answer is the approval the record cites.
   Ask what the requirement should say (draft it from the finding, and check its literals against
-  the Given), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`,
+  the Given; write it in the outcome form — capture-requirements 3A.2a: no quoted copy or
+  labels, no procedure of keys or clicks, no count, order, timing or internal detail the title
+  does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`,
   "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`):
   Where these steps differ from L5 choice 3, these win: this epic is edited although Implemented,
   its tests are retargeted, and the tracing entry is replaced here. As L5 says, also swap the old ID
@@ -681,7 +768,10 @@ offered options ("ok", "proceed", "fine") is not consent to defer — re-ask.
      failed: say so and re-ask the first question without this option. **Meaning change** →
      continue.
   2. Run L4 for the successor. Generate its ID in the same feature number — generate each 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its
-     block in place of the old one. Write a `supersede` record (`CR-` suffix generated the same
+     block in place of the old one, in the outcome form (3A.2a: state plus one domain action, a
+     Then that asserts only what the title promises, no procedure, no unpromised count, order or
+     timing, no bundled second When/Then — a second behavior the old block carried is split off
+     only on the owner's answer). Write a `supersede` record (`CR-` suffix generated the same
      way) with `approved_via = "wrapup"`, `approved_by` = `git config user.name`, `refs` =
      `["epic <id>"]` plus the open `pending` record's ID when the requirement is Disputed, the old
      `text` and `fingerprint` from `tor-lifecycle text <TOR> --rev <base> --json`, and the old
@@ -715,6 +805,74 @@ offered options ("ok", "proceed", "fine") is not consent to defer — re-ask.
 An undisclosed deferral **may** be fixed, waived, amended, or recorded as pending, but its `Disclosed: **no**` mark stays in
 the table permanently — fixing or waiving forgives the gap, not the silence.
 
+### Step 1.4c: Remove Redundant Tests
+
+Skipped in Reverify Mode (which only notes below-level tests, Step 1.2 item 3) and when Step 1.4b
+ended in Stop or the verdict, after Step 1.4b's conversions, is FAIL — nothing is removed from work that did not pass. The kinds
+(`orphan`, `below-level`, `duplicate-case`, `same-level`, `overlap`), the convert-then-delete
+order and the coverage guard are defined once in
+`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based tests"; this step
+applies them to this epic's own tests. Judge a distinct case by reading the tests: a test name
+mirrors its Given/When/Then, and an extra test that checks a different case is kept.
+
+1. **Scope.** The tests this branch added or changed, by diff hunk against the base
+   (`git diff <base>...HEAD -- <test-directories>`, tracked test files changed in the working tree
+   (`git diff HEAD -- <test-directories>`, e.g. by a Step 1.4b Fix now), untracked test files, and
+   any other `tests/*` directory Step 1.2 item 2 listed). Older tests are
+   left alone; below-level ones among them are already Code Review findings (Step 1.2 item 3).
+2. **Classify and delete** each in-scope test that is `below-level`, `duplicate-case`,
+   `same-level` or `overlap`, and apply the `orphan` rule cite-first (helpers for setup, support,
+   fixtures and doubles are not tests and are never orphans; nor is a helper check, which goes
+   only with its helper), exactly as the block's `orphan` kind says — cite every live TOR it
+   checks (`(in part)` for a partial match), a duplicate of an already-citing case is
+   `duplicate-case`, and only an orphan matching no live TOR is deleted (with the block's
+   capture suggestion when it applies). A **convention check** (as the block's `orphan` kind defines it) is
+   not deleted here: list it under Code Review notes for the owner. Delete the test
+   (or the whole file when every test in it goes).
+3. **Coverage guard.** Apply the block's **Coverage guard**, as it stands there, to every live TOR
+   the deleted test cites — what counts as cover (a checklist only for an operator-observed TOR,
+   never an `(in part)` cite or a helper check) and the `# Safety` TOR's last `tests/hil` test. A
+   deletion that would fail it is not made (the TOR needs the Step 1.4b conversion first).
+4. **Dead exports and tooling** (also after Step 1.4b's conversion deletions). When the deletions
+   empty a test directory, remove its tooling as doctor Step 4 lists it, and name any
+   `CLAUDE.md` Test directories / Tests line to change in the report as a hand edit. Remove an export, or a helper, that no remaining test or code (its own helper checks aside) imports once
+   the deleted tests are gone — in this epic's diff, or older when the deadcode gate (item 5)
+   reports it; leave any other older code alone. (A helper is
+   never an orphan; it is removed only as dead, and its helper checks go with it.)
+5. **Re-check.** Re-run the project's deadcode gate when it has one and remove what it now reports
+   (an export only the deleted tests imported, older ones included; drop just the `export` keyword
+   when the symbol is still used in its own file). Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
+   every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
+   HEAD -- <path>`, which also works after `git rm`) and leave that test in place. An untracked
+   test file has nothing in `HEAD` to restore: move it to a temporary directory instead of
+   deleting it, and remove it there only once this item passes.
+6. **Test Reference.** Correct each affected Requirements Implemented `Test Reference` entry to a
+   kept test (`path:line`) so no entry cites a deleted one.
+7. **Record.** Every removal and every cite is a `FIXED DURING WRAPUP` row in the Deferrals table, so the human
+   sees it:
+   - one row per TOR that lost tests: TOR ID as the key, Unmet `—`, Implementer decision `—`, Disclosed `n/a (redundant)`, Verifier
+     finding `FIXED DURING WRAPUP — redundant: <TOR> already covered by <kept test path:line>;
+     removed <path[:name]>, …`. A TOR that already has a row (a Step 1.4b conversion or fix)
+     keeps that one row, with `; redundant: … removed …` added to its Verifier finding; a cite of
+     a TOR that has a row is added to it the same way (`; cited: <path:name>`);
+   - one row per orphan test deleted: TOR ID `—`, Unmet `—`, Disclosed `n/a (redundant)`,
+     Verifier finding `FIXED DURING WRAPUP — redundant: orphan (cites no TOR); removed <path[:name]>`;
+   - one row per orphan test cited: TOR ID the cited TOR (several separated by `, `), Unmet `—`,
+     Disclosed `n/a (cited)`, Verifier finding `FIXED DURING WRAPUP — cited: <path:name> now
+     cites <TOR>[, <TOR>…]`.
+
+   These rows are counted in the Step 1.5 `Count:` and in `fixed at wrapup` **only** — never add
+   a new key to that line: autopilot's merge check (`driver.mjs`, "no-waivers") requires `Count:`
+   to equal `fixed at wrapup` and every other key on the line to be 0.
+
+   Under autopilot (`AUTOPILOT_SCRATCH` is set), also append one line per deleted file —
+   including files this epic added — to `.autopilot/test-changes.jsonl`:
+   `{"path":"<file>","reason":"redundant: <kind>; <TOR> kept by <path:line>"}` (an orphan:
+   `redundant: orphan, cites no TOR`; a cited test, though not deleted: `cited: <TOR>[, <TOR>…]`), and
+   commit that file with the deletions; the closing screen
+   lists each deleted test with this reason. Step 1.4b conversions append their deletions with
+   `"reason":"converted: below-level; <TOR> now covered by <path:line>"`.
+
 ### Step 1.5: Present Verification Report
 
 Present a consolidated report to the user. The report has three jobs: deferrals first (the one thing an operator must not miss), a fast skim below that (counters), then a reviewer-friendly narrative (Highlights + Conclusion).
@@ -738,9 +896,14 @@ its row.)
 ## Counts
 - TOR Requirements: X/Y PASS, Z FAIL, C CANNOT VERIFY (V waived, F fixed at wrapup, A amended, P pending)
 - Quality Gates: X/Y PASS (N/A gates are excluded from Y and listed after the count)
-- Tests: X passed, Y skipped, Z failed
+- Tests: X passed, Y skipped, Z failed (R removed as redundant, C converted)
 
-(Y is the final anchors — a SUPERSEDED row is not counted; Z includes pending TORs. P counts Step 1.4b pending records only; renewals from Step 1.1 item 3a appear under Requirement
+(The parenthesis after Tests lists the Step 1.4c removals and the Step 1.4b conversions — R is
+every test deleted by Step 1.4b or 1.4c, conversions included, C the number of TORs converted;
+omit it when both are 0. In the TOR Requirements line, F counts TORs brought to PASS by a fix,
+conversions included; a removal that changed no verdict is not counted there, though it is a
+Deferrals row — so F is a count of TORs, while `fixed at wrapup` in the Deferrals `Count:` line
+is a count of rows, and the two can differ. Y is the final anchors — a SUPERSEDED row is not counted; Z includes pending TORs. P counts Step 1.4b pending records only; renewals from Step 1.1 item 3a appear under Requirement
 Changes. X includes TORs fixed at wrapup; Z and C include waived TORs; xfail/skip results count as
 skipped.)
 
@@ -772,6 +935,7 @@ Retires <CR-ID> — <record title>
 - ⚠️ TOR-02-Xyz5678 — waived: negative-path test (invalid token) missing (waived by tschavey, 2026-09-04 → epic B9xQr2z)
 - 🔧 TOR-03-Mno9012 — fixed during wrapup: returned 200, Then requires 201; deferral was undisclosed
 - ❌ TOR-03-Pqr3456 — empty name accepted; deferral undisclosed
+- 🔧 TOR-01-Cde3456 — only a component test; converted to a CLI test, 2 below-level tests removed; 1 orphan test removed (see Deferrals)
 
 ### Conclusion
 <2–3 sentences explaining why this verification is sufficient for the epic's TOR requirements,
@@ -783,8 +947,22 @@ Design skills used: <copied from the implementer handoff's Key Decisions line> (
 ## Code Review Findings
 - [list any concerns, or "No issues found"]
 
+## Seen but not fixed
+- [each defect left as is or not this epic's, one line with where it is, or "none"]
+
+## Design choices the requirements didn't dictate
+- [each one line: <the choice> — <where in the code, path:line> — serves <TOR ID>; or "none"]
+
 ## Verdict: PASS / FAIL
 ```
+
+**Design choices the requirements didn't dictate.** List each choice the code makes that no
+requirement's Given/When/Then decides and a reader would want to know was a choice: a timeout or
+limit, how a partial failure is handled, which source of truth wins, a default, an order, a
+retry. One line each: the choice, where it is in the code (`path:line`), and the requirement it
+serves. Do not judge them and do not ask about them: this is a list for a person to review, and
+it never changes a verdict. A choice the implementer's handoff names under Key Decisions is
+listed too. Write `none` when the requirements decide everything the code does.
 
 **Design line (UI epics only).** Copy the handoff's `Design skills used:` line verbatim (write
 `not recorded` if the handoff has none). It is not a gate. If it says `none installed` but this
@@ -823,6 +1001,8 @@ column sets exactly as shown.
 - Highlights are **selective**, not comprehensive — 3–6 bullets is typical, not one bullet per item. Lead the reviewer to the substantive checks; skip trivialities.
 - Author them from what was actually run in Steps 1.2–1.4.
 - Lead each bullet with a literal Unicode emoji — ✅ for pass (and for a dispute closed here: `<TOR> — dispute <CR-ID> closed by uphold <CR-ID>`), ⚠️ for waived or recorded as pending, 🔧 for fixed or amended during wrapup, ❌ for fail. Do **not** use shortcodes like `:white_check_mark:` — they don't render in git commits or many markdown viewers.
+- When Step 1.4b converted a TOR or Step 1.4c removed tests, one 🔧 bullet says so in one line
+  (how many tests removed, which TORs converted) — the rows themselves are in the Deferrals table.
 - Deferrals never appear *only* in Highlights — they are already in the Deferrals table at the top. Highlights may reference them but must not be the sole record.
 
 **If the verdict is FAIL:** Stop here, on the feature branch (a stop that wrote nothing, like the
@@ -884,16 +1064,17 @@ Then locate the epic spec file — `grep -rl "epic-<id>" docs/implementation-pla
 Automatically commit all changes made during verification and completion without
 asking the user for permission:
 
-1. Stage the handoff file, updated `docs/implementation-plan/status/epic-<id>.md`, the updated epic spec file, any Change Record written here with the feature file and tracing sidecar it changed, and any other files modified during verification (specific file paths, not `git add -A`)
+1. Stage the handoff file, updated `docs/implementation-plan/status/epic-<id>.md`, the updated epic spec file, any Change Record written here with the feature file and tracing sidecar it changed, and any other files modified during verification (specific file paths, not `git add -A`). Stage the test deletions of Steps 1.4b and 1.4c too (`git rm --cached -q --ignore-unmatch -- <deleted path>` for each — it stages a deletion whether the file was removed with `git rm` or from disk), with the removed exports' edits and, under autopilot, `.autopilot/test-changes.jsonl`
 2. Commit message format:
    ```
    chore(epic-<id>): verify and complete — <brief summary>
 
    Deferrals: <deferral-count>, waived: <waived-count>, fixed at wrapup: <fixed-count>.
    Amended: <A>, pending: <P>. Requirement changes: <CR-ID kind TOR, …, or "none">
+   Tests removed: <n>; converted: <c>
    Refs #<N>
    ```
-   `<deferral-count>` / `<waived-count>` / `<fixed-count>` come from the Step 1.5 Deferrals `Count:` line. Include the `Refs #<N>` line only if a source issue number was captured in Step 1.1 item 4. Files changed by a Step 1.4b fix are part of this commit — stage them by path.
+   `<deferral-count>` / `<waived-count>` / `<fixed-count>` come from the Step 1.5 Deferrals `Count:` line. `<n>` / `<c>` are the Step 1.5 Counts figures R and C (`0` when none). Include the `Refs #<N>` line only if a source issue number was captured in Step 1.1 item 4. Files changed by a Step 1.4b fix are part of this commit — stage them by path.
 
 Do NOT push to the remote yet.
 
@@ -925,7 +1106,8 @@ This section is a record, not a decision point. It may list only:
 - Pending records written here (`TOR-… — recorded as pending in <CR-ID>; resolve with
   /peak-workflow:capture-requirements TOR-…`) and unassigned successors (`TOR-… — plan it with
   /peak-workflow:add`)
-- Non-TOR observations from the Step 1.4 code review (tech debt, refactors)
+- Non-TOR observations from the Step 1.4 code review (tech debt, refactors) — never a defect a
+  user would see in this epic's work, which is a Step 1.4b "Seen but not fixed yet" question
 
 It must not originate a deferral. If a substantive finding first surfaces here, go back to the
 Step 1.4b question for it — do not file it as a follow-up.

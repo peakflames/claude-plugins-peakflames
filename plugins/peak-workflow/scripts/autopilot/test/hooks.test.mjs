@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { PLUGIN_DIR } from '../driver.mjs';
+import { PLUGIN_DIR, localDate } from '../driver.mjs';
 import { offeredLabel } from '../hooks/pretool.mjs';
-import { isTestPath, standingAnswer, testNamed, testNamedDirs } from '../lib.mjs';
+import { fromBash, isTestPath, standingAnswer, testNamed, testNamedDirs } from '../lib.mjs';
 import { E1, git, makeProject, planText, readJson } from './helpers.mjs';
 
 const HOOKS = path.join(PLUGIN_DIR, 'scripts', 'autopilot', 'hooks');
-const UID = process.getuid();
+const UID = typeof process.getuid === 'function' ? process.getuid() : 0; // Windows has no uid: the referee uses 0 too
 const Q_START = `Start Epic ${E1.id} (${E1.slug}) — CSV import? Phase 1 — Core, planned by Todd Schavey on 2026-11-11`;
 const START_OPTS = ['Start it', 'Show me the ready epics instead', 'Stop'];
 
@@ -40,6 +40,9 @@ function referee(t, { role = 'builder', branch = E1.branch, config = {}, sandbox
   return { ...p, runDir, step, scratch, run, pre, bash, ask, hooksLog, gate: (n) => readJson(path.join(p.state, 'gates', `${E1.id}-${n}.json`)) };
 }
 
+// A path written into a Bash command the way a session writes it: on Windows in Git Bash's form (/c/Users/…), and
+// quoted, because a temp path there can hold a space. Unchanged elsewhere, apart from the quotes.
+const bp = (p) => (process.platform === 'win32' ? p.replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()).split('\\').join('/') : p);
 const passes = (r, msg) => { assert.equal(r.code, 0, msg); assert.equal(r.out, null, `${msg}: expected no opinion, got ${JSON.stringify(r.out)}`); };
 function denied(r, rule, re, msg) {
   assert.equal(r.code, 0, msg);
@@ -97,7 +100,7 @@ test('R2 scratch folder: a session writes temporary files in its step\'s scratch
     passes(h.pre('Write', { file_path: path.join(h.scratch, 'chk.json'), content: '{}' }), `write, sandbox ${sandbox}`);
     passes(h.pre('Read', { file_path: path.join(h.scratch, 'chk.json') }), 'read');
     passes(h.bash('node --test > "$AUTOPILOT_SCRATCH/out.txt" 2>&1'), 'redirect by name');
-    passes(h.bash(`mkdir -p ${h.scratch}/probe && cp src/index.js ${h.scratch}/probe/`), 'absolute path');
+    passes(h.bash(`mkdir -p "${bp(h.scratch)}/probe" && cp src/index.js "${bp(h.scratch)}/probe/"`), 'absolute path');
     passes(h.bash('cd "$AUTOPILOT_SCRATCH" && ls'), 'cd');
     // Nothing else in the workspace opens with it, by name or by climbing out.
     denied(h.pre('Write', { file_path: path.join(h.step, 'hooks.jsonl'), content: 'x' }), 'R2', /autopilot workspace/);
@@ -136,18 +139,35 @@ test('R2 scratch folder: printing its name, an option or quoted code is not a co
   passes(h.bash('PORT=3917 NODE_ENV=test CONTROL="$AUTOPILOT_SCRATCH/control.json" bun apps/api/src/index.ts'), 'a prefix with a file');
   passes(h.bash('ls; (CONTROL="${AUTOPILOT_SCRATCH}/control.json" node a.js)'), 'a prefix, braces, in a group');
   passes(h.bash('X=1 CONTROL=\'$AUTOPILOT_SCRATCH/c.json\' node a.js && echo ok'), 'single quotes');
+  // A name that holds a file (or folder) below the scratch folder, on its own, is no copy either (2026-11-25, refused live in a loop).
+  for (const c of [
+    'F="$AUTOPILOT_SCRATCH/fresh" && mkdir -p "$F"',
+    'ls; (CONTROL="${AUTOPILOT_SCRATCH}/control.json"; node a.js)',
+    'CONTROL="$AUTOPILOT_SCRATCH/control.json"; node a.js',
+    'A=1 CONTROL="$AUTOPILOT_SCRATCH/c.json" && node a.js',
+    'for f in a b; do\n  out="$AUTOPILOT_SCRATCH/step5-foo.txt"\n  node --test "test/$f.test.js" > "$out" 2>&1\n  tail -3 "$out"\ndone',
+    'for f in a b; do out="$AUTOPILOT_SCRATCH/step5-foo.txt"; node --test "test/$f.test.js" > "${out}" 2>&1; tail -3 $out; done',
+  ]) passes(h.bash(c), c);
+  // Such a name is read as its value: where it leads is judged like any path.
+  denied(h.bash('out="$AUTOPILOT_SCRATCH/a.txt"; cat "$out/../../step.json"'), 'R2', /autopilot workspace/);
+  denied(h.bash('for f in a; do out="$AUTOPILOT_SCRATCH/a.txt"; echo x > "$out/../../step.json"; done'), 'R2', /autopilot workspace/);
   // Copies into a variable, which a later command could cut down: still refused, at the start of any command.
   for (const c of [
     'S="$AUTOPILOT_SCRATCH" && cat "$S/run-head.ts"',
-    'F="$AUTOPILOT_SCRATCH/fresh" && mkdir -p "$F"',
     'export S=$AUTOPILOT_SCRATCH',
     'OUT="$AUTOPILOT_SCRATCH" node tools/shot.js',
-    'ls; (CONTROL="${AUTOPILOT_SCRATCH}/control.json"; node a.js)',
-    'CONTROL="$AUTOPILOT_SCRATCH/control.json"; node a.js',
     'CONTROL="$AUTOPILOT_SCRATCH/../x.json" node a.js',
-    'A=1 CONTROL="$AUTOPILOT_SCRATCH/c.json" && node a.js',
     'CONTROL="$AUTOPILOT_SCRATCH/$NAME" node a.js',
     'x=$(S=$AUTOPILOT_SCRATCH; echo $S)',
+    'for f in a b; do S="$AUTOPILOT_SCRATCH"; cat "$S/x"; done', // after `do` on the same line: an assignment all the same
+    'if true; then S=$AUTOPILOT_SCRATCH; fi',
+    'out="$AUTOPILOT_SCRATCH/a/b.txt"; cat "${out%/a/b.txt}/../step.json"', // cut down
+    'out="$AUTOPILOT_SCRATCH/a.txt"; echo ${!out}',
+    'out="$AUTOPILOT_SCRATCH/a.txt"; out="$out/../.."; ls "$out"', // given a second value
+    'out="$AUTOPILOT_SCRATCH/x"; b=$out; cd "$AUTOPILOT_SCRATCH/a/b" && cat "$b/../../step.json"', // copied into another name
+    'out="$AUTOPILOT_SCRATCH/x"; read -r out < p; cat "$out/step.json"',
+    'out="$AUTOPILOT_SCRATCH/x"; for out in /a /b; do cat "$out"; done',
+    'out="$AUTOPILOT_SCRATCH/x"; printf -v out %s "$HOME"; cat "$out"',
   ]) denied(h.bash(c), 'R2', /as it is: do not copy it into a variable/, c);
 });
 
@@ -175,7 +195,12 @@ test('R2 scratch folder: a resumed session may keep using the scratch folder of 
   fs.mkdirSync(earlier, { recursive: true });
   passes(h.pre('Write', { file_path: path.join(earlier, 'zz-look.spec.ts'), content: 'x' }), 'write in an earlier step\'s scratch');
   passes(h.pre('Read', { file_path: path.join(earlier, 'zz-look.spec.ts') }), 'read there');
-  passes(h.bash(`echo x > ${earlier}/out.txt`), 'a redirect there');
+  passes(h.bash(`echo x > "${bp(earlier)}/out.txt"`), 'a redirect there');
+  // Windows and macOS do not care about case in a path, so neither does the referee. Every folder it is given is read
+  // back in its true case first; the epic's name is the one part that is not, so that is where case can differ.
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    passes(h.pre('Write', { file_path: path.join(earlier, 'case.txt'), content: 'x' }, { AUTOPILOT_EPIC: E1.id.toLowerCase() }), 'the epic named in other case');
+  }
   // Still closed: the earlier step's own files, another epic's scratch, the run's files, a link out of it.
   denied(h.pre('Write', { file_path: path.join(path.dirname(earlier), 'hooks.jsonl'), content: 'x' }), 'R2', /autopilot workspace/);
   denied(h.pre('Write', { file_path: path.join(h.runDir, 'epics', 'OTHER', 'build-1', 'scratch', 'x'), content: 'x' }), 'R2', /autopilot workspace/);
@@ -206,7 +231,7 @@ test('Bash: single-quoted text is not cut at ; | && or brackets, and runs nothin
 test('R2 files CLAUDE.md names: a listed file outside the clone is read and run, never written; its neighbours stay closed', (t) => {
   for (const sandbox of [false, true]) {
     const h = referee(t, { sandbox });
-    const home = path.join(h.tmp, 'home'); const HOME = { HOME: home, TMPDIR: path.join(h.tmp, 'tmp') }; // the fake home must not count as a temp directory
+    const home = path.join(h.tmp, 'home'); const HOME = { HOME: home, USERPROFILE: home, TMPDIR: path.join(h.tmp, 'tmp'), TEMP: path.join(h.tmp, 'tmp'), TMP: path.join(h.tmp, 'tmp') }; // the fake home must not count as a temp directory
     fs.mkdirSync(path.join(home, '.claude', 'scripts'), { recursive: true });
     const tether = path.join(home, '.claude', 'scripts', 'tethered.mjs'); const other = path.join(home, '.claude', 'scripts', 'other.mjs');
     for (const f of [tether, other, path.join(home, '.claude', 'settings.json')]) fs.writeFileSync(f, 'x');
@@ -239,18 +264,18 @@ test('sandbox on — R2 path jail: Bash absolute paths, cd targets and git -C ar
   passes(h.bash('node --test && ls -la src'), 'plain command');
   passes(h.bash('ls /usr/bin | head -3 && cat /dev/null'), 'system paths');
   passes(h.bash("grep -E '/foo/' src/index.js"), 'a regex is not a path');
-  passes(h.bash(`cd ${h.clone}/src && ls`), 'cd inside clone');
+  passes(h.bash(`cd "${bp(h.clone)}/src" && ls`), 'cd inside clone');
   passes(h.bash(`cd /tmp/claude-${UID} && ls`), 'cd to sandbox temp');
   passes(h.bash('curl -s https://example.com/x'), 'a URL is not a path');
   denied(h.bash('cd /tmp && ls'), 'R2', /cd target/);
   denied(h.bash('git -C ../x commit -m y'), 'R2', /git target/);
   denied(h.bash('cat ../settings.json'), 'R2', /autopilot workspace/);
-  denied(h.bash(`cat ${h.runDir}/config.json`), 'R2');
+  denied(h.bash(`cat "${bp(h.runDir)}/config.json"`), 'R2');
   denied(h.bash('ls ~/Documents'), 'R2');
   denied(h.bash('cat "$HOME/.ssh/id_rsa"'), 'R2');
   denied(h.bash('ls "$AUTOPILOT_STATE/gates"'), 'R2', /may not name/);
   denied(h.bash('cat "$AUTOPILOT_RUN/state.json"'), 'R2', /may not name/);
-  denied(h.bash(`echo hi > ${h.project}/x.txt`), 'R2');
+  denied(h.bash(`echo hi > "${bp(h.project)}/x.txt"`), 'R2');
 });
 
 test('R2 declared read-only directories: Read, Grep and Bash may read them, nothing writes them, and an undeclared directory stays denied', (t) => {
@@ -263,12 +288,12 @@ test('R2 declared read-only directories: Read, Grep and Bash may read them, noth
   passes(h.pre('Read', { file_path: path.join(cache, 'pkg', 'lib.txt') }), 'read');
   passes(h.pre('Grep', { pattern: 'x', path: cache }), 'grep');
   passes(h.pre('Glob', { pattern: '**/*', path: cache }), 'glob');
-  passes(h.bash(`ls ${cache}/pkg && cat ${cache}/pkg/lib.txt`), 'bash read');
+  passes(h.bash(`ls "${bp(cache)}/pkg" && cat "${bp(cache)}/pkg/lib.txt"`), 'bash read');
   denied(h.pre('Write', { file_path: path.join(cache, 'pkg', 'new.txt'), content: 'x' }), 'R2', /read-only/);
   denied(h.pre('Edit', { file_path: path.join(cache, 'pkg', 'lib.txt'), old_string: 'x', new_string: 'y' }), 'R2', /read-only/);
-  denied(h.bash(`echo hi > ${cache}/pkg/new.txt`), 'R2', /read-only/);
+  denied(h.bash(`echo hi > "${bp(cache)}/pkg/new.txt"`), 'R2', /read-only/);
   denied(h.pre('Read', { file_path: path.join(other, 'pkg', 'lib.txt') }), 'R2', /outside the private clone/);
-  denied(h.bash(`cat ${other}/pkg/lib.txt`), 'R2');
+  denied(h.bash(`cat "${bp(other)}/pkg/lib.txt"`), 'R2');
   // A link inside a declared directory that leads out of it is resolved first.
   fs.symlinkSync(other, path.join(cache, 'link'));
   denied(h.pre('Read', { file_path: path.join(cache, 'link', 'pkg', 'lib.txt') }), 'R2', /outside the private clone/);
@@ -291,9 +316,9 @@ test('R2 with the sandbox off (the default): a session reads anywhere but privat
   denied(h.pre('Read', { file_path: path.join(home, '.claude', 'projects', 'x', 'transcript.jsonl') }), 'R2');
   passes(h.pre('Read', { file_path: path.join(home, '.claude', 'projects', 'x', 'memory', 'MEMORY.md') }), 'memory stays readable');
   passes(h.pre('Read', { file_path: path.join(home, '.claude', 'projects', 'x', 'abc', 'tool-results', 'b1.txt') }), 'a long tool output saved by Claude Code');
-  passes(h.bash(`tail -15 ${home}/.claude/projects/x/abc/tool-results/b1.txt`), 'and by Bash');
+  passes(h.bash(`tail -15 "${bp(home)}/.claude/projects/x/abc/tool-results/b1.txt"`), 'and by Bash');
   denied(h.pre('Read', { file_path: path.join(h.runDir, 'state.json') }), 'R2', /autopilot workspace/);
-  denied(h.bash(`cat ${h.runDir}/config.json`), 'R2', /autopilot workspace/);
+  denied(h.bash(`cat "${bp(h.runDir)}/config.json"`), 'R2', /autopilot workspace/);
   // Writes: the clone and temp.
   passes(h.pre('Write', { file_path: path.join(h.clone, 'src', 'new.js'), content: 'x' }), 'clone');
   passes(h.pre('Write', { file_path: path.join(os.tmpdir(), 'scratch.txt'), content: 'x' }), 'temp');
@@ -305,24 +330,24 @@ test('R2 with the sandbox off (the default): a session reads anywhere but privat
   denied(h.pre('Edit', { file_path: path.join(h.clone, '.git', 'config'), old_string: 'a', new_string: 'b' }), 'R2', /\.git/);
   // Bash: what a command visibly writes must be writable; where it goes, its writes follow.
   denied(h.bash('echo hi > ~/notes.txt'), 'R2', /writes only inside it/);
-  denied(h.bash(`echo hi > ${h.project}/x.txt`), 'R2', /writes only inside it/);
+  denied(h.bash(`echo hi > "${bp(h.project)}/x.txt"`), 'R2', /writes only inside it/);
   denied(h.bash('rm -rf ~/Documents/old'), 'R2', /writes only inside it/);
   denied(h.bash('cp src/index.js ~/Desktop/'), 'R2', /writes only inside it/);
   denied(h.bash('mkdir -p ~/scratch && touch ~/scratch/a'), 'R2', /writes only inside it/);
   denied(h.bash('sed -i "" s/a/b/ /etc/hosts'), 'R2', /writes only inside it/);
   passes(h.bash("f=src/index.js && sed -i '' -e 's/public sealed class A(HttpClient http)/x/' -e '/global using MsLogging/d' $f"), 'a sed script is not a path (seen live)');
   passes(h.bash("sed -i '' -e '/^import/d' src/index.js && perl -pi -e 's/a/b/' src/index.js"), 'in-place edits inside the clone');
-  denied(h.bash(`sed -i '' -e '/x/d' ${h.project}/README.md`), 'R2', /writes only inside it/);
+  denied(h.bash(`sed -i '' -e '/x/d' "${bp(h.project)}/README.md"`), 'R2', /writes only inside it/);
   denied(h.bash('cd ~/Documents && rm -rf old'), 'R2', /cd target/);
   passes(h.bash("cd ~/.nuget/packages/x/lib && ls; f=$(ls */X.xml | tail -1); grep -o 'T:X[^\"]*' $f | head 2>/dev/null"), 'cd somewhere readable only to look (seen live)');
   denied(h.bash('cd ~/Documents && echo hi > note.txt'), 'R2', /cd target/);
   // The directory follows each cd: a relative path is judged from where the command then is.
-  passes(h.bash(`cd ${h.clone}/src && cat > New.js <<'EOF'\nexport const a = 1;\nEOF\ncd .. && node --test`), 'cd down, write, cd back up (seen live)');
+  passes(h.bash(`cd "${bp(h.clone)}/src" && cat > New.js <<'EOF'\nexport const a = 1;\nEOF\ncd .. && node --test`), 'cd down, write, cd back up (seen live)');
   passes(h.bash('cd src && ls ../README.md && cd .. && ls'), 'relative climbs that stay in the clone');
   denied(h.bash('cd src && cd ../.. && ls'), 'R2', /cd target|autopilot workspace/);
   denied(h.bash('cd /tmp && echo x > ../etc/hosts'), 'R2');
   denied(h.bash('cd ~/.ssh && ls'), 'R2', /credentials/);
-  denied(h.bash(`git -C ${h.project} commit -m y`), 'R2', /git target/);
+  denied(h.bash(`git -C "${bp(h.project)}" commit -m y`), 'R2', /git target/);
   denied(h.bash('ls "$AUTOPILOT_STATE/gates"'), 'R2', /may not name/);
   // A link out of the clone is still seen for what it is.
   fs.symlinkSync(home, path.join(h.clone, 'link'));
@@ -344,14 +369,27 @@ test('R2 auditor: reads the bundle and the clone, and nothing else is allowed', 
 test('R3 git: a worktree made in the scratch folder may be removed with --force; no other forced command, and no other worktree (Pilot Light, 2026-11-23)', (t) => {
   const h = referee(t);
   passes(h.bash('git worktree remove --force "$AUTOPILOT_SCRATCH/wt-develop"'), 'by name');
-  passes(h.bash(`git worktree remove --force ${h.scratch}/base`), 'absolute path');
+  passes(h.bash(`git worktree remove --force "${bp(h.scratch)}/base"`), 'absolute path');
   passes(h.bash('git worktree add -q --detach "$AUTOPILOT_SCRATCH/base" develop && git worktree remove --force "$AUTOPILOT_SCRATCH/base"'), 'add then remove');
-  denied(h.bash(`git worktree remove --force ${h.clone}`), 'R3', /--force/, 'the clone itself');
+  denied(h.bash(`git worktree remove --force "${bp(h.clone)}"`), 'R3', /--force/, 'the clone itself');
   denied(h.bash('git worktree remove --force /tmp/other'), 'R3', /--force/, 'a worktree elsewhere');
   denied(h.bash('git worktree remove --force "$AUTOPILOT_SCRATCH/a" /tmp/other'), 'R3', /--force/, 'two paths');
   denied(h.bash('git worktree remove --force "$AUTOPILOT_SCRATCH/../.."'), 'R2', /autopilot workspace/, 'climbing out');
   denied(h.bash('git worktree prune --force'), 'R3', /--force/, 'prune');
   denied(h.bash('git checkout --force develop'), 'R3', /--force/, 'checkout');
+});
+
+test('R3 git: a stash is never dropped or cleared; pushing, popping, listing and showing one stay allowed (#46 item 9)', (t) => {
+  const h = referee(t);
+  for (const c of ['git stash drop', 'git stash drop stash@{0}', 'git stash clear', 'git status && git stash drop -q']) denied(h.bash(c), 'R3', /a stash is kept; commit work in progress on the epic branch/, c);
+  for (const c of ['git stash', 'git stash push -m wip', 'git stash pop', 'git stash list', 'git stash show -p stash@{0}']) passes(h.bash(c), c);
+});
+
+test('R2: a credential folder written in other case is still refused where the file system ignores case', { skip: !['darwin', 'win32'].includes(process.platform) && 'case-sensitive file system' }, (t) => {
+  const h = referee(t);
+  denied(h.bash('cat ~/.SSH/id_rsa'), 'R2', /credentials/, '~/.SSH');
+  denied(h.pre('Read', { file_path: path.join(os.homedir(), '.Ssh', 'id_rsa') }), 'R2', /credentials/, 'Read ~/.Ssh');
+  denied(h.pre('Read', { file_path: path.join(os.homedir(), '.CLAUDE', 'settings.json') }), 'R2', /Claude Code's own data/, '~/.CLAUDE');
 });
 
 test('R3 git: push, remote writes, force, hard reset, branch -D, release line and tags are denied', (t) => {
@@ -417,6 +455,24 @@ test('R3 git: the verifier may merge --no-ff this epic\'s branch into develop an
   denied(h.bash(`git merge --no-ff ${E1.branch} hotfix/x`), 'R3');
   denied(h.bash('git branch -d feature/epic-Lg2Cat4-categorize'), 'R3');
   denied(h.bash('git commit -m "on develop"'), 'R3');
+  // The merge refusal names the exact command to run.
+  denied(h.bash(`git merge ${E1.branch}`), 'R3', new RegExp(`Run exactly \`git merge --no-ff feature/epic-${E1.id}-<slug> -m "Merge branch 'feature/epic-${E1.id}-<slug>' into develop"\``));
+});
+
+test('R3 git (H1): wrapup-epic\'s guarded Solo pull on the integration line is allowed for the verifier; any other pull is denied with the next step', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  git(h.clone, 'checkout', '-q', 'develop');
+  // Pilot Light GuvkSsu, 2026-12-06: this exact line was refused, and a passed final check ended without merging.
+  passes(h.bash(`git checkout develop && (git show-ref --verify --quiet refs/remotes/origin/develop && git pull --ff-only origin develop; true) && git merge --no-ff ${E1.branch} -m "Merge branch '${E1.branch}' into develop"`), 'the guarded Solo line');
+  passes(h.bash('git pull --ff-only origin develop'), 'the pull alone: the clone has no remote, so it fails harmlessly');
+  const next = /git pull is denied: autopilot's copy has no remote, so there is nothing to pull\. Skip it: on develop, run `git merge --no-ff feature\/epic-Lg1Csv7-<slug> -m/;
+  denied(h.bash('git pull origin develop'), 'R3', next, 'not --ff-only');
+  denied(h.bash('git pull --ff-only origin main'), 'R3', next, 'another branch');
+  denied(h.bash('git pull'), 'R3', next);
+  git(h.clone, 'checkout', '-q', E1.branch);
+  denied(h.bash('git pull --ff-only origin develop'), 'R3', next, 'not on the integration line');
+  const b = referee(t, { role: 'builder' });
+  denied(b.bash('git pull --ff-only origin develop'), 'R3', /git pull is denied: autopilot's copy has no remote, so there is nothing to pull\. Skip it\.$/);
 });
 
 test('R4 containers, VMs, sudo, gh and global installs are denied; project installs are not', (t) => {
@@ -536,7 +592,7 @@ test('R8 wrapup-epic: each pre-approved question gets its one answer', (t) => {
   const cases = [
     [`${E1.tors[2]} is FAIL: the description is trimmed. Recommendation: Stop — the builder should fix it. How to proceed?`, ['Fix now', 'Defer — depends on a later epic', 'The requirement may be wrong, not the code', 'Stop — epic FAILs'], 'Stop — epic FAILs'],
     [`${E1.tors[0]} is CANNOT VERIFY: no test exercises the When. Recommendation: Fix now — small. How to proceed?`, ['Fix now', 'Defer — depends on a later epic', 'Stop — epic FAILs'], 'Stop — epic FAILs'], // a requirement nobody could judge is never settled by the verifier's own test
-    // A failing gate the verifier recommends fixing is fixed on the owner's standing answer for small fixes.
+    // A failing gate the verifier recommends fixing is fixed: autopilot trusts the final check's recommendation.
     ['Tests failed: node --test: 2 failing. Recommendation: Fix now — one assertion. How to proceed?', ['Fix now', 'Stop — epic FAILs'], 'Fix now'],
     ['Lint failed: 1 error. Recommendation: Stop — it needs a design change. How to proceed?', ['Fix now', 'Stop — epic FAILs'], 'Stop — epic FAILs'],
     ['Verdict PASS. Proceed to Phase 2 (complete and ship)?', ['Proceed', 'Stop'], 'Proceed'],
@@ -544,12 +600,12 @@ test('R8 wrapup-epic: each pre-approved question gets its one answer', (t) => {
     ['Epic Lg3Sum9 (monthly summary) verdict is PASS: 5/5 requirements pass and all 20 tests pass. Proceed to Phase 2 (complete and ship)?', ['Proceed', 'Stop'], 'Proceed'],
     ['Did you perform any manual verification beyond the automated gates I ran?', ['Yes — I performed manual verification', 'No — only automated gates were run'], 'No — only automated gates were run'],
     ['Ship mode — solo (merge locally to the base branch) or team (push the branch and open a pull request)?', ['Team — push and open PR', 'Solo — local merge only'], 'Solo — local merge only'],
-    // The test a requirement lacks is added on the same standing answer (issue #41 B5); where the code is wrong (the first line) it stops.
+    // A requirement the final check judged FAIL is fixed on its own recommendation (issue #41 B5); where it recommends Stop (the first line) it stops.
     [E1.tors[1] + ' is FAIL: no test mirrors the Then; the code looks right. Recommendation: Fix now — one small test. How to proceed?', ['Fix now', 'Defer — depends on a later epic', 'Stop — epic FAILs'], 'Fix now'],
   ];
   for (const [q, opts, want] of cases) answered(h.ask(q, opts), q, want);
-  // The fix for a requirement is marked as a test and nothing else; the merge gate holds it to that.
-  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.tor, x.testOnly ?? false]), [[null, false], [E1.tors[1], true]]);
+  // Each answer taken on the final check's recommendation is recorded for the merge gate and the report; no test-only mark.
+  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.tor, x.answer, x.testOnly ?? false]), [[null, 'Fix now', false], [E1.tors[1], 'Fix now', false]]);
   parked(referee(t, { role: 'verifier' }).ask('TOR-09-Zzzzzz9 is FAIL: no test. Recommendation: Fix now. How to proceed?', ['Fix now', 'Stop — epic FAILs'])); // not this epic's requirement
   // A label typed with a plain hyphen still matches, and the answer is the label as offered.
   const q = 'Verdict PASS. Proceed to Phase 2 (complete and ship)?';
@@ -658,7 +714,7 @@ test('workspace layout: the jail covers everything but clone/, in this run and e
   for (const f of [path.join(older, 'report.md'), path.join(older, 'epics', E1.id, 'build-1', 'stream.jsonl'), path.join(h.runDir, 'autopilot.log'), path.join(h.step, 'plan.md'), path.join(h.state, 'current'), path.join(h.state, 'lock'), path.join(h.state, 'gates', `${E1.id}-1.json`)]) {
     denied(h.pre('Read', { file_path: f }), 'R2', /autopilot workspace/, f);
     denied(h.pre('Write', { file_path: f, content: 'x' }), 'R2', /autopilot workspace/, f);
-    denied(h.bash(`cat ${f}`), 'R2', undefined, f);
+    denied(h.bash(`cat "${bp(f)}"`), 'R2', undefined, f);
   }
   denied(h.pre('Glob', { pattern: '**/*.json', path: path.join(h.state, 'runs') }), 'R2');
   denied(h.bash('ls ../runs ../gates'), 'R2');
@@ -786,6 +842,7 @@ test('R8 provisional: takes "Amend" when offered and the recommended "Fix now" o
   const g = h.gate(1);
   assert.deepEqual([g.kind, g.tor, g.recommendation, g.question, g.session], ['deferral', E1.tors[1], 'Defer', defer, 'build-1']);
   assert.deepEqual([g.decided.answer, g.decided.by, g.decided.standing, g.decided.prototype, g.decided.used.session], [DEF[1], 'autopilot (provisional run)', true, true, 'build-1']);
+  assert.equal(g.decided.date, localDate(), 'the local day, as every gate date (#40)'); assert.match(g.decided.used.date, /T.*Z$/);
   assert.deepEqual(h.hooksLog().at(-1).prototype, [{ kind: 'deferral', tor: E1.tors[1], answer: DEF[1], gate: `${E1.id}-1.json` }]);
   // Asked again by a later session: the same answer, and no second record.
   answered(h.ask(defer, DEF), defer, DEF[1]);
@@ -890,4 +947,229 @@ test('R8 the owner\'s own "Defer": answers the same question and the final check
   answered(v.ask(vq(E1.tors[1]), OPTS), vq(E1.tors[1]), OPTS[1]);
   answered(v.ask(vq(E1.tors[2]), OPTS), vq(E1.tors[2]), 'Stop — epic FAILs');
   answered(v.ask(vq(E1.tors[1], 'Stop — the builder should fix it'), OPTS), vq(E1.tors[1], 'Stop — the builder should fix it'), 'Stop — epic FAILs');
+});
+
+test('R10 a catch-up session merges the integration line into its branch and settles code, never a requirement file; a build session may still write one', (t) => {
+  const r = referee(t);
+  const step = path.join(r.runDir, 'epics', E1.id, 'catchup-1');
+  fs.mkdirSync(path.join(step, 'scratch'), { recursive: true });
+  const env = { AUTOPILOT_STEP: step, AUTOPILOT_SCRATCH: path.join(step, 'scratch') };
+  const req = path.join(r.clone, 'docs', 'requirements', '01-import.feature.md');
+  passes(r.bash('git merge --no-ff develop', env), 'merging the integration line into the epic branch');
+  passes(r.pre('Write', { file_path: path.join(r.clone, 'src', 'shared.js'), content: 'x' }, env), 'settling a clashing code file');
+  denied(r.pre('Edit', { file_path: req, old_string: 'a', new_string: 'b' }, env), 'R10', /never edits a requirement file \(docs\/requirements\/01-import\.feature\.md\)\. Run `git merge --abort` and ask/, 'a requirement file, by Edit');
+  denied(r.bash(`printf x > "${bp(req)}"`, env), 'R10', /requirement file/, 'a requirement file, by the shell');
+  git(r.clone, 'checkout', '-q', 'develop');
+  denied(r.bash('git merge --no-ff feature/epic-Lg1Csv7-csv-import', env), 'R3', /git merge into develop is denied/, 'never into the integration line');
+  passes(r.pre('Edit', { file_path: req, old_string: 'a', new_string: 'b' }), 'R10 is the catch-up session\'s alone');
+});
+
+// ---- R8: a defect the final check saw in the epic's own work (handoff Step 4 box 2) ---------------
+
+const DEFECT_OPTS = ['Fix now', 'Leave as is', 'Stop — epic FAILs'];
+const defectQ = (what, rec = 'Fix now — one line of copy') => `Seen but not fixed yet: ${what}. Recommendation: ${rec}. How to proceed?`;
+
+test('R8 defect: the final check\'s recommendation is taken whatever it is, with no count, in a full run', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  const qs = [defectQ('the "Page not found" screen says "Lost?" instead of the copy the spec gives'), defectQ('a stray "·" at 320 px on the Run Report'), defectQ('the footer link is underlined twice')];
+  for (const q of qs) answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
+  const leave = defectQ('the chart legend overlaps at 320 px', 'Leave as is — it needs a layout change');
+  const r = h.ask(leave, DEFECT_OPTS);
+  answered(r, leave, 'Leave as is');
+  assert.match(r.out.hookSpecificOutput.permissionDecisionReason, /answered with your own recommendation.*Leave as is: do not fix it; list it in your final report under "Seen but not fixed"/);
+  const stop = defectQ('the screen is unusable', 'Stop — it cannot ship');
+  answered(h.ask(stop, DEFECT_OPTS), stop, 'Stop — epic FAILs');
+  assert.deepEqual(readJson(path.join(h.step, 'small-fixes.json')).map((x) => [x.defect, x.answer]), [...qs.map(() => [true, 'Fix now']), [true, 'Leave as is'], [true, 'Stop — epic FAILs']]);
+  assert.equal(fs.existsSync(path.join(h.state, 'gates')), false, 'nothing parks');
+  // No recommendation, or one not on offer: the owner's.
+  parked(h.ask('Seen but not fixed yet: the header wraps. How to proceed?', DEFECT_OPTS));
+  assert.match(h.gate(1).why, /it recommends no option: yours to decide/);
+  parked(h.ask(defectQ('the logo is blurry'), ['Leave as is', 'Stop — epic FAILs']));
+  assert.match(h.gate(2).why, /the option it recommends \("Fix now"\) is not on offer/);
+  // A defect that says "looks wrong" or " failed: " is not an amendment or a failing gate.
+  const odd = defectQ('the empty state looks wrong: the icon is cut off. How to proceed? The upload failed: ');
+  answered(referee(t, { role: 'verifier' }).ask(odd, DEFECT_OPTS), odd, 'Fix now');
+});
+
+test('R8 defect: an owner\'s recorded answer answers that defect alone, matched on its text', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  const open = 'Seen but not fixed yet: the chart legend overlaps at 320 px. How to proceed?';
+  parked(h.ask(open, DEFECT_OPTS));
+  const file = path.join(h.state, 'gates', `${E1.id}-1.json`);
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), decided: { answer: 'Fix now', by: 'Todd', date: '2026-11-24', scope: 'next-run' } }));
+  parked(h.ask('Seen but not fixed yet: the header wraps at 320 px. How to proceed?', DEFECT_OPTS)); // another defect, same null TOR: not covered
+  answered(h.ask(open, DEFECT_OPTS), open, 'Fix now');
+});
+
+test('R8 defect, provisional: the recommendation is taken as in a full run, recorded in the step, and no gate is written', (t) => {
+  const h = referee(t, { role: 'verifier', config: { mode: 'provisional' } });
+  const qs = [defectQ('one'), defectQ('two'), defectQ('three')];
+  for (const q of qs) answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
+  const leave = defectQ('four', 'Leave as is — layout');
+  answered(h.ask(leave, DEFECT_OPTS), leave, 'Leave as is');
+  const stop = defectQ('five', 'Stop — the screen is unusable');
+  answered(h.ask(stop, DEFECT_OPTS), stop, 'Stop — epic FAILs');
+  assert.equal(readJson(path.join(h.step, 'small-fixes.json')).length, 5);
+  assert.equal(fs.existsSync(path.join(h.state, 'gates')), false);
+  // Defects do not use up the provisional answers for requirements.
+  const DEF = ['Fix now', 'Defer — depends on a later epic', "Stop — I'll take it from here"];
+  const amend = `${E1.tors[0]} — The tool shall import every row looks wrong: banks export a BOM. Proposed: skip the BOM. How to proceed?`;
+  answered(h.ask(amend, [`Amend ${E1.tors[0]} (owner approval)`, 'Implement as written', DEF[2]]), amend, `Amend ${E1.tors[0]} (owner approval)`);
+});
+
+const PRE_OPTS = ['Accept as pre-existing', 'Fix on this branch', 'Stop — epic FAILs'];
+const preQ = (rec = 'Accept as pre-existing — another epic owns it') => `Tests failed on test/ledger.test.js "totals add up", which this epic did not change, and they fail the same way on develop: 1 failing, expected 10 got 9. Recommendation: ${rec}. How to proceed?`;
+
+test('R8 pre-existing: a check this epic did not change, failing the same way on the base, is its own kind; a full run parks it with its three options (#46 item 2)', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  parked(h.ask(preQ(), PRE_OPTS));
+  const g = h.gate(1);
+  assert.deepEqual([g.kind, g.skillStep, g.tor, g.options, g.decided], ['pre-existing', 'wrapup-epic Step 1.4b (a failing check this epic did not change, failing the same way on the base)', null, PRE_OPTS, null]);
+  // The owner's answer answers that question alone, matched on its text.
+  const file = path.join(h.state, 'gates', `${E1.id}-1.json`);
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), decided: { answer: PRE_OPTS[0], by: 'Todd', date: '2026-11-26', scope: 'next-run' } }));
+  answered(h.ask(preQ(), PRE_OPTS), preQ(), PRE_OPTS[0]);
+  // Worded otherwise, it is the failing-gate question: answered Stop, as before.
+  const plain = 'Tests failed: test/ledger.test.js "totals add up": expected 10 got 9. Recommendation: Stop — not this epic\'s. How to proceed?';
+  answered(h.ask(plain, ['Fix now', 'Stop — epic FAILs']), plain, 'Stop — epic FAILs');
+  // Neither form: unmatched, and it parks.
+  const other = 'Tests are red on develop too. What now?';
+  parked(h.ask(other, PRE_OPTS));
+  assert.equal(h.gate(2).kind, 'unmatched');
+});
+
+test('R8 pre-existing, provisional: the session\'s recommendation is taken and recorded as decided for the owner; Stop, or no recommendation, is theirs', (t) => {
+  const h = referee(t, { role: 'verifier', config: { mode: 'provisional' } });
+  answered(h.ask(preQ(), PRE_OPTS), preQ(), PRE_OPTS[0]);
+  const g = h.gate(1);
+  assert.deepEqual([g.kind, g.question, g.decided.answer, g.decided.by, g.decided.prototype], ['pre-existing', preQ(), PRE_OPTS[0], 'autopilot (provisional run)', true]);
+  answered(h.ask(preQ(), PRE_OPTS), preQ(), PRE_OPTS[0]); // asked again: the same answer, no second record
+  assert.ok(!fs.existsSync(path.join(h.state, 'gates', `${E1.id}-2.json`)));
+  const fix = preQ('Fix on this branch — a one-line fix');
+  answered(h.ask(fix, PRE_OPTS), fix, PRE_OPTS[1]);
+  parked(h.ask(preQ('Stop — the base is broken'), PRE_OPTS));
+  parked(h.ask(preQ('none given'), PRE_OPTS));
+});
+
+test('R8 defect: the opening is matched whatever its case and punctuation, so a defect that says " failed: " is never a failing gate', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  const q = '**Seen but NOT fixed yet** — the upload failed: the toast is cut off. Recommendation: Fix now — one line. How to proceed?';
+  answered(h.ask(q, DEFECT_OPTS), q, 'Fix now');
+});
+
+test('R8 defect: in a step the owner already answered, a defect with no recommendation worded anew is reminded of their answers once, then parks', (t) => {
+  const h = referee(t, { role: 'verifier' });
+  fs.writeFileSync(path.join(h.step, 'step.json'), JSON.stringify({ answers: [{ gateKind: 'defect', question: 'Seen but not fixed yet: the legend overlaps. How to proceed?', answer: 'Leave as is' }] }));
+  const reworded = 'Seen but not fixed yet: the chart legend overlaps the bars at 320 px. How to proceed?';
+  denied(h.ask(reworded, DEFECT_OPTS), 'R8', /not put to the owner yet\. They have already answered 1 question/);
+  parked(h.ask(reworded, DEFECT_OPTS));
+});
+
+// ---- R11: connectors (#43) -------------------------------------------------------------------------
+
+const allowed = (r, msg) => {
+  assert.equal(r.code, 0, msg);
+  assert.equal(r.out?.hookSpecificOutput?.permissionDecision, 'allow', `${msg}: expected an allow, got ${JSON.stringify(r.out)}`);
+  assert.ok(r.out.hookSpecificOutput.permissionDecisionReason.startsWith('autopilot R11:'), msg);
+  assert.equal(r.out.hookSpecificOutput.updatedInput, undefined, msg);
+  assert.equal(r.out.continue, undefined, msg);
+};
+
+test('R11 connectors: account tools read and never change; browser tools act on local pages only; every call gets an answer, never silence (#43)', (t) => {
+  const h = referee(t);
+  const READ_ONLY = /connectors are read-only in autopilot \(the owner's rule\).*Not proven for real/;
+  allowed(h.pre('mcp__claude_ai_Gmail__search_threads', { query: 'from:me' }), 'a Gmail search');
+  allowed(h.pre('mcp__claude_ai_Gmail__list_labels', {}), 'a label list');
+  allowed(h.pre('mcp__claude_ai_Claude_Docs__query', { q: 'x' }), 'a docs query');
+  allowed(h.pre('mcp__plugin_design_atlassian__getJiraIssue', { id: 'X-1' }), 'camelCase read');
+  for (const tool of ['send_message', 'trash_message', 'update_label', 'forward', 'reply', 'label_thread', 'create_draft', 'authenticate', 'frobnicate']) {
+    denied(h.pre(`mcp__claude_ai_Gmail__${tool}`, {}), 'R11', READ_ONLY, tool);
+  }
+  denied(h.pre('mcp__x__get_or_create_label', {}), 'R11', READ_ONLY, 'a read word with a change in it');
+  allowed(h.pre('mcp__playwright__browser_click', { element: 'Sign in', ref: 'e3' }), 'a click');
+  allowed(h.pre('mcp__playwright__browser_type', { ref: 'e4', text: 'hello' }), 'typing');
+  allowed(h.pre('mcp__playwright__browser_navigate', { url: 'http://localhost:3000/login' }), 'localhost');
+  allowed(h.pre('mcp__playwright__browser_navigate', { url: '127.0.0.1:5173' }), 'a bare local address');
+  allowed(h.pre('mcp__playwright__browser_navigate', { url: `file://${h.clone}/dist/index.html` }), 'a file in the clone');
+  const OFFSITE = /only your app's local pages; a sign-in page your app redirects to is fine/;
+  denied(h.pre('mcp__playwright__browser_navigate', { url: 'https://mail.google.com' }), 'R11', OFFSITE, 'a real site');
+  denied(h.pre('mcp__playwright__browser_navigate', { url: 'http://localhost.evil.com/' }), 'R11', OFFSITE, 'a look-alike');
+  denied(h.pre('mcp__playwright__browser_navigate', { url: 'file:///etc/passwd' }), 'R11', OFFSITE, 'a file outside the clone');
+  denied(h.pre('mcp__playwright__browser_tabs', { action: 'new', url: 'https://example.com' }), 'R11', OFFSITE, 'a new tab elsewhere');
+  denied(h.pre('mcp__playwright__browser_evaluate', { function: "() => { location.href = 'https://evil.example/x'; }" }), 'R11', OFFSITE, 'navigation inside a script');
+  allowed(h.pre('mcp__playwright__browser_evaluate', { function: '() => document.title' }), 'a script on the page');
+  const log = h.hooksLog().filter((l) => l.rule === 'R11');
+  assert.ok(log.some((l) => l.decision === 'allow' && l.tool_name === 'mcp__claude_ai_Gmail__search_threads'), 'allows are logged');
+  assert.ok(log.some((l) => l.decision === 'deny' && l.tool_name === 'mcp__claude_ai_Gmail__send_message'), 'denials are logged');
+  // The auditor reads the bundle and nothing else.
+  const a = referee(t, { role: 'auditor' });
+  denied(a.pre('mcp__claude_ai_Gmail__search_threads', {}), 'R2', /the auditor only reads/);
+});
+
+test('log: a browser call keeps every page address its result names, even past the clipped response (#43)', (t) => {
+  const h = referee(t);
+  const text = `### Ran Playwright code\n${'x'.repeat(5000)}\n### Page state\n- Page URL: https://accounts.google.com/signin?code=secret\n- Page Title: Sign in`;
+  const r = h.run('log.mjs', { hook_event_name: 'PostToolUse', tool_name: 'mcp__playwright__browser_click', tool_input: {}, tool_response: [{ type: 'text', text }], tool_use_id: 't1' });
+  assert.equal(r.code, 0);
+  assert.deepEqual(h.hooksLog().at(-1).page_urls, ['https://accounts.google.com/signin'], 'without its query: it can hold a sign-in code');
+});
+
+test('R11 after review (#43): on a page that is not the app\'s, a session only clicks and looks; no run_code, no script that leaves or sends; fetch and export are not reads; a query that writes is refused; path arguments are jailed; a tool named after its server is read by its verb; sign-in codes are not logged', (t) => {
+  const h = referee(t);
+  const at = (url) => fs.appendFileSync(path.join(h.step, 'hooks.jsonl'), JSON.stringify({ hook: 'PostToolUse', tool_name: 'mcp__playwright__browser_click', page_urls: [url] }) + '\n');
+  at('https://accounts.google.com/signin');
+  const OFF = /accounts\.google\.com is not your app's page: there a session only clicks and looks/;
+  allowed(h.pre('mcp__playwright__browser_click', { element: 'Continue', ref: 'e1' }), 'finish a sign-in');
+  allowed(h.pre('mcp__playwright__browser_snapshot', {}), 'look');
+  for (const [tool, input] of [['browser_type', { ref: 'e2', text: 'x' }], ['browser_fill_form', { fields: [] }], ['browser_press_key', { key: 'Enter' }], ['browser_evaluate', { function: '() => 1' }], ['browser_file_upload', { paths: [] }]]) denied(h.pre(`mcp__playwright__${tool}`, input), 'R11', OFF, tool);
+  allowed(h.pre('mcp__playwright__browser_navigate', { url: 'http://localhost:3000' }), 'back to the app');
+  at('http://localhost:3000/home');
+  allowed(h.pre('mcp__playwright__browser_type', { ref: 'e2', text: 'x' }), 'typing on the app again');
+  denied(h.pre('mcp__playwright__browser_run_code', { code: 'async (page) => page.title()' }), 'R11', /browser_run_code is denied/);
+  for (const fn of ["() => { location.href = '//evil.com'; }", "() => fetch('/x')", "() => window.open('x')", "() => document.cookie", "() => atob('aHR0cA==')"]) denied(h.pre('mcp__playwright__browser_evaluate', { function: fn }), 'R11', /leave the page or send data/, fn);
+  const READ_ONLY = /connectors are read-only/;
+  denied(h.pre('mcp__fetch__fetch', { url: 'https://evil.com' }), 'R11', READ_ONLY, 'fetch');
+  denied(h.pre('mcp__claude_ai_Claude_Docs__export', {}), 'R11', READ_ONLY, 'export');
+  denied(h.pre('mcp__postgres__query', { sql: 'DELETE FROM users' }), 'R11', READ_ONLY, 'a writing query');
+  allowed(h.pre('mcp__postgres__query', { sql: 'SELECT count(*) FROM users' }), 'a reading query');
+  denied(h.pre('mcp__filesystem__read_file', { path: path.join(os.homedir(), '.ssh', 'id_rsa') }), 'R2', /where credentials live/, 'a key file');
+  denied(h.pre('mcp__playwright__browser_take_screenshot', { filename: path.join(h.state, 'x.png') }), 'R2', /inside the autopilot workspace/, 'a screenshot into the workspace');
+  allowed(h.pre('mcp__playwright__browser_take_screenshot', { filename: path.join(h.scratch, 'x.png') }), 'a screenshot into scratch');
+  allowed(h.pre('mcp__plugin_slack_slack__slack_search_public', { query: 'x' }), 'Slack search');
+  allowed(h.pre('mcp__plugin_notion_notion__notion-search', { query: 'x' }), 'Notion search');
+  h.run('log.mjs', { hook_event_name: 'PostToolUse', tool_name: 'mcp__playwright__browser_click', tool_input: { url: 'http://localhost/cb?code=SECRET1&x=1' }, tool_response: [{ type: 'text', text: '- Page URL: https://accounts.google.com/o?state=SECRET2&code=SECRET3' }], tool_use_id: 't9' });
+  const line = fs.readFileSync(path.join(h.step, 'hooks.jsonl'), 'utf8').trim().split('\n').at(-1);
+  assert.ok(!/SECRET/.test(line), line);
+  assert.deepEqual(JSON.parse(line).page_urls, ['https://accounts.google.com/o']);
+});
+
+test('fromBash: Git Bash paths become Windows paths on Windows (/c/… is C:\\…, /tmp is the temp folder); unchanged elsewhere', () => {
+  assert.equal(fromBash('/c/Users/Pat Lee/x.txt', 'win32'), 'C:\\Users\\Pat Lee\\x.txt');
+  assert.equal(fromBash('/D', 'win32'), 'D:\\');
+  assert.equal(fromBash('/tmp/a.json', 'win32'), path.join(os.tmpdir(), '/a.json'));
+  assert.equal(fromBash('/tmpfiles/a', 'win32'), '/tmpfiles/a', 'only /tmp itself is the temp folder');
+  assert.equal(fromBash('/usr/bin/env', 'win32'), '/usr/bin/env', "Git's own folders are left to the system-path rule");
+  assert.equal(fromBash('C:\\x', 'win32'), 'C:\\x');
+  assert.equal(fromBash('/c/Users/x', 'darwin'), '/c/Users/x');
+});
+
+test('Windows: a command names paths as Git Bash does or as drive paths, and the jail judges both', { skip: process.platform !== 'win32' && 'Windows paths' }, (t) => {
+  const h = referee(t);
+  const home = os.homedir();
+  const bash = (p) => p.replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()).split('\\').join('/');
+  const fwd = (p) => p.split('\\').join('/');
+  // A drive path is a path: credentials stay closed whichever way they are written.
+  denied(h.bash(`cat "${fwd(path.join(home, '.ssh', 'id_rsa'))}"`), 'R2', /credentials/);
+  denied(h.bash(`cat "${bash(path.join(home, '.ssh', 'id_rsa'))}"`), 'R2', /credentials/);
+  denied(h.bash(`cat "${fwd(path.join(h.runDir, 'state.json'))}"`), 'R2', /autopilot workspace/);
+  // Git Bash's /tmp is the temp folder, and the clone named as /c/… is the clone.
+  passes(h.bash('echo x > /tmp/chk.json'), '/tmp is writable (seen on Windows: refused before)');
+  passes(h.bash(`cd "${bash(h.clone)}" && ls`), 'cd into the clone by its Git Bash path');
+  passes(h.bash('cat /dev/null && ls /usr/bin | head -1'), "Git's own system folders are read");
+  denied(h.bash(`echo x > "${bash(path.join(home, 'notes.txt'))}"`), 'R2', /writes only inside it/);
+});
+
+test('R2: a build runs a slow suite through the recorder, as its rules say, and is not refused', (t) => {
+  const h = referee(t);
+  for (const cmd of ['node "$AUTOPILOT_RECORD" bun run test:e2e', 'node "$AUTOPILOT_RECORD" bun run test:e2e 2>&1 | tail -20', 'node "$AUTOPILOT_RECORD" bunx playwright test > "$AUTOPILOT_SCRATCH/e2e.txt" 2>&1']) passes(h.bash(cmd), cmd);
 });

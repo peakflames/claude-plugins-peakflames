@@ -9,7 +9,10 @@
 //     "*/<kind>":      script }     kinds: plan, build, verify, fix, audit
 //
 // An audit step with no script is a clean audit: `structured_output` with no findings. A scripted
-// one sets `result.structured_output` to what the auditor would return.
+// one sets `result.structured_output` to what the auditor would return. Either way an auditor first
+// opens every changed code file of its bundle's diff.patch through the referee (PreToolUse, then the
+// PostToolUse log the driver counts), and its result gets a `checked` entry per anchor in bundle.json
+// unless it has its own. `reads: [paths]` (relative to the clone) opens only those; `reads: false` none.
 //
 //   script = { "actions": [ … ], "result": { …overrides… } | false, "exit": 0 }
 //
@@ -37,10 +40,17 @@
 //   {do:"plan", text}                   what hook R9 does: write <step>/plan.md (never put to the referee)
 //   {do:"gate", gate:{…}}               what hook R8 does on a park: write gates/<epic>-<n>.json (likewise)
 //   {do:"control_request", tool_name, input?}   ask the host for permission; the answer is logged
-//   {do:"tool", tool_name, tool_input}  a tool call that does nothing but ask the referee (an
-//                                       AskUserQuestion, a call expected to be refused)
+//   {do:"tool", tool_name, tool_input, tool_response?}  a tool call that does nothing but ask the referee (an
+//                                       AskUserQuestion, a call expected to be refused, a connector call). With
+//                                       `refused` it is checked like any action; with `tool_response`, an allowed
+//                                       call's PostToolUse log line carries it (a browser call's "Page URL:")
+//
+// `claude mcp list` (what readiness runs to name the owner's connectors) prints the scenario's
+// `"mcp list": { out, exit }`, or that no server is set up.
 //   {do:"sleep", ms}   {do:"hang"}   {do:"crash", code?}
 //   {do:"emit", line}                   one raw stream line, as the CLI writes it (a rate_limit_event)
+//   {do:"transcript", line}             one line of the session's own transcript, which the CLI keeps at
+//                                       $CLAUDE_CONFIG_DIR/projects/<cwd slug>/<session id>.jsonl (only when that is set)
 //
 // `result: false` ends without a result line (a CLI crash). A result with
 // `subtype: "error_max_budget_usd"` or `"error_max_turns"` is a budget stop.
@@ -49,6 +59,7 @@ import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import { changedCodeFiles } from './audit.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name) => { const i = argv.indexOf(name); return i === -1 ? null : argv[i + 1]; };
@@ -65,7 +76,7 @@ const sessionId = flag('--session-id') ?? 'fake-session';
 const started = Date.now();
 
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\n');
-const git = (...args) => execFileSync('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }).trim();
+const git = (...args) => execFileSync('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function fill(v) {
@@ -78,6 +89,7 @@ function fill(v) {
 const denials = [];
 let hookStopped = false;
 let toolCalls = 0;
+let lastUseId = null;
 let lastReason = '';
 const lines = readline.createInterface({ input: process.stdin })[Symbol.asyncIterator]();
 const stdinClosed = new Promise((r) => process.stdin.on('end', r).on('close', r));
@@ -90,16 +102,23 @@ const branchExists = (name) => { try { git('rev-parse', '--verify', '-q', `refs/
  * call. Returns true when the call may go ahead. A deny is recorded in permission_denials;
  * `continue: false` ends the session.
  */
-function referee(tool_name, tool_input = {}) {
+function referee(tool_name, tool_input = {}, { quiet = false } = {}) {
   const hook = settings ? JSON.parse(fs.readFileSync(settings, 'utf8')).hooks?.PreToolUse?.[0]?.hooks?.[0]?.command : null;
   if (!hook) return true; // launched without the referee's settings: nothing to ask
-  const r = spawnSync('sh', ['-c', hook], { encoding: 'utf8', input: JSON.stringify({ session_id: sessionId, cwd: process.cwd(), hook_event_name: 'PreToolUse', permission_mode: flag('--permission-mode'), tool_name, tool_input, tool_use_id: `toolu_${toolCalls++}` }) });
+  const r = spawnSync('sh', ['-c', hook], { encoding: 'utf8', windowsHide: true, input: JSON.stringify({ session_id: sessionId, cwd: process.cwd(), hook_event_name: 'PreToolUse', permission_mode: flag('--permission-mode'), tool_name, tool_input, tool_use_id: (lastUseId = `toolu_${toolCalls++}`) }) });
   let out = null; try { out = r.stdout ? JSON.parse(r.stdout) : null; } catch { /* not JSON: no decision, as Claude Code reads it */ }
-  fs.appendFileSync(path.join(stepDir, 'fake-tools.jsonl'), JSON.stringify({ tool_name, exit: r.status, out }) + '\n');
+  if (!quiet) fs.appendFileSync(path.join(stepDir, 'fake-tools.jsonl'), JSON.stringify({ tool_name, exit: r.status, out }) + '\n');
   const deny = out?.hookSpecificOutput?.permissionDecision === 'deny';
   if (deny) { denials.push({ tool_name, tool_input }); lastReason = out.hookSpecificOutput.permissionDecisionReason; }
   if (out?.continue === false) hookStopped = true;
   return !deny && !hookStopped;
+}
+
+/** After a tool call went ahead: the session's real PostToolUse hook (the referee's log), as Claude Code runs it. Only the auditor's, whose reads the driver counts. */
+function logged(tool_name, tool_input = {}, tool_response = undefined) {
+  if (kind !== 'audit' && tool_response === undefined) return;
+  const hook = settings ? JSON.parse(fs.readFileSync(settings, 'utf8')).hooks?.PostToolUse?.[0]?.hooks?.[0]?.command : null;
+  if (hook) spawnSync('sh', ['-c', hook], { encoding: 'utf8', windowsHide: true, input: JSON.stringify({ session_id: sessionId, cwd: process.cwd(), hook_event_name: 'PostToolUse', tool_name, tool_input, tool_response: tool_response ?? { type: 'text' }, tool_use_id: lastUseId }) }); // the id of the call the referee just allowed, as Claude Code pairs them
 }
 
 /** The tool call a real session would make for a scripted action, or null for an action that makes none. */
@@ -153,7 +172,7 @@ async function act(a) {
     }
     case 'commit': git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', a.message); break;
     case 'merge': git('merge', '-q', '--no-ff', a.branch, '-m', a.message ?? `Merge branch '${a.branch}'`); break;
-    case 'exec': execSync(a.cmd, { stdio: ['ignore', 'ignore', 'inherit'] }); break;
+    case 'exec': execSync(a.cmd, { stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true, ...(process.platform === 'win32' ? { shell: 'sh' } : {}) }); break;
     case 'plan': fs.writeFileSync(path.join(stepDir, 'plan.md'), a.text); break;
     case 'gate': {
       const dir = path.join(state, 'gates');
@@ -168,16 +187,34 @@ async function act(a) {
       fs.writeFileSync(path.join(stepDir, 'fake-control-response.json'), value ?? 'null');
       break;
     }
-    case 'tool': referee(a.tool_name, a.tool_input ?? {}); break;
+    case 'tool': {
+      const before = denials.length;
+      const ok = referee(a.tool_name, a.tool_input ?? {});
+      if ('refused' in a && (denials.length > before) !== !!a.refused) throw new Error(`fake-claude: the referee ${denials.length > before ? `refused a ${a.tool_name} call the script does not mark \`refused: true\` — ${lastReason}` : `allowed a ${a.tool_name} call the script marks \`refused\``}`);
+      if (ok) logged(a.tool_name, a.tool_input ?? {}, a.tool_response);
+      break;
+    }
     case 'sleep': await sleep(a.ms); break;
     case 'hang': await new Promise(() => setInterval(() => {}, 1 << 30)); break;
     case 'crash': process.exit(a.code ?? 1); break;
     case 'emit': emit({ ...a.line, session_id: sessionId }); break;
+    case 'transcript': {
+      if (!process.env.CLAUDE_CONFIG_DIR) break;
+      const dir = path.join(process.env.CLAUDE_CONFIG_DIR, 'projects', process.cwd().replace(/[^A-Za-z0-9]/g, '-'));
+      fs.mkdirSync(dir, { recursive: true });
+      fs.appendFileSync(path.join(dir, `${sessionId}.jsonl`), JSON.stringify({ ...a.line, sessionId }) + '\n');
+      break;
+    }
     default: throw new Error(`fake-claude: unknown action ${a.do}`);
   }
 }
 
 async function main() {
+  if (argv[0] === 'mcp' && argv[1] === 'list') {
+    let s = {}; try { s = JSON.parse(fs.readFileSync(process.env.FAKE_CLAUDE_SCENARIO, 'utf8'))['mcp list'] ?? {}; } catch { /* no scenario */ }
+    process.stdout.write(`${s.out ?? 'No MCP servers configured. Use `claude mcp add` to add a server.'}\n`);
+    process.exit(s.exit ?? 0);
+  }
   let prompt = null;
   if (hostMode) {
     const { value } = await lines.next();
@@ -197,7 +234,23 @@ async function main() {
   try { version = JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).version; } catch { /* no plugin dir */ }
   if (flag('--output-format') !== 'json') emit({ type: 'system', subtype: 'init', session_id: sessionId, cwd: process.cwd(), model: flag('--model'), permissionMode: flag('--permission-mode'), claude_code_version: 'fake', tools: ['Bash', 'Read', 'Edit', 'Write'], plugins: [{ name: 'peak-workflow', path: plugin, source: 'peak-workflow@inline', version }] });
 
+  // An auditor opens the changed code (the driver counts it) and says, per anchor, what it checked.
+  let bundle = null;
+  if (kind === 'audit') {
+    try { bundle = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'bundle.json'), 'utf8')); } catch { /* not in a bundle */ }
+    const diff = fs.existsSync('diff.patch') ? fs.readFileSync('diff.patch', 'utf8') : '';
+    const reads = script.reads === false ? [] : Array.isArray(script.reads) ? script.reads : changedCodeFiles(diff);
+    for (const rel of reads) {
+      const input = { file_path: path.join(bundle?.clone ?? process.cwd(), rel) };
+      if (referee('Read', input, { quiet: true })) logged('Read', input);
+    }
+  }
+
   for (const a of script.actions ?? []) { await act(a); if (hookStopped) break; }
+  const out = script.result?.structured_output;
+  if (kind === 'audit' && out && typeof out === 'object' && !('checked' in out)) {
+    out.checked = (bundle?.anchors ?? []).map((tor) => ({ tor, tests: [`test/(fake) ${tor}`], code: ['src/(fake)'], whenExercised: true, note: 'fake auditor' }));
+  }
 
   if (script.result === false) process.exit(script.exit ?? 1);
   emit({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: sessionId, num_turns: 3, total_cost_usd: 0.01, duration_ms: Date.now() - started, stop_reason: 'end_turn', terminal_reason: 'completed', usage: {}, modelUsage: {}, ...script.result, permission_denials: denials, ...(hookStopped ? { terminal_reason: 'hook_stopped' } : {}) });

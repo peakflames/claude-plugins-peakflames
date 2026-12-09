@@ -10,6 +10,8 @@
 //   node driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min 10] [--once [--after <n>]] [--replay]
 //   node driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]   where things stand, and what comes next
 //   node driver.mjs continue --workspace <dir> [--json]   apply the owner's standing answer to technical stops
+//   node driver.mjs confirm --project <dir> --epic <id> --what look|epic-note|decided:<gate> --answer right|wrong|later [--note <text>]
+//                       the owner's answer to what a run left for them, given before the work is brought in
 //
 // The workspace (`<project>.autopilot` by default) is one per project and long-lived: the private
 // clone, every gate and the owner's settings.json live there; each run gets `runs/<timestamp>/`.
@@ -19,16 +21,17 @@
 // differ. The driver is a plain script: it launches one headless Claude Code session per step,
 // and judges every step from files and git, never from what a session says about itself.
 import { spawn, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, driverPid, eventLine, friction, leftLines, openCommand, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
-import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, judgeAudit, validateAudit } from './audit.mjs';
-import { ANSWERS, LEAVE_IT, NO_VERDICT, SMALL_FIX_FILE, SMALL_FIX_PROBLEM, PROVISIONAL_BY, UNAPPROVED_BY, TEST_CHECK_LINE, TRY_AGAIN, atLimit, gateEntry, gateLive, gateReason, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, smallFixLimits, standingAnswer, technicalAnswer, testNamedDirs, testWeakening } from './lib.mjs';
-import { writeReport } from './report.mjs';
+import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
+import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
+import { pathsNamed, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, PROVISIONAL_BY, UNAPPROVED_BY, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
+import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, testChangeKind, writeReport } from './report.mjs';
+import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
 export { ANSWERS, atLimit, eventLine, gateEntry, gateLive, gateReason, lintPlan, parseSidecar, standingAnswer, unprovenLines, watch };
 
@@ -36,13 +39,25 @@ export const DRIVER_VERSION = '0.6.0';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PLUGIN_DIR = path.resolve(HERE, '..', '..');
 
+/** What a parked epic keeps of this run when it is picked up again (`pickUp`): its counts and records. The rest is as a new run would find it. */
+const RUN_FIELDS = ['id', 'name', 'label', 'attempts', 'costUsd', 'turns', 'wallMs', 'sessions', 'gates', 'checks', 'startedAt', 'resumes', 'rejected', 'superseded', 'catchUpRejected', 'verifiedKept', 'testChanges', 'unanswered', 'pickedUp', 'pickedGates'];
 const TERMINAL = new Set(['MERGED', 'PARKED', 'FAILED', 'SKIPPED', 'BLOCKED']);
+/**
+ * Files every epic adds its own entry to (a peak-workflow project's changelog and numbered design notes, and the
+ * test-change record): git keeps both sides' lines instead of calling it a clash. Seen live (Pilot Light, Windows and
+ * macOS): two epics built side by side always clashed on these, and each clash cost a catch-up session and a fresh
+ * final check. `docs/architecture.md` is not here: two epics may rewrite the same paragraph of it.
+ */
+/** How long the owner's "here" / "away" answer holds for a relaunch: after this long since the last run ended, it is asked again. */
+export const ATTENDED_FOR_MS = 60 * 60 * 1000;
+export const UNION_FILES =['.autopilot/test-changes.jsonl', 'CHANGELOG.md', 'docs/design-notes.md'];
 const KINDS = {
   plan: { prefix: 'plan', role: 'planner', state: 'PLAN' },
   build: { prefix: 'build', role: 'builder', state: 'BUILD' },
   verify: { prefix: 'verify', role: 'verifier', state: 'VERIFY' },
   fix: { prefix: 'fix', role: 'builder', state: 'FIX_BUILD' },
   audit: { prefix: 'audit', role: 'auditor', state: 'AUDIT' },
+  catchup: { prefix: 'catchup', role: 'builder', state: 'CATCH_UP' }, // brings a branch that no longer merges cleanly up to date (`doCatchUp`)
   probe: { prefix: 'probe', role: 'verifier', state: null }, // readiness's sandbox probe: no epic, no state
 };
 const PLAN_DIR = 'docs/implementation-plan';
@@ -55,7 +70,9 @@ const exists = (p) => fs.existsSync(p);
 const read = (p) => fs.readFileSync(p, 'utf8');
 const readJson = (p) => JSON.parse(read(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const today = () => new Date().toISOString().slice(0, 10);
+/** `YYYY-MM-DD` on the machine's own clock: a gate answered at 21:30 in Los Angeles is dated that day, not UTC's next one (#40). Full timestamps stay UTC. */
+export const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => localDate();
 
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -73,7 +90,7 @@ function childEnv(extra = {}) {
 }
 
 function sh(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', env: childEnv(), maxBuffer: 64 * 1024 * 1024, ...opts });
+  const r = spawnSync(cmd, args, { encoding: 'utf8', env: childEnv(), maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...opts });
   return { code: r.status ?? (r.signal ? 128 : 1), out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim(), timedOut: r.error?.code === 'ETIMEDOUT' };
 }
 const gitRun = (cwd, ...args) => sh('git', args, { cwd });
@@ -91,7 +108,43 @@ const gitShow = (cwd, ref, file) => {
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
+// Windows has no process groups: a detached child there gets no console, and every console program it starts opens a
+// window of its own (hundreds in one suite run). Sessions share the driver's console instead, and are stopped as a tree.
+const WINDOWS = process.platform === 'win32';
+const SESSION_SPAWN = { detached: !WINDOWS, windowsHide: true };
+// A project command (its tests, build, setup) is run as on macOS: by sh, which on Windows is Git Bash (Claude Code needs it
+// there too); cmd.exe would have no `;`, `>&2` or `$VAR`, and a missing command would exit 1, not 127. See `projectSh`.
+const RUN_TREE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'run-tree.mjs');
+const TIMEOUT_EXIT = 124; // run-tree.mjs
+const TIMEOUT_MARK = '[autopilot: the command ran past its time limit; its whole process tree was stopped]';
+/**
+ * A project command (tests, setup, a quality gate), run by `sh -c` through run-tree.mjs: on a time-out its whole process
+ * tree is stopped, not only `sh` (root cause 13: the test runner and Electron kept running and the next session was
+ * blamed). Same result shape as `sh`.
+ */
+function projectSh(command, { cwd, timeoutMs }) {
+  const r = sh(process.execPath, [RUN_TREE, String(timeoutMs), command], { cwd, timeout: timeoutMs + 60000, killSignal: 'SIGKILL' });
+  const timedOut = r.timedOut || (r.code === TIMEOUT_EXIT && r.err.includes(TIMEOUT_MARK));
+  return { ...r, timedOut, err: r.err.replace(TIMEOUT_MARK, '').trim() };
+}
+
+// Root cause 10: on Windows, Git's `sh` and `du` go on the driver's PATH before anything runs (see run-tree.mjs), so every
+// command and session it starts inherits them.
+addGitBash();
+export { gitBashDirs };
+/** Why project commands cannot run here, in words that name the missing program (never the project): null when they can. */
+export function shellProblem(probe = () => spawnSync('sh', ['-c', 'exit 0'], { windowsHide: true })) {
+  const r = probe();
+  if (r.status === 0) return null;
+  return WINDOWS
+    ? 'needs `sh` from Git for Windows, and none was found on PATH or beside git — install Git for Windows (https://git-scm.com/download/win), or add its usr\\bin folder to PATH, then try again'
+    : `needs \`sh\` to run the project's commands, and it could not be started (${r.error?.code ?? `exit ${r.status}`})`;
+}
 function killGroup(pid, signal) {
+  if (WINDOWS) {
+    if (signal === 0) return pidAlive(pid);
+    return spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }).status === 0;
+  }
   try { process.kill(-pid, signal); return true; } catch { return false; }
 }
 
@@ -101,25 +154,47 @@ function killGroup(pid, signal) {
  * or a watch reading the clone), and git itself (the owner fetching from the clone). Read-only.
  */
 export function strayProcesses(dir) {
-  let root; try { root = fs.realpathSync(dir); } catch { return []; }
-  const inside = (p) => !!p && (p === root || p.startsWith(root + path.sep));
-  const procs = new Map();
-  for (const line of sh('ps', ['-axo', 'pid=,ppid=,command=']).out.split('\n')) {
-    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/);
-    if (m) procs.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), command: m[3] });
+  let root; try { root = fs.realpathSync.native(dir); } catch { return []; }
+  const fold = (p) => (WINDOWS ? p.toLowerCase() : p);
+  const inside = (p) => !!p && (fold(p) === fold(root) || fold(p).startsWith(fold(root) + path.sep));
+  const procs = new Map(processTable().map((p) => [p.pid, p]));
+  const mine = (p) => { for (let x = p, hops = 0; x && hops < 64; x = procs.get(x.ppid), hops++) if (x.pid === process.pid || /(^|[\s/\\])driver\.mjs("?)(\s|$)/.test(x.command)) return true; return false; };
+  // macOS and Linux: a process working in the folder (lsof). Windows cannot tell another process's working folder, so
+  // there it is one whose program or command line names the folder: a server started by a relative path is not seen.
+  const cwds = new Map();
+  const named = (p) => { const c = fold(p.command).replace(/\//g, '\\'); return c.includes(fold(root) + '\\') || c.includes(fold(root) + '"') || c.endsWith(fold(root)); };
+  if (!WINDOWS) {
+    let pid = null;
+    const uid = typeof process.getuid === 'function' ? ['-u', String(process.getuid())] : [];
+    for (const line of sh('lsof', ['-a', '-d', 'cwd', '-Fpn', ...uid]).out.split('\n')) {
+      if (line[0] === 'p') pid = Number(line.slice(1)); else if (line[0] === 'n' && pid) cwds.set(pid, line.slice(1));
+    }
   }
-  const cwds = new Map(); let pid = null;
-  const uid = typeof process.getuid === 'function' ? ['-u', String(process.getuid())] : [];
-  for (const line of sh('lsof', ['-a', '-d', 'cwd', '-Fpn', ...uid]).out.split('\n')) {
-    if (line[0] === 'p') pid = Number(line.slice(1)); else if (line[0] === 'n' && pid) cwds.set(pid, line.slice(1));
-  }
-  const mine = (p) => { for (let x = p, hops = 0; x && hops < 64; x = procs.get(x.ppid), hops++) if (x.pid === process.pid || /(^|[\s/])driver\.mjs(\s|$)/.test(x.command)) return true; return false; };
   const out = [];
   for (const p of procs.values()) {
-    const argv0 = p.command.split(/\s+/)[0];
-    if (!(inside(cwds.get(p.pid)) || inside(argv0))) continue;
-    if (mine(p) || /^git(-|$)/.test(path.basename(argv0))) continue;
-    out.push(p);
+    const argv0 = p.exe || p.command.split(/\s+/)[0];
+    if (!(inside(cwds.get(p.pid)) || inside(argv0) || (WINDOWS && named(p)))) continue;
+    if (mine(p) || /^git(-|\.exe$|$)/i.test(path.basename(argv0))) continue;
+    out.push({ pid: p.pid, ppid: p.ppid, command: p.command });
+  }
+  return out;
+}
+
+/**
+ * Every process: its id, its parent's, its command line and (Windows only) its program. Read-only. macOS and Linux read
+ * ps; Windows has none that lists command lines (Git Bash's ps takes no -o), so there it is one CIM query.
+ */
+export function processTable() {
+  if (WINDOWS) {
+    const r = sh('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress']);
+    let rows; try { rows = JSON.parse(r.out || '[]'); } catch { return []; }
+    return (Array.isArray(rows) ? rows : [rows]).filter((x) => x && x.ProcessId)
+      .map((x) => ({ pid: x.ProcessId, ppid: x.ParentProcessId, command: x.CommandLine ?? x.ExecutablePath ?? '', exe: x.ExecutablePath ?? '' }));
+  }
+  const out = [];
+  for (const line of sh('ps', ['-axo', 'pid=,ppid=,command=']).out.split('\n')) {
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/);
+    if (m) out.push({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3], exe: '' });
   }
   return out;
 }
@@ -151,10 +226,15 @@ function nextEndBy(now = new Date()) {
   return d.toISOString();
 }
 
-/** The dependency list each lockfile belongs to: a lockfile that changes together with it is ordinary work. */
+/** The dependency list each lockfile belongs to. */
 export const MANIFEST_OF = { 'package-lock.json': 'package.json', 'npm-shrinkwrap.json': 'package.json', 'yarn.lock': 'package.json', 'pnpm-lock.yaml': 'package.json', 'bun.lock': 'package.json', 'bun.lockb': 'package.json', 'Cargo.lock': 'Cargo.toml', 'poetry.lock': 'pyproject.toml', 'uv.lock': 'pyproject.toml', 'Pipfile.lock': 'Pipfile', 'Gemfile.lock': 'Gemfile', 'go.sum': 'go.mod', 'composer.lock': 'composer.json' };
-/** The CLAUDE.md sections the first epic of a plan may change: where setup, run and test commands live. */
-export const SKELETON_SECTIONS = ['Tech Stack', 'Local Environment', 'Verification & Quality Gates'];
+/** A file that declares dependencies: a change to it (or to a lockfile, `LOCKFILE`) is what `setup` installs from. */
+export const MANIFEST_FILE = new RegExp(`(^|/)(${[...new Set(Object.values(MANIFEST_OF))].map((m) => m.replaceAll('.', '\\.')).join('|')}|requirements[^/]*\\.txt)$`);
+/** A CLAUDE.md line that holds a value still to decide: a `TBD` the walking skeleton sets, or a `**Not decided yet:**` line that lists something. */
+export const UNDECIDED_LINE = (line) => /TBD — set by the walking-skeleton epic/.test(line)
+  || (/\*\*Not decided yet:\*\*/.test(line) && !/^((none|nothing|n\/a)(\s*[-–—:]\s.*)?|[-–—])?$/i.test(line.replace(/^[\s\S]*?\*\*Not decided yet:\*\*/, '').trim().replace(/\.$/, '')));
+/** The note preflight adds to an epic that runs while CLAUDE.md has values to decide; it is information, never a reason not to run. */
+export const UNDECIDED_NOTE = /^CLAUDE\.md still has values to decide /;
 /** The `## ` sections whose text differs between two versions of a markdown file ("(top of file)" for what precedes the first). */
 export function changedSections(before, after) {
   const split = (text) => { const m = new Map(); let name = '(top of file)'; for (const line of String(text).split('\n')) { const h = line.match(/^## +(.+?)\s*$/); if (h) name = h[1]; m.set(name, `${m.get(name) ?? ''}${h ? '' : `${line}\n`}`); } return m; };
@@ -223,8 +303,8 @@ export function defaultConfig(project) {
       setupMin: 20,
     },
     audit: { parkOn: ['stand-in', 'test-weakened', 'cannot-fail', 'never-ran-real'] },
-    scope: { allow: [], lockfiles: [] },
-    timing: { pollMs: 30000, killGraceMs: 30000, infraRetryMs: 300000, ...LIMIT_TIMING },
+    scope: { allow: [] },
+    timing: { pollMs: 30000, sizeEveryMs: 30000, killGraceMs: 30000, infraRetryMs: 300000, ...LIMIT_TIMING }, // sizeEveryMs: `du` is slow on a big tree, so the clone is measured at most this often while a session runs
   };
 }
 
@@ -272,8 +352,9 @@ function projectSettings(project) {
   if (!exists(file)) return {};
   let j; try { j = readJson(file); } catch (err) { throw new Error(`${file} is not valid JSON: ${err.message}`); }
   // A project file sets policy and limits; it never names the run, the project path or a session binary.
-  // Two limits are the project's to set as its default: the run budget and the standing answer for small fixes.
-  for (const k of [...RUN_KEYS.filter((x) => !['runBudgetUsd', 'smallFixes'].includes(x)), 'claudeBin']) delete j[k];
+  // One limit is the project's to set as its default: the run budget. (`smallFixes`, a standing answer before 3.1.0's
+  // trusted agent model, is ignored.)
+  for (const k of [...RUN_KEYS.filter((x) => x !== 'runBudgetUsd'), 'claudeBin', 'smallFixes']) delete j[k];
   return j;
 }
 
@@ -289,8 +370,16 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   const given = project ?? runCfg.project ?? settings.project;
   if (!given) throw new Error('no project: pass --project, or a --workspace whose settings.json names it');
   const root = path.resolve(given);
-  const cfg = merge(merge(merge(merge(defaultConfig(root), projectSettings(root)), settings), runCfg), overrides);
+  const fromProject = projectSettings(root);
+  const cfg = merge(merge(merge(merge(defaultConfig(root), fromProject), settings), runCfg), overrides);
   cfg.project = root;
+  // Where the run budget came from (H5: a budget the project file kept from an earlier session was taken as the owner's
+  // answer). The launch screen names it when it is not autopilot's default, so the owner can keep it or reset it.
+  const has = (o) => o && o.runBudgetUsd != null;
+  // A run's config may name where its figure came from (the skill writes the launch's `budgetFrom`, a relaunch the chain's).
+  const named = typeof runCfg.budgetFrom === 'string' && runCfg.budgetFrom ? runCfg.budgetFrom : null;
+  cfg.budgetFrom = has(overrides) ? 'command line' : has(runCfg) ? named ?? (runCfg.continues ? 'chain' : 'launch') : has(settings) ? 'workspace settings' : has(fromProject) ? 'project autopilot.json' : 'default';
+  delete cfg.smallFixes; // before 3.1.0's trusted agent model: a standing answer for small fixes, ignored now
   if (!['before', 'after'].includes(cfg.look)) throw new Error(`look must be "before" or "after", not ${JSON.stringify(cfg.look)} (${projectSettingsFile(root)})`);
   // An explicit `onPark` wins. Otherwise a park while the owner is away must not idle the night (issue 41, I2):
   // the epics that do not depend on the parked one keep building, and its dependents are BLOCKED by `next()`.
@@ -307,7 +396,7 @@ export function loadConfig(workspace, { project, run: runName, overrides = {} } 
   return cfg;
 }
 /** The keys that belong to one run; everything else is a workspace setting. */
-const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'smallFixes', 'mode'];
+const RUN_KEYS = ['project', 'queue', 'explicit', 'endBy', 'runBudgetUsd', 'budgetFrom', 'budgetConfirmed', 'chainBudgetUsd', 'allowTestDouble', 'autoContinue', 'continues', 'realSpend', 'attended', 'mode'];
 /** How careful a run is (`mode`): see `defaultConfig`. */
 export const MODES = ['full', 'provisional'];
 const MODE_LINE = { full: 'full: it stops and asks whenever a requirement, a deferral or a look needs the owner', provisional: 'provisional: the AI decides now, you confirm later. It keeps building, takes a session\'s own recommendation, skips the owner\'s looks, and lists every one of those at the end' };
@@ -357,8 +446,34 @@ export function readEpics(root, { sidecarText = null } = {}) {
       plannedBy: (spec.match(/\*\*Planned by:\*\*\s*(.+)/) ?? [])[1]?.trim() ?? '—',
       anchors: sidecar.requirements,
       hasScreens: /^## Screens\b/m.test(spec),
+      // plan-project marks a walking skeleton: the plan's first epic, or the first of a brownfield change of stack.
+      skeleton: /^\*\*Walking skeleton:\*\*\s*yes\b/im.test(spec),
+      // A removal epic: the Change Records whose retired behavior it takes out of the code.
+      retires: (sidecar.fields.retires ?? '').match(/CR-[A-Za-z0-9]{7}/g) ?? [],
     };
   });
+}
+
+/**
+ * The walking-skeleton epics of a plan: its first epic when that has no dependencies (greenfield), and every epic
+ * whose spec says `**Walking skeleton:** yes` (plan-project, a brownfield change of stack). Each may write the stack
+ * it settles into CLAUDE.md's skeleton sections; the owner is shown the change before the final check.
+ */
+export function isSkeleton(epics) {
+  return epics.filter((x, i) => (i === 0 && !x.deps.length) || x.skeleton);
+}
+
+/** The requirements the given Change Records retired or superseded (each record's `[[changes]] tor = "…"` lines). */
+export function retiredTors(root, records) {
+  const dir = path.join(root, 'docs', 'requirements', 'changes');
+  if (!exists(dir)) return [];
+  const names = fs.readdirSync(dir);
+  const out = [];
+  for (const cr of records) {
+    const suffix = String(cr).replace(/^CR-/, '');
+    for (const f of names.filter((n) => n.endsWith(`-${suffix}.toml`))) for (const x of read(path.join(dir, f)).matchAll(/^tor\s*=\s*"(TOR-\d{2}-[A-Za-z0-9]{7})"/gm)) out.push(x[1]);
+  }
+  return [...new Set(out)];
 }
 
 /** The Scenario block of each requirement, keyed by TOR ID, with whether it sits under `# Safety`. */
@@ -428,22 +543,72 @@ export function gateFacts(workspace, integration, { integrationTip = null } = {}
       // `integrationTip`: where the integration line will be once the run has fast-forwarded it (readiness, before the sync).
       const dev = integrationTip ?? (gitRun(clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${integration}`).out || null);
       if (!g.branchTip) { // parked before the session made a branch (a question in the planning session): nothing to merge
-        if (tip) why = `a branch ${g.branch} has appeared since the gate was written`;
+        if (tip) { why = `a branch ${g.branch} has appeared since the gate was written`; f.voidKind = 'gone'; }
       } else if (!tip) why = `the branch ${g.branch} no longer exists in the clone`;
-      else if (tip !== g.branchTip) why = `the branch ${g.branch} moved since the gate was written (${String(g.branchTip).slice(0, 9)} → ${tip.slice(0, 9)})`;
+      else if (tip !== g.branchTip) { why = `the branch ${g.branch} moved since the gate was written (${String(g.branchTip).slice(0, 9)} → ${tip.slice(0, 9)})`; Object.assign(f, { voidKind: 'moved', tip }); }
       else if (!gitOk(clone, 'cat-file', '-e', `${dev}^{commit}`)) f.checkedAtRunStart = true; // the project's new commits are not in the clone yet
       else {
         // A trial merge, in memory: nothing in the clone changes. The integration line may have moved (another
         // epic merged, the owner committed); the decision stands as long as the parked branch still merges cleanly.
+        // A gate that brings the branch up to date first (`catchUpGate`) expects it not to: that is its job.
         const trial = gitRun(clone, 'merge-tree', '--write-tree', '--name-only', '--no-messages', dev, tip);
-        if (trial.code === 1) why = `the branch ${g.branch} no longer merges cleanly into ${integration} (conflicts in ${trial.out.split('\n').slice(1).filter(Boolean).join(', ') || 'its files'})`;
-        else if (trial.code !== 0) why = `the trial merge of ${g.branch} into ${integration} could not run (${trial.err.split('\n')[0] || `git merge-tree exited ${trial.code}`})`;
+        if (trial.code !== 0 && bringsUpToDate(g)) f.mergeIn = true;
+        else if (trial.code === 1) { const files = trial.out.split('\n').slice(1).filter(Boolean); why = `the branch ${g.branch} no longer merges cleanly into ${integration} (conflicts in ${files.join(', ') || 'its files'})`; Object.assign(f, { voidKind: 'conflict', files }); }
+        else if (trial.code !== 0) { why = `the trial merge of ${g.branch} into ${integration} could not run (${trial.err.split('\n')[0] || `git merge-tree exited ${trial.code}`})`; Object.assign(f, { voidKind: 'conflict', files: [] }); }
         else f.behind = Number(gitRun(clone, 'rev-list', '--count', `${tip}..${dev}`).out || 0); // commits on the integration line the branch has not seen
       }
     }
+    // What a void decision becomes (`restartGate`): conflict → brought up to date, moved → checked again, gone → asked.
+    if (why && !f.voidKind) f.voidKind = 'gone';
     facts.set(id, why ? { ...f, state: 'void', why } : { ...f, state: 'resume', entry, enters: resumePhase(workspace, g, entry.phase) });
   }
   return facts;
+}
+
+/** A gate whose "Resume" first brings the branch up to date with the integration line: the conflict gate, or a stop or question of its catch-up session. */
+const bringsUpToDate = (g) => !!g.mergeIn || g.phase === 'CATCH_UP' || stepKindOf(g.session) === 'catchup';
+
+/**
+ * The one question a void decision becomes (handoff Step 3, owner decisions 2026-11-24). A void decision is never
+ * acted on silently, and an epic is never started over without a "Start over" answer:
+ *   conflict  technical. "Resume" brings the branch up to date (`doCatchUp`), then goes on with the old answer (`then`)
+ *   moved     technical. "Resume" runs autopilot's checks, the review and the final check on the branch as it now is
+ *   gone      "Start over" / "Leave it for now". A provisional run answers "Start over" itself and lists it
+ * `old` is the gate whose decision is void, `{file, …gate}` (null for a conflict found mid-run, which re-enters at
+ * `phase`). Returns the gate's own fields; the caller adds where it stands (epic, branch, tip, run).
+ */
+export function restartGate(kind, { label, old = null, files = [], why = '', branch = '', integration = 'develop', phase = null } = {}) {
+  const was = old?.decided?.answer ?? null;
+  const theirs = !(old?.decided?.standing || old?.decided?.asked); // a person gave that answer
+  const base = { kind: 'resume', skillStep: 'autopilot driver', restart: kind, artifacts: old ? [old.file] : [] };
+  if (kind === 'conflict') {
+    const entry = old ? gateEntry(old) : null;
+    // A final check's kept work is merged again by its own step: brought up to date instead, the final check runs again.
+    const then = entry?.phase && entry.phase !== 'CHECK_VERIFY' ? old.file : null;
+    const both = files.length ? files.join(', ') : 'the same files';
+    return {
+      ...base, phase: then ? entry.phase : phase ?? 'VERIFY', mergeIn: true, ...(then ? { then } : {}), technical: true, conflicts: files,
+      reason: `${branch} does not merge cleanly with ${integration} (${both}): other finished work merged since changed the same lines`,
+      question: `${label}: other finished work merged since, and its branch no longer fits on top of it (both changed ${both}). Bring it up to date and go on${then ? ` with ${theirs ? 'your answer' : 'the answer'} "${was}"` : ''}?`,
+      options: [ANSWERS.resume, ANSWERS.startOver],
+      why: `a short session merges the other work into this epic's branch and settles the clashing lines; the final check and the merge check then judge everything. "${ANSWERS.startOver}" plans the epic again from scratch`,
+    };
+  }
+  if (kind === 'moved') {
+    return {
+      ...base, phase: 'CHECK_BUILD', technical: true, reason: why,
+      question: `${label}: its branch was changed after ${theirs ? 'you answered' : 'autopilot answered'} "${was}" (new commits on it). Check it again from where its branch is now?`,
+      options: [ANSWERS.resume, ANSWERS.startOver],
+      why: `the answer was about the branch as it was, so it does not carry. "${ANSWERS.resume}" runs autopilot's checks, the independent review and the final check on the branch as it now is; nothing is planned or built again, and a look at its screens is asked again. "${ANSWERS.startOver}" plans the epic again from scratch`,
+    };
+  }
+  const what = /clone is gone/.test(why) ? 'the private copy autopilot works in is gone' : /has appeared/.test(why) ? 'a branch appeared that autopilot did not make' : 'its branch is gone';
+  return {
+    ...base, reason: why,
+    question: `${label}: there is nothing left to continue it from: ${what}. Start it over from scratch?`,
+    options: [ANSWERS.startOver, LEAVE_IT],
+    why: `${was ? `the answer "${was}" was about work that is no longer there. ` : ''}"${ANSWERS.startOver}" plans and builds the epic again from scratch, which costs the most; "${LEAVE_IT}" keeps it waiting`,
+  };
 }
 
 /**
@@ -453,21 +618,33 @@ export function gateFacts(workspace, integration, { integrationTip = null } = {}
  * commit, or the sidecar on the branch is not `Implemented`, and the last build session did not
  * end by itself, the epic re-enters the build (or the repair) and a session continues the work.
  * Judged from files and git only, so a gate written by an earlier driver follows the same rule.
+ *
+ * A repair that was cut off is still owed whatever the branch looks like: a repair of a finished build (the owner's
+ * look said "Not right") always finds the sidecar `Implemented`, so checking the branch would skip it (seen live:
+ * Pilot Light lPVkB6F, the five look fixes were dropped and the epic went on to the audit). So when the last build
+ * step is a repair that did not end by itself and its brief is kept, a `resume` gate at the build check or any later
+ * phase before the merge re-enters the repair. A repair that finished is always a newer build step, so this holds
+ * only while the repair is owed.
  */
+const REPAIR_OWED_AT = new Set(['CHECK_BUILD', 'AUDIT', 'VERIFY']);
 export function resumePhase(workspace, g, phase) {
-  if (phase !== 'CHECK_BUILD' || g.kind !== 'resume' || !g.branch || !g.epic) return phase;
-  const clone = path.join(workspace, 'clone'); const ref = `refs/heads/${g.branch}`;
-  const subject = gitRun(clone, 'log', '-1', '--format=%s', ref);
-  if (subject.code !== 0) return phase;
-  const sidecar = parseSidecar(gitShow(clone, ref, path.posix.join(PLAN_DIR, 'status', `epic-${g.epic}.md`)));
-  if (!subject.out.startsWith('wip(autopilot)') && sidecar.fields.status === 'Implemented') return phase;
+  if (g.kind !== 'resume' || !g.branch || !g.epic) return phase;
+  if (phase !== 'CHECK_BUILD' && !REPAIR_OWED_AT.has(phase)) return phase;
   const rec = tryJson(path.join(workspace, 'epics.json'), {})?.[g.epic] ?? {};
   const last = (rec.buildSteps ?? []).at(-1);
   const result = last ? tryJson(path.join(workspace, last.dir, 'result.json')) : null;
   // `hook_stopped` is the referee ending the session (the STOP file): a success line, and still not the session's own end.
   // An error result (the usage limit, an API error) is a success line too, and the session was cut off all the same.
-  if (result?.subtype === 'success' && !result.is_error && result.terminal_reason !== 'hook_stopped') return phase;
-  return /^fix-/.test(last?.name ?? '') && rec.fixBrief ? 'FIX_BUILD' : 'BUILD';
+  const cutOff = !(result?.subtype === 'success' && !result.is_error && result.terminal_reason !== 'hook_stopped');
+  const repair = /^fix-/.test(last?.name ?? '') && !!rec.fixBrief;
+  if (cutOff && repair) return 'FIX_BUILD';
+  if (phase !== 'CHECK_BUILD') return phase;
+  const clone = path.join(workspace, 'clone'); const ref = `refs/heads/${g.branch}`;
+  const subject = gitRun(clone, 'log', '-1', '--format=%s', ref);
+  if (subject.code !== 0) return phase;
+  const sidecar = parseSidecar(gitShow(clone, ref, path.posix.join(PLAN_DIR, 'status', `epic-${g.epic}.md`)));
+  if (!subject.out.startsWith('wip(autopilot)') && sidecar.fields.status === 'Implemented') return phase;
+  return cutOff ? 'BUILD' : phase;
 }
 
 /**
@@ -577,7 +754,7 @@ function syncReport(project, workspace, integration, { running = false } = {}) {
 const noSlash = (p) => String(p).replace(/\/+$/, '');
 /** Files and directories that exist in `root` and git ignores: exactly what a clone of it will not have. */
 export function ignoredPaths(root) {
-  const r = spawnSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], { cwd: root, encoding: 'utf8', env: childEnv(), maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'], { cwd: root, encoding: 'utf8', env: childEnv(), maxBuffer: 64 * 1024 * 1024, windowsHide: true });
   return r.status === 0 ? (r.stdout ?? '').split('\0').filter(Boolean).sort() : [];
 }
 /** Why a `copy` list cannot be used. An entry must be a git-ignored path inside the project: anything else could end up in a commit. */
@@ -611,7 +788,7 @@ export function envFacts(project, workspace, config) {
   return { setup: config.setup ?? null, copy, readOnly: Array.isArray(config.readOnly) ? config.readOnly : [], readFiles: named.files, readRefused: named.refused, sandbox: config.sandbox === true, network: cleanNetwork(config.network), registries: REGISTRIES, problems: [...copyProblems(project, config.copy), ...readOnlyProblems(config.readOnly, { project, workspace }), ...networkProblems(config.network)], ignored, ignoredTotal: all.length, cloneExists: exists(clone), prepared: tryJson(path.join(workspace, 'prepare.json')) };
 }
 /** `~`-expanded, absolute, symlinks resolved where the path exists. */
-const expandHome = (p) => { const x = path.resolve(String(p).trim().replace(/^~(?=\/|$)/, os.homedir())); try { return fs.realpathSync(x); } catch { return x; } };
+const expandHome = (p) => { const x = path.resolve(fromBash(String(p).trim().replace(/^~(?=\/|$)/, os.homedir()))); try { return fs.realpathSync.native(x); } catch { return x; } };
 const insideOrSame = (p, root) => p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 /** Where a session must never read, whatever a project lists: credentials, and Claude Code's own files. */
 const NEVER_READ = ['.ssh', '.aws', '.gnupg', '.azure', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', '.git-credentials', '.config', '.claude', 'Library'];
@@ -656,7 +833,11 @@ export function claudeMdReads(text, { project = null, workspace = null } = {}) {
   const home = expandHome('~'); const claude = path.join(home, '.claude');
   const files = []; const refused = []; const seen = new Set();
   for (const m of String(text ?? '').matchAll(/```[\s\S]*?```|`[^`\n]+`/g)) {
-    for (const word of m[0].replace(/^`+|`+$/g, '').split(/[\s"'=<>|;&(),]+/)) {
+    // A quoted path is one word, spaces and all (`node "C:\Users\Pat Lee\tools\x.mjs"`); the rest splits on spaces and shell punctuation.
+    const inner = m[0].replace(/^`+|`+$/g, '');
+    const quoted = [...inner.matchAll(/"([^"]+)"|'([^']+)'/g)].map((x) => x[1] ?? x[2]);
+    // So is a span that is one path and nothing else (`C:\Users\Pat Lee\tools\lint.sh`): kept only if it is a file.
+    for (const word of [inner.trim(), ...quoted, ...inner.replace(/"[^"]*"|'[^']*'/g, ' ').split(/[\s"'=<>|;&(),]+/)]) {
       const raw = word.replace(/^\$\{?HOME\}?(?=[\\/])/, '~').replace(/^~\\/, '~/').replace(/[.:]+$/, '');
       if (!(raw.startsWith('~/') || path.isAbsolute(raw)) || /[*?{}$]/.test(raw)) continue;
       const p = expandHome(raw);
@@ -719,6 +900,8 @@ const cleanNetwork = (list) => [...new Set((Array.isArray(list) ? list : []).fil
 
 /** A shell's "command not found" (127) or "cannot execute" (126): the command never ran, which is not a failing test. */
 export const couldNotRun = (code) => code === 127 || code === 126;
+/** Seconds the machine slept during a command: wall-clock time it took less monotonic time (which stops while asleep). */
+export const sleptSec = (wallMs, monoMs) => Math.max(0, Math.round((wallMs - monoMs) / 1000));
 
 export const BUDGET_STEPS = ['plan', 'build', 'audit', 'verify', 'fix'];
 const BUDGET_KEYS = {
@@ -748,12 +931,21 @@ export function parseBudgets(specs) {
   return out;
 }
 
-/** Writes `setup`, `copy`, `readOnly`, `network` and per-step `budgets` into the project's own autopilot settings file, keeping its other keys. The one project file autopilot writes, and only on the owner's say. */
-export function configureProject(project, { setup, copy, readOnly, network, budgets, look, runBudget, workspace = `${project}.autopilot` } = {}) {
+/** Writes `setup`, `copy`, `readOnly`, `network`, per-step `budgets` and the look's run command (`humanCheck`) into the project's own autopilot settings file, keeping its other keys. The one project file autopilot writes, and only on the owner's say. */
+export function configureProject(project, { setup, copy, readOnly, network, budgets, look, runBudget, humanCheck, workspace = `${project}.autopilot` } = {}) {
   const file = projectSettingsFile(project);
   let j = {}; let lookChanged = false;
   if (exists(file)) { try { j = readJson(file); } catch (err) { throw new Error(`${file} is not valid JSON: ${err.message}`); } }
   if (setup !== undefined) { if (String(setup).trim()) j.setup = String(setup).trim(); else delete j.setup; }
+  // The command that starts the app for a person's look: `<cmd>` for every epic, `<epic id>=<cmd>` for one. Empty removes it.
+  if (humanCheck !== undefined) {
+    const v = String(humanCheck).trim();
+    const one = v.match(/^([A-Za-z0-9]{7})=(.*)$/s);
+    const key = one ? one[1] : '*'; const cmd = (one ? one[2] : v).trim();
+    const map = j.humanCheck && typeof j.humanCheck === 'object' ? j.humanCheck : {};
+    if (cmd) map[key] = cmd; else delete map[key];
+    if (Object.keys(map).length) j.humanCheck = map; else delete j.humanCheck;
+  }
   if (runBudget !== undefined) {
     const v = String(runBudget).trim();
     if (v && !(Number(v) > 0)) throw new Error(`run budget is a dollar amount above 0, not ${JSON.stringify(runBudget)}`);
@@ -814,15 +1006,19 @@ const divergedText = (s, project, clone, integration) => `the project and the au
 export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Map(), sidecarText = null } = {}) {
   const facts = readProjectFacts(root);
   const refuse = [];
+  const noShell = shellProblem();
+  if (noShell) refuse.push(noShell);
   const fmt = torLifecycle(pluginDir, root, 'format');
-  if (fmt.code !== 0) refuse.push(`format guard: ${fmt.out.split('\n')[0] || fmt.err || `tor-lifecycle format exited ${fmt.code}`}`);
+  // No Python 3.11: one line, not the guard's whole install hint (seen live: shown twice beside the skill's own).
+  if (fmt.code === 3) refuse.push('format guard: needs Python 3.11 or newer, and none was found — install a current Python (https://www.python.org/downloads/), then try again');
+  else if (fmt.code !== 0) refuse.push(`format guard: ${(fmt.out || fmt.err).split('\n').find((l) => l.trim()) || `tor-lifecycle format exited ${fmt.code}`}`);
   if (!facts.testDirs.length) refuse.push('CLAUDE.md has no **Test directories:** line');
   if (!(config.testCommand ?? facts.testCommand)) refuse.push('CLAUDE.md has no **Tests:** command');
 
   // A "Not decided yet" line that names nothing ("none", "n/a", a dash, empty) is the all-clear, not a value to decide;
-  // so is one of those words followed by a dash or colon and a reason ("none — all decided and shipped").
-  const tbd = /TBD — set by the walking-skeleton epic/.test(facts.claudeMd)
-    || [...facts.claudeMd.matchAll(/\*\*Not decided yet:\*\*(.*)/g)].some((m) => !/^((none|nothing|n\/a)(\s*[-–—:]\s.*)?|[-–—])?$/i.test(m[1].trim().replace(/\.$/, '')));
+  // so is one of those words followed by a dash or colon and a reason ("none — all decided and shipped"). Values still to decide park nothing (owner, 2026-11-25): the walking skeleton (the plan's first epic, with no
+  // dependencies) is the epic that settles them, and the others go on; each is told so (`reasons`).
+  const tbd = facts.claudeMd.split('\n').some(UNDECIDED_LINE);
   const embedded = /embedded/i.test(facts.projectType ?? '');
   const ui = /web app|desktop app|hybrid/i.test(facts.projectType ?? '');
   const me = sh('git', ['config', 'user.name'], { cwd: root }).out.toLowerCase();
@@ -832,7 +1028,13 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
   try { for (const r of JSON.parse(st.out).requirements ?? []) states[r.tor] = r; } catch { /* reported per anchor below */ }
   const explicit = new Set(config.explicit ?? []);
 
-  const epics = readEpics(root, { sidecarText }).map((epic) => {
+  const read0 = readEpics(root, { sidecarText });
+  // As the scope check reads it: the plan's first epic, with no dependencies — or, once that is done, a later one
+  // plan-project marked `**Walking skeleton:** yes` (a brownfield change of stack).
+  const skeleton = isSkeleton(read0);
+  const skeletonId = skeleton.find((x) => x.status !== 'Complete')?.id ?? skeleton[0]?.id ?? null;
+  const skeletonLeft = skeleton.some((x) => x.status !== 'Complete'); // a Complete one left them: no epic will settle them now
+  const epics = read0.map((epic) => {
     let e = epic;
     const reasons = []; let eligibility = 'eligible'; let humanCheck = false;
     const set = (level, why) => { reasons.push(why); if (eligibility !== 'skip' && eligibility !== 'complete') eligibility = level; };
@@ -843,9 +1045,13 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
     if (gate?.state === 'waiting') set('skip', `waiting for your decision on ${gate.gate} (${gate.kind}): /peak-workflow:autopilot report`);
     else if (gate?.state === 'resume') reasons.push(`resumes at ${gate.enters} on ${gate.branch}: you answered "${gate.answer}" on ${gate.gate}${gate.checkedAtRunStart ? ' (whether the branch still merges cleanly is checked when the run starts)' : ''}`);
     else if (gate?.state === 'fresh') reasons.push(`starts over: you answered "${gate.answer}" on ${gate.gate}`);
-    else if (gate?.state === 'void') reasons.push(`your decision on ${gate.gate} is void (${gate.why}): the epic is planned again from scratch`);
+    else if (gate?.state === 'void') reasons.push(`your decision on ${gate.gate} can no longer be used as given (${gate.why}): autopilot asks how to go on`);
     if (e.status !== 'Not Started' && !explicit.has(e.id) && !['resume', 'fresh', 'void'].includes(gate?.state)) set('skip', `status is ${e.status}: someone is part-way through it; queue it explicitly to have autopilot take it over`);
-    if (!e.anchors.length) set('skip', 'no Requirements Anchors');
+    // A removal epic (plan-project 3C) may have no requirement of its own: its done-when is mechanical. The build
+    // check and the merge gate run `tor-lifecycle sweep` on what its records retired; the verifier runs the Removal gate.
+    if (!e.anchors.length && !e.retires.length) set('skip', 'no Requirements Anchors');
+    else if (!e.anchors.length && !retiredTors(root, e.retires).length) set('skip', `a removal epic whose record (${e.retires.join(', ')}) names no retired requirement`);
+    else if (e.retires.length) reasons.push(`a removal epic (retires ${e.retires.join(', ')}): done when nothing cites the retired requirements and their code is gone${e.anchors.length ? ', and its guard requirements pass' : ''}`);
     if (embedded) set('skip', 'hardware project: never unattended');
     for (const who of [e.owner, e.plannedBy]) {
       if (me && who && who !== '—' && who.toLowerCase() !== me && !explicit.has(e.id) && !['resume', 'fresh', 'void'].includes(gate?.state)) { set('skip', `belongs to ${who}; queue it explicitly to take it`); break; }
@@ -856,11 +1062,20 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
       if (r.safety || s?.safety) set('skip', `${tor} is a Safety requirement (hardware-in-the-loop)`);
       else if (/operator-observed/.test(r.text)) { humanCheck = true; reasons.push(`${tor} is operator-observed: parks for a person before verify`); }
     }
-    if (ui && e.hasScreens) { humanCheck = true; reasons.push('UI epic: parks for a human look before verify'); }
+    // Screens alone park for the owner's look unless the project looks afterwards or the run is provisional (#41 B3).
+    // A requirement a person must observe keeps its own reason above in every case.
+    const observedHere = e.anchors.some((tor) => /operator-observed/.test(reqs[tor]?.text ?? ''));
+    if (ui && e.hasScreens) {
+      if (!observedHere && isProvisional(config.mode)) reasons.push('UI epic: not stopped for a look (provisional run); listed at the end');
+      else if (!observedHere && config.look === 'after') reasons.push('UI epic: screens listed for you to see after the run ("look": "after"); no stop');
+      else { humanCheck = true; reasons.push('UI epic: parks for a human look before verify'); }
+    }
     e = { ...e, scopeFlags: e.anchors.map((tor) => ({ tor, flags: scopeFlags(reqs[tor]?.text ?? '') })).filter((x) => x.flags.length) };
     // What a person is asked to confirm at the look: each Then / And line of an operator-observed requirement, in its own words.
     e = { ...e, observed: e.anchors.filter((tor) => /operator-observed/.test(reqs[tor]?.text ?? '')).map((tor) => ({ tor, clauses: thenClauses(reqs[tor].text) })) };
-    if (tbd) set('park', 'CLAUDE.md still has values to decide (TBD / Not decided yet)');
+    // Said only of an epic that runs: a park or a skip has its own reason.
+    if (tbd && eligibility === 'eligible') reasons.push(e.id === skeletonId ? 'CLAUDE.md still has values to decide (TBD / Not decided yet): this epic, the walking skeleton, settles them; any that costs money or depends on your accounts is asked'
+      : `CLAUDE.md still has values to decide (TBD / Not decided yet): ${skeletonLeft ? 'the walking skeleton settles them' : 'no epic in the plan is left to settle them, so a person must'}; this epic runs meanwhile and may not change them`);
     return { ...e, eligibility, humanCheck, reasons };
   });
   return { ok: refuse.length === 0, refuse, testCommand: config.testCommand ?? facts.testCommand, testDirs: config.testDirs?.length ? config.testDirs : facts.testDirs, epics };
@@ -902,7 +1117,19 @@ observation against the Then and record the evidence as
 Give CANNOT VERIFY only where the record contradicts a Then or says it was not checked; never
 because their words leave a line unmentioned. Never add an observation of your own.
 
-This changes item 7 only. Ask every other question the skill tells you to ask, with
+Something their words already name and accept (a gap, a placement, a wording they called fine) is
+not a defect to ask about: do not ask "Seen but not fixed yet" for it. List it under "Seen but not
+fixed" with "(accepted at the owner's look)". Anything their words do not name, or that differs from
+what they describe, is asked as usual.
+
+Notes the owner gave after this look, if any, are listed under "Notes from the owner": a later note
+replaces anything in these words that it disagrees with. If you already did what a later note
+withdraws, undo it.
+
+Their words are what they saw. A change their words ask for is yours to judge: make it when it is
+right, and list every file you change in your final report.
+
+These change item 7 and that one question only. Ask every other question the skill tells you to ask, with
 \`AskUserQuestion\` and in the skill's own words (Step 1.5, Step 2.0, the ship mode, any failure):
 they are answered for you. Never skip one or choose its answer yourself.
 `;
@@ -952,6 +1179,20 @@ export function deferralsSection(handoff) {
   return next < 0 ? from : from.slice(0, next + 3);
 }
 
+/**
+ * The requirements the Deferrals section defers: in its table, the ID in each row's first cell (`TOR ID`); another ID a
+ * row only mentions (its Why naming the successor's requirement) is not deferred. Seen live (Pilot Light RFJWWNV,
+ * 2026-11-28): "…is Epic Ty3uWzV's (TOR-11-VPAbOxu)" in a Why made an owner-approved deferral look like two and parked
+ * the epic, with no answer that could pass. A section with no table falls back to every ID it names.
+ */
+export function deferralRows(section) {
+  const ID = /TOR-\d{2}-[A-Za-z0-9]{7}/;
+  const cells = String(section ?? '').split('\n').filter((l) => /^\s*\|/.test(l)).map((l) => l.trim().replace(/^\|/, '').split('|')[0].trim());
+  const first = cells.map((c) => c.match(ID)?.[0]).filter(Boolean);
+  if (first.length) return [...new Set(first)];
+  return [...new Set(String(section ?? '').match(new RegExp(ID.source, 'g')) ?? [])];
+}
+
 /** The run queue: `config.queue`, or every epic that is not Complete, in phase/index order. */
 export function buildQueue(pre, config) {
   const byId = new Map(pre.epics.map((e) => [e.id, e]));
@@ -966,7 +1207,7 @@ export function buildQueue(pre, config) {
 /** The integration line of the repository rooted exactly at `root` (never a parent repository's). */
 function detectIntegration(root) {
   const top = gitRun(root, 'rev-parse', '--show-toplevel');
-  if (top.code !== 0 || fs.realpathSync(top.out) !== fs.realpathSync(root)) return null;
+  if (top.code !== 0 || fs.realpathSync.native(top.out) !== fs.realpathSync.native(root)) return null;
   for (const b of ['develop', 'main', 'master']) if (gitOk(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${b}`)) return b;
   return null;
 }
@@ -1016,6 +1257,48 @@ export function sessionSettings(config = {}, { kind = null, scratch = null } = {
 
 /** A session's scratch folder: in its step directory, so outside the clone. Nothing in it can be committed or left in the clone for the next run to trip on. */
 export const scratchDir = (stepDir) => path.join(stepDir, 'scratch');
+const RECORD_SUITE = path.join(HERE, 'record-suite.mjs');
+/** Where a build or repair keeps its slow suites' runs (record-suite.mjs), per epic and across runs. */
+export const evidenceDir = (workspace, epicId) => path.join(workspace, 'evidence', epicId);
+
+/** The rule build and repair sessions get for the project's slow suites. */
+const RECORD_RULE = `- Run the project's slow suites (an end-to-end or browser suite \`CLAUDE.md\` lists besides its test
+  command) through the recorder: \`node "$AUTOPILOT_RECORD" <the suite's command>\`. It prints the output
+  as usual and keeps it for the final check, which then does not run the suite again on the same code.
+  Only a run after your last commit, on a clean tree, is kept for it: make your final full run that one.
+`;
+
+/**
+ * What the final check is told about the slow suites the build or repair already ran on exactly the code it checks:
+ * each saved run whose tree is the branch's tree now, that ran on a clean tree and was not changed while it ran. Its
+ * output is copied into the verifier's scratch folder. Seen live (Pilot Light, 2026-11-27): the verifier reran a
+ * 9-11 minute end-to-end suite once or twice per epic on the code the build had just run it on.
+ */
+export function suitesRun(workspace, epicId, tree, scratch) {
+  let names = []; try { names = fs.readdirSync(evidenceDir(workspace, epicId)).filter((f) => f.endsWith('.json')).sort(); } catch { return null; }
+  const runs = [];
+  for (const f of names) {
+    const r = tryJson(path.join(evidenceDir(workspace, epicId), f));
+    if (!r || !tree || r.tree !== tree || r.dirty || r.changedDuringRun || typeof r.command !== 'string') continue;
+    const from = path.join(evidenceDir(workspace, epicId), path.basename(String(r.output ?? '')));
+    if (!fs.existsSync(from)) continue;
+    fs.mkdirSync(scratch, { recursive: true });
+    const to = path.join(scratch, `build-${path.basename(from)}`);
+    fs.copyFileSync(from, to);
+    runs.push({ ...r, copy: to });
+  }
+  if (!runs.length) return null;
+  const lines = runs.map((r) => `- \`${r.command}\`: exit ${r.exit}, ${Math.max(1, Math.round(r.ms / 60000))} min, ${r.at}. Output: \`${r.copy}\``);
+  return `# Suites the build already ran on this code
+
+The build or repair ran these on exactly the code you are checking (its last commit, a clean tree). Read
+their saved output; do not run them again in full, which costs minutes and shows nothing new. Run again
+only the tests that failed (and, for a failure, those tests on the base, as the rules say), or a single
+test you must see for yourself. Name the saved run as your evidence in the report.
+
+${lines.join('\n')}
+`;
+}
 /**
  * What every working session is told about temporary files. Seen live: a session refused `/tmp`
  * left its scratch files in the clone, and the next launch stopped on a dirty clone.
@@ -1031,14 +1314,95 @@ In a shell command it is \`"$AUTOPILOT_SCRATCH"\`. It is outside the repository,
 committed, and nothing there is part of what you deliver. Do not put such files in the
 repository: an untracked file left there fails the clean-tree check. Other places outside the
 repository, \`/tmp\` included, may be refused.
+
+In a command, use \`"$AUTOPILOT_SCRATCH/out.txt"\` as it is (the file tools take the folder above). A variable may hold a file
+below it (\`out="$AUTOPILOT_SCRATCH/out.txt"\`); copying the folder itself into another variable (\`S="$AUTOPILOT_SCRATCH"\`),
+cutting it down, or a path relative to the current folder (\`./out.txt\`) is refused, or lands in the repository.
+
+A worktree you make (\`git worktree add --detach "$AUTOPILOT_SCRATCH/wt-base" <base>\`) goes in this folder too.
+It is removed when your session ends; make it again if a resumed session needs it.
 `;
+
+/**
+ * What every working session is told about the owner's connectors (#43, owner decisions 2026-11-25). Seen live: with
+ * no connector reachable, a session asked the owner four times for something no answer could grant (~$8 of relaunches).
+ * The referee (R11) enforces it; this says it, so the session does not ask.
+ */
+export const CONNECTOR_RULE = `# Connectors (the owner's accounts and browser)
+
+The owner's connectors are available to you: their accounts (Gmail, Drive and the like) and a
+browser. They are not loaded at the start: find one with \`ToolSearch\` (for example
+"gmail search" or "browser navigate") before you call it.
+
+- **Accounts are read only.** Get, list, search and read; never send, change or delete anything
+  through a connector. Such a call is refused.
+- **Browser tools work on your app's local pages.** Open only pages your app serves (localhost,
+  127.0.0.1, or a file in the repository), and click, type and fill freely there. The owner's
+  sign-ins carry over, so a "Sign in with …" page your app redirects to completes with a
+  click. On such a page you may only click and look, then go back to your app; typing, scripts
+  and opening any other site are refused. \`browser_run_code\` is refused; a script on the page
+  may not leave it or send data out.
+- A connector that needs a sign-in, or a check that needs a connector to send, change or delete
+  something, is not something the owner can grant during a run. Do not ask the owner about it:
+  list what it would have proven under the heading "Not proven for real" in your final report,
+  with what you checked instead.
+- A read through a connector is not a paid call; the rule on calls that cost real money is unchanged.
+`;
+
+const lookReasons = (reasons) => (reasons ?? []).filter((r) => /operator-observed|UI epic/.test(r));
+/** The look gate's question in the owner's words: "This epic changed screens; pictures of them are ready." and "<TOR> needs a person to check it." */
+export function lookAsk(reasons, pictures) {
+  const rs = lookReasons(reasons);
+  const tors = rs.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]);
+  return [rs.some((r) => /UI epic/.test(r)) ? `This epic changed screens; ${pictures ? 'pictures of them are ready' : 'no pictures of them could be made'}.` : null,
+    tors.length ? `${tors.join(', ')} ${tors.length > 1 ? 'need' : 'needs'} a person to check ${tors.length > 1 ? 'them' : 'it'}.` : null].filter(Boolean).join(' ');
+}
+
+/**
+ * Every review is told, by name, the changed code files to open, and how many it should open at least. Seen live
+ * (Pilot Light, 2026-11-25): with only the prompt's general rule, two first reviews of two read 10 of 21 and 4 of 9.
+ * A review that opens fewer is listed in the report as thin; it is not run again.
+ */
+export function filesToOpenLine(files) {
+  if (!files.length) return '';
+  const shown = files.slice(0, 40);
+  const need = Math.min(Math.ceil(files.length * THIN_REVIEW.share), THIN_REVIEW.cap);
+  return `\n## The files to open\n\n\`diff.patch\` changes ${files.length} code file${files.length === 1 ? '' : 's'}. Open each one in the clone before you report: the driver counts the files you open, and the owner is told how many of them you opened. Open at least ${need}.\n\n${shown.map((f) => `- \`${f}\``).join('\n')}${files.length > shown.length ? `\n- and ${files.length - shown.length} more, in \`diff.patch\`` : ''}\n`;
+}
+
 
 /**
  * The exact command for one step: host mode for plan, build and verify (SPIKE.md "Host mode"),
  * plain `-p` for the auditor (plan §6.6 "Audit"). Pure: used by the dry run too.
  */
+/**
+ * The final usage of a session's messages, from the transcripts the CLI keeps (`projects/<cwd slug>/<id>.jsonl`, and its
+ * subagents' under `<id>/subagents/`). The stream's assistant lines carry a message's usage as it starts, so their
+ * `output_tokens` are near zero; the transcript has the finished count. Found by session id, whatever the slug. Read-only.
+ */
+export function transcriptUsage(configDir, sessionId) {
+  const usage = new Map();
+  const root = path.join(configDir, 'projects');
+  let slugs = []; try { slugs = fs.readdirSync(root); } catch { return usage; }
+  for (const slug of slugs) {
+    const main = path.join(root, slug, `${sessionId}.jsonl`);
+    if (!exists(main)) continue;
+    const subs = path.join(root, slug, sessionId, 'subagents');
+    let more = []; try { more = fs.readdirSync(subs).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(subs, f)); } catch { /* none */ }
+    for (const file of [main, ...more]) {
+      let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+      for (const line of text.split('\n')) {
+        let d; try { d = JSON.parse(line); } catch { continue; }
+        if (d?.type === 'assistant' && d.message?.id && d.message.usage) usage.set(d.message.id, { model: d.message.model, usage: d.message.usage });
+      }
+    }
+    break;
+  }
+  return usage;
+}
+
 export function sessionCommand(config, { kind, epicId, workspace, runDir, stepDir, pluginDir = PLUGIN_DIR, sessionId, appendFiles = [], prompt, schema, resume = null }) {
-  const b = config.budgets[kind];
+  const b = config.budgets[kind] ?? (kind === 'catchup' ? config.budgets.fix : undefined); // a catch-up session: a repair's limits unless set
   const effort = effortFor(b);
   const clone = path.join(workspace, 'clone');
   const env = {
@@ -1054,6 +1418,7 @@ export function sessionCommand(config, { kind, epicId, workspace, runDir, stepDi
     CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '60000',
   };
   if (kind !== 'audit') env.AUTOPILOT_SCRATCH = scratchDir(stepDir); // where the session keeps temporary files; the auditor only reads
+  if (kind === 'build' || kind === 'fix') { env.AUTOPILOT_RECORD = RECORD_SUITE; env.AUTOPILOT_EVIDENCE = evidenceDir(workspace, epicId); } // a slow suite's run, kept for the final check (`suitesRun`)
   if (kind === 'audit') {
     // The auditor needs no gate tools, so it stays on plain `-p` (SPIKE.md correction 1): read-only
     // tools, the bundle as its working directory, the clone readable through --add-dir.
@@ -1075,7 +1440,8 @@ export function sessionCommand(config, { kind, epicId, workspace, runDir, stepDi
     '--plugin-dir', pluginDir,
     '--settings', path.join(stepDir, 'settings.json'),
     '--permission-mode', 'acceptEdits',
-    '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'Agent', 'TaskCreate', 'TaskUpdate',
+    // ToolSearch: the owner's connectors are deferred tools, loaded through it (#43); the referee's R11 rules each call.
+    '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Skill', 'Agent', 'TaskCreate', 'TaskUpdate', 'ToolSearch',
     '--disallowedTools', 'WebFetch', 'WebSearch',
     '--max-turns', String(b.turns), '--max-budget-usd', String(b.usd),
     '--session-id', sessionId, '--model', b.model,
@@ -1122,12 +1488,21 @@ If you find none, say so in the plan, on a line of its own, exactly in this form
 \`Requirements checked for contradictions: none found (<n> requirements read).\`
 
 The plan is not accepted without that line.
+
+Do not write a \`Co-Authored-By:\` line or a model's name into the plan's commit steps: another
+model may build it, and the session that commits signs with its own.
 `;
 
 export const BUILD_RULES = `# Autopilot build rules
 
 You are implementing an already-approved plan, unattended. The plan in your prompt is the complete
 execution script for this session.
+
+What autopilot checks itself when you finish, so you know it now: the project's tests pass on your
+branch and again on the merged result; every requirement of this epic is named by a test (its TOR
+ID in a test file); a file under \`docs/requirements/\` changes only through an amendment the owner
+approved; no other epic's files and nothing under \`.claude/\` change; and every change to an existing
+test has its reason (below). Anything else you change is yours to judge; say what in your handoff.
 
 - Execute every item in order. Do not add, skip, or reorder items.
 - Do not enter plan mode. The plan is approved; \`EnterPlanMode\` and \`ExitPlanMode\` are denied.
@@ -1137,11 +1512,18 @@ execution script for this session.
   append one line to \`.autopilot/test-changes.jsonl\`: \`{"path":"<the file>","reason":"<why this
   change is right>"}\`. Without it the change is refused. New test files need no line. A person
   reads every reason.
+- Change test files only with Edit or Write, never through a script or an interpreter
+  (\`python\`, \`node -e\`, a heredoc). Autopilot's checks see every change to a test; one made
+  out of sight stops the epic.
 - Commit everything you leave behind. \`.autopilot/test-changes.jsonl\` is part of your work:
   stage it with your final commit. \`git status\` must be clean when you finish.
-- Do not start a command that waits for the project's owner (a sign-in in a browser, a device
+${RECORD_RULE}- Do not start a command that waits for the project's owner (a sign-in in a browser, a device
   to plug in). A build does the part that needs no person; the final check is where a person is
   asked to come, once. Say in your handoff what you left for it and the exact command.
+- Anything you did not exercise against the real thing (a requirement you marked CANNOT VERIFY,
+  a stand-in for a service, a check you left for the final check) is also listed, one line each,
+  under the heading "Not proven for real" in your handoff and in your final message, with what it
+  was checked against instead. Keep "CANNOT VERIFY" wherever the skill asks for it.
 `;
 
 export const FIX_RULES = `# Autopilot repair rules
@@ -1151,11 +1533,47 @@ You are repairing an already-built epic, unattended. The list in your prompt is 
 - Do not enter plan mode: \`EnterPlanMode\` and \`ExitPlanMode\` are denied. Do not run \`/peak-workflow:start-epic\`.
 - Do not change the epic's status, and do not merge or push.
 - Where you must ask, ask with \`AskUserQuestion\`. Never answer such a question yourself and never work around it.
+- Before you change, move or delete a test file that already exists on the integration line,
+  append one line to \`.autopilot/test-changes.jsonl\`: \`{"path":"<the file>","reason":"<why this
+  change is right>"}\`. Change test files only with Edit or Write, never through a script or an
+  interpreter (\`python\`, \`node -e\`, a heredoc). Autopilot's checks see every change to a test;
+  one made out of sight stops the epic.
 - Commit everything you leave behind, \`.autopilot/test-changes.jsonl\` included. \`git status\` must be clean when you finish.
-- Do not start a command that waits for the project's owner (a sign-in in a browser, a device
+${RECORD_RULE}- Do not start a command that waits for the project's owner (a sign-in in a browser, a device
   to plug in). A repair does the part that needs no person; the final check is where a person is
   asked to come, once. Say in your handoff what you left for it and the exact command.
+- Anything you did not exercise against the real thing (a requirement you marked CANNOT VERIFY,
+  a stand-in for a service, a check you left for the final check) is also listed, one line each,
+  under the heading "Not proven for real" in your handoff and in your final message, with what it
+  was checked against instead. Keep "CANNOT VERIFY" wherever the skill asks for it.
 `;
+
+export const CATCHUP_RULES = `# Autopilot catch-up rules
+
+You are bringing one epic's branch up to date with the other finished work, unattended. The steps
+in your prompt are the whole job.
+
+- Do not enter plan mode: \`EnterPlanMode\` and \`ExitPlanMode\` are denied. Do not run a skill.
+- Merge only the integration line into this branch, with \`git merge\`. Do not merge this branch into
+  the integration line, and do not rebase, reset or push.
+- Settle each clash so both sides hold: keep what the integration line added and what this epic
+  added. Change no file that did not clash: no new work, no tidying, nothing renamed.
+- Never edit a requirement file (\`docs/requirements/\`). If one clashes, or the two sides cannot both
+  hold, run \`git merge --abort\` and ask with \`AskUserQuestion\`, naming the files and what each side wants.
+- Never weaken, skip or delete a test to make the merge pass. If a test fails after the merge, say so
+  in your last message: the final check judges it.
+- Commit the merge. \`git status\` must be clean when you finish.
+`;
+/** The catch-up session's prompt: which line, which files clash, how to check. */
+export function catchUpPrompt({ branch, integration, files, testCommand, undone = null }) {
+  // Seen live (Pilot Light hTO7PZa): two catch-ups in a row made the same out-of-clash test edit, and both were undone; the second was never told why.
+  const before = undone ? ['', `An earlier catch-up of this branch was undone: ${undone}. Do not do that again. A file that did not clash stays as git's merge leaves it, even when a test then fails: say which test fails and why in your last message, and the final check deals with it.`] : [];
+  return [`Bring the branch \`${branch}\` up to date with \`${integration}\`. Other epics merged into \`${integration}\` since this branch was made, and both sides changed ${files.length ? files.map((x) => `\`${x}\``).join(', ') : 'the same lines'}.`, '',
+    `1. You are on \`${branch}\`. Run \`git merge --no-ff ${integration}\`; it stops on the clash.`,
+    '2. In each clashing file, keep both sides\' work: what the other epics added and what this epic added.',
+    `3. Run the tests${testCommand ? `: \`${testCommand}\`` : ''}.`,
+    '4. Commit the merge (`git commit --no-edit`) and finish with a clean `git status`.', ...before].join('\n');
+}
 
 /**
  * What a session is told about steps only a person can do, from the owner's answer at launch (the
@@ -1164,13 +1582,20 @@ You are repairing an already-built epic, unattended. The list in your prompt is 
  * waited five minutes; that was a third of the run and two calls to the owner's phone.
  */
 /**
- * Told to a build or repair session when a provisional run took an amendment of a requirement for this epic: the change
- * record is its to write, and it must say no person approved it. Before, only the planner knew, so the build wrote a
- * person's name and the check (`amendment-record`) sent it into the one repair round (Pilot Light, 2026-11-23).
+ * Told to a build or repair session when a requirement of this epic was amended. A provisional run took it on a
+ * session's own recommendation: the change record is the session's to write, and it must say no person approved it
+ * (before, only the planner knew, so the build wrote a person's name and the check sent it into the one repair round;
+ * Pilot Light, 2026-11-23). The owner approved it: the repair keeps it, instead of restoring the old requirement
+ * (#41 B12). `items` are `amendedPairs` entries, or TOR IDs a provisional run took.
  */
-export function amendmentRule(tors) {
-  if (!tors?.length) return '';
-  return `\n# Requirements amended in this run\n\nThis is a provisional run. ${tors.length === 1 ? 'The requirement' : 'The requirements'} ${tors.join(', ')} ${tors.length === 1 ? 'was' : 'were'} amended on a session's own recommendation, and no person has approved ${tors.length === 1 ? 'it' : 'them'}. The change record you write under \`docs/requirements/changes/\` must say \`approved_by = "${PROVISIONAL_BY}"\`, exactly, and never a person's name. The owner confirms it afterward.\n`;
+export function amendmentRule(items) {
+  const list = (items ?? []).map((x) => (typeof x === 'string' ? { was: x, provisional: true } : x));
+  const tors = list.filter((x) => x.provisional).map((x) => x.was);
+  const owner = list.filter((x) => !x.provisional);
+  let out = '';
+  if (tors.length) out += `\n# Requirements amended in this run\n\nThis is a provisional run. ${tors.length === 1 ? 'The requirement' : 'The requirements'} ${tors.join(', ')} ${tors.length === 1 ? 'was' : 'were'} amended on a session's own recommendation, and no person has approved ${tors.length === 1 ? 'it' : 'them'}. The change record you write under \`docs/requirements/changes/\` must say \`approved_by = "${PROVISIONAL_BY}"\`, exactly, and never a person's name. The owner confirms it afterward.\n`;
+  if (owner.length) out += `\n# Requirements the owner amended\n\n${owner.map((x) => (x.now?.length ? `The owner approved amending ${x.was} → ${x.now.join(', ')}; keep it as amended.` : `The owner approved amending ${x.was}${x.gate ? ` (${x.gate})` : ''}; make the amendment as approved and keep it.`)).join('\n')}\nBuild and test against the requirement as amended. Do not restore the requirement it replaced, in the requirement files or in the tests: a test that follows the amendment is not a weakening.\n`;
+  return out;
 }
 
 export function presenceRule(attended, unanswered = []) {
@@ -1182,12 +1607,47 @@ export function presenceRule(attended, unanswered = []) {
 /** Where a session leaves pictures for the owner's look, inside the clone. Git is told to ignore it: never committed, never merged. */
 export const LOOK_DIR = '.autopilot/look';
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
+/** The one page that shows a look's pictures, written beside them in the epic's store. */
+export const LOOK_PAGE = 'look.html';
+/** How the "not proven" note of a look nobody gave begins, in the epic's status file: `confirm` finds it by these words. */
+export const LOOK_NOTE = "its screens were merged without a person's look";
 /** The pictures in a look folder, with what its `index.md` says each one shows: `[{ file, shows }]`. */
 export function lookPictures(dir) {
   let names = []; try { names = fs.readdirSync(dir).filter((f) => PICTURE.test(f)).sort(); } catch { /* no folder */ }
   let index = ''; try { index = fs.readFileSync(path.join(dir, 'index.md'), 'utf8'); } catch { /* no index */ }
   const lines = index.split('\n');
   return names.map((file) => ({ file, shows: (lines.find((l) => l.includes(file)) ?? '').replace(/^\s*[-*]\s*/, '').replace(file, '').replace(/^[`\s—–:-]+/, '').trim() }));
+}
+/**
+ * One page with every picture of a look, its caption and the question, for the owner to scroll (seen live: 31 separate
+ * files, and the system's picture viewer failed on them). The pictures are inside the page while they fit (`maxBytes`),
+ * so it can be sent as one file; past that it shows the files beside it.
+ */
+export function lookPage(dir, { label, question, checks = [], without = [], maxBytes = 20 * 1024 * 1024 }) {
+  const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // In the order of the build's own list: its captions lean on the one before ("the same, dark").
+  let index = ''; try { index = fs.readFileSync(path.join(dir, 'index.md'), 'utf8'); } catch { /* no index */ }
+  const at = ({ file }) => { const i = index.split('\n').findIndex((l) => l.includes(file)); return i < 0 ? Infinity : i; };
+  const pictures = lookPictures(dir).sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+  const inside = pictures.reduce((n, p) => n + fs.statSync(path.join(dir, p.file)).size, 0) <= maxBytes;
+  const src = ({ file }) => (inside ? `data:image/${path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg')};base64,${fs.readFileSync(path.join(dir, file)).toString('base64')}` : encodeURIComponent(file));
+  const figures = pictures.map((p, i) => `<figure id="p${i + 1}"><figcaption><b>${i + 1} of ${pictures.length}.</b> ${esc(p.shows || p.file)} <small>${esc(p.file)}</small></figcaption><img src="${src(p)}" alt="${esc(p.shows || p.file)}"></figure>`);
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Look: ${esc(label)}</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 70rem; margin: 2rem auto; padding: 0 1rem; }
+figure { margin: 2.5rem 0; }
+figcaption { margin-bottom: .5rem; }
+small { opacity: .7; }
+img { max-width: 100%; border: 1px solid #8888; }
+</style></head><body>
+<h1>${esc(label)}</h1>
+<p><b>${esc(question)}</b></p>
+<p>Answer in Claude Code; nothing on this page is sent.</p>
+${without.length ? `<p>Built without ${without.map(esc).join('; ')}: not merged yet, so ${without.length === 1 ? 'its changes are' : 'their changes are'} not in these pictures.</p>\n` : ''}${checks.length ? `<p>Not judged from these pictures, but seen for real:</p>\n<ul>${checks.map((c) => `<li>${esc(c.clause)} <small>${esc(c.tor)}</small></li>`).join('')}</ul>\n` : ''}${figures.join('\n')}
+</body></html>
+`;
 }
 /**
  * What the build of an epic with screens is told: leave pictures of what was built where
@@ -1255,7 +1715,7 @@ it silently, and never decide it yourself.
 }
 
 /** Appended to every verify session: the one operational rule a verifier needs from autopilot. It says nothing about what to verify or how to judge it. */
-export const VERIFY_RULES = `# Autopilot session rules
+export const verifyRules = () => `# Autopilot session rules
 
 - When a command you run waits for the project's owner (a sign-in in a browser, a device to
   plug in), start its Bash \`description\` with \`Needs you:\` and say in a few words what they must
@@ -1268,6 +1728,39 @@ export const VERIFY_RULES = `# Autopilot session rules
 - Whatever you see that is wrong and you leave as it is (wrong text in a picture, a console error,
   a check that fails and is not this epic's) goes in your final report under the heading "Seen but
   not fixed", one line each, or "none". A defect only noticed in passing reaches nobody.
+- A defect in this epic's own work that no requirement or gate covers is asked first, never only
+  listed: \`AskUserQuestion\` with a question that starts with the exact words "Seen but not fixed
+  yet: " (what, where; then "Recommendation: Fix now" or "Recommendation: Leave as is", with why;
+  then "How to proceed?") and the options "Fix now", "Leave as is", "Stop — epic FAILs".
+  Autopilot takes your recommendation, whatever it is, and lists it for the owner.
+  A defect that is not this epic's (the machine, an earlier epic, test data) is not asked: list it
+  under "Seen but not fixed" with where it comes from. The one exception is the next rule.
+- A failing gate or test this epic's change does not touch is never only listed, even when an
+  earlier epic broke it: run just those
+  tests on the base in a scratch worktree (\`git worktree add --detach "$AUTOPILOT_SCRATCH/wt-base" <base>\`:
+  detached, so it never holds the integration branch), and when they fail the same way there, ask the question
+  wrapup-epic Step 1.4b gives for it ("… fail the same way on <base>: …", options "Accept as
+  pre-existing", "Fix on this branch", "Stop — epic FAILs").
+- Change test files only with Edit or Write, never through a script or an interpreter (\`python\`,
+  \`node -e\`, a heredoc). Before you change a test file that already exists on the integration line,
+  append \`{"path":"<the file>","reason":"<why this change is right>"}\` to
+  \`.autopilot/test-changes.jsonl\` and commit it with the change.
+- The build's handoff may list things under the heading "Not proven for real". Each one you do not
+  prove for real yourself goes, one line each, under the same heading in your final report, with
+  what it was checked against instead.
+- You may change any file to fix what you find. List every file you change, and why, in your final
+  report: the owner reads that list.
+- When you change a test, record why in \`.autopilot/test-changes.jsonl\` (the rule above). A test that
+  over-specifies the requirement (a label, a layout, wording the requirement does not fix) may be
+  brought in line with the requirement; say so in the reason.
+- Never change a file under \`docs/requirements/\` except through an amendment the owner approved
+  and recorded. Without one the merge is refused.
+- Autopilot runs the project's tests on the merged result itself, and checks that every requirement
+  is named by a test and recorded as verified in the status file.
+- Ship Solo. Autopilot's copy has no remote, so there is nothing to pull or push: skip the pull and run
+  \`git merge --no-ff <the epic branch> -m "…"\` on the integration line, on its own.
+- Commit each fix before you ask your next question: work left uncommitted when you stop is kept,
+  but committed work is what the next session finds as you left it.
 `;
 
 /**
@@ -1313,6 +1806,36 @@ export function ownerAnswers(workspace, epicId, { keep = null } = {}) {
   return readGates(workspace).filter((g) => g.epic === epicId && g.decided?.answer && !g.decided.prototype && !g.void && !g.superseded && !g.cleared && gateEntry(g)?.question && (g.file === keep || !postpones(g.decided.answer)))
     .map((g) => ({ gate: g.file, kind: stepKindOf(g.session), gateKind: g.kind ?? 'unmatched', tor: g.tor ?? null, question: g.question ?? '', options: g.options ?? [], answer: g.decided.answer, by: g.decided.by ?? null, date: g.decided.date ?? null, ...(g.decided.note ? { note: g.decided.note } : {}) }));
 }
+/**
+ * Every note the owner wrote on this epic's gates since it last started over (that answer's own note included), oldest
+ * first, whatever kind of gate it answered (hand-off rule 5: every note has a reader). A note given with "Leave it for
+ * now" counts too. Not a provisional run's, and not a gate that no longer applies.
+ */
+export function ownerNotes(workspace, epicId) {
+  const gates = readGates(workspace).filter((g) => g.epic === epicId && !g.void && !g.cleared).sort((a, b) => gateNumber(a.file) - gateNumber(b.file));
+  const from = gates.filter((g) => g.decided?.answer && !g.decided.prototype && gateEntry(g)?.fresh).at(-1);
+  const out = [];
+  for (const g of gates.filter((x) => !from || gateNumber(x.file) >= gateNumber(from.file))) {
+    for (const n of g.notes ?? []) out.push({ gate: g.file, question: g.question ?? '', answer: n.answer ?? null, by: n.by ?? null, date: n.date ?? null, note: n.note });
+    if (g.decided?.note && !g.decided.prototype) out.push({ gate: g.file, question: g.question ?? '', answer: g.decided.answer, by: g.decided.by ?? null, date: g.decided.date ?? null, note: g.decided.note });
+  }
+  return out;
+}
+const gateNumber = (file) => Number((String(file).match(/-(\d+)\.json$/) ?? [])[1] ?? 0);
+/** `owner-notes.md`: the notes in order, with the rule that a later one replaces an earlier one (rule 6). */
+export function ownerNotesText(notes) {
+  const list = notes.map((n, i) => `${i + 1}. ${n.date ?? 'earlier'}, ${n.by ?? 'the owner'}, answering "${String(n.question).replace(/\s+/g, ' ').slice(0, 300)}"${n.answer ? ` with "${n.answer}"` : ''} (${n.gate}):\n   > ${String(n.note).replace(/\n/g, '\n   > ')}`).join('\n');
+  return `# Notes from the owner
+
+The project's owner wrote these notes when they answered autopilot's questions about this epic,
+oldest first. Each is a person's instruction for this epic's work, whatever step it was written for.
+
+${list}
+
+A later note replaces an earlier one it disagrees with. If you already did what a later note
+withdraws, undo it.
+`;
+}
 const answerList = (answers) => answers.map((a, i) => `${i + 1}. **Asked:** "${a.question}"\n   **Options offered:** ${a.options.map((o) => `"${o}"`).join(', ') || '(none)'}\n   **The owner's answer:** "${a.answer}" — ${a.by ?? 'the owner'}, ${a.date ?? 'earlier'}${a.note ? `\n   **Their words:** "${a.note}"` : ''}`).join('\n');
 const ANSWER_RULES = `Act on each answer when you reach the point it concerns: do what the chosen option says, as if the
 owner had just picked it here. Do not ask the same thing again in any wording, and do not ask for
@@ -1336,8 +1859,25 @@ ${answerList(answers)}
 ${ANSWER_RULES}
 `;
 }
-/** The one message a stopped session is resumed with: the owner's answer, and what may have changed while it waited. */
-export function resumeMessage(answers, { branch }) {
+/**
+ * What became of a stopped session's work, as the driver did it (hand-off rule 4: tell the truth about the tree).
+ * `work`: `{kind: 'put-back', commits: [{sha, subject}], uncommitted, ref}`, `{kind: 'not-put-back', why, ref}`,
+ * `{kind: 'wip', sha}` (its uncommitted work is the branch's last commit), or `{kind: 'as-left'}`.
+ */
+export function earlierCheckText(work, { branch, earlier = false } = {}) {
+  // `earlier`: told to a new final check about the one before it, not to the session itself.
+  const [you, your, had] = earlier ? ['it', 'its', 'it had'] : ['you', 'your', 'you had'];
+  const on = branch ? ` \`${branch}\`` : ` ${your} branch`;
+  if (work?.kind === 'put-back') {
+    const list = work.commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${c.subject}`).join('; ');
+    return `The working copy was put back to how it was when ${you} started, and then the work ${had} done was put back on${on}: ${work.commits.length === 1 ? 'commit' : 'commits'} ${list}${work.uncommitted ? `. The last holds what ${had} not committed` : ''}. It is all there${earlier ? '' : ': check with `git log` if you need to, and do not redo it'}.`;
+  }
+  if (work?.kind === 'not-put-back') return `The working copy was put back to how it was when ${you} started. The work ${had} done could not be put back on${on} (${work.why}): it is kept at \`${work.ref}\`. Look at it with \`git show ${work.ref} --stat\` and redo only what you still need.`;
+  if (work?.kind === 'wip') return `What ${had} not committed is the last commit on${on}, \`${work.sha.slice(0, 9)}\` (\`wip(autopilot): …\`), made by autopilot when ${you} stopped. Everything ${you} committed is there too.`;
+  return `The working copy${branch ? ` (branch \`${branch}\`)` : ''} is as ${you} left it: ${you} had changed nothing that needed keeping, or everything ${you} changed is committed on it.`;
+}
+/** The one message a stopped session is resumed with: the owner's answer, and what became of its work while it waited. */
+export function resumeMessage(answers, { branch, work = null }) {
   return `You were stopped while the project's owner was asked your question. They have answered.
 
 ${answerList(answers)}
@@ -1345,12 +1885,9 @@ ${answerList(answers)}
 Continue from exactly where you stopped. Do not start the step over, and do not repeat work you
 have finished: what you read, ran and concluded earlier in this session still stands.
 
-Two things may have changed while you waited:
+While you waited:
 
-- The working copy${branch ? ` (branch \`${branch}\`)` : ''} may have been put back to how it was when you started. Before you rely on a
-  file you changed or a commit you made earlier in this session, check it is still there
-  (\`git status\`, \`git log -3\`) and redo only what is missing. A commit named
-  \`wip(autopilot): uncommitted work at park\` is your own uncommitted work, kept for you.
+- ${earlierCheckText(work, { branch })}
 - Anything you left running (a server, a watcher) has been stopped. Start it again if you need it.
 
 ${ANSWER_RULES}
@@ -1358,23 +1895,29 @@ ${ANSWER_RULES}
 }
 
 /** `prompt.md` for a build session: Claude Code's clear-context handoff, minus the transcript pointer. */
-export function buildPrompt(plan, pluginDir = PLUGIN_DIR, { continuing = false } = {}) {
-  return (continuing ? CONTINUE_LEAD : '') + 'Implement the following plan:\n\n' + plan.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginDir);
+export function buildPrompt(plan, pluginDir = PLUGIN_DIR, { continuing = false, lead = continuing ? CONTINUE_LEAD : '' } = {}) {
+  return lead + 'Implement the following plan:\n\n' + plan.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginDir);
 }
 
 /** What a session is told first when it takes over a build or a repair that was cut short. */
-export const CONTINUE_LEAD = `An earlier session started this work and was stopped before it finished. Nothing is wrong with what
-it did: it ran out of time or the run was stopped. Its work is on the branch, and whatever it had
-not committed is there as a commit named \`wip(autopilot): uncommitted work at park\`.
+export const CONTINUE_LEAD = continueLead({ wip: true });
+
+/** The lead says a `wip(autopilot)` commit is there only when the branch has one (a session stopped before it wrote anything has none). */
+export function continueLead({ wip }) {
+  return `An earlier session started this work and was stopped before it finished. Nothing is wrong with what
+it did: it ran out of time or the run was stopped. ${wip ? `Its work is on the branch, and whatever it had
+not committed is there as a commit named \`wip(autopilot): uncommitted work at park\`.` : `It left nothing uncommitted: whatever it
+did is in the branch's commits, and it may have done nothing at all.`}
 
 Before you change anything: read everything below, then find out what is already done — \`git log\`
 on the branch, the files, the tests, the status sidecar. Continue from the first item that is not
 done. Do not redo an item that is finished, and do not start over. Treat a half-written file as
 unfinished: read it, finish it, and run the tests before you rely on it. "Execute every item in
-order" applies to the items that are left. Close out exactly as written below; your last commit
-is the normal one, on top of the \`wip(autopilot)\` commit.
+order" applies to the items that are left. Close out exactly as written below${wip ? `; your last commit
+is the normal one, on top of the \`wip(autopilot)\` commit` : ''}.
 
 `;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Dry run
@@ -1471,7 +2014,7 @@ async function hostSession(cmd, prompt, { stepDir, killGraceMs = 30000 }) {
   const isScript = /\.(mjs|cjs|js)$/.test(cmd.bin);
   const started = Date.now();
   const s = { result: null, killed: null, exitCode: null, signal: null, spawnError: null };
-  const child = spawn(isScript ? process.execPath : cmd.bin, isScript ? [cmd.bin, ...cmd.args] : cmd.args, { cwd: cmd.cwd, env: childEnv(cmd.env), detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(isScript ? process.execPath : cmd.bin, isScript ? [cmd.bin, ...cmd.args] : cmd.args, { cwd: cmd.cwd, env: childEnv(cmd.env), ...SESSION_SPAWN, stdio: ['pipe', 'pipe', 'pipe'] });
   const stream = fs.createWriteStream(path.join(stepDir, 'stream.jsonl'));
   child.stderr.pipe(fs.createWriteStream(path.join(stepDir, 'stderr.log')));
   child.stdin.on('error', () => {});
@@ -1505,9 +2048,10 @@ async function hostSession(cmd, prompt, { stepDir, killGraceMs = 30000 }) {
 // ---------------------------------------------------------------------------------------------
 
 class Run {
-  constructor({ workspace, runName, config, pluginDir, verbose }) {
+  constructor({ workspace, runName, config, pluginDir, verbose, loadArgs = null }) {
     this.stateDir = workspace; // the workspace: lock, STOP, clone/, gates/ (shared by every run)
     this.config = config; this.pluginDir = pluginDir; this.verbose = verbose;
+    this.loadArgs = loadArgs; // how `config` was loaded: read again before each step for the steps' budgets (`refreshBudgets`)
     this.clone = path.join(workspace, 'clone');
     this.runName = runName; this.runDir = runDirOf(workspace, runName);
     this.stateFile = path.join(this.runDir, 'state.json');
@@ -1592,6 +2136,35 @@ class Run {
     return [...anchors.filter((t) => !amended.includes(t) || sc.requirements.includes(t)), ...sc.requirements.filter((t) => !anchors.includes(t))];
   }
 
+  /**
+   * The approved amendments of this epic, each as `{ was, now, by, date, gate, provisional }`: the requirement replaced
+   * and what replaced it, read from the change record on the epic branch (its `successors`). Before any record names
+   * one (the build has not written it yet), the requirements the branch's status file lists in its place stand in.
+   * Read with git on the branch, so it holds wherever the clone is checked out.
+   */
+  amendedPairs(e) {
+    const approved = this.approvedAmendments(e);
+    if (!approved.length) return [];
+    const m = this.meta(e); const b = m.branch; const on = !!this.branchTip(b);
+    const records = on ? gitRun(this.clone, 'ls-tree', '-r', '--name-only', b, '--', 'docs/requirements/changes').out.split('\n').filter((f) => f.endsWith('.toml')).map((f) => gitShow(this.clone, b, f) ?? '') : [];
+    const sidecar = on ? gitShow(this.clone, b, m.sidecar) : null;
+    const gained = sidecar ? this.anchorsFor(e, parseSidecar(sidecar)).filter((t) => !m.anchors.includes(t)) : [];
+    const gates = this.amendGates(e); const owner = this.ownerAmendments(e);
+    return approved.map((was) => {
+      let now = null;
+      for (const text of records) {
+        for (const block of text.split(/^\[\[changes\]\]\s*$/m).slice(1)) {
+          if (!new RegExp(`^tor\\s*=\\s*"${was}"`, 'm').test(block)) continue;
+          const ids = (block.match(/^successors\s*=\s*\[([^\]]*)\]/m)?.[1] ?? '').match(/TOR-\d{2}-[A-Za-z0-9]{7}/g);
+          if (ids?.length) now = ids;
+        }
+      }
+      const provisional = !owner.includes(was); // a person's answer wins over a provisional one for the same requirement
+      const g = gates.filter((x) => x.tor === was && !!x.decided?.prototype === provisional).at(-1);
+      return { was, now: now ?? gained, by: g?.decided?.by ?? null, date: g?.decided?.date ?? null, gate: g?.file ?? null, provisional };
+    });
+  }
+
   // ---- lock, STOP, run-level stops -----------------------------------------------------------
 
   acquireLock() {
@@ -1635,11 +2208,106 @@ class Run {
   integrationSha() { return this.g('rev-parse', this.state.integration); }
   branchTip(branch) { const r = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`); return r.code === 0 ? r.out : null; }
   currentBranch() { return gitRun(this.clone, 'branch', '--show-current').out; }
-  dirty() { return this.g('status', '--porcelain') !== ''; }
+  dirty() { return this.porcelain().length > 0; }
+  /** `git status --porcelain` lines, and `git clean -fdq`: on the integration line both leave alone what another branch ignores. */
+  porcelain() { return gitRun(this.clone, ...this.branchIgnores(), 'status', '--porcelain').out.split('\n').filter(Boolean); }
+  clean() { this.g(...this.branchIgnores(), 'clean', '-fdq'); }
+  /**
+   * On the integration line, git options that add what the other local branches ignore to its own ignore list. A new
+   * project's first epic adds the .gitignore that covers its build output and dependencies: until it merges, the
+   * integration line sees those files as untracked, and setting them aside stored 22,386 of them. They stay where they
+   * are, as files the integration line will ignore once the work lands. Elsewhere, or with no branch ignoring anything: [].
+   */
+  branchIgnores() {
+    const dev = this.state?.integration ?? detectIntegration(this.clone);
+    if (!dev || this.currentBranch() !== dev) return [];
+    const heads = gitRun(this.clone, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/').out.split('\n').filter(Boolean).map((l) => l.split(' ')).filter(([name]) => name !== dev);
+    const key = heads.map((h) => h.join(' ')).join('\n');
+    if (this.ignoreCache?.key === key) return this.ignoreCache.args;
+    const lists = heads.map(([, sha]) => gitRun(this.clone, 'show', `${sha}:.gitignore`)).filter((r) => r.code === 0 && r.out.trim()).map((r) => r.out);
+    let args = [];
+    if (lists.length) {
+      // core.excludesFile replaces the user's own global ignore file: it is read and kept first.
+      const own = gitRun(this.clone, 'config', '--path', 'core.excludesFile').out.trim() || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'git', 'ignore');
+      let mine = ''; try { mine = fs.readFileSync(own, 'utf8'); } catch { /* none */ }
+      const file = path.join(this.stateDir, 'branch-ignores');
+      fs.mkdirSync(this.stateDir, { recursive: true });
+      fs.writeFileSync(file, [mine, ...lists].map((x) => `${x.trimEnd()}\n`).join(''));
+      args = ['-c', `core.excludesFile=${file}`];
+    }
+    this.ignoreCache = { key, args };
+    return args;
+  }
+
+  /**
+   * Save before undo (hand-off rule 1): what a session left, committed or not, is pinned under refs/autopilot/parked/
+   * before the driver checks out, resets, cleans or moves a branch. Works in any state the session left (on its
+   * branch, on the integration line, detached, mid-merge) and moves no branch and no file: a temporary index takes
+   * the working tree (`add -A`), `commit-tree` makes the commit, `update-ref` names it.
+   *
+   * The pin is the epic branch's line of work: HEAD when the session is on the branch or detached, else the branch
+   * tip; what is uncommitted rides on top as one `wip(autopilot)` commit when the working tree was made from that
+   * same tree (a verifier's merge of the branch has the branch's tree). Uncommitted work on any other tree is kept
+   * apart under refs/autopilot/leftover/. `base` is where the branch is put back to; nothing beyond it, no pin.
+   * An existing pin is replaced only by a commit that builds on it; otherwise the new one gets a dated name.
+   * Returns `{ref, sha, base, commits, uncommitted, step, date}` or null. Throws when it could not save: the undo
+   * that follows must not run, and the run ends as interrupted, so `--resume` tries again (`recover`).
+   */
+  snapshot(e, why, { base = null } = {}) {
+    const b = this.meta(e).branch; const cur = this.currentBranch();
+    const head = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}').out || null;
+    const tip = this.branchTip(b);
+    const start = cur === b || (!cur && head) ? head : tip;
+    const from = base ?? tip;
+    if (!start || !head) return null;
+    const must = (...args) => { const r = gitRun(this.clone, ...args); if (r.code !== 0) throw new Error(`could not save ${e.id}'s work before undoing it (git ${args[0]} failed: ${r.err || r.out}); nothing was undone`); return r.out; };
+    const idx = path.join(this.stateDir, `.snapshot-index-${process.pid}`);
+    let tree;
+    try {
+      const env = childEnv({ GIT_INDEX_FILE: idx });
+      const run = (...args) => { const r = sh('git', args, { cwd: this.clone, env }); if (r.code !== 0) throw new Error(`could not save ${e.id}'s work before undoing it (git ${args.at(-1) === '-A' ? 'add' : args[0]} failed: ${r.err || r.out}); nothing was undone`); return r.out; };
+      run('read-tree', head);
+      run(...this.branchIgnores(), 'add', '-A');
+      tree = run('write-tree');
+    } finally { fs.rmSync(idx, { force: true }); }
+    const headTree = must('rev-parse', `${head}^{tree}`);
+    const dirty = tree !== headTree;
+    const msg = `wip(autopilot): uncommitted work kept when ${why}`;
+    let pin = start; let uncommitted = false;
+    if (dirty && must('rev-parse', `${start}^{tree}`) === headTree) { pin = must('commit-tree', tree, '-p', start, '-m', msg); uncommitted = true; }
+    else if (dirty) {
+      const left = must('commit-tree', tree, '-p', head, '-m', msg);
+      const ref = `refs/autopilot/leftover/${e.id}-${Date.now()}`;
+      must('update-ref', ref, left);
+      const files = gitRun(this.clone, 'diff', '--name-only', head, left).out.split('\n').filter(Boolean);
+      if (this.state) this.state.leftovers = [...(this.state.leftovers ?? []), { branch: cur || 'detached', ref, files: files.slice(0, 50), ...(files.length > 50 ? { count: files.length } : {}), why, date: new Date().toISOString() }];
+      this.log(`${e.id}: ${files.length} file(s) left uncommitted on ${cur || 'a detached HEAD'} kept at ${ref} (${why})`);
+    }
+    if (from && pin === from) return null;
+    const name = parkedRef(e.id);
+    const old = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', name).out || null;
+    const ref = old && old !== pin && !gitOk(this.clone, 'merge-base', '--is-ancestor', old, pin) ? `${name}-${Date.now()}` : name;
+    must('update-ref', ref, pin);
+    const commits = (from ? gitRun(this.clone, 'rev-list', '--reverse', `${from}..${pin}`).out : pin).split('\n').filter(Boolean);
+    const saved = { ref, sha: pin, base: from, commits, uncommitted, step: e.lastStep ?? null, stepDir: e.lastStep ? this.rel(path.join(this.epicDir(e), e.lastStep)) : null, date: new Date().toISOString() };
+    this.log(`${e.id}: kept ${e.lastStep ?? 'the session'}'s work at ${ref} (${commits.length} commit(s)${uncommitted ? ', the last holds what was uncommitted' : ''}) before ${why}`);
+    return saved;
+  }
+  /** A snapshot only when the clone holds something a forced checkout or a clean would lose: a dirty tree, a half-done merge, a detached HEAD. */
+  keepBefore(e, why) {
+    const detached = !this.currentBranch() && gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'HEAD');
+    if (!this.dirty() && !detached && !gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) return null;
+    const tip = this.branchTip(this.meta(e).branch);
+    return this.snapshot(e, why, { base: tip });
+  }
 
   /** Commits whatever a parked session left uncommitted on the epic branch. One of the driver's few git writes. */
   wipCommit(e) {
-    if (this.currentBranch() !== this.meta(e).branch || !this.dirty()) return false;
+    if (this.currentBranch() !== this.meta(e).branch) return false;
+    // A catch-up session stopped mid-merge: a half-settled merge is not work to keep. The branch stays where it was;
+    // the files as the session left them (conflict markers and all) are kept under a ref first.
+    if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) { this.keepBefore(e, 'an unfinished merge was undone at park'); gitRun(this.clone, 'merge', '--abort'); this.log(`${e.id}: an unfinished merge on ${this.meta(e).branch} was undone at park`); }
+    if (!this.dirty()) return false;
     this.g('add', '-A');
     this.g('commit', '--no-verify', '-q', '-m', 'wip(autopilot): uncommitted work at park');
     this.log(`${e.id}: committed uncommitted work on ${this.meta(e).branch} as wip(autopilot)`);
@@ -1673,27 +2341,130 @@ class Run {
    */
   setAside(why) {
     if (!this.dirty()) return true;
+    const ignores = this.branchIgnores();
     const names = (...args) => gitRun(this.clone, ...args).out.split('\n').filter(Boolean);
-    const files = [...new Set([...names('diff', '--name-only', 'HEAD'), ...names('ls-files', '--others', '--exclude-standard')])].sort();
+    const files = [...new Set([...names('diff', '--name-only', 'HEAD'), ...names(...ignores, 'ls-files', '--others', '--exclude-standard')])].sort();
     const branch = this.currentBranch() || 'detached';
     const ref = `refs/autopilot/leftover/${branch}-${Date.now()}`;
     const top = () => gitRun(this.clone, 'rev-parse', '--verify', '--quiet', 'refs/stash').out;
     const before = top(); // a stash a session made itself is never taken for ours
-    const stashed = gitRun(this.clone, 'stash', 'push', '-q', '--include-untracked', '-m', `autopilot: set aside ${why}`);
+    const stashed = gitRun(this.clone, ...ignores, 'stash', 'push', '-q', '--include-untracked', '-m', `autopilot: set aside ${why}`);
     const sha = stashed.code === 0 ? top() : '';
     if (!sha || sha === before) { this.log(`could not set aside ${files.length} file(s) left uncommitted on ${branch}: ${stashed.err || 'git stash kept nothing'}`); return false; }
     const kept = gitRun(this.clone, 'update-ref', ref, sha);
     if (kept.code !== 0) { this.log(`set aside ${files.length} file(s) left uncommitted on ${branch}, but could not name them ${ref} (${kept.err}); they are kept in the clone's stash list instead`); return !this.dirty(); }
     gitRun(this.clone, 'stash', 'drop', '-q');
-    const left = { branch, ref, files, why, date: new Date().toISOString() };
+    // The names are kept for the first 50 only: the ref holds them all, and state.json stays small.
+    const left = { branch, ref, files: files.slice(0, 50), ...(files.length > 50 ? { count: files.length } : {}), why, date: new Date().toISOString() };
     if (this.state) this.state.leftovers = [...(this.state.leftovers ?? []), left]; else this.leftoversAtStart.push(left);
-    this.log(`set aside ${files.length} file(s) left uncommitted on ${branch} (${files.join(', ')}); nothing is lost: they are kept at ${ref} (${why})`);
+    this.log(`set aside ${files.length} file(s) left uncommitted on ${branch} (${left.files.join(', ')}${files.length > 50 ? ` and ${files.length - 50} more` : ''}); nothing is lost: they are kept at ${ref} (${why})`);
     return !this.dirty();
   }
 
-  /** Puts the integration line back at `sha`; a discarded tip stays reachable under refs/autopilot/rejected/. */
-  resetIntegration(e, sha) {
+  /** The clone's stash list, newest first, as commit SHAs. */
+  stashList() { return gitRun(this.clone, 'stash', 'list', '--format=%H').out.split('\n').filter(Boolean); }
+  /**
+   * A session may run `git stash` (to check the base, say). One that never restores what it stashed hides that work
+   * from the next session, and a later `git stash drop` would lose it. Each stash the session added (above `before`,
+   * the top of the list when it started) is moved to refs/autopilot/leftover/, out of the stash list, and listed.
+   */
+  keepSessionStashes(e, before, name) {
+    const list = this.stashList();
+    const at = before ? list.indexOf(before) : -1;
+    const added = at < 0 ? list : list.slice(0, at);
+    const branch = this.currentBranch() || 'detached';
+    for (const [n, sha] of added.entries()) {
+      const ref = `refs/autopilot/leftover/${branch}-stash-${Date.now()}-${n + 1}`;
+      const kept = gitRun(this.clone, 'update-ref', ref, sha);
+      if (kept.code !== 0) { this.log(`${e.id}: ${name} left work in the clone's stash; it could not be named ${ref} (${kept.err}), so it stays in the stash list`); return; }
+      if (this.stashList()[0] === sha) gitRun(this.clone, 'stash', 'drop', '-q');
+      const names = (...args) => gitRun(this.clone, ...args).out.split('\n').filter(Boolean);
+      const files = [...new Set([...names('diff', '--name-only', `${sha}^1`, sha), ...names('ls-tree', '-r', '--name-only', `${sha}^3`)])].sort();
+      const left = { branch, ref, files: files.slice(0, 50), ...(files.length > 50 ? { count: files.length } : {}), stash: true, why: `${e.id}'s ${name} put work in a stash and did not restore it`, date: new Date().toISOString() };
+      this.state.leftovers = [...(this.state.leftovers ?? []), left];
+      this.log(`${e.id}: a session put work in a stash (${files.length} file(s)${files.length ? `: ${left.files.join(', ')}` : ''}) and did not restore it; nothing is lost: kept at ${ref}`);
+    }
+  }
+
+  /**
+   * Removes the worktrees of the clone that live under `under` (cause 8). Sessions make scratch worktrees (`wt-base`,
+   * to run the tests on the base) and nobody removed them: on the Mac one stayed registered (990 MB); on Windows
+   * `git worktree remove` failed with "Filename too long" and left 3.7 GB. Each is removed with git, then with Node
+   * (which deletes past Windows' 260-character limit) when git could not; a folder under `under` holding a worktree's
+   * `.git` file that git no longer lists goes too. Logged with its size. Returns the paths removed.
+   */
+  removeWorktrees(under, why) {
+    if (!exists(under)) return [];
+    const norm = (p) => { let r = path.resolve(p); try { r = fs.realpathSync.native(r); } catch { /* gone already */ } return process.platform === 'win32' ? r.toLowerCase() : r; };
+    const root = norm(under); const clone = norm(this.clone);
+    const inside = (p) => norm(p).startsWith(root + path.sep);
+    const listed = gitRun(this.clone, 'worktree', 'list', '--porcelain').out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => path.resolve(l.slice(9).trim()));
+    const found = listed.filter((p) => norm(p) !== clone && inside(p));
+    // A worktree's folder git no longer lists (pruned, or a crash between the two): its `.git` is a file naming the clone.
+    const strays = []; const walk = (dir, depth) => {
+      if (depth > 7) return;
+      let entries = []; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      if (entries.some((d) => d.name === '.git' && d.isFile())) { let link = ''; try { link = read(path.join(dir, '.git')); } catch { /* unreadable: not one */ }
+        if (/^gitdir:.*\.git[\\/]worktrees[\\/]/m.test(link) && !found.some((f) => norm(f) === norm(dir))) strays.push(dir); return; }
+      for (const d of entries) if (d.isDirectory() && d.name !== 'node_modules' && d.name !== '.git') walk(path.join(dir, d.name), depth + 1);
+    };
+    walk(under, 0);
+    const removed = [];
+    for (const p of [...found, ...strays]) {
+      const kb = exists(p) ? parseInt(sh('du', ['-sk', p]).out, 10) : NaN;
+      if (found.includes(p)) gitRun(this.clone, '-c', 'core.longpaths=true', 'worktree', 'remove', '--force', '--force', p);
+      if (exists(p)) { try { fs.rmSync(p, { recursive: true, force: true, maxRetries: 5 }); } catch (err) { this.log(`could not remove the worktree a session left at ${this.rel(p)} (${err.message}); it is removed at the next run's start`); continue; } }
+      removed.push(p);
+      this.log(`removed the worktree a session left at ${this.rel(p)}${Number.isFinite(kb) ? ` (${(kb / 1024).toFixed(0)} MB)` : ''} (${why})`);
+    }
+    if (found.length) gitRun(this.clone, 'worktree', 'prune');
+    return removed;
+  }
+
+  /** The content of this epic's gate files, by name: what a session finds before it starts. */
+  gateSnapshot(e) { return new Map(this.gateFiles().filter((f) => f.startsWith(`${e.id}-`)).map((f) => [f, read(this.gatePath(f))])); }
+  /**
+   * Autopilot's own record of a question is written by the referee and by `decide`, never by a session. The referee
+   * makes two writes during a session: it marks an existing decided gate `decided.used`, and it writes a new gate with
+   * no answer (or, in a provisional run, one answered by PROVISIONAL_BY). Anything else to this epic's gates is put
+   * back: a changed or removed file gets its old content, a new one is moved to gates/.tampered/. Returns where each
+   * such record now is, relative to the workspace, or [].
+   */
+  undoGateTampering(e, before) {
+    const bad = [];
+    const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+    const plain = (g) => { const { used, ...rest } = g.decided ?? {}; return JSON.stringify({ ...g, decided: g.decided ? rest : g.decided }); };
+    for (const [f, was] of before) {
+      const p = this.gatePath(f);
+      const now = exists(p) ? read(p) : null;
+      if (now === was) continue;
+      const a = parse(was); const b = now === null ? null : parse(now);
+      // The referee spent the owner's answer: `used` added, nothing else changed.
+      if (a && b && a.decided && !a.decided.used && b.decided?.used && plain(b) === plain(a)) continue;
+      fs.writeFileSync(p, was);
+      bad.push(`gates/${f}`);
+    }
+    const provisional = this.config.mode === 'provisional';
+    for (const f of this.gateFiles().filter((x) => x.startsWith(`${e.id}-`) && !before.has(x))) {
+      const g = parse(read(this.gatePath(f)));
+      if (g && (g.decided === null || (provisional && g.decided?.by === PROVISIONAL_BY && g.decided.prototype))) continue;
+      const dir = path.join(this.stateDir, 'gates', '.tampered');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.renameSync(this.gatePath(f), path.join(dir, `${this.runName}-${f}`));
+      bad.push(`gates/.tampered/${this.runName}-${f}`);
+    }
+    if (bad.length) this.log(`${e.id}: a session changed autopilot's own record of a question (${bad.join(', ')}); it was put back`);
+    return bad;
+  }
+
+  /**
+   * Puts the integration line back at `sha`; a discarded tip stays reachable under refs/autopilot/rejected/. What the
+   * session left uncommitted is saved first (`save`, off for `rollback`, which saves its own): on the epic's branch
+   * it goes back on that branch as a wip commit, as a park would have made it; anywhere else it stays under its ref.
+   */
+  resetIntegration(e, sha, { save = true } = {}) {
     const dev = this.state.integration;
+    const saved = save ? this.keepBefore(e, `${dev} was put back`) : null;
     const cur = this.integrationSha();
     if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
     if (cur !== sha) {
@@ -1704,14 +2475,64 @@ class Run {
     }
     this.g('checkout', '-q', '-f', dev);
     this.g('reset', '-q', '--hard', sha);
-    this.g('clean', '-fdq'); // untracked leftovers of the undone session; ignored files (dependencies) stay
+    this.clean(); // untracked leftovers of the undone session; ignored files (dependencies) stay
+    const b = this.meta(e).branch;
+    if (saved?.uncommitted && saved.commits.length === 1 && saved.base === this.branchTip(b) && b !== dev) {
+      this.g('branch', '-f', b, saved.sha);
+      gitRun(this.clone, 'update-ref', '-d', saved.ref);
+      this.log(`${e.id}: the work left uncommitted on ${b} is on it as ${saved.sha.slice(0, 9)} (wip)`);
+    }
   }
 
-  /** Merge-gate rollback: integration line back to its pre-verify SHA, epic branch back to its recorded tip. */
-  rollback(e) {
-    const pre = e.preVerify;
-    this.resetIntegration(e, pre.developSha);
+  /**
+   * Merge-gate rollback: integration line back to its pre-verify SHA, epic branch back to its recorded tip.
+   * `keep`: when the integration tip is a merge whose second parent builds on that tip, the final check's own
+   * work (verified lines, Complete, handoff, any fix) is pinned at refs/autopilot/verified/<id>, so a re-check
+   * can merge it again without a new final check (issue #35). Returns that commit, or null.
+   */
+  rollback(e, { keep = false } = {}) {
+    const pre = e.preVerify; let kept = null;
+    // Save before undo: everything the final check left, committed on its branch or not, is pinned first. A final check
+    // that was cut off or asked has its work put back when the next one starts (`putBack`); the merge gate's own
+    // refusal keeps it only (its merge waits at refs/autopilot/verified/, and "without them" means without them).
+    const saved = this.snapshot(e, keep ? 'the merge gate undid the final check\'s merge' : 'the final check was undone', { base: pre.branchTip });
+    if (keep && this.integrationSha() !== pre.developSha) { // nothing was merged: there is no work of the final check's to keep
+      const p2 = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', `${this.state.integration}^2`).out || null;
+      if (p2 && gitOk(this.clone, 'merge-base', '--is-ancestor', pre.branchTip, p2)) { kept = p2; this.g('update-ref', verifiedRef(e.id), p2); e.verifiedKept = verifiedRef(e.id); }
+    }
+    this.resetIntegration(e, pre.developSha, { save: false });
     if (this.branchTip(pre.branch) !== pre.branchTip) this.g('branch', '-f', pre.branch, pre.branchTip);
+    if (kept) this.log(`${e.id}: the final check's work (${kept.slice(0, 9)}) is kept at ${verifiedRef(e.id)}`);
+    if (saved && !keep) e.parked = saved;
+    return kept;
+  }
+
+  /**
+   * Hand-off rule 3: a parked final check's work, pinned by `snapshot`, goes back on the epic branch when the next final
+   * check starts, after the merge gate's base (`preVerify`) is recorded, so the merge gate judges it as that check's
+   * own. Only when the branch is still at the pin's base, or at the driver's own catch-up merge of it: fast-forward,
+   * else a merge; a conflict is aborted and the work stays under its ref. Without the record (`e.parked`) nothing is
+   * put back. Returns what the next session is told (`e.putBack`), or null when nothing was waiting.
+   */
+  putBack(e) {
+    const p = e.parked; if (!p?.ref) return null;
+    const b = this.meta(e).branch; const tip = this.branchTip(b);
+    e.parked = null;
+    const done = (r) => { e.putBack = { ref: p.ref, commits: p.commits ?? [], uncommitted: !!p.uncommitted, step: p.step ?? null, stepDir: p.stepDir ?? null, ...r }; this.save(); return e.putBack; };
+    const fail = (why) => { this.log(`${e.id}: the work ${p.step ?? 'an earlier final check'} left was not put back on ${b} (${why}); it is still at ${p.ref}`); return done({ done: false, why }); };
+    const sha = gitRun(this.clone, 'rev-parse', '--verify', '--quiet', p.ref).out || null;
+    if (!sha || sha !== p.sha) return fail(`${p.ref} no longer holds it`);
+    const caught = !!e.caughtUp && e.caughtUp.from === p.base && e.caughtUp.to === tip;
+    if (!tip || (tip !== p.base && !caught)) return fail(`${b} has moved since that check (it is at ${String(tip).slice(0, 9)}, not ${String(p.base).slice(0, 9)})`);
+    if (this.dirty()) return fail('the clone has uncommitted changes');
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
+    if (tip === p.base) this.g('merge', '-q', '--ff-only', sha);
+    else {
+      const r = gitRun(this.clone, 'merge', '--no-ff', '--no-edit', '-m', `Merge the work ${p.step ?? 'a parked final check'} left back into ${b} (autopilot)`, sha);
+      if (r.code !== 0) { gitRun(this.clone, 'merge', '--abort'); return fail(`it does not merge cleanly with ${b} as it now is`); }
+    }
+    this.log(`${e.id}: the work ${p.step ?? 'an earlier final check'} left is back on ${b} (${(p.commits ?? []).length} commit(s) from ${p.ref}); the merge gate judges it with this final check`);
+    return done({ done: true });
   }
 
   /**
@@ -1726,22 +2547,156 @@ class Run {
     return gitRun(this.clone, 'ls-files', '--', ...dirs).out.trim() ? null : dirs;
   }
 
+  /**
+   * The skipped-test check is off when the test command's output has no summary `skippedCount` can read: said once per
+   * run, in the log, in the state (`status --json` and the report's Referee section carry it).
+   */
+  skipsUnread() {
+    if (this.state.skipsUnread) return;
+    const note = `the skipped-test check could not read a count from \`${this.config.testCommand}\`'s output; it is off for this run`;
+    this.state.skipsUnread = { command: this.config.testCommand ?? null, note };
+    this.log(note); this.save();
+  }
+
+  /**
+   * The project's test command, run in the clone. `sleptSec`: how long the machine slept while it ran (#41 B10). The
+   * monotonic clock does not advance while macOS sleeps and the wall clock does: the difference is time asleep.
+   */
   runTests() {
-    const started = Date.now();
-    const r = sh(this.config.testCommand, [], { cwd: this.clone, shell: true, timeout: this.config.budgets.testRunMin * 60000, killSignal: 'SIGKILL' });
+    const started = Date.now(); const mono = performance.now();
+    const r = projectSh(this.config.testCommand, { cwd: this.clone, timeoutMs: this.config.budgets.testRunMin * 60000 });
+    const ms = Date.now() - started;
     const text = `${r.out}\n${r.err}`;
-    const skips = (text.match(/^(?:#|ℹ)\s*skipped\s+(\d+)/m) ?? [])[1];
-    return { pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), skips: skips === undefined ? null : Number(skips), ms: Date.now() - started, tail: text.trim().split('\n').slice(-15).join('\n') };
+    return { pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), skips: skippedCount(text), ms, sleptSec: sleptSec(ms, performance.now() - mono), tail: text.trim().split('\n').slice(-15).join('\n') };
+  }
+
+  /**
+   * What makes a test result reusable: the committed tree, the command, and what the clone has that git does not carry
+   * (the setup command and the copied files). Null when the clone holds anything uncommitted: then the tests always run.
+   */
+  greenKey(rev = 'HEAD') {
+    if (rev === 'HEAD' && this.dirty()) return null;
+    const tree = gitRun(this.clone, 'rev-parse', `${rev}^{tree}`).out.trim();
+    if (!tree) return null;
+    const copied = (this.config.copy ?? []).map((c) => { try { const s = fs.statSync(path.join(this.clone, c)); return `${c}:${s.size}:${Math.round(s.mtimeMs)}`; } catch { return `${c}:-`; } });
+    return crypto.createHash('sha256').update(JSON.stringify([tree, this.config.testCommand, this.config.setup ?? null, copied])).digest('hex').slice(0, 32);
+  }
+
+  greenFile() { return path.join(this.stateDir, 'green-trees.json'); }
+
+  /**
+   * The driver's own commit on top of code that passed (the decision record and the "not proven" notes, both under the
+   * plan folder) changes nothing the tests run: the commit counts as passed too, so the next base check does not run
+   * the suite again on what the merge gate just tested.
+   */
+  carryGreen(why) {
+    const parent = this.greenKey('HEAD~1'); const key = this.greenKey();
+    const list = tryJson(this.greenFile()) ?? [];
+    const seen = parent && key && list.find((x) => x.key === parent);
+    if (!seen) return;
+    const files = this.g('diff', '--name-only', 'HEAD~1', 'HEAD').split('\n').filter(Boolean);
+    if (!files.length || !files.every((f) => f.startsWith(`${PLAN_DIR}/`))) return;
+    writeJson(this.greenFile(), [...list.filter((x) => x.key !== key), { ...seen, key, where: `${seen.where}, plus ${why}` }].slice(-100));
+  }
+
+  /**
+   * The project's tests, unless exactly this code already passed them (in any run of this workspace). Pilot Light,
+   * 2026-12-03: the fast suite grew from 40 s to 100 s over seven merges, and the driver ran it on each relaunch, on the
+   * same develop the merge gate had just tested, and again at the next base check. A pass is remembered; a failure never
+   * is, so a red result is always run for real.
+   */
+  testsOnce(where) {
+    // `rememberPasses: false`: a test command whose result depends on more than the code (it reads files outside the clone).
+    const key = this.config.rememberPasses === false ? null : this.greenKey();
+    const seen = key ? (tryJson(this.greenFile()) ?? []).find((x) => x.key === key) : null;
+    if (seen) {
+      this.log(`tests not run on ${where}: exactly this code passed \`${this.config.testCommand}\` at ${seen.where} (${seen.at})`);
+      return { pass: true, code: 0, timedOut: false, couldNotRun: false, skips: seen.skips ?? null, ms: 0, sleptSec: 0, tail: '', cached: { where: seen.where, at: seen.at } };
+    }
+    const t = this.runTests();
+    if (t.pass && key) {
+      const list = (tryJson(this.greenFile()) ?? []).filter((x) => x.key !== key);
+      writeJson(this.greenFile(), [...list, { key, where, at: new Date().toISOString(), skips: t.skips, ms: t.ms }].slice(-100));
+    }
+    return t;
+  }
+
+  /**
+   * The base check (#41 B6, B10): a red result is run once more before it ends the run, so one flaky test or a check the
+   * machine slept through does not cost the night. A command that could not run is not retried: nothing would change.
+   */
+  baseCheck(e, integration) {
+    const first = this.testsOnce(`the base check on ${integration} before ${e.id}`);
+    if (first.pass || first.couldNotRun) return { t: first, tries: [first] };
+    this.log(`base check: \`${this.config.testCommand}\` failed on ${integration} (exit ${first.code}${first.timedOut ? ', timed out' : ''}${first.sleptSec >= 30 ? `; the machine slept ${Math.max(1, Math.round(first.sleptSec / 60))} min during it` : ''}); running it once more before calling the base red`);
+    const t = this.testsOnce(`the base check on ${integration} before ${e.id}`);
+    const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
+    if (t.pass) {
+      this.state.baseRetried = [...(this.state.baseRetried ?? []), { before: e.id, tries, tail: first.tail }];
+      this.log(`base check passed when run again on ${integration}: a flaky test, or one the machine slept through; going on with ${e.id}`);
+      this.event('base-retried', e, { tries });
+    } else this.log(`base check failed again on ${integration} (exit ${t.code}${t.timedOut ? ', timed out' : ''})`);
+    return { t, tries };
+  }
+
+  /**
+   * The tests on the merged result, run once more before a red result undoes the merge (seen live: 612 of 612 tests passed
+   * and an intermittent warning failed the command). A pass the second time is listed in the report.
+   */
+  mergedTests(e) {
+    const where = `${e.id}'s merge gate`;
+    const first = this.testsOnce(where);
+    if (first.pass || first.couldNotRun) return { t: first };
+    this.log(`${e.id}: \`${this.config.testCommand}\` failed on the merge (exit ${first.code}${first.timedOut ? ', timed out' : ''}); running it once more before undoing the merge`);
+    const t = this.testsOnce(where);
+    const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
+    if (t.pass) {
+      this.state.mergeRetried = [...(this.state.mergeRetried ?? []), { epic: e.id, tries, tail: first.tail }];
+      this.log(`${e.id}: the tests passed when run again on the merge: a flaky test, or one the machine slept through`);
+      this.event('merge-retried', e, { tries });
+    }
+    return { t, retried: { tries, firstTail: first.tail } };
+  }
+
+  /**
+   * The tests at the build check, run once more before a red result starts a repair (Pilot Light fUVMKhF, 2026-12-03: an
+   * intermittent React warning started a repair twice; the base check and the merge gate already retried). A pass the
+   * second time goes on, and is listed in the report as a flaky test.
+   */
+  buildTests(e, step) {
+    const where = `${e.id}'s build check (${step})`;
+    const first = this.testsOnce(where);
+    if (first.pass || first.couldNotRun) return { t: first };
+    this.log(`${e.id}: \`${this.config.testCommand}\` failed at the build check (exit ${first.code}${first.timedOut ? ', timed out' : ''}); running it once more before calling the build red`);
+    const t = this.testsOnce(where);
+    const tries = [first, t].map((x) => ({ pass: x.pass, exit: x.code, timedOut: x.timedOut, ms: x.ms, sleptSec: x.sleptSec }));
+    if (t.pass) {
+      this.state.buildRetried = [...(this.state.buildRetried ?? []), { epic: e.id, step, tries, tail: first.tail }];
+      this.log(`${e.id}: the tests passed when run again at the build check: a flaky test, or one the machine slept through`);
+      this.event('build-retried', e, { tries });
+    }
+    return { t, retried: { tries, firstTail: first.tail } };
   }
 
   /** One quality-gate command, run like the tests: in the clone, in a plain shell. Whatever it leaves that git would commit is listed and removed. */
   runGate(command) {
     const started = Date.now();
-    const r = sh(command, [], { cwd: this.clone, shell: true, timeout: this.config.budgets.testRunMin * 60000, killSignal: 'SIGKILL' });
-    const left = gitRun(this.clone, 'status', '--porcelain').out.split('\n').filter(Boolean);
-    if (left.length) { this.g('reset', '-q', '--hard'); this.g('clean', '-fdq'); }
+    const r = projectSh(command, { cwd: this.clone, timeoutMs: this.config.budgets.testRunMin * 60000 });
+    const left = this.porcelain();
+    if (left.length) { this.g('reset', '-q', '--hard'); this.clean(); }
     const pass = r.code === 0 && !r.timedOut;
-    return { command, pass, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), ms: Date.now() - started, leftovers: left, tail: pass ? undefined : `${r.out}\n${r.err}`.trim().split('\n').slice(-15).join('\n') };
+    return { command, pass, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), ms: Date.now() - started, leftovers: left, ...(pass ? {} : { failing: failingTests(`${r.out}\n${r.err}`), tail: `${r.out}\n${r.err}`.trim().split('\n').slice(-15).join('\n') }) };
+  }
+
+  /**
+   * A gate that fails is run once more (#40 item 6): one that passes the second time is `flaky` (it may stop an epic now
+   * and then), not failed. A command that could not run is not tried again.
+   */
+  gateTwice(command) {
+    const first = this.runGate(command);
+    if (first.pass || first.couldNotRun) return { ...first, tries: 1 };
+    const second = this.runGate(command);
+    return { ...second, tries: 2, ...(second.pass ? { flaky: true, first: { code: first.code, timedOut: first.timedOut, ms: first.ms, failing: first.failing, tail: first.tail } } : {}) };
   }
 
   // ---- the clone's environment ---------------------------------------------------------------
@@ -1777,13 +2732,42 @@ class Run {
     if (out.copied.length) this.log(`environment: copied ${out.copied.join(', ')} from the project`);
     if (cfg.setup) {
       const started = Date.now();
-      const r = sh(cfg.setup, [], { cwd: this.clone, shell: true, timeout: (cfg.budgets.setupMin ?? 20) * 60000, killSignal: 'SIGKILL' });
+      const r = projectSh(cfg.setup, { cwd: this.clone, timeoutMs: (cfg.budgets.setupMin ?? 20) * 60000 });
       out.setup = { ran: true, command: cfg.setup, pass: r.code === 0 && !r.timedOut, code: r.code, timedOut: r.timedOut, couldNotRun: couldNotRun(r.code), ms: Date.now() - started, tail: `${r.out}\n${r.err}`.trim().split('\n').slice(-15).join('\n') };
       this.log(`environment: setup \`${cfg.setup}\` ${out.setup.pass ? 'passed' : `failed (exit ${r.code}${r.timedOut ? ', timed out' : ''})`} in ${Math.round(out.setup.ms / 1000)}s`);
       if (!out.setup.pass) return { ...out, pass: false, step: 'setup' };
     }
     this.envSha = gitRun(this.clone, 'rev-parse', 'HEAD').out;
     return out;
+  }
+
+  /**
+   * `setup` again on the epic branch when the epic changed a manifest or a lockfile since setup last ran: a new
+   * project's first epic creates package.json, which a guarded setup (`if [ -f package.json ]`) skipped on the
+   * integration line. The driver's checks and every session after the build then run with what the epic declares.
+   * Returns why it failed, or null.
+   */
+  envForBranch(e) {
+    if (!this.config.setup) return null;
+    const b = this.meta(e).branch; const tip = this.branchTip(b);
+    if (!tip || tip === this.envSha) return null;
+    const known = this.envSha && gitOk(this.clone, 'cat-file', '-e', `${this.envSha}^{commit}`);
+    // The tree setup last ran on against the tip itself: that tree may be another epic's branch, not an ancestor.
+    const changed = gitRun(this.clone, 'diff', '--name-only', known ? this.envSha : this.integrationSha(), tip).out.split('\n').filter((f) => f && (MANIFEST_FILE.test(f) || LOCKFILE.test(f)));
+    if (!changed.length) return null;
+    // A dirty clone is a session's work: setup is not run over it (what setup rewrites is reset away, and would take that
+    // work with it). It fails the checks on its own.
+    if (this.dirty()) { this.log(`${e.id}: ${b} changed ${changed.join(', ')}, but the clone holds uncommitted work: setup is not run over it`); return null; }
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
+    this.log(`${e.id}: ${b} changed ${changed.join(', ')}: running setup on it`);
+    const env = this.prepareEnv();
+    // What setup rewrote or left (a lockfile it updated, an egg-info folder) is not the build's: the branch stays as committed.
+    const left = this.porcelain();
+    if (left.length) { this.g('reset', '-q', '--hard'); this.clean(); this.log(`${e.id}: setup changed ${left.length} file(s) on ${b} (${left.slice(0, 10).map((l) => l.replace(/^[ A-Z?!]{1,2} /, '')).join(', ')}${left.length > 10 ? ', …' : ''}); put back as committed`); }
+    if (env.pass) return null;
+    if (env.step === 'copy') return `setup failed on ${b}: ${env.problems.join('; ')}`;
+    const f = env.setup;
+    return `setup failed on ${b} (exit ${f.code}${f.timedOut ? ', timed out' : ''}): ${String(f.tail ?? '').trim().split('\n').at(-1) || 'no output'} — the setup command \`${f.command}\` ran after the epic changed ${changed.join(', ')}`;
   }
 
   /**
@@ -1803,18 +2787,18 @@ class Run {
       const env = this.prepareEnv();
       const noTests = env.pass && this.config.testCommand ? this.noTestsYet() : null;
       const tests = env.pass ? { command: this.config.testCommand ?? null, ...(noTests ? { pass: true, skipped: `no test files under ${noTests.join(' ')} on ${integration} yet` } : this.config.testCommand ? this.runTests() : { pass: false, code: null, tail: 'CLAUDE.md has no **Tests:** command' }) } : null;
-      const leftovers = gitRun(this.clone, 'status', '--porcelain').out.split('\n').filter(Boolean);
-      if (leftovers.length) { this.g('reset', '-q', '--hard'); this.g('clean', '-fdq'); }
+      const leftovers = this.porcelain();
+      if (leftovers.length) { this.g('reset', '-q', '--hard'); this.clean(); }
       const base = env.pass && !!tests?.pass && !leftovers.length;
       // The project's other quality gates (build, lint, type check), tried in the same plain shell once the tests pass.
       // A gate that fails here is a warning, not a refusal: the verifier runs them, and some need what the copy lacks.
-      const gateResults = base ? gates.map((g) => String(g).trim()).filter(Boolean).map((command) => this.runGate(command)) : [];
+      const gateResults = base ? gates.map((g) => String(g).trim()).filter(Boolean).map((command) => this.gateTwice(command)) : [];
       // The probe is worth its few cents only once the plain shell passes: it answers the one question left, the sandbox.
       const probed = probe ? (noTests ? { ran: false, skipped: 'the project has no tests yet for the probe to run' } : base ? await this.probe(integration) : { ran: false, skipped: 'the proof failed before the probe' }) : null;
       const result = {
         ok: base && !(probed?.ran && !probed.pass), at: new Date().toISOString(), clone: this.clone, cloneMade: made, integration, tip: gitRun(this.clone, 'rev-parse', 'HEAD').out, sync: sync.state,
         failed: !env.pass ? env.step : !tests.pass ? 'tests' : leftovers.length ? 'leftovers' : probed?.ran && !probed.pass ? 'probe' : null,
-        copied: env.copied, problems: env.problems, setup: env.setup, tests, leftovers, ...(this.leftoversAtStart.length ? { setAside: this.leftoversAtStart } : {}), ...(gates.length ? { gates: gateResults, gatesFailed: gateResults.filter((g) => !g.pass).map((g) => g.command) } : {}), ...(probed ? { probe: probed } : {}),
+        copied: env.copied, problems: env.problems, setup: env.setup, tests, leftovers, ...(this.leftoversAtStart.length ? { setAside: this.leftoversAtStart } : {}), ...(gates.length ? { gates: gateResults, gatesFailed: gateResults.filter((g) => !g.pass).map((g) => g.command), gatesFlaky: gateResults.filter((g) => g.flaky).map((g) => g.command) } : {}), ...(probed ? { probe: probed } : {}),
         // The latest probe that ran, with what it ran against, kept across later proofs: readiness says whether it still stands.
         lastProbe: probed?.ran ? { at: new Date().toISOString(), pass: probed.pass, exit: probed.exit, against: { testCommand: this.config.testCommand ?? null, setup: this.config.setup ?? null, readOnly: this.config.readOnly ?? [], network: cleanNetwork(this.config.network) } } : tryJson(path.join(this.stateDir, 'prepare.json'))?.lastProbe ?? null,
       };
@@ -1850,7 +2834,7 @@ class Run {
     const s = await hostSession(cmd, prompt, { stepDir, killGraceMs: cfg.timing.killGraceMs });
     const file = path.join(this.clone, marker);
     const exit = exists(file) && /^\d+$/.test(read(file).trim()) ? Number(read(file).trim()) : null;
-    if (gitRun(this.clone, 'status', '--porcelain').out) { this.g('reset', '-q', '--hard'); this.g('clean', '-fdq'); } // the marker, and whatever the tests wrote
+    if (this.porcelain().length) { this.g('reset', '-q', '--hard'); this.clean(); } // the marker, and whatever the tests wrote
     const hooks = (exists(path.join(stepDir, 'hooks.jsonl')) ? read(path.join(stepDir, 'hooks.jsonl')).split('\n') : []).map(tryParse).filter(Boolean);
     const denials = hooks.filter((h) => h.hook === 'PreToolUse' && h.decision === 'deny').map((h) => `${h.rule}: ${h.reason}`);
     const ran = hooks.filter((h) => h.tool_name === 'Bash' && /^PostToolUse/.test(h.hook ?? '')).at(-1);
@@ -1897,7 +2881,8 @@ class Run {
   /** At park, every gate this run wrote for the epic gets the branch as it now is (after the WIP commit) and the base. */
   sealGates(e) {
     const m = this.meta(e); const tip = this.branchTip(m.branch);
-    for (const name of e.gates) this.markGate(name, (g) => (g.decided ? g : { ...g, branch: m.branch, branchTip: tip, base: this.integrationSha() }));
+    const parked = e.parked ? { ref: e.parked.ref, base: e.parked.base, commits: e.parked.commits.length } : null;
+    for (const name of e.gates) this.markGate(name, (g) => (g.decided ? g : { ...g, branch: m.branch, branchTip: tip, base: this.integrationSha(), ...(parked ? { parked } : {}) }));
   }
 
   // ---- what an epic carries from one run to the next (workspace `epics.json`) -----------------
@@ -1910,7 +2895,9 @@ class Run {
       const brief = path.join(this.epicDir(e), 'fix-brief.md');
       all[e.id] = { run: this.runName, state: e.state, reason: e.reason, branch: this.meta(e).branch, fixRounds: e.fixRounds, verifyFixRounds: e.verifyFixRounds ?? 0, plan: e.plan ?? null, planApprovedBy: e.planApprovedBy ?? null, buildSteps: e.buildSteps ?? [], audits: e.audits ?? [], unproven: e.unproven ?? [], fixBrief: exists(brief) ? read(brief) : null,
         // A provisional run: what it answered for the owner, and what went on without their look, for the run that finishes the epic.
-        ...(e.prototype?.length ? { prototype: e.prototype } : {}), ...(e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(e.unlooked?.prototype ? { unlooked: e.unlooked } : {}), ...(e.skippedLook ? { skippedLook: true } : {}), ...(e.amended?.length ? { amended: e.amended } : {}), ...(e.amendedUnseen?.length ? { amendedUnseen: e.amendedUnseen } : {}) };
+        ...(e.prototype?.length ? { prototype: e.prototype } : {}), ...(e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(e.unlooked?.prototype ? { unlooked: e.unlooked } : {}), ...(e.skippedLook ? { skippedLook: true } : {}), ...(e.amended?.length ? { amended: e.amended } : {}), ...(e.amendedUnseen?.length ? { amendedUnseen: e.amendedUnseen } : {}), ...(e.catchUpAfter ? { catchUpAfter: e.catchUpAfter } : {}), ...(e.catchUpThen ? { catchUpThen: e.catchUpThen } : {}),
+        // A parked final check's work, waiting under its ref for the next final check (`putBack`).
+        ...(e.parked ? { parked: e.parked } : {}) };
     }
     writeJson(path.join(this.stateDir, 'epics.json'), all);
   }
@@ -1918,14 +2905,21 @@ class Run {
 
   // ---- terminal transitions --------------------------------------------------------------------
 
+  /** A resumed gate is spent once its epic ends again, whether or not the session re-asked the question. */
+  spendResumed(e) {
+    // Seen live (Pilot Light hTO7PZa-2): the epic stopped on a clash before any session ran, and the record said a session had been told.
+    const ran = (e.sessions ?? []).length > (e.sessionsAtEntry ?? 0);
+    const note = !ran ? 'no session ran before the epic stopped again; later sessions of this epic are still told this answer'
+      : (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again';
+    if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note } } } : g));
+  }
   finish(e, state, reason) {
     e.state = state; e.reason = reason; e.step = null; e.endedAt = new Date().toISOString();
     this.save();
     if (['PARKED', 'FAILED', 'MERGED'].includes(state) && this.metaById?.has(e.id)) {
       try {
         if (state !== 'MERGED') this.sealGates(e);
-        // A resumed gate is spent once its epic ends again, whether or not the session re-asked the question.
-        if (e.resumed) this.markGate(e.resumed.gate, (g) => (g.decided && !g.decided.used ? { ...g, decided: { ...g.decided, used: { run: this.runName, phase: e.resumed.phase, date: new Date().toISOString(), note: (e.answers ?? []).some((a) => a.gate === e.resumed.gate) ? 'the session was told this answer before it started and did not ask again' : 'the question was not asked again' } } } : g));
+        this.spendResumed(e);
         if (e.sessions.length || e.resumed || state === 'MERGED') this.record(e);
       } catch (err) { this.log(`${e.id}: could not record the epic for the next run: ${err.message}`); }
     }
@@ -1935,17 +2929,47 @@ class Run {
       // The question the owner will be asked, when this run wrote one for the epic.
       const name = (e.gates ?? []).at(-1); const g = name ? tryJson(this.gatePath(name)) : null;
       this.event(type, e, { reason, ...(g && !g.decided ? { gate: `gates/${name}`, kind: g.kind ?? null, question: (g.options ?? []).length ? g.question ?? null : null } : {}) });
-    } else if (type) this.event(type, e, { reason, ...(type === 'merged' ? { minutes: Math.round((e.wallMs ?? 0) / 60000), costUsd: e.costUsd ?? 0, ...((e.unproven ?? []).length ? { unproven: e.unproven.length } : {}), ...((e.deferred ?? []).length ? { deferred: e.deferred.length } : {}) } : {}) });
+    } else if (type) this.event(type, e, { reason, ...(type === 'merged' ? { minutes: Math.round((e.wallMs ?? 0) / 60000), costUsd: e.costUsd ?? 0, ...((e.unproven ?? []).some((u) => u.kind !== 'left') ? { unproven: e.unproven.filter((u) => u.kind !== 'left').length } : {}), ...((e.unproven ?? []).some((u) => u.kind === 'left') ? { left: e.unproven.filter((u) => u.kind === 'left').length } : {}), ...((e.deferred ?? []).length ? { deferred: e.deferred.length } : {}) } : {}) });
     return null;
   }
-  park(e, reason) { try { this.wipCommit(e); } catch (err) { this.log(`${e.id}: could not commit uncommitted work: ${err.message}`); } return this.finish(e, 'PARKED', reason); }
+  park(e, reason) {
+    try {
+      // Off the epic's branch (a session left the clone on the integration line), nothing is committed there: what is
+      // uncommitted is set aside instead, so the next session neither finds it nor builds on it.
+      // A detached HEAD's commits are reachable from nothing: pinned before anything else moves.
+      if (!this.currentBranch()) this.keepBefore(e, `${e.id} parked on a detached HEAD`);
+      if (!this.wipCommit(e) && this.currentBranch() !== this.meta(e).branch && this.dirty()) this.setAside(`when ${e.id} parked off its branch`);
+    } catch (err) { this.log(`${e.id}: could not keep uncommitted work: ${err.message}`); }
+    return this.finish(e, 'PARKED', reason);
+  }
+  /**
+   * The owner's STOP while the epic was still being planned, with nothing built: its branch is missing or has no
+   * commit beyond the integration line, and the clone holds nothing uncommitted. A question would offer two answers
+   * that do the same thing, so the epic goes back to the queue with none, and it is planned from the start next
+   * time. An empty branch is removed so that plan starts as a first one does. False (ask, as before) otherwise,
+   * and for an epic entered on a decided gate.
+   */
+  requeueUnbuilt(e, during) {
+    // Entered on a decided gate: that answer and its record belong to the question, which stays.
+    if (e.resumed) return false;
+    const branch = this.meta(e).branch; const tip = this.branchTip(branch);
+    if (this.dirty() || (tip && this.g('rev-list', '--count', `${this.state.integration}..${branch}`) !== '0')) return false;
+    if (tip) {
+      if (this.currentBranch() === branch) this.g('checkout', '-q', this.state.integration);
+      this.g('branch', '-D', branch);
+    }
+    e.state = 'QUEUED'; e.step = null; e.reason = null;
+    this.save();
+    this.log(`${e.id}: stopped by you during ${during}, before anything was built; no question is left, and it starts from the plan next time`);
+    return true;
+  }
   /**
    * A park that is nobody's question (budget, infra, STOP, an auditor outage) gets a `resume` gate,
    * so the next run continues at `phase` instead of rebuilding the epic.
    */
-  parkResumable(e, reason, phase, { technical = false } = {}) {
+  parkResumable(e, reason, phase, { technical = false, extra = {} } = {}) {
     this.writeGate(e, {
-      kind: 'resume', skillStep: 'autopilot driver', phase, reason, ...(technical ? { technical: true } : {}),
+      kind: 'resume', skillStep: 'autopilot driver', phase, reason, ...(technical ? { technical: true } : {}), ...extra,
       question: `${this.meta(e).label} stopped: ${reason}. Continue it in the next run?`,
       options: [ANSWERS.resume, ANSWERS.startOver],
       why: `nothing was decided for you: the run stopped the epic before ${phase}. "${ANSWERS.resume}" re-enters at ${phase} on the same branch${phase === 'CHECK_BUILD' ? ' (or, when the build session was cut short, a new session continues the build from what is committed there)' : ''}; "${ANSWERS.startOver}" plans it again from scratch`,
@@ -1954,8 +2978,13 @@ class Run {
     return this.park(e, reason);
   }
 
-  /** Stops every process a session left running out of the clone. Returns what it stopped, as `pid command` lines. */
+  /**
+   * Stops every process a session left running out of the clone. Returns what it stopped, as `pid command` lines.
+   * AUTOPILOT_SKIP_SWEEP: the test suite's fakes leave nothing behind, and the process scan is slow on Windows; it is
+   * honoured only in a run against a test double, so a real run always sweeps.
+   */
   async sweep(e, name) {
+    if (process.env.AUTOPILOT_SKIP_SWEEP === '1' && this.config.allowTestDouble) return [];
     let left = [];
     try {
       left = strayProcesses(this.clone);
@@ -1980,7 +3009,45 @@ class Run {
    * Launches one host-mode session in its own process group and waits for it.
    * Resolves with how it ended; never throws for a session failure.
    */
+  /**
+   * A step's model, effort and caps as the settings say now: the owner may change them while a run goes (seen live: Opus
+   * asked for the build one minute in). Only `budgets` is taken; what belongs to the run (its mode, the money answer,
+   * whether the owner is there, the end time, the queue, the run budget) is never read again. A running session is
+   * untouched, and a settings file that does not load keeps the values the run has.
+   */
+  refreshBudgets() {
+    if (!this.loadArgs) return;
+    let fresh;
+    try { fresh = loadConfig(this.stateDir, this.loadArgs).budgets; } catch (err) { this.log(`settings not read again (the run keeps its step limits): ${err.message}`); return; }
+    const old = this.config.budgets;
+    const changes = [];
+    for (const step of new Set([...Object.keys(old ?? {}), ...Object.keys(fresh ?? {})])) {
+      const a = old?.[step]; const b = fresh?.[step];
+      if (a && b && typeof a === 'object' && typeof b === 'object') {
+        for (const key of ['model', 'effort', 'wallMin', 'usd', 'turns']) if (a[key] !== b[key]) changes.push(`${step} ${key} now ${b[key] ?? 'default'} (was ${a[key] ?? 'default'})`);
+      } else if (a !== b && JSON.stringify(a) !== JSON.stringify(b)) changes.push(`${step} now ${JSON.stringify(b ?? null)} (was ${JSON.stringify(a ?? null)})`);
+    }
+    if (!changes.length) return;
+    this.config = { ...this.config, budgets: fresh };
+    this.log(`settings changed: ${changes.join('; ')}`);
+    this.event('settings-changed', null, { changes });
+  }
+
+  /** What became of this epic's last session's work, for `earlierCheckText`: from what the driver did, never assumed. */
+  workFacts(e, kind) {
+    const b = this.meta(e).branch;
+    if (kind === 'verify' && e.putBack) {
+      if (!e.putBack.done) return { kind: 'not-put-back', why: e.putBack.why, ref: e.putBack.ref };
+      const subjects = e.putBack.commits.map((sha) => ({ sha, subject: gitRun(this.clone, 'log', '-1', '--format=%s', sha).out }));
+      return { kind: 'put-back', commits: subjects, uncommitted: e.putBack.uncommitted, ref: e.putBack.ref };
+    }
+    const tip = this.branchTip(b);
+    if (tip && kind !== 'verify' && gitRun(this.clone, 'log', '-1', '--format=%s', tip).out.startsWith('wip(autopilot)')) return { kind: 'wip', sha: tip };
+    return { kind: 'as-left' };
+  }
+
   async launch(e, kind, prepare, { noResume = false, afterLimit = null } = {}) {
+    this.refreshBudgets();
     const cfg = this.config; const k = KINDS[kind];
     const n = (e.attempts[kind] = (e.attempts[kind] ?? 0) + 1);
     const name = `${k.prefix}-${n}`;
@@ -2006,12 +3073,31 @@ class Run {
       resume = from.sessionId;
       // A resumed session's result line counts the session it continues as well (seen live: its per-model totals were
       // the two sessions' added up), and that session's cost is already in the books.
-      costBefore = tryJson(path.join(runDirOf(this.stateDir, from.run), 'epics', e.id, from.step, 'result.json'))?.total_cost_usd ?? 0;
-      prompt = resumeMessage(answers, { branch: this.meta(e).branch });
+      // A session stopped at its question before it reported its cost was booked at an estimate (cost-estimate.json).
+      const fromDir = path.join(runDirOf(this.stateDir, from.run), 'epics', e.id, from.step);
+      costBefore = (tryJson(path.join(fromDir, 'result.json')) ?? tryJson(path.join(fromDir, 'cost-estimate.json')))?.total_cost_usd ?? 0;
+      prompt = resumeMessage(answers, { branch: this.meta(e).branch, work: this.workFacts(e, kind) });
       fs.writeFileSync(path.join(stepDir, 'resume-prompt.md'), prompt);
     } else if (answers.length) {
       const file = path.join(stepDir, 'owner-answers.md');
       fs.writeFileSync(file, ownerAnswersText(answers));
+      appendFiles.push(file);
+    }
+    // Every note the owner wrote for this epic reaches every later acting session (hand-off rule 5), in order (rule 6).
+    // The answers this session is given already carry their own words; those are not repeated.
+    const said = new Set(answers.map((a) => a.gate));
+    const notes = kind === 'audit' ? [] : ownerNotes(this.stateDir, e.id).filter((n) => !said.has(n.gate));
+    if (notes.length) {
+      const file = path.join(stepDir, 'owner-notes.md');
+      fs.writeFileSync(file, ownerNotesText(notes));
+      appendFiles.push(file);
+      // A resumed session keeps the system prompt it started with: the notes come with its message.
+      if (resume && !from?.limit) { prompt = `${prompt}\n${ownerNotesText(notes)}`; fs.writeFileSync(path.join(stepDir, 'resume-prompt.md'), prompt); }
+    }
+    // A fresh final check after one that was cut off or asked: told what became of that check's work, as a resumed one is.
+    if (kind === 'verify' && e.putBack && !resume) {
+      const file = path.join(stepDir, 'earlier-check.md');
+      fs.writeFileSync(file, `# The final check before this one\n\nAn earlier final check of this epic stopped before it finished. ${earlierCheckText(this.workFacts(e, kind), { branch: this.meta(e).branch, earlier: true })}\n\nJudge that work as you judge your own: nobody has judged it yet, and the merge gate judges it with yours.\n`);
       appendFiles.push(file);
     }
     const scratch = kind === 'audit' ? null : scratchDir(stepDir);
@@ -2019,26 +3105,29 @@ class Run {
       fs.mkdirSync(scratch, { recursive: true });
       fs.writeFileSync(path.join(stepDir, 'scratch-rule.md'), scratchRule(scratch));
       appendFiles.push(path.join(stepDir, 'scratch-rule.md'));
+      fs.writeFileSync(path.join(stepDir, 'connector-rule.md'), CONNECTOR_RULE);
+      appendFiles.push(path.join(stepDir, 'connector-rule.md'));
     }
     writeJson(path.join(stepDir, 'settings.json'), sessionSettings(cfg, { kind, scratch }));
-    this.ignoreLook();
-    const cmd = sessionCommand(cfg, { kind, epicId: e.id, workspace: this.stateDir, runDir: this.runDir, stepDir, pluginDir: this.pluginDir, sessionId, appendFiles, resume });
+    this.ignoreLook(); this.mergeRecords();
+    const cmd = sessionCommand(cfg, { kind, epicId: e.id, workspace: this.stateDir, runDir: this.runDir, stepDir, pluginDir: this.pluginDir, sessionId, appendFiles, resume, ...(kind === 'audit' && prompt ? { prompt } : {}) });
 
     // The intended step is on disk before anything is launched (crash-safe resume, §9).
     e.state = k.state; e.lastStep = name;
     e.step = { name, kind, sessionId, pid: null, startedAt: new Date().toISOString() };
     this.save();
-    this.log(`${e.id}: ${name} starting (${k.role}, ${cmd.wallMin} min, session ${sessionId}${resume ? `, resuming session ${resume} (${from.step} of run ${from.run}) ${from.limit ? 'after the usage limit reset' : "with the owner's answer"}` : answers.length ? `, told ${answers.length} answer(s) the owner already gave` : ''})`);
-    this.event('step-start', e, { step: name, kind, capMin: cmd.wallMin, ...((e.continuing && (kind === 'build' || kind === 'fix')) || resume ? { continuing: true } : {}) });
+    const used = cfg.budgets[kind] ?? (kind === 'catchup' ? cfg.budgets.fix : {});
+    this.log(`${e.id}: ${name} starting (${k.role}, ${used.model ?? 'default model'}${effortFor(used) ? `, effort ${effortFor(used)}` : ''}, ${cmd.wallMin} min, session ${sessionId}${resume ? `, resuming session ${resume} (${from.step} of run ${from.run}) ${from.limit ? 'after the usage limit reset' : "with the owner's answer"}` : answers.length ? `, told ${answers.length} answer(s) the owner already gave` : ''})`);
+    this.event('step-start', e, { step: name, kind, capMin: cmd.wallMin, model: used.model ?? null, effort: effortFor(used), ...((e.continuing && (kind === 'build' || kind === 'fix')) || resume ? { continuing: true } : {}) });
 
     const startMb = this.cloneMb();
     const started = Date.now();
     // Read by hook R5 (startMb) and hook R8 (`look`: the owner's recorded look, for wrapup's manual-verification question;
     // `answers`: what the owner already answered for this step, so a reworded question is not put to them twice).
-    writeJson(path.join(stepDir, 'step.json'), { name, kind, role: k.role, epic: e.id, sessionId, startedAt: e.step.startedAt, startMb, ...(kind === 'verify' && e.look ? { look: e.look } : {}), ...(kind === 'verify' && !e.look && e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(answers.length ? { answers } : {}), ...(resume ? { resumeOf: { sessionId: resume, step: from.step, run: from.run } } : {}) });
+    writeJson(path.join(stepDir, 'step.json'), { name, kind, role: k.role, epic: e.id, sessionId, startedAt: e.step.startedAt, startMb, model: used.model ?? null, effort: effortFor(used), ...(kind === 'verify' && e.look ? { look: e.look } : {}), ...(kind === 'verify' && !e.look && e.unobserved?.length ? { unobserved: e.unobserved } : {}), ...(answers.length ? { answers } : {}), ...(notes.length ? { notes: notes.map(({ gate, note, date, by }) => ({ gate, note, date, by })) } : {}), ...(resume ? { resumeOf: { sessionId: resume, step: from.step, run: from.run } } : {}) });
     const isScript = /\.(mjs|cjs|js)$/.test(cmd.bin);
     const child = spawn(isScript ? process.execPath : cmd.bin, isScript ? [cmd.bin, ...cmd.args] : cmd.args, {
-      cwd: cmd.cwd, env: childEnv(cmd.env), detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: cmd.cwd, env: childEnv(cmd.env), ...SESSION_SPAWN, stdio: ['pipe', 'pipe', 'pipe'],
     });
     const stream = fs.createWriteStream(path.join(stepDir, 'stream.jsonl'));
     const stderr = fs.createWriteStream(path.join(stepDir, 'stderr.log'));
@@ -2046,7 +3135,7 @@ class Run {
     child.stdin.on('error', () => {});
     const send = (o) => { if (child.stdin.writable) child.stdin.write((typeof o === 'string' ? o : JSON.stringify(o)) + '\n'); };
 
-    const s = { name, sessionId, stepDir, kind, result: null, rateLimit: null, init: null, controlRequests: [], killed: null, exitCode: null, signal: null, spawnError: null, resumed: !!resume };
+    const s = { name, sessionId, stepDir, kind, result: null, rateLimit: null, init: null, controlRequests: [], usage: new Map(), killed: null, exitCode: null, signal: null, spawnError: null, resumed: !!resume, notesGiven: [...new Set(notes.map((n) => n.gate))] };
     let graceTimer = null;
     const kill = (why) => {
       if (s.killed) return;
@@ -2068,6 +3157,9 @@ class Run {
         let d; try { d = JSON.parse(line); } catch { return; }
         if (Array.isArray(d)) { s.init = d.find((x) => x?.type === 'system' && x.subtype === 'init') ?? s.init; s.rateLimit = d.findLast((x) => x?.type === 'rate_limit_event')?.rate_limit_info ?? s.rateLimit; d = d.find((x) => x?.type === 'result') ?? {}; }
         if (d.type === 'rate_limit_event') s.rateLimit = d.rate_limit_info ?? null;
+        // Kept per message id (the last line wins: usage grows while a message streams), subagents' too: they are billed.
+        // Used only when the session never writes its result line (stopped, killed, crashed), to estimate what it spent.
+        if (d.type === 'assistant' && d.message?.id && d.message.usage) s.usage.set(d.message.id, { model: d.message.model, usage: d.message.usage });
         if (d.type === 'system' && d.subtype === 'init') s.init = d;
         if (d.type === 'control_request') {
           // The host approves nothing (SPIKE.md): hooks and acceptEdits decide; anything that reaches us is denied and logged.
@@ -2080,10 +3172,11 @@ class Run {
       });
     }
     const wall = setTimeout(() => kill('wall clock'), cmd.wallMin * 60000);
+    let sizedAt = Date.now();
     const poll = setInterval(() => {
       if (this.stopRequested()) kill('STOP file');
       else if (this.freeGb() < cfg.diskFloorGb) kill('disk floor');
-      else if (this.cloneMb() - startMb > cfg.growthCapMb) kill('growth cap');
+      else if (Date.now() - sizedAt >= (cfg.timing.sizeEveryMs ?? 30000)) { sizedAt = Date.now(); if (this.cloneMb() - startMb > cfg.growthCapMb) kill('growth cap'); }
     }, cfg.timing.pollMs);
     await done;
     clearTimeout(wall); clearInterval(poll); clearTimeout(graceTimer);
@@ -2117,19 +3210,29 @@ class Run {
     s.why = s.killed ?? s.stoppedBy ?? (s.outcome === 'ok' ? 'success' : s.outcome === 'limit' ? s.limit.why : apiError ?? sub ?? s.spawnError ?? `exit ${s.exitCode ?? s.signal}, no result line`);
 
     const reported = s.result?.total_cost_usd ?? 0;
-    const cost = resume && reported >= costBefore ? +(reported - costBefore).toFixed(6) : reported;
+    // No result line: the session was stopped before it reported its cost. What its messages used is priced instead.
+    // The stream says which messages were this session's; the CLI's transcript has their finished usage (a resumed
+    // session's transcript also holds the session it continues, which is why only the stream's ids are taken).
+    let est = null;
+    if (!s.result && s.usage.size) {
+      const final = transcriptUsage(childEnv(cmd.env).CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), sessionId);
+      const usage = new Map([...s.usage].map(([id, u]) => [id, final.get(id) ?? u]));
+      est = { ...estimateCost(usage), final: [...s.usage.keys()].filter((id) => final.has(id)).length };
+      writeJson(path.join(stepDir, 'cost-estimate.json'), { total_cost_usd: est.usd, estimated: true, messages: usage.size, fromTranscript: est.final, tokens: est.tokens, unpriced: est.unpriced });
+    }
+    const cost = est ? est.usd : resume && reported >= costBefore ? +(reported - costBefore).toFixed(6) : reported;
     this.state.spentUsd = +(this.state.spentUsd + cost).toFixed(4);
     e.costUsd = +(e.costUsd + cost).toFixed(4); e.turns += s.result?.num_turns ?? 0; e.wallMs += s.wallMs;
-    e.sessions.push({ name, sessionId, outcome: s.outcome, why: s.why, costUsd: cost, turns: s.result?.num_turns ?? 0, wallMs: s.wallMs, terminalReason: s.result?.terminal_reason ?? null, denials: s.result?.permission_denials?.length ?? 0, ...(resume ? { resumed: from.sessionId, ...(cost !== reported ? { reportedCostUsd: reported } : {}) } : {}) });
+    e.sessions.push({ name, sessionId, outcome: s.outcome, why: s.why, costUsd: cost, turns: s.result?.num_turns ?? 0, wallMs: s.wallMs, terminalReason: s.result?.terminal_reason ?? null, denials: s.result?.permission_denials?.length ?? 0, ...(est ? { costEstimated: true, tokens: est.tokens, ...(est.unpriced.length ? { unpriced: est.unpriced } : {}) } : {}), ...(resume ? { resumed: from.sessionId, ...(!est && cost !== reported ? { reportedCostUsd: reported } : {}) } : {}) });
     // What this session asked the owner to come for and never got: later sessions of this epic are told not to try it again.
     const gaveUp = unansweredNeeds(path.join(stepDir, 'hooks.jsonl'));
     if (gaveUp.length) { e.unanswered = [...(e.unanswered ?? []), ...gaveUp.map((u) => ({ ...u, step: name }))]; this.log(`${e.id}: ${name} waited for the owner ${gaveUp.length} time(s) and nobody came: ${gaveUp.map((u) => u.description).join('; ')}`); }
     e.step = null;
     this.save();
-    this.log(`${e.id}: ${name} ended — ${s.outcome} (${s.why}), $${cost}, ${Math.round(s.wallMs / 1000)} s`);
+    this.log(`${e.id}: ${name} ended — ${s.outcome} (${s.why}), $${cost}${est ? ` (estimated from ${s.usage.size} messages${est.final < s.usage.size ? `, ${s.usage.size - est.final} of them without their final output count` : ''}: the session was stopped before it reported its cost${est.unpriced.length ? `; no price known for ${est.unpriced.join(', ')}` : ''})` : ''}, ${Math.round(s.wallMs / 1000)} s`);
     // A session the referee ended at its own question (not a captured plan, not the STOP file) did not finish: it asked.
     const asked = s.outcome === 'ok' && kind !== 'plan' && s.result?.terminal_reason === 'hook_stopped';
-    this.event('step-end', e, { step: name, kind, outcome: s.outcome, why: s.why, minutes: +(s.wallMs / 60000).toFixed(1), costUsd: cost, ...(asked ? { asked: true } : {}) });
+    this.event('step-end', e, { step: name, kind, outcome: s.outcome, why: s.why, minutes: +(s.wallMs / 60000).toFixed(1), costUsd: cost, ...(asked ? { asked: true } : {}), ...(est ? { estimated: true } : {}) });
     return s;
   }
 
@@ -2159,8 +3262,10 @@ class Run {
    */
   async step(e, kind, prepare) {
     const gatesBefore = new Set(this.gateFiles());
+    const gateRecords = this.gateSnapshot(e);
+    const stashBefore = this.stashList()[0] ?? null;
     const devBefore = this.integrationSha();
-    const again = { plan: 'PLAN', build: 'CHECK_BUILD', fix: 'CHECK_BUILD', audit: 'AUDIT', verify: 'VERIFY' }[kind];
+    const again = { plan: 'PLAN', build: 'CHECK_BUILD', fix: 'CHECK_BUILD', audit: 'AUDIT', verify: 'VERIFY', catchup: 'CATCH_UP' }[kind];
     let s; let afterLimit = null; let limitWaits = 0;
     for (;;) {
       // No session is started anywhere but on the epic's branch, once it exists.
@@ -2168,6 +3273,9 @@ class Run {
       if (off && s) { s.outcome = 'infra'; s.why = off; break; } // on a retry: parked below, after what the first try did is undone
       // Nothing ran, so nothing is judged: a build or a repair that never started is started, not checked.
       if (off) return this.parkResumable(e, `no ${kind} session was started: ${off}`, { build: 'BUILD', fix: 'FIX_BUILD' }[kind] ?? again, { technical: true });
+      // What the epic declares is installed before a session that runs its code (a build installs its own).
+      const unset = !s && ['audit', 'verify', 'fix'].includes(kind) ? this.envForBranch(e) : null;
+      if (unset) return this.parkResumable(e, unset, { fix: 'FIX_BUILD' }[kind] ?? again, { technical: true });
       s = await this.launch(e, kind, prepare, afterLimit ? { afterLimit } : {});
       afterLimit = null;
       // A stopped session that cannot be resumed (its transcript is gone) is not an infra error: a new session takes the step, told the same answers.
@@ -2190,15 +3298,26 @@ class Run {
       for (let waited = 0; waited < this.config.timing.infraRetryMs && !this.stopRequested(); waited += 1000) await sleep(Math.min(1000, this.config.timing.infraRetryMs - waited));
       if (this.stopRequested()) { s.outcome = 'stopped'; s.why = 'STOP file'; break; }
     }
+    try { this.keepSessionStashes(e, stashBefore, s.name ?? `${kind} session`); } catch (err) { this.log(`${e.id}: could not check the stash list after ${s.name}: ${err.message}`); }
+    try { if (s.stepDir) this.removeWorktrees(scratchDir(s.stepDir), `${e.id}'s ${s.name ?? `${kind} session`} has ended`); } catch (err) { this.log(`${e.id}: could not remove the worktrees ${s.name} made: ${err.message}`); }
+    const tampered = this.undoGateTampering(e, gateRecords);
+    // Who read each note: written to its gate once the session is over (a write during it would look like tampering).
+    for (const g of s.notesGiven ?? []) this.markGate(g, (x) => ({ ...x, delivered: [...(x.delivered ?? []), { run: this.runName, step: s.name }] }));
     // Questions this session asked that a provisional run answered itself (hook R8): recorded, never a park.
     const took = this.gateFiles().filter((f) => !gatesBefore.has(f) && tryJson(this.gatePath(f))?.decided?.prototype);
     if (took.length) this.tookForOwner(e, took);
     this.save();
     const moved = this.integrationSha() !== devBefore;
     const undo = () => { if (kind === 'verify') this.rollback(e); else if (moved) this.resetIntegration(e, devBefore); };
+    // A faked record could pass for the owner's answer: the step is undone, and it is the owner's question, never a technical stop.
+    if (tampered.length) {
+      if (s.outcome === 'stopped') this.stopReason = 'STOP file';
+      undo();
+      return this.parkResumable(e, `A session changed autopilot's own record of a question (${tampered.join(', ')}); it was put back`, again, { extra: { tampered } });
+    }
 
     // Re-entry after a park that is nobody's question: a parked build is judged from its WIP commit; any other step is run again once.
-    if (s.outcome === 'stopped') { this.stopReason = 'STOP file'; undo(); return this.parkResumable(e, `stopped by the STOP file during ${s.name}`, again); }
+    if (s.outcome === 'stopped') { this.stopReason = 'STOP file'; undo(); return again === 'PLAN' && this.requeueUnbuilt(e, s.name) ? null : this.parkResumable(e, `stopped by the STOP file during ${s.name}`, again); }
     if (s.outcome === 'infra') { undo(); return this.parkResumable(e, `infra error during ${s.name}: ${s.why}`, again); }
     // Not worth waiting for (a weekly limit, past the end time): nothing else can run either, so the run stops too. Not a
     // technical stop: running again before the reset cannot cure it, so the standing answer does not relaunch it.
@@ -2242,9 +3361,26 @@ class Run {
       this.log(`${q.id}: now also anchors ${gained.join(', ')}, deferred to it by ${e.id}`);
     }
   }
-  /** A requirement's Scenario block as the integration line has it, or null. */
-  requirementText(tor) {
-    const r = gitRun(this.clone, 'grep', '-h', '-A', '30', '-F', `[${tor}]`, this.state.integration, '--', 'docs/requirements');
+  /**
+   * The epic's launch-check facts for a look, after an approved amendment: the operator-observed requirements, their
+   * Then lines and the reasons are those of the requirements as they stand on the branch (#41 B16), so the owner is
+   * never asked to confirm a requirement they already replaced. Without an amendment, the launch check's own.
+   */
+  lookMeta(e) {
+    const m = this.meta(e);
+    if (!this.approvedAmendments(e).length) return m;
+    const sidecar = gitShow(this.clone, m.branch, m.sidecar);
+    if (!sidecar) return m;
+    const anchors = this.anchorsFor(e, parseSidecar(sidecar));
+    const text = Object.fromEntries(anchors.map((t) => [t, this.requirementText(t, m.branch) ?? '']));
+    const observed = anchors.filter((t) => /operator-observed/.test(text[t])).map((tor) => ({ tor, clauses: thenClauses(text[tor]) }));
+    const reasons = [...(m.reasons ?? []).filter((r) => !/ is operator-observed: /.test(r)), ...observed.map((o) => `${o.tor} is operator-observed: parks for a person before verify`)];
+    // The look stays when the launch check asked for it for a reason other than an observed requirement (screens).
+    return { ...m, anchors, observed, reasons, humanCheck: observed.length > 0 || reasons.some((r) => /UI epic/.test(r)) || (!!m.humanCheck && !(m.observed ?? []).length) };
+  }
+  /** A requirement's Scenario block as `ref` (the integration line by default) has it, or null. */
+  requirementText(tor, ref = this.state.integration) {
+    const r = gitRun(this.clone, 'grep', '-h', '-A', '30', '-F', `[${tor}]`, ref, '--', 'docs/requirements');
     if (r.code !== 0) return null;
     const lines = r.out.split('\n'); const out = [];
     for (const [i, l] of lines.entries()) { if (i > 0 && (!l.trim() || /^Scenario:|^--$/.test(l.trim()))) break; out.push(l.trim()); }
@@ -2279,15 +3415,17 @@ class Run {
     // and one that no longer merges cleanly is parked before a session is spent on it.
     const caught = e.caughtUp ?? null;
     const stuck = this.catchUp(e, fix ? 'the repair' : 'the build');
-    if (stuck) return this.parkResumable(e, stuck, fix ? 'FIX_BUILD' : 'BUILD');
+    if (stuck) return stuck.conflicts ? this.parkCatchUp(e, stuck.why, stuck.conflicts, fix ? 'FIX_BUILD' : 'BUILD') : this.parkResumable(e, stuck.why, fix ? 'FIX_BUILD' : 'BUILD');
     if ((e.caughtUp ?? null) !== caught) { e.resumeSession = null; this.save(); } // the branch now holds other epics' work: a session that remembers the old branch is not resumed
     const brief = path.join(this.epicDir(e), 'fix-brief.md');
     const continuing = !!e.continuing; // set by `enter` when this session takes over one that was cut short
+    const wip = continuing && gitRun(this.clone, 'log', '--format=%s', `${this.state.integration}..${this.meta(e).branch}`).out.split('\n').some((l) => l.startsWith('wip(autopilot)'));
+    const lead = continuing ? continueLead({ wip }) : '';
     const s = await this.step(e, fix ? 'fix' : 'build', (stepDir) => {
       (e.buildSteps = e.buildSteps ?? []).push({ name: path.basename(stepDir), dir: this.rel(stepDir), ...(continuing ? { continues: e.continuing } : {}) }); // what the next audit reads, in this run or a later one
-      fs.writeFileSync(path.join(stepDir, 'prompt.md'), fix ? (continuing ? CONTINUE_LEAD : '') + fixPrompt(this.meta(e), read(brief)) : buildPrompt(read(path.join(this.stateDir, e.plan)), this.pluginDir, { continuing }));
+      fs.writeFileSync(path.join(stepDir, 'prompt.md'), fix ? lead + fixPrompt(this.meta(e), read(brief)) : buildPrompt(read(path.join(this.stateDir, e.plan)), this.pluginDir, { lead }));
       if (!fix && !continuing && !(e.answers ?? []).length) fs.rmSync(path.join(this.clone, LOOK_DIR), { recursive: true, force: true }); // a build from the top: no other epic's pictures, no stale ones
-      fs.writeFileSync(path.join(stepDir, 'build-rules.md'), (fix ? FIX_RULES : BUILD_RULES) + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + amendmentRule(this.takenAmendments(e)) + (this.hasScreens(e) ? LOOK_RULE : ''));
+      fs.writeFileSync(path.join(stepDir, 'build-rules.md'), (fix ? FIX_RULES : BUILD_RULES) + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + amendmentRule(this.amendedPairs(e)) + (this.hasScreens(e) ? LOOK_RULE : ''));
       return { prompt: read(path.join(stepDir, 'prompt.md')), appendFiles: [path.join(stepDir, 'build-rules.md')] };
     });
     if (s) e.continuing = null; // it ended by itself: what follows is judged like any build
@@ -2307,6 +3445,17 @@ class Run {
     let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
     if (!text.split('\n').includes(`${LOOK_DIR}/`)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${LOOK_DIR}/\n`); }
   }
+  /**
+   * Git in the clone keeps both sides' lines of the test-change record (the clone's own attributes file, nothing committed):
+   * two epics both append to it. Seen live: that file alone clashed, parked an epic and cost a catch-up session.
+   */
+  mergeRecords() {
+    const file = path.join(this.clone, '.git', 'info', 'attributes');
+    let text = ''; try { text = fs.readFileSync(file, 'utf8'); } catch { /* none yet */ }
+    const have = new Set(text.split(/\r?\n/));
+    const add = UNION_FILES.map((f) => `${f} merge=union`).filter((r) => !have.has(r));
+    if (add.length) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${add.join('\n')}\n`); }
+  }
   /** Copies the pictures a build left in the clone to the epic's store, replacing what was there. Returns them. */
   collectLook(e) {
     const from = path.join(this.clone, LOOK_DIR); const to = this.lookStore(e);
@@ -2321,11 +3470,26 @@ class Run {
     fs.rmSync(to, { recursive: true, force: true });
     if (!exists(from)) return [];
     fs.mkdirSync(to, { recursive: true });
-    for (const f of fs.readdirSync(from)) fs.copyFileSync(path.join(from, f), path.join(to, f));
+    for (const f of fs.readdirSync(from)) if (f !== LOOK_PAGE) fs.copyFileSync(path.join(from, f), path.join(to, f)); // the page is the owner's
     return lookPictures(to);
   }
 
   /** CHECK_BUILD (§6.5): every check is a file or a command. */
+  /**
+   * A removal epic's mechanical part of done (wrapup-epic's Removal gate, "No citations left"): no test or source in the
+   * checked-out tree still cites a requirement its Change Records retired. The verifier checks the rest (code gone).
+   */
+  removalCheck(retires) {
+    const tors = retiredTors(this.clone, retires);
+    if (!tors.length) return { pass: false, evidence: `no retired requirement found in ${retires.join(', ')} (docs/requirements/changes/)` };
+    const r = torLifecycle(this.pluginDir, this.clone, 'sweep', ...tors);
+    if (r.code !== 0 && r.code !== 1) return { pass: false, evidence: `tor-lifecycle sweep exited ${r.code}: ${(r.err || r.out).split('\n')[0]}` };
+    // The referee's own record of why a test changed (`.autopilot/`) names the requirement on purpose: not a citation.
+    const hits = r.out.split('\n').filter((l) => l.trim() && !/\t\.autopilot\//.test(l));
+    if (!hits.length) return { pass: true, evidence: `${tors.length} retired requirement(s) cited nowhere: ${tors.join(', ')}` };
+    return { pass: false, evidence: { stillCited: [...new Set(hits.map((l) => l.split('\t')[0]))], sweep: hits.slice(0, 30) } };
+  }
+
   checkBuild(e) {
     const m = this.meta(e); const dev = this.state.integration; const b = m.branch;
     const checks = []; let parkOnly = null;
@@ -2369,7 +3533,7 @@ class Run {
     // naming one of those requirements, are the owner's setting at work. One more is a deferral nobody agreed to.
     const { owner: ownerDefer, all: deferred } = this.standingDeferrals(e, sc);
     const section = deferralsSection(handoff) ?? '';
-    const rows = [...new Set(section.match(/TOR-\d{2}-[A-Za-z0-9]{7}/g) ?? [])];
+    const rows = deferralRows(section);
     const deferOk = Number(count) > 0 && Number(count) <= deferred.length && rows.length === Number(count) && rows.every((t) => deferred.includes(t));
     if (!add('handoff', count === '0' || deferOk, handoff === null ? 'handoff file missing on the branch' : count === undefined ? 'no "## Deferrals" section with a Count: line' : `Deferrals Count: ${count}${deferOk ? ` (${rows.join(', ')}: ${[rows.filter((t) => ownerDefer.includes(t)), rows.filter((t) => !ownerDefer.includes(t))].map((x, i) => (x.length ? `${rows.length === x.length ? '' : `${x.join(', ')} `}${i ? "deferred on the builder's recommendation in this provisional run" : "deferred with the owner's approval"}` : null)).filter(Boolean).join('; ')})` : deferred.length ? `; a deferral stands only for ${deferred.join(', ')}, and the rows name ${rows.join(', ') || 'no requirement'}` : ''}`) && Number(count) > 0) parkOnly = parkOnly ?? `the handoff records ${count} deferral(s): a human decision`;
     // The later epics those rows hand the unmet part to: the skill adds the requirement to each one's spec and status file.
@@ -2378,24 +3542,27 @@ class Run {
     const dirs = this.pre.testDirs;
     // An operator-observed requirement is traced by its checklist under tests/manual/ (or tests/hil/),
     // whether or not those are on the Test directories line (wrapup-epic Step 1.2 item 2).
-    const observed = new Set(m.reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
+    const observed = new Set(this.lookMeta(e).reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
     const amended = this.approvedAmendments(e); const anchors = this.anchorsFor(e, sc);
     const untraced = anchors.filter((tor) => gitRun(this.clone, 'grep', '-l', '-F', tor, b, '--', ...dirs, ...(observed.has(tor) ? ['tests/manual', 'tests/hil'] : [])).code !== 0);
     add('traceability', untraced.length === 0, untraced.length ? { missingFromTests: untraced, testDirs: dirs } : `${anchors.length} anchors found under ${dirs.join(' ')}${amended.length ? ` (after the owner's approved amendment of ${amended.join(', ')})` : ''}`);
 
     if (status === '' && this.currentBranch() === b) {
-      const t = this.runTests();
+      const { t, retried } = this.buildTests(e, `check-build-${e.attempts?.checkBuild ?? 1}`);
       const base = this.state.baseSkips;
       // A deferred requirement keeps its test, skipped with the reason `Deferred: <TOR>` (start-epic's rule): those skips, and no others, are allowed.
       const deferSkips = deferOk ? rows.reduce((n, tor) => n + gitRun(this.clone, 'grep', '-h', '-F', `Deferred: ${tor}`, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length, 0) : 0; // the marker in a skip reason, not in a comment beside it
-      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail });
+      // A count nobody can read does not fail the check (a false park costs more), but it is never silent (cause 16).
+      const unread = t.pass && t.skips === null;
+      if (unread) this.skipsUnread();
+      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(unread ? { skipsUnread: true } : {}), ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
+      if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal', r.pass, r.evidence); }
     } else add('tests-green', false, 'not run: the working tree is not a clean checkout of the branch');
 
     const h = this.health(dev);
     add('requirements-health', h.pass, h.evidence);
 
     const changed = this.g('diff', '--name-only', `${dev}...${b}`).split('\n').filter(Boolean);
-    const lockfiles = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|go\.sum|composer\.lock)$/;
     const allow = (this.config.scope.allow ?? []).map(globToRegExp);
     const out = [];
     let claudeMd = null;
@@ -2405,34 +3572,24 @@ class Run {
       else if (f.startsWith('docs/requirements/')) { if (!amended.length) out.push(`${f}: requirements are frozen during a run`); } // an amendment the owner approved is theirs, not the session's
       else if (f.startsWith('.claude/')) out.push(`${f}: .claude/ is off limits`);
       else if (f === 'CLAUDE.md') {
+        // Any change is in scope (the trusted agent model, 2026-12-06). One beyond the Test directories line is listed for
+        // the owner to read ("What needs you"), never a reason to park: every later session follows that file.
         // Every added or removed line after the diff's file header (a changed list item reads `+- …`, so the header is cut by position, not by its look).
         const diff = this.g('diff', '-U0', `${dev}...${b}`, '--', 'CLAUDE.md').split('\n');
         const lines = diff.slice(Math.max(0, diff.findIndex((l) => l.startsWith('@@')))).filter((l) => /^[+-]/.test(l));
         const beyond = lines.filter((l) => !l.includes('**Test directories:**'));
-        // The first epic of the plan (the walking skeleton) is the one that settles how the project is set up, run
-        // and tested, so it may write that down. The owner is shown the change before anything merges (`humanCheck`).
-        const first = this.pre.epics[0];
-        if (beyond.length && first?.id === e.id && !first.deps.length) {
+        if (beyond.length) {
           const sections = changedSections(gitRun(this.clone, 'show', `${dev}:CLAUDE.md`).out, gitRun(this.clone, 'show', `${b}:CLAUDE.md`).out);
-          const outside = sections.filter((x) => !SKELETON_SECTIONS.includes(x));
-          if (outside.length) out.push(`CLAUDE.md: changed in ${outside.join(', ')}; the first epic may change only ${SKELETON_SECTIONS.join(', ')}`);
-          else claudeMd = { sections, lines: beyond.slice(0, 40), ...(beyond.length > 40 ? { more: beyond.length - 40 } : {}) };
-        } else if (beyond.length) out.push('CLAUDE.md: changed beyond the Test directories line');
-      } else if (lockfiles.test(f) && !(this.config.scope.lockfiles ?? []).includes(f) && !changed.some((c) => path.posix.basename(c) === MANIFEST_OF[path.posix.basename(f)])) out.push(`${f}: lockfile changed but no ${MANIFEST_OF[path.posix.basename(f)]} changed with it, and it is not named in config`);
-      else if (allow.length && !allow.some((re) => re.test(f))) out.push(`${f}: outside the allowed paths`);
+          claudeMd = { sections, lines: beyond.slice(0, 40), ...(beyond.length > 40 ? { more: beyond.length - 40 } : {}) };
+        }
+      } else if (allow.length && !allow.some((re) => re.test(f))) out.push(`${f}: outside the allowed paths`);
       else if (Number(gitRun(this.clone, 'cat-file', '-s', `${b}:${f}`).out || 0) > 5 * 1024 * 1024) out.push(`${f}: larger than 5 MB`);
     }
-    if (out.length === 0 && claudeMd) { if (JSON.stringify(e.claudeMd ?? null) !== JSON.stringify(claudeMd)) this.log(`${e.id}: the build changed CLAUDE.md in ${claudeMd.sections.join(', ')}; the owner is shown it before the final check`); e.claudeMd = claudeMd; } else delete e.claudeMd;
+    if (claudeMd) { if (JSON.stringify(e.claudeMd ?? null) !== JSON.stringify(claudeMd)) this.log(`${e.id}: the build changed CLAUDE.md in ${claudeMd.sections.join(', ') || 'its opening'}; listed for the owner to read`); e.claudeMd = claudeMd; } else delete e.claudeMd;
     // Whose amendment it is: the owner's own answer, or one a provisional run took on the session's proposal (nobody approved that one).
     const taken = this.takenAmendments(e);
     const whose = amended.length && amended.every((t) => taken.includes(t)) ? 'the amendment this provisional run took, not yet seen by the owner, of' : "the owner's approved amendment of";
     add('scope', out.length === 0, out.length ? out : `${changed.length} changed paths in scope${amended.length && changed.some((f) => f.startsWith('docs/requirements/')) ? `; requirement files changed under ${whose} ${amended.join(', ')}` : ''}`);
-    // An amendment nobody approved says so in the project too, not only in autopilot's own files: its change record
-    // names no person. That is what lets the project's status list it for the owner afterwards.
-    if (amended.some((t) => taken.includes(t)) && changed.some((f) => f.startsWith('docs/requirements/'))) {
-      const honest = changed.filter((f) => f.startsWith('docs/requirements/changes/')).some((f) => UNAPPROVED_BY.some((by) => new RegExp(`^approved_by\\s*=\\s*"${by.replace(/[()]/g, '\\$&')}"\\s*$`, 'im').test(gitShow(this.clone, b, f))));
-      add('amendment-record', honest, honest ? 'the change record says no person approved the amendment (approved_by = "autopilot (provisional run)")' : `a provisional run took the amendment of ${amended.filter((t) => taken.includes(t)).join(', ')}: its change record under docs/requirements/changes/ must say approved_by = "autopilot (provisional run)", not a person's name`);
-    }
     if (amended.length && changed.some((f) => f.startsWith('docs/requirements/')) && !e.amended) { e.amended = amended; if (amended.some((t) => taken.includes(t))) e.amendedUnseen = amended.filter((t) => taken.includes(t)); this.log(`${e.id}: the build changed requirement files under ${whose} ${amended.join(', ')}`); }
 
     if (this.hasScreens(e)) {
@@ -2467,6 +3624,8 @@ class Run {
 
   doCheckBuild(e, { interrupted = false } = {}) {
     e.state = 'CHECK_BUILD'; this.save();
+    const unset = this.envForBranch(e);
+    if (unset) return this.parkResumable(e, unset, 'CHECK_BUILD', { technical: true });
     const n = (e.attempts.checkBuild = (e.attempts.checkBuild ?? 0) + 1);
     const r = this.checkBuild(e);
     writeJson(path.join(this.epicDir(e), `check-build-${n}.json`), r);
@@ -2494,56 +3653,80 @@ class Run {
     e.state = 'AUDIT'; this.save();
     const m = this.meta(e);
     e.audits = e.audits ?? [];
-    const last = e.audits.at(-1);
-    const audited = new Set(e.audits.flatMap((a) => a.dirs ?? []));
+    // A thin review nobody accepted covers nothing: the next audit reads the same work again, whole.
+    const counted = e.audits.filter((a) => !a.thin || a.accepted);
+    const last = counted.at(-1);
+    const audited = new Set(counted.flatMap((a) => a.dirs ?? []));
     const steps = (e.buildSteps ?? []).filter((x) => !audited.has(x.dir)); // may be sessions of an earlier run
-    let bundle = null; let s;
-    try {
-      s = await this.step(e, 'audit', (stepDir) => {
-        bundle = buildBundle({
-          clone: this.clone, pluginDir: this.pluginDir, bundleDir: path.join(stepDir, 'bundle'), epic: m, integration: this.state.integration,
-          base: last?.tip ?? null, steps: steps.map((x) => ({ name: x.name, dir: path.join(this.stateDir, x.dir) })),
+    // The requirements as they stand on the branch: after an approved amendment, the one that replaced the old (#41 B12).
+    const sidecar = gitShow(this.clone, m.branch, m.sidecar);
+    const anchors = sidecar ? this.anchorsFor(e, parseSidecar(sidecar)) : m.anchors;
+    {
+      let bundle = null; let s;
+      try {
+        s = await this.step(e, 'audit', (stepDir) => {
+          bundle = buildBundle({
+            clone: this.clone, pluginDir: this.pluginDir, bundleDir: path.join(stepDir, 'bundle'), epic: { ...m, anchors }, integration: this.state.integration,
+            base: last?.tip ?? null, steps: steps.map((x) => ({ name: x.name, dir: path.join(this.stateDir, x.dir) })), amendments: this.amendedPairs(e),
+          });
+          const files = changedCodeFiles(read(path.join(stepDir, 'bundle', 'diff.patch')));
+          return { prompt: `${read(path.join(AUDIT_DIR, 'prompt.md'))}${filesToOpenLine(files)}` };
         });
-      });
-    } catch (err) {
-      return this.parkResumable(e, `auditor: the audit could not start (${err.message}); not verified without an audit`, 'AUDIT');
-    }
-    if (!s) return null;
+      } catch (err) {
+        return this.parkResumable(e, `auditor: the audit could not start (${err.message}); not verified without an audit`, 'AUDIT');
+      }
+      if (!s) return null;
 
-    const value = auditOutput(s.result);
-    const valid = validateAudit(value);
-    if (!valid.ok) {
-      writeJson(path.join(s.stepDir, 'audit.json'), { unusable: valid.problems, raw: s.result?.structured_output ?? s.result?.result ?? null });
-      // Fail closed (owner decision): nothing is verified without an audit. The `resume` gate lets the next run audit again.
-      return this.parkResumable(e, `auditor: ${s.name} returned no usable result (${valid.problems.join('; ')}); not verified without an audit`, 'AUDIT');
-    }
-    const judged = judgeAudit(value, this.config.audit.parkOn);
-    const file = `${s.name}/audit.json`;
-    writeJson(path.join(this.epicDir(e), file), { step: s.name, epic: e.id, branch: m.branch, delta: bundle.delta, base: bundle.base, tip: bundle.tip, parkOn: this.config.audit.parkOn, decision: judged.parks.length ? 'park' : 'proceed', recommend: judged.recommend, summary: judged.summary, findings: judged.findings });
-    e.audits.push({ step: s.name, file, delta: bundle.delta, base: bundle.base, tip: bundle.tip, steps: bundle.steps, dirs: steps.map((x) => x.dir), findings: judged.findings.length, parks: judged.parks.map((f) => f.id), recommend: judged.recommend });
-    e.audit = { step: s.name, file, findings: judged.findings.length, parks: judged.parks.length, recommend: judged.recommend };
-    this.save();
-    this.log(`${e.id}: ${s.name} — ${judged.findings.length} finding(s), ${judged.parks.length} that park; the auditor recommends ${judged.recommend} (no effect)`);
-    this.event('audit', e, { step: s.name, findings: judged.findings.length, parks: judged.parks.length });
-    // A finding that the work never ran for real is told to the owner whether or not it parks: seen live, a medium
-    // one ("the cost path is tested only against a fake built on the same guess") reached them as "none serious".
-    this.unproven(e, judged.findings.filter((f) => UNPROVEN_CATEGORIES.includes(f.category)).map((f) => ({ source: 'reviewer', step: s.name, id: f.id, severity: f.severity, text: String(f.explanation ?? '').replace(/\s+/g, ' ').trim() })));
+      const value = auditOutput(s.result);
+      const valid = validateAudit(value, anchors);
+      if (!valid.ok) {
+        writeJson(path.join(s.stepDir, 'audit.json'), { unusable: valid.problems, raw: s.result?.structured_output ?? s.result?.result ?? null });
+        // Fail closed (owner decision): nothing is verified without an audit. The `resume` gate lets the next run audit again.
+        return this.parkResumable(e, `auditor: ${s.name} returned no usable result (${valid.problems.join('; ')}); not verified without an audit`, 'AUDIT');
+      }
+      const judged = judgeAudit(value, this.config.audit.parkOn);
+      const coverage = reviewCoverage({ stepDir: s.stepDir, clone: this.clone });
+      // A finding that parks goes to the owner however much was read; only a review that would pass is held to its coverage.
+      // A requirement left for a later epic, or one a person confirms by looking, has no test to name.
+      const noTest = new Set([...this.standingDeferrals(e).all, ...(this.lookMeta(e).observed ?? []).map((o) => o.tor)]);
+      const thin = judged.parks.length ? null : thinReview({ value, coverage, anchors: anchors.filter((t) => !noTest.has(t)), delta: bundle.delta });
+      const file = `${s.name}/audit.json`;
+      writeJson(path.join(this.epicDir(e), file), { step: s.name, epic: e.id, branch: m.branch, delta: bundle.delta, base: bundle.base, tip: bundle.tip, parkOn: this.config.audit.parkOn, decision: judged.parks.length ? 'park' : thin ? 'thin' : 'proceed', recommend: judged.recommend, summary: judged.summary, coverage, ...(thin ? { thin } : {}), checked: value.checked, findings: judged.findings });
+      e.audits.push({ step: s.name, file, delta: bundle.delta, base: bundle.base, tip: bundle.tip, steps: bundle.steps, dirs: steps.map((x) => x.dir), findings: judged.findings.length, parks: judged.parks.map((f) => f.id), recommend: judged.recommend, coverage: { read: coverage.read, of: coverage.of, seconds: coverage.seconds }, ...(thin ? { thin: true } : {}) });
+      e.audit = { step: s.name, file, findings: judged.findings.length, parks: judged.parks.length, recommend: judged.recommend };
+      this.save();
+      this.log(`${e.id}: ${s.name} — ${judged.findings.length} finding(s), ${judged.parks.length} that park; the auditor recommends ${judged.recommend} (no effect); read ${coverage.read} of ${coverage.of} changed code file(s)${coverage.seconds == null ? '' : ` in ${coverage.seconds} s`}${thin ? ' — a thin review' : ''}`);
+      this.event('audit', e, { step: s.name, findings: judged.findings.length, parks: judged.parks.length, read: coverage.read, of: coverage.of, ...(thin ? { thin: true } : {}) });
+      // A finding that the work never ran for real is told to the owner whether or not it parks: seen live, a medium
+      // one ("the cost path is tested only against a fake built on the same guess") reached them as "none serious".
+      // A low finding stays in the epic's report only: the build's handoff and the final check say what was not run for
+      // real in their own words, and every line here is also written into the project's status file for good. Seen live
+      // (Pilot Light xI5RS4q, 2026-11-28): a low "the real dialog never ran" repeated what the handoff already disclosed.
+      this.unproven(e, judged.findings.filter((f) => UNPROVEN_CATEGORIES.includes(f.category) && f.severity !== 'low').map((f) => ({ source: 'reviewer', step: s.name, id: f.id, severity: f.severity, text: String(f.explanation ?? '').replace(/\s+/g, ' ').trim() })));
 
-    if (judged.parks.length) {
-      const list = judged.parks.map((f) => `${f.id} ${f.category}`).join(', ');
-      this.writeGate(e, {
-        kind: 'audit', skillStep: 'autopilot AUDIT (before wrapup-epic)', session: s.name, reason: `auditor: ${list} (${s.name})`,
-        // What the standing answer reads (`technicalAnswer`): the findings' categories, and whether the one repair is still there.
-        categories: [...new Set(judged.parks.map((f) => f.category))], fixRounds: e.fixRounds ?? 0,
-        question: `The auditor reported ${judged.parks.length} high finding(s) on ${m.label}: ${judged.parks.map((f) => `${f.id} ${f.category} — ${f.explanation}`).join(' | ')}. Are they real?`,
-        options: [ANSWERS.auditReal, ANSWERS.auditNotReal],
-        why: `a high finding in a park category (${this.config.audit.parkOn.join(', ')}); the auditor only advises, so a person judges it`,
-        artifacts: [this.rel(path.join(this.epicDir(e), file)), this.rel(path.join(s.stepDir, 'bundle', 'diff.patch'))],
-        resume: `open a new session in the fetched repo: /peak-workflow:start-epic ${e.id} to fix it, or /peak-workflow:wrapup-epic ${e.id} to verify it as built`,
-      });
-      return this.park(e, `auditor: ${list} (${s.name})`);
+      if (judged.parks.length) {
+        const list = judged.parks.map((f) => `${f.id} ${f.category}`).join(', ');
+        this.writeGate(e, {
+          kind: 'audit', skillStep: 'autopilot AUDIT (before wrapup-epic)', session: s.name, reason: `auditor: ${list} (${s.name})`,
+          // What the standing answer reads (`technicalAnswer`): the findings' categories, and whether the one repair is still there.
+          categories: [...new Set(judged.parks.map((f) => f.category))], fixRounds: e.fixRounds ?? 0,
+          question: `The auditor reported ${judged.parks.length} high finding(s) on ${m.label}: ${judged.parks.map((f) => `${f.id} ${f.category} — ${f.explanation}`).join(' | ')}. Are they real?`,
+          options: [ANSWERS.auditReal, ANSWERS.auditNotReal],
+          why: `a high finding in a park category (${this.config.audit.parkOn.join(', ')}); the auditor only advises, so a person judges it`,
+          artifacts: [this.rel(path.join(this.epicDir(e), file)), this.rel(path.join(s.stepDir, 'bundle', 'diff.patch'))],
+          resume: `open a new session in the fetched repo: /peak-workflow:start-epic ${e.id} to fix it, or /peak-workflow:wrapup-epic ${e.id} to verify it as built`,
+        });
+        return this.park(e, `auditor: ${list} (${s.name})`);
+      }
+      // A thin review is one line in the report, never a re-run or a question (the trusted agent model, 2026-12-06): across
+      // the Pilot Light runs, five re-runs of a thin review changed no outcome. The final check still reads the work whole.
+      if (thin) {
+        e.thinReviews = [...(e.thinReviews ?? []), { step: s.name, read: coverage.read, of: coverage.of, seconds: coverage.seconds ?? null, unread: coverage.unread.slice(0, 10), untested: thin.untested ?? [] }];
+        this.save();
+        this.log(`${e.id}: ${s.name} was a thin review (read ${coverage.read} of ${coverage.of} changed code files); listed in the report, going on to the final check`);
+      }
+      return this.humanCheck(e) ? null : 'VERIFY';
     }
-    return this.humanCheck(e) ? null : 'VERIFY';
   }
 
   /**
@@ -2552,12 +3735,19 @@ class Run {
    * when the epic parked.
    */
   humanCheck(e) {
-    const m = this.meta(e);
-    if (!m.humanCheck && !e.claudeMd) return false;
+    const m = this.lookMeta(e);
+    // An epic with screens comes here even when the launch check said it will not stop (`look: "after"`, a provisional
+    // run): its pictures are kept below for the owner to review afterwards.
+    // A changed CLAUDE.md never parks (the trusted agent model, 2026-12-06): when no look shows it to the owner, it is
+    // listed under "What needs you" for them to read, and noted in the epic's status file.
+    if (!m.humanCheck && !(m.reasons ?? []).some((r) => /UI epic/.test(r))) {
+      if (e.claudeMd) { e.unlooked = { pictures: [], claudeMd: e.claudeMd }; this.save(); } else if (e.unlooked && !e.unlooked.pictures?.length) delete e.unlooked;
+      return false;
+    }
     // The owner chose to look afterwards ("look": "after"): an epic that parks only because it has screens goes on
     // to the final check, where the verifier judges the pictures. What a person must observe is still theirs alone.
-    if (this.config.look === 'after' && !(m.observed ?? []).length && !e.claudeMd) {
-      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)) };
+    if (this.config.look === 'after' && !(m.observed ?? []).length) {
+      e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e), ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
       this.log(`${e.id}: not parked for a look ("look": "after"); ${e.unlooked.pictures.length} picture(s) kept for the owner to review afterwards`);
       this.save();
       return false;
@@ -2572,7 +3762,7 @@ class Run {
       const observed = (m.observed ?? []).map((o) => ({ tor: o.tor, clauses: o.clauses }));
       e.skippedLook = true; // carried to a later run: a full run that takes this epic up at the final check asks for the look first
       if (observed.length) e.unobserved = observed; else delete e.unobserved;
-      if (this.hasScreens(e) || e.claudeMd) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), prototype: true, ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
+      if (this.hasScreens(e) || e.claudeMd) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e), prototype: true, ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
       const what = [observed.length ? `${observed.map((o) => o.tor).join(', ')} will be recorded as not observed` : null, this.hasScreens(e) ? `${e.unlooked.pictures.length} picture(s) kept` : null, e.claudeMd ? `the CLAUDE.md change (${e.claudeMd.sections.join(', ')}) kept` : null].filter(Boolean).join('; ');
       this.log(`${e.id}: not parked for a look (provisional run); ${what}; all of it is listed for the owner at the end`);
       this.event('prototype-skip', e, { unobserved: observed.map((o) => o.tor), pictures: e.unlooked?.pictures.length ?? 0, claudeMd: !!e.claudeMd });
@@ -2580,17 +3770,32 @@ class Run {
       return false;
     }
     const made = this.produceArtifacts(e);
+    const question = `${lookAsk(m.reasons, made.pictures > 0) || (e.claudeMd ? 'This epic changed how the project is set up, run or tested.' : 'This epic needs a person to look.')}${e.claudeMd ? ` It changed the project's instructions file (CLAUDE.md), in: ${e.claudeMd.sections.join(', ')}; every later session follows that file.` : ''} Does what was built look right?`;
     this.writeGate(e, {
       kind: 'human-check', skillStep: 'wrapup-epic Step 1.2 item 7',
-      question: `${m.reasons.filter((r) => /operator-observed|UI epic/.test(r)).join('; ') || (e.claudeMd ? 'this epic changed how the project is set up, run or tested' : 'this epic needs a person to look')}.${e.claudeMd ? ` It changed the project's instructions file (CLAUDE.md), in: ${e.claudeMd.sections.join(', ')}; every later session follows that file.` : ''} Does what was built look right?`,
+      // The owner's words; the driver's own reasons ("UI epic: parks for a human look before verify") go in `why`.
+      question,
       ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}),
       options: [ANSWERS.looksRight, ANSWERS.notRight],
-      why: `autopilot never self-approves a look${made.artifacts.length ? '' : ` — and it could not produce anything to look at: ${made.notes.join('; ')}`}`,
-      artifacts: made.artifacts, artifactNotes: made.notes, ...this.lookAids(e, made.artifacts),
+      why: `autopilot never self-approves a look${made.artifacts.length ? '' : ` — and it could not produce anything to look at: ${made.notes.join('; ')}`}${lookReasons(m.reasons).length ? ` (${lookReasons(m.reasons).join('; ')})` : ''}`,
+      artifacts: made.artifacts, artifactNotes: made.notes, ...this.lookAids(e, made.artifacts, [], question),
       resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
     });
     this.park(e, made.artifacts.length ? 'human check needed before verify' : 'human check needed before verify (nothing could be produced to look at)');
     return true;
+  }
+
+  /**
+   * A look skipped now and given later (the closing screen, or `wrapup-epic reverify`): the pictures on one page, as an
+   * asked look shows them. `{page}` when there are pictures and the page was written; otherwise nothing.
+   */
+  laterLookPage(e) {
+    if (!lookPictures(this.lookStore(e)).length) return {};
+    try {
+      const file = path.join(this.lookStore(e), LOOK_PAGE);
+      fs.writeFileSync(file, lookPage(this.lookStore(e), { label: this.lookMeta(e).label ?? this.meta(e).label, question: 'Nobody looked at these screens before they were merged. Do they look right?', without: this.builtWithout(e) }));
+      return { page: file };
+    } catch (err) { this.log(`${e.id}: the page of its pictures could not be written (${err.message}); the pictures are in ${this.lookStore(e)}`); return {}; }
   }
 
   /**
@@ -2611,22 +3816,38 @@ class Run {
   }
 
   /**
+   * The other epics whose work waits on a branch (parked), so this epic was built without it. Seen live: the second
+   * epic's pictures showed the old sidebar, and the owner asked why.
+   */
+  builtWithout(e) {
+    const line = this.state.integration; const mine = this.meta(e).branch;
+    return Object.entries(this.records()).filter(([id, r]) => id !== e.id && r.state === 'PARKED' && r.branch && this.branchTip(r.branch)
+      && ![line, mine].some((b) => gitOk(this.clone, 'merge-base', '--is-ancestor', r.branch, b))
+      && parseSidecar(gitShow(this.clone, line, `${PLAN_DIR}/status/epic-${id}.md`) ?? '').fields.status !== 'Complete').map(([id]) => labelOf(this.stateDir, id));
+  }
+
+  /**
    * What makes a look easy for someone who is not a developer: the files to open, by full path;
    * the build's checklist, as text; and the requirement's own Then lines to confirm one at a time
-   * (`checks`). `skip` leaves out the lines an earlier look already confirmed.
+   * (`checks`). `skip` leaves out the lines an earlier look already confirmed. Pictures are shown on one page (`page`).
    */
-  lookAids(e, artifacts, skip = []) {
-    const m = this.meta(e);
+  lookAids(e, artifacts, skip = [], question = '') {
+    const m = this.lookMeta(e);
     const done = new Set(skip.filter((o) => o.answer === 'yes').map((o) => `${o.tor}\n${o.clause}`));
     const checks = (m.observed ?? []).flatMap((o) => o.clauses.map((clause) => ({ tor: o.tor, clause }))).filter((c) => !done.has(`${c.tor}\n${c.clause}`)).map((c, i) => ({ n: i + 1, ...c }));
-    const open = artifacts.filter((a) => !a.startsWith('clone:') && (/\/artifacts\/files\//.test(a) || a.startsWith('look/'))).map((a) => path.join(this.stateDir, a));
     // Each picture with its caption from the build's index, for whoever shows them to the owner.
     const pictures = lookPictures(this.lookStore(e)).map((p) => ({ path: path.join(this.lookStore(e), p.file), shows: p.shows }));
+    let page = null;
+    if (pictures.length) {
+      try { const file = path.join(this.lookStore(e), LOOK_PAGE); fs.writeFileSync(file, lookPage(this.lookStore(e), { label: m.label, question, checks, without: this.builtWithout(e) })); page = file; }
+      catch (err) { this.log(`${e.id}: the page for the look could not be written (${err.message}); the pictures are opened one by one`); }
+    }
+    const open = [...(page ? [page] : []), ...artifacts.filter((a) => !a.startsWith('clone:') && (/\/artifacts\/files\//.test(a) || (!page && a.startsWith('look/')))).map((a) => path.join(this.stateDir, a))];
     const checklists = artifacts.filter((a) => a.startsWith('clone:')).map((a) => ({ path: a.slice(6), text: gitShow(this.clone, m.branch, a.slice(6)) ?? '' })).filter((c) => c.text);
     // An operator-observed requirement is seen for real (the checklist says how), never judged from a picture:
     // seen live, the verifier refused a yes given from pictures taken with a stand-in, and the owner was asked twice.
     const live = [...new Set(checks.map((c) => c.tor))].map((tor) => ({ tor, checklist: checklists.find((c) => c.path.includes(tor))?.path ?? null }));
-    return { checks, open, checklists, pictures, ...(live.length ? { live } : {}) };
+    return { checks, open, checklists, pictures, ...(page ? { page } : {}), ...(live.length ? { live } : {}) };
   }
 
   /**
@@ -2635,7 +3856,7 @@ class Run {
    * `humanCheck["*"]`, else the **Run:** line of CLAUDE.md) with any file it leaves behind.
    */
   produceArtifacts(e) {
-    const m = this.meta(e); const b = m.branch; const artifacts = []; const notes = [];
+    const m = this.lookMeta(e); const b = m.branch; const artifacts = []; const notes = [];
     const manual = this.g('ls-tree', '-r', '--name-only', b, '--', 'tests/manual').split('\n').filter((f) => m.anchors.some((tor) => f.includes(tor)));
     for (const f of manual) artifacts.push(`clone:${f}`);
     // The pictures the build left for this look, kept outside the clone.
@@ -2644,13 +3865,17 @@ class Run {
     if (this.hasScreens(e) && !pictures.length) notes.push(`the build left no pictures in ${LOOK_DIR}/`);
     if (!manual.length && !pictures.length) notes.push('the build wrote no tests/manual/<TOR>.md file for this epic');
     const cmd = this.config.humanCheck?.[e.id] ?? this.config.humanCheck?.['*'] ?? readProjectFacts(this.clone).runCommand;
-    if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes }; }
-    if (this.currentBranch() !== b) { if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes }; } this.g('checkout', '-q', b); }
+    if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes, pictures: pictures.length }; }
+    if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes, pictures: pictures.length }; }
+    if (this.currentBranch() !== b) this.g('checkout', '-q', b);
     const dir = path.join(this.epicDir(e), 'artifacts');
     fs.mkdirSync(dir, { recursive: true });
-    const r = sh(cmd, [], { cwd: this.clone, shell: true, timeout: Math.min(this.config.budgets.testRunMin, 2) * 60000, killSignal: 'SIGKILL' });
+    const r = projectSh(cmd, { cwd: this.clone, timeoutMs: Math.min(this.config.budgets.testRunMin, 2) * 60000 });
     fs.writeFileSync(path.join(dir, 'run-output.txt'), `$ ${cmd}\n(exit ${r.code}${r.timedOut ? ', killed at the time limit' : ''}, on ${b} at ${this.branchTip(b)})\n\n${r.out}\n${r.err ? `\n--- stderr ---\n${r.err}\n` : ''}`);
     artifacts.push(this.rel(path.join(dir, 'run-output.txt')));
+    // A run command that fails to start shows nothing of the requirement (seen live: `bun run dev` with no project folder).
+    if ((r.code !== 0 && !r.timedOut) || /exited with code [1-9]|\berror:/i.test(`${r.out}
+${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedOut ? '' : ` (exit ${r.code})`}, so its output may show nothing of this requirement: with the owner's word, set the command that starts the app for a person with \`driver.mjs configure --project <project> --human-check "<command>"\``);
     // Files the command left in the clone (a built page, a chart) are kept as artifacts; the clone goes back to the commit.
     for (const line of this.g('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean)) {
       const f = line.slice(3);
@@ -2661,8 +3886,8 @@ class Run {
       fs.copyFileSync(src, dest);
       artifacts.push(this.rel(dest));
     }
-    this.g('checkout', '-q', '-f', b); this.g('clean', '-fdq');
-    return { artifacts, notes };
+    this.g('checkout', '-q', '-f', b); this.clean();
+    return { artifacts, notes, pictures: pictures.length };
   }
 
   /**
@@ -2671,20 +3896,21 @@ class Run {
    * epics merged; wrapup-epic refreshes the shared docs on the branch, and from an old copy of
    * them that refresh conflicts at the merge. Caught up first, it is written on top of what the
    * earlier epics left, and the verifier checks the code as it will land. Returns a reason when
-   * the two do not merge cleanly: a person resolves that. Also before a build or repair session
+   * the two do not merge cleanly, `{why, conflicts}` comes back and the conflict gate is written. Also before a build or repair session
    * on an existing branch (`when`): seen live, a build resumed 13 commits behind changed the same
    * files the other epics had, and only this check before verify found it, after the build.
    */
   catchUp(e, when = 'verify') {
     const m = this.meta(e); const dev = this.state.integration; const b = m.branch;
     if (!this.branchTip(b) || gitOk(this.clone, 'merge-base', '--is-ancestor', dev, b)) return null;
-    if (this.currentBranch() !== b) { if (this.dirty()) return `the clone has uncommitted changes, so ${b} could not be brought up to date with ${dev}`; this.g('checkout', '-q', b); }
+    if (this.currentBranch() !== b) { if (this.dirty()) return { why: `the clone has uncommitted changes, so ${b} could not be brought up to date with ${dev}`, conflicts: null }; this.g('checkout', '-q', b); }
     const from = this.branchTip(b);
     const r = gitRun(this.clone, 'merge', '--no-ff', '--no-edit', '-m', `Merge ${dev} into ${b} (autopilot: catch up before ${when})`, dev);
     if (r.code !== 0) {
       const files = gitRun(this.clone, 'diff', '--name-only', '--diff-filter=U').out.split('\n').filter(Boolean);
       gitRun(this.clone, 'merge', '--abort');
-      return `${b} does not merge cleanly with ${dev} (${files.join(', ') || r.err.split('\n')[0]}): both changed the same lines, and autopilot cannot settle that itself yet`;
+      // A clash is settled by a catch-up session on the conflict gate (`parkCatchUp`, `doCatchUp`), never by starting over.
+      return { why: `${b} does not merge cleanly with ${dev} (${files.join(', ') || r.err.split('\n')[0]}): other finished work merged since changed the same lines`, conflicts: files };
     }
     e.caughtUp = { from, to: this.branchTip(b), integration: this.integrationSha() };
     this.log(`${e.id}: ${b} brought up to date with ${dev} before ${when} (${from.slice(0, 9)} → ${e.caughtUp.to.slice(0, 9)})`);
@@ -2697,70 +3923,111 @@ class Run {
     if (this.config.mode !== 'provisional' && e.skippedLook && !e.look) { delete e.unobserved; delete e.unlooked; if (this.humanCheck(e)) return null; }
     const before = e.caughtUp ?? null;
     const stuck = this.catchUp(e);
-    if (stuck) return this.parkResumable(e, stuck, 'VERIFY');
+    if (stuck) return stuck.conflicts ? this.parkCatchUp(e, stuck.why, stuck.conflicts, 'VERIFY') : this.parkResumable(e, stuck.why, 'VERIFY');
     if ((e.caughtUp ?? null) !== before) e.resumeSession = null; // the branch now holds other epics' work: a session that remembers the old branch is not resumed
     e.preVerify = { developSha: this.integrationSha(), branchTip: this.branchTip(m.branch), branch: m.branch };
     this.save();
+    // A parked final check's work goes back on the branch now, after the merge gate's base is recorded: the merge gate
+    // judges it as this check's own (hand-off rule 3). `startTip` is where this check starts.
+    e.putBack = null;
+    this.putBack(e);
+    e.preVerify.startTip = this.branchTip(m.branch);
+    this.save();
     const s = await this.step(e, 'verify', (stepDir) => {
       const rules = path.join(stepDir, 'verify-rules.md');
+      // What the earlier check was answered with its own recommendation came back with its work: listed with this one's.
+      if (e.putBack?.done && e.putBack.stepDir) { const earlier = tryJson(path.join(this.stateDir, e.putBack.stepDir, SMALL_FIX_FILE), []) ?? []; if (earlier.length) writeJson(path.join(stepDir, SMALL_FIX_FILE), earlier); }
+      // After a refused merge: what was refused and why, so this check does not make the same change again.
+      const via = e.resumed?.gate ? tryJson(this.gatePath(e.resumed.gate)) : null;
+      const refusedBy = via && /^merge gate failed/.test(via.reason ?? '') ? via : null;
+      const refusal = refusedBy ? path.join(stepDir, 'merge-refused.md') : null;
+      if (refusal) fs.writeFileSync(refusal, mergeRefusedText({ file: e.resumed.gate, ...refusedBy }, tryJson(path.join(this.stateDir, refusedBy.artifacts?.[0] ?? '-')), { integration: this.state.integration }));
+      const extra = refusal ? [refusal] : [];
       const pictures = this.hasScreens(e) ? this.restoreLook(e) : [];
-      fs.writeFileSync(rules, VERIFY_RULES + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + (pictures.length ? LOOK_VERIFY_RULE : ''));
+      const suites = suitesRun(this.stateDir, e.id, gitRun(this.clone, 'rev-parse', `${m.branch}^{tree}`).out.trim() || null, scratchDir(stepDir));
+      fs.writeFileSync(rules, verifyRules() + spendRule(this.config.realSpend) + presenceRule(this.config.attended, e.unanswered) + (pictures.length ? LOOK_VERIFY_RULE : '') + (suites ? `\n${suites}` : ''));
+      if (suites) this.log(`${e.id}: verify is given the build's run of ${(suites.match(/^- /gm) ?? []).length} slow suite(s) on this code`);
       if (!e.look && e.unobserved?.length) {
         // A provisional run: nobody looked and nobody will. The verifier is told up front, so it neither asks nor records a PASS.
         const file = path.join(stepDir, 'not-observed.md');
         fs.writeFileSync(file, notObserved(e.unobserved));
-        return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [file, rules] };
+        return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [file, ...extra, rules] };
       }
-      if (!e.look) return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [rules] };
+      if (!e.look) return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [...extra, rules] };
       // The owner already looked (a decided human-check gate). The verifier gets their recorded
       // observation up front, so wrapup Step 1.2 item 7 records it instead of asking a person who is
       // not there. Seen live: without this the session asks "What do you see?" and parks.
       const file = path.join(stepDir, 'owner-look.md');
-      fs.writeFileSync(file, ownerLook(e.look, m, e.caughtUp));
-      return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [file, rules] };
+      fs.writeFileSync(file, ownerLook(e.look, this.lookMeta(e), e.caughtUp));
+      return { prompt: `/peak-workflow:wrapup-epic ${e.id}`, appendFiles: [file, ...extra, rules] };
     });
     if (!s) return null;
-    this.unproven(e, unprovenLines(s.result?.result).map((text) => ({ source: 'verifier', step: s.name, text })));
+    const unprovenSaid = unprovenLines(s.result?.result);
+    this.unproven(e, unprovenSaid.map((text) => ({ source: 'verifier', step: s.name, text })));
+    // A miss here is silent otherwise (Pilot Light 4DYL9tu): the report names the section and nothing was read from it.
+    if (!unprovenSaid.length && saysUnproven(s.result?.result)) this.log(`${e.id}: ${s.name}'s report mentions "Not proven for real" but no point could be read from it; see ${path.join(this.epicDir(e), s.name, 'result.json')}`);
+    // What a final check saw wrong and left: a later final check that says its own list replaces the earlier ones (seen live: a second check repeated the first's lines).
+    if (saysLeft(s.result?.result)) e.unproven = (e.unproven ?? []).filter((u) => u.kind !== 'left');
     this.unproven(e, leftLines(s.result?.result).map((text) => ({ source: 'verifier', kind: 'left', step: s.name, text })));
     // What the verifier says it saw in the pictures, in its own words, for the closing screen.
     if (this.hasScreens(e)) { e.seen = pictureLines(s.result?.result); if (e.seen.length) this.log(`${e.id}: the verifier described ${e.seen.length} picture(s)`); }
+    // The design choices no requirement dictated, as the final check lists them: for review, never a reason to stop.
+    e.derived = derivedLines(s.result?.result);
     this.save();
     if (this.integrationSha() !== e.preVerify.developSha) return 'CHECK_VERIFY';
     // No merge and no gate: the verdict was FAIL (policy answers "Stop — epic FAILs").
     const verdict = (s.result?.result ?? '').trim() || '(the verify session gave no result text)';
-    const untouched = this.branchTip(m.branch) === e.preVerify.branchTip;
-    this.wipCommit(e);
+    const untouched = this.branchTip(m.branch) === (e.preVerify.startTip ?? e.preVerify.branchTip);
+    // The branch as this check left it, read before it is put back.
+    const sc = parseSidecar(gitShow(this.clone, m.branch, m.sidecar));
+    // A final check that ended by itself without merging leaves the branch where it found it: what it changed is pinned
+    // and, when it parks, put back by the next final check, so the merge gate judges it (J1: kept on the branch as a wip
+    // commit, it became the next check's base and was never judged). A FAIL's work is kept only: a repair follows.
+    const setBack = (parks) => {
+      const saved = this.snapshot(e, parks ? `${s.name} parked` : `${s.name} returned FAIL`, { base: e.preVerify.branchTip });
+      this.g('checkout', '-q', '-f', m.branch); this.g('reset', '-q', '--hard', e.preVerify.branchTip); this.clean();
+      if (parks && saved) e.parked = saved;
+    };
     // The verifier could not judge an operator-observed requirement from the owner's recorded look
     // (seen live: the note covered the labels and said nothing of the bar heights). No code is
     // wrong, so this is not a repair: the missing observation is the owner's to give. Ask again,
     // with the verifier's reason, and leave the fix round unused.
     const unsettled = e.look ? this.unsettledLook(e, s) : [];
     if (unsettled.length) {
+      setBack(true);
       const look = e.look; e.look = null;
+      const question = `The verifier could not judge ${unsettled.map((u) => u.tor).join(', ')} from what you recorded. ${unsettled.map((u) => u.reason).join(' ')} Look again with that in mind: does what was built look right?`;
       this.writeGate(e, {
         kind: 'human-check', skillStep: 'wrapup-epic Step 1.2 item 7',
-        question: `The verifier could not judge ${unsettled.map((u) => u.tor).join(', ')} from what you recorded. ${unsettled.map((u) => u.reason).join(' ')} Look again with that in mind: does what was built look right?`,
+        question,
         options: [ANSWERS.looksRight, ANSWERS.notRight],
         why: `your recorded look ("${look.note ?? look.gate}") did not settle every part of the requirement; autopilot never fills in an observation. What you already recorded is kept: only what is missing is asked`,
         artifacts: look.artifacts ?? [], verifierReport: this.rel(path.join(s.stepDir, 'result.json')),
-        ...this.lookAids(e, look.artifacts ?? [], look.observations ?? []),
+        ...this.lookAids(e, look.artifacts ?? [], look.observations ?? [], question),
         earlier: { note: look.note ?? null, observations: look.observations ?? [], by: look.by, date: look.date, gate: look.gate },
         asks: unsettled.map((u) => `${u.tor}: ${u.reason}`),
         resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
       });
       return this.park(e, `the owner's recorded look did not settle ${unsettled.map((u) => u.tor).join(', ')}`);
     }
-    // Verified but not merged (seen live: the merge into the integration line hit a conflict, the
-    // verifier settled it on the branch and stopped). Nothing failed and nothing needs repair: the
-    // branch says Complete with every anchor verified. Park it for the owner; never call it FAIL.
-    const sc = parseSidecar(gitShow(this.clone, m.branch, m.sidecar));
+    // Verified but not merged (seen live: the merge into the integration line hit a conflict, the verifier settled it on
+    // the branch and stopped; and H1, Pilot Light GuvkSsu: the referee refused the Solo line's guarded pull). Nothing
+    // failed and nothing needs repair: the branch says Complete with every anchor verified. The driver makes the one
+    // --no-ff merge itself and the merge gate judges it, as for a verifier's own merge. Only a conflict parks.
     if (sc.fields.status === 'Complete' && m.anchors.length > 0 && this.anchorsFor(e, sc).every((t) => sc.verified[t])) {
-      const reason = `${s.name} verified every requirement and marked the epic Complete on ${m.branch}, but did not merge it into ${this.state.integration}`;
+      const tip = this.branchTip(m.branch);
+      if (this.mergeForCheck(e, tip, { branchTip: e.preVerify.branchTip, why: `${s.name} verified the epic and did not merge it`, keep: true })) {
+        this.log(`${e.id}: ${s.name} verified every requirement and did not merge; autopilot merged ${m.branch} (${tip.slice(0, 9)}) into ${this.state.integration} itself and checks that merge`);
+        this.event('merged-for-check', e, { step: s.name });
+        return this.doCheckVerify(e);
+      }
+      setBack(true);
+      const reason = `${s.name} verified every requirement and marked the epic Complete on ${m.branch}, but it does not merge cleanly into ${this.state.integration}`;
       this.writeGate(e, {
         kind: 'resume', skillStep: 'wrapup-epic Step 5', phase: 'VERIFY', reason, technical: true,
-        question: `${m.label}: ${reason}. Continue it in the next run?`,
+        question: `${m.label}: ${reason}. Run the final check again?`,
         options: [ANSWERS.resume, ANSWERS.startOver],
-        why: `nothing failed: the verifier's report is attached. "${ANSWERS.resume}" runs the final check again on the same branch, which then merges it; nothing is rebuilt`,
+        why: `nothing failed: the verifier's report is attached. Next: "${ANSWERS.resume}" brings the branch up to date with the other finished work and runs the final check again, which then merges it; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch`,
         artifacts: [this.rel(path.join(s.stepDir, 'result.json'))],
         resume: `in the fetched repo: git checkout ${this.state.integration} && git merge --no-ff ${m.branch}`,
       });
@@ -2769,6 +4036,7 @@ class Run {
     // Ended without judging anything (seen live: the owner put a sign-in off, the session stopped as
     // told). Nothing failed and no code is wrong: the check is run again later, not repaired now.
     if (untouched && NO_VERDICT.test(verdict) && !/\bverdict\W{0,4}\s*FAIL\b/i.test(verdict)) {
+      setBack(true);
       const reason = `${s.name} ended without a verdict: nothing was recorded or committed`;
       this.writeGate(e, {
         kind: 'resume', skillStep: 'wrapup-epic', phase: 'VERIFY', reason, technical: true,
@@ -2784,11 +4052,13 @@ class Run {
     // false alarm in the build check used the round, and the next missing test meant building the epic again).
     if ((e.verifyFixRounds ?? 0) >= 1) {
       // Still not met after its repair: the owner is asked, and the branch and the verifier's report are kept.
+      setBack(false);
       const reason = `${s.name} FAIL after the fix round: ${verdict.split('\n')[0].slice(0, 200)}`;
       this.writeFixBrief(e, 'The independent verifier returned FAIL again, after the repair that followed its first report. Its final report:', [verdict], 'a further repair, which the owner asked for after the final check');
       this.writeGate(e, verifyFailGate(m.label, reason, { artifacts: [this.rel(path.join(s.stepDir, 'result.json'))] }));
       return this.park(e, reason);
     }
+    setBack(false);
     e.verifyFixRounds = 1;
     this.writeFixBrief(e, 'The independent verifier returned FAIL. Its final report:', [verdict], 'the one fix round after the final check');
     this.log(`${e.id}: ${s.name} verdict FAIL; starting the final check's one fix round`);
@@ -2799,7 +4069,7 @@ class Run {
   /** Operator-observed anchors the verify session reported CANNOT VERIFY, with its reason (from the question policy answered). */
   unsettledLook(e, s) {
     const m = this.meta(e);
-    const observed = new Set(m.reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
+    const observed = new Set(this.lookMeta(e).reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
     const out = [];
     const file = path.join(s.stepDir, 'hooks.jsonl');
     for (const line of exists(file) ? read(file).split('\n').filter(Boolean) : []) {
@@ -2819,22 +4089,18 @@ class Run {
     const m = this.meta(e); const dev = this.state.integration; const pre = e.preVerify;
     const checks = [];
     const add = (name, pass, evidence) => checks.push({ name, pass: !!pass, evidence });
-    // The verifier may repair what it found only when the owner said so: this verify session was
-    // resumed from a gate the owner answered "Fix now" (as wrapup-epic allows with a person
-    // present). Unattended, policy answers "Stop — epic FAILs" and a separate session repairs,
-    // unless the fix is the standing answer's: a small fix, or the test a requirement lacks.
-    const ownerFix = e.resumed?.phase === 'VERIFY' && (/^fix now\b/i.test(e.resumed.answer ?? '') || e.resumed.approvesFix) ? e.resumed.gate : null;
-    // Or on the owner's standing answer for small fixes: the referee answered "Fix now" to what the verifier
-    // recommended (listed in the step's directory), and the repair is held to the limits here.
-    const limits = smallFixLimits(this.config);
-    const standing = !ownerFix && limits && e.lastStep ? tryJson(path.join(this.epicDir(e), e.lastStep, SMALL_FIX_FILE), []) ?? [] : [];
-    const approval = ownerFix ?? (standing.length ? 'the standing answer for small fixes' : null);
-    // The gate's own question ("allow that fix?") was never put to the owner: autopilot answered it on the standing answer for
-    // technical stops, or they said "Try again". The fix may be product code and any size, but it still may not change a
-    // requirement or make a test check less, and it forgives an undisclosed deferral only as a small fix does.
-    const autoFix = ownerFix && e.resumed.unasked ? ownerFix : null;
-    const asked = autoFix && limits && e.lastStep ? tryJson(path.join(this.epicDir(e), e.lastStep, SMALL_FIX_FILE), []) ?? [] : standing;
-    const fixedFiles = [];
+    // The trusted agent model (2026-12-06): the final check is a separate, fresh session and is trusted. It may change
+    // any file to fix what it finds, and a test it brings in line with the requirement is its job, not cheating. What
+    // autopilot checks itself is the merge's shape, the requirement files (only by an approved amendment), the status
+    // file, the deferral count, the tests on the merged result and the requirements' health. Every file the final check
+    // changed outside docs/, and what a changed test lost, is listed for the owner, never refused.
+    const recheck = e.resumed?.phase === 'CHECK_VERIFY';
+    // The verify step whose answers are listed: this run's, or (a re-check, no session) the one the gate names.
+    const stepDir = e.lastStep ? path.join(this.epicDir(e), e.lastStep) : recheck && e.resumed.verifyStep ? path.join(this.stateDir, e.resumed.verifyStep) : null;
+    // What the final check asked and the referee answered with its own recommendation (R8).
+    const asked = stepDir ? tryJson(path.join(stepDir, SMALL_FIX_FILE), []) ?? [] : [];
+    const amended = this.approvedAmendments(e);
+    const fixedFiles = []; const weakened = []; const redundant = []; const cited = [];
 
     const firstParent = this.g('rev-list', '--first-parent', `${pre.developSha}..${dev}`).split('\n').filter(Boolean);
     const parents = firstParent.length === 1 ? this.g('rev-list', '--parents', '-n', '1', dev).split(' ').slice(1) : [];
@@ -2850,40 +4116,46 @@ class Run {
         // that line into it first (seen live). A file that arrives exactly as the integration line
         // has it is another epic's merged work, not something this verify session wrote.
         const blob = (rev, f) => { const r = gitRun(this.clone, 'rev-parse', '-q', '--verify', `${rev}:${f}`); return r.code === 0 ? r.out : ''; };
-        const own = this.g('diff', '--name-only', `${pre.branchTip}..${p2}`).split('\n').filter((f) => f && blob(p2, f) !== blob(pre.developSha, f));
-        const stray = own.filter((f) => !f.startsWith('docs/') && f !== m.sidecar);
-        // Held even when the fix touches nothing else (`stray` leaves docs/ out).
-        if (autoFix && !stray.length) { const r = own.filter((f) => f.startsWith('docs/requirements/')); if (r.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${r.join(', ')})`); }
-        if (stray.length && approval) fixedFiles.push(...stray);
-        else if (stray.length) problems.push(`commits added during verify touch files outside docs/: ${stray.join(', ')}`);
-        if (stray.length && (standing.length || autoFix)) {
-          // The standing answer is for small fixes only: a bigger one is the owner's to approve.
-          const stat = this.g('diff', '--numstat', `${pre.branchTip}..${p2}`, '--', ...stray).split('\n').filter(Boolean).map((l) => l.split('\t'));
-          const lines = stat.reduce((n, [a, d]) => n + (Number(a) || 0) + (Number(d) || 0), 0);
-          // A test may be changed (seen live: a race fixed by waiting before a click), never made to check less:
-          // it may not lose more checking lines (assertions, test declarations) than it gains.
+        // A rename is a delete plus an add, so a test moved out of the test directories is judged where it was.
+        // A file the epic made and the session deleted is the session's too: the integration line never had it.
+        const base = this.g('merge-base', pre.branchTip, pre.developSha);
+        const deleted = (f) => !blob(p2, f) && blob(pre.branchTip, f) && !blob(base, f);
+        const own = this.g('diff', '--name-only', '--no-renames', `${pre.branchTip}..${p2}`).split('\n').filter((f) => f && (blob(p2, f) !== blob(pre.developSha, f) || deleted(f)));
+        // Requirement files change only through an amendment the owner approved (or this provisional run took).
+        const reqs = own.filter((f) => f.startsWith('docs/requirements/'));
+        if (reqs.length && !amended.length) problems.push(`changes a requirement file outside an approved amendment (${reqs.join(', ')})`);
+        // Listed, never refused: every file the final check changed outside docs/ (autopilot's own record aside).
+        fixedFiles.push(...own.filter((f) => !f.startsWith('docs/') && f !== m.sidecar && !f.startsWith('.autopilot/')));
+        if (fixedFiles.length) {
+          // What a changed test lost, by the same measure the build's checks use, with the reason the final check recorded.
           const testDirs = (this.pre?.testDirs?.length ? this.pre.testDirs : this.config.testDirs ?? []).map((dir) => `${String(dir).replace(/\/+$/, '')}/`);
           const named = this.testNamedDirs([pre.developSha, p2], testDirs);
-          const weak = stat.map(([, , f]) => f).filter((f) => isTestPath(f, testDirs, named)).map((f) => ({ f, ...testWeakening(this.g('diff', '-U0', `${pre.branchTip}..${p2}`, '--', f).split('\n')) }));
-          const tests = weak.filter((w) => w.lost).map((w) => w.f);
-          const reqs = own.filter((f) => f.startsWith('docs/requirements/'));
-          // A fix was "add the test this requirement lacks": anything that is not a test is product code changed by
-          // the session that then judges it. With an ordinary small fix beside it the two cannot be told apart, so
-          // the owner is asked then too. The referee's own record of a changed test is neither.
-          const notTests = standing.some((x) => x.testOnly) ? stray.filter((f) => !f.startsWith('.autopilot/') && !isTestPath(f, testDirs, named)) : [];
-          if (notTests.length) problems.push(`${SMALL_FIX_PROBLEM}changes a file that is not a test (${notTests.join(', ')}), where only a missing test was to be added`);
-          if (standing.length && stray.length > limits.files) problems.push(`${SMALL_FIX_PROBLEM}changes ${stray.length} files (the limit is ${limits.files}): ${stray.join(', ')}`);
-          if (standing.length && lines > limits.lines) problems.push(`${SMALL_FIX_PROBLEM}changes ${lines} lines (the limit is ${limits.lines})`);
-          if (tests.length) problems.push(`${SMALL_FIX_PROBLEM}removes checks from a test (${tests.join(', ')})`);
-          const off = weak.filter((w) => w.off).map((w) => w.f); const loose = weak.filter((w) => w.loosened).map((w) => w.f);
-          if (off.length) problems.push(`${SMALL_FIX_PROBLEM}skips a test, or leaves only one running (${off.join(', ')})`);
-          if (loose.length) problems.push(`${SMALL_FIX_PROBLEM}makes a check pass for nearly any value (${loose.join(', ')})`);
-          if (reqs.length) problems.push(`${SMALL_FIX_PROBLEM}changes a requirement file (${reqs.join(', ')})`);
+          // A `cited:` line (wrapup-epic Step 1.4c) names the requirement a kept test now cites; it is not a reason for a change.
+          const reasons = new Map(); const cites = new Map();
+          for (const line of (gitShow(this.clone, p2, '.autopilot/test-changes.jsonl') ?? '').split('\n')) {
+            try {
+              const j = JSON.parse(line); if (!j.path || !String(j.reason ?? '').trim()) continue;
+              const k = testChangeKind(j.reason);
+              if (k?.kind === 'cited') cites.set(j.path, k.tors); else reasons.set(j.path, j.reason);
+            } catch { /* not a JSON line */ }
+          }
+          for (const f of fixedFiles) if (cites.has(f) && blob(p2, f)) cited.push({ path: f, tors: cites.get(f) });
+          for (const f of fixedFiles) {
+            const expected = isExpectedOutput(f, testDirs, named) && !!blob(pre.branchTip, f);
+            if (!checkedAsTest(f, testDirs, named) && !expected) continue;
+            const gone = !blob(p2, f);
+            const w = testWeakening(this.g('diff', '-U0', '--no-renames', `${pre.branchTip}..${p2}`, '--', f).split('\n'));
+            const what = [...(gone && blob(pre.branchTip, f) ? ['deleted'] : w.lost ? ['checks less'] : []), ...(w.off ? ['skips a test, or leaves only one running'] : []), ...(w.loosened ? ['passes for nearly any value'] : []), ...(w.wrapped ? ['has a check that never runs'] : []), ...(w.guarded ? ['checks only on some platforms'] : []), ...(expected ? ['rewrites an expected result'] : [])];
+            // A test deleted as redundant under the requirements-based testing rule (wrapup-epic Steps 1.4b/1.4c) is listed on its own.
+            const k = gone && what.includes('deleted') ? testChangeKind(reasons.get(f)) : null;
+            if (k && k.kind !== 'cited') redundant.push({ path: f, kind: k.kind, reason: k.reason });
+            else if (what.length) weakened.push({ path: f, what, reason: reasons.get(f) ?? null });
+          }
         }
         if (gitOk(this.clone, 'merge-base', '--is-ancestor', pre.developSha, p2) && this.g('rev-parse', `${dev}^{tree}`) !== this.g('rev-parse', `${p2}^{tree}`)) problems.push('the merge commit itself changes files');
       }
     }
-    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles, approvedBy: approval } : {}) });
+    add('verdict', problems.length === 0, problems.length ? problems : { merge: this.integrationSha(), parents, ...(fixedFiles.length ? { fixedDuringWrapup: fixedFiles } : {}), ...(weakened.length ? { testsChanged: weakened } : {}), ...(redundant.length ? { redundantTests: redundant } : {}) });
 
     const sc = parseSidecar(gitShow(this.clone, dev, m.sidecar));
     // A provisional run merges two kinds of requirement without a `verified:` line, and only with the record that says why:
@@ -2913,23 +4185,25 @@ class Run {
     const waivedCount = Number((countLine?.match(/waived:\s*(\d+)/i) ?? [])[1] ?? 0);
     const standingWaived = waivedTors.length > 0 && waivedTors.every((t) => deferred.includes(t)) && waivedCount === waivedTors.length ? waivedCount : 0;
     const waivedLine = 'waived' in sc.fields && !standingWaived;
-    // "fixed at wrapup" may be above zero only for an owner-approved Fix now; every other count stays zero.
+    // "fixed at wrapup" may be any number: the final check is trusted to fix what it finds. An undisclosed deferral keeps
+    // its mark for good (wrapup-epic Step 1.4b) and must be covered by a fix. Every other count stays zero, except the
+    // waivers this provisional run took.
     const fixed = Number((countLine?.match(/fixed at wrapup:\s*(\d+)/i) ?? [])[1] ?? 0);
-    // An undisclosed deferral keeps its mark for good, fixed or not (wrapup-epic Step 1.4b): it is forgiven only as
-    // far as fixes cover it — the owner's own "Fix now", or tests added on the standing answer.
     const undisclosed = Number((countLine?.match(/undisclosed:\s*(\d+)/i) ?? [])[1] ?? 0);
-    const forgiven = ownerFix && !autoFix ? fixed : Math.min(fixed, asked.filter((x) => x.testOnly).length);
     const others = countLine ? [...countLine.matchAll(/([a-z][a-z ]*):\s*(\d+)/gi)].filter(([, k]) => !/^(fixed at wrapup|undisclosed)$/i.test(k.trim()) && !/^count$/i.test(k.trim()) && !(standingWaived && /^waived$/i.test(k.trim()))).map(([, , n]) => Number(n)) : [];
     const total = Number(numbers[0] ?? NaN) - standingWaived; // the rows that are not deferrals that stand (the owner's, or this provisional run's)
-    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && (approval ? total === fixed && undisclosed <= forgiven && ((ownerFix && !autoFix) || fixed <= asked.length) : standingWaived ? total === 0 && fixed === 0 && undisclosed === 0 : numbers.every((x) => Number(x) === 0));
-    add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(ownerFix ? { fixedAtWrapupApprovedBy: ownerFix } : {}), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
+    const countsOk = numbers.length > 0 && others.every((n) => n === 0) && total === fixed && undisclosed <= fixed;
+    add('no-waivers', !waivedLine && countsOk, { waivedLineInSidecar: 'waived' in sc.fields, countLine: countLine ?? (handoff === null ? 'complete handoff missing' : 'no Deferrals Count: line'), ...(standingWaived ? Run.deferredBy(waivedTors, ownerDefer) : {}) });
     if (standingWaived) e.deferred = waivedTors;
-    if (fixed > 0 || fixedFiles.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, approvedBy: approval, ...(autoFix ? { auto: { question: tryJson(this.gatePath(autoFix))?.question ?? null } } : {}), ...(standing.length && !ownerFix ? { standing: standing.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.testOnly ? { testOnly: true } : {}) })) } : {}) };
+    // For the report: what the final check fixed, what it was asked that led to it, and what a changed test lost.
+    if (fixed > 0 || fixedFiles.length || asked.length) e.fixedAtWrapup = { count: fixed, files: fixedFiles, asked: asked.map((x) => ({ question: x.question, tor: x.tor ?? null, ...(x.answer ? { answer: x.answer } : {}), ...(x.defect ? { defect: true } : {}) })), ...(weakened.length ? { weakened } : {}), ...(redundant.length ? { redundant } : {}), ...(cited.length ? { cited } : {}) };
+    else delete e.fixedAtWrapup;
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {
-      const t = this.runTests();
-      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail });
+      const { t, retried } = this.mergedTests(e);
+      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
+      if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
       if (t.pass && t.skips !== null) this.state.baseSkips = t.skips;
     } else add('tests-green-on-integration', false, `not run: the clone is not a clean checkout of ${dev}`);
 
@@ -2945,36 +4219,80 @@ class Run {
     writeJson(path.join(this.epicDir(e), `check-verify-${n}.json`), r);
     const failed = r.checks.filter((c) => !c.pass).map((c) => c.name);
     e.checks.push({ file: `check-verify-${n}.json`, pass: r.pass, failed });
-    this.event('check', e, { name: 'verify', pass: r.pass, failed });
+    const verdict = r.checks.find((c) => c.name === 'verdict' && !c.pass);
+    const words = verdict ? verdictWords(verdict.evidence) : null;
+    this.event('check', e, { name: 'verify', pass: r.pass, failed, ...(words ? { verdict: words } : {}) });
     if (!r.pass) {
-      this.rollback(e);
-      const reason = `merge gate failed (${failed.join(', ')}); ${this.state.integration} rolled back`;
-      // Everything passed except the size of a fix made on the standing answer: that fix is the owner's to approve.
-      const fix = fixLimitGate(this.meta(e).label, r, smallFixLimits(this.config));
-      if (fix) this.writeGate(e, { ...fix, reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}` });
+      // The merge is undone and the final check's work is kept; every failure asks (issue #35): check the merge
+      // again, or run the final check again where its work cannot stand as it is.
+      const verifiedTip = this.rollback(e, { keep: true });
+      // The real cause in the log, the park reason and the metrics (H2): which checks, and what the verdict saw.
+      const reason = `merge gate failed (${failed.join(', ')}${words ? `: ${words}` : ''}); ${this.state.integration} rolled back`;
+      const verifyStep = e.lastStep ? this.rel(path.join(this.epicDir(e), e.lastStep)) : e.resumed?.verifyStep ?? null;
+      const gate = mergeCheckGate(this.meta(e).label, r, { verifiedTip });
+      this.writeGate(e, { ...gate, skillStep: 'autopilot driver', reason, artifacts: [this.rel(path.join(this.epicDir(e), `check-verify-${n}.json`))], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
+        ...(gate.phase === 'CHECK_VERIFY' ? { verifiedTip, verifyStep } : {}) });
       return this.finish(e, 'PARKED', reason);
     }
     gitRun(this.clone, 'config', '--remove-section', `branch.${e.preVerify.branch}`); // stale entry left by the sandboxed `git branch -d`
+    // Merged: a parked final check's work is in, or was judged; its pins go (a start over leaves them, as superseded branches are left).
+    for (const ref of gitRun(this.clone, 'for-each-ref', '--format=%(refname)', parkedRef(e.id), `${parkedRef(e.id)}-*`).out.split('\n').filter(Boolean)) gitRun(this.clone, 'update-ref', '-d', ref);
+    e.parked = null;
     if (e.deferred?.length) this.handDeferred(e);
-    this.noteUnconfirmed(e);
-    return this.finish(e, 'MERGED', 'verify PASS, merge gate green');
+    e.mergeSha = this.integrationSha();
+    const notes = this.noteUnconfirmed(e);
+    this.finish(e, 'MERGED', 'verify PASS, merge gate green');
+    this.recordEpic(e, notes);
+    return null;
+  }
+
+  /**
+   * The epic's decision record (`epicRecord` in report.mjs): what autopilot asked, was told, decided itself, changed
+   * without asking and left for a person, written into the project beside the epic's handoffs on the integration line
+   * and committed with the "not proven" notes `noteUnconfirmed` wrote, as one commit after the merge. Never fails the
+   * epic: a record that cannot be written is logged and named in the report (`recordFailed`); the notes still commit.
+   */
+  recordEpic(e, notes = 0) {
+    const dev = this.state.integration; const m = this.meta(e); const rel = recordPath(e.id);
+    const failed = (why) => { e.recordFailed = why; this.save(); this.log(`${e.id}: its decision record was not written into the project (${why}); it is in this run's report`); };
+    try {
+      if (this.currentBranch() !== dev) return failed(`the clone is on ${this.currentBranch() || 'no branch'}, not ${dev}`);
+      const changed = this.porcelain().map((l) => l.replace(/^\S{1,2}\s+/, '').replace(/^"|"$/g, ''));
+      if (changed.some((f) => !(notes && f === m.sidecar))) return failed('the clone is not clean');
+      let why = null;
+      try {
+        const text = renderEpicRecord(epicRecord(this.stateDir, e.id));
+        fs.mkdirSync(path.dirname(path.join(this.clone, rel)), { recursive: true });
+        fs.writeFileSync(path.join(this.clone, rel), text);
+        this.g('add', '--', rel);
+      } catch (err) { why = err.message.split('\n')[0]; }
+      if (notes) this.g('add', '--', m.sidecar);
+      if (gitRun(this.clone, 'diff', '--cached', '--quiet').code === 0) return why ? failed(why) : undefined;
+      this.g('commit', '--no-verify', '-q', '-m', why ? `docs(epic-${e.id}): note what a person should still confirm` : `docs(epic-${e.id}): record what autopilot decided and what a person should confirm`);
+      this.carryGreen(`${e.id}'s decision record`);
+      if (notes) this.log(`${e.id}: ${notes} "not proven" note(s) written into ${m.sidecar} on ${dev}, for the project's status to list`);
+      if (why) return failed(why);
+      e.record = rel; this.save();
+      this.log(`${e.id}: what autopilot decided is recorded in ${rel} on ${dev}`);
+    } catch (err) { failed(err.message.split('\n')[0]); }
   }
 
   /**
    * What the reviewer and the final check said is not proven for real stopped nothing, and until now lived only in
    * this run's files. After the merge each note is written into the epic's status file on the integration line
-   * (`tor-lifecycle mark --unconfirmed`, under the requirement it names, else under the epic) and committed, so the
-   * project's own status lists it for whoever opens it later. Never fails the epic: a note that cannot be written is logged.
+   * (`tor-lifecycle mark --unconfirmed`, under the requirement it names, else under the epic), so the project's own
+   * status lists it for whoever opens it later. `recordEpic` commits it with the epic's decision record. Returns how
+   * many notes were written. Never fails the epic: a note that cannot be written is logged.
    */
   noteUnconfirmed(e) {
     // Also what a provisional run (or `look: "after"`) merged without the owner's look: the screens, and a changed CLAUDE.md.
     const items = [...(e.unproven ?? []),
-      ...(e.unlooked?.pictures?.length ? [{ source: 'autopilot', text: `its screens were merged without a person's look (${e.unlooked.pictures.length} picture(s) were taken; the final check judged them). Open the app and look at each screen this epic built or changed` }] : []),
+      ...(e.unlooked?.pictures?.length ? [{ source: 'autopilot', text: `${LOOK_NOTE} (${e.unlooked.pictures.length} picture(s) were taken; the final check judged them). Open the app and look at each screen this epic built or changed${e.unlooked.page ? `; pictures: ${e.unlooked.page}` : ''}` }] : []),
       ...(e.unlooked?.claudeMd ? [{ source: 'autopilot', text: `it changed the project's instructions file (CLAUDE.md), in ${e.unlooked.claudeMd.sections.join(', ')}, and nobody read the change; every later session follows that file` }] : [])];
-    if (!items.length) return;
+    if (!items.length) return 0;
     try {
       const dev = this.state.integration; const m = this.meta(e);
-      if (this.currentBranch() !== dev || this.dirty()) { this.log(`${e.id}: ${items.length} "not proven" note(s) were not written into the project (the clone is ${this.dirty() ? 'not clean' : `on ${this.currentBranch() || 'no branch'}`}); they are in this run's report`); return; }
+      if (this.currentBranch() !== dev || this.dirty()) { this.log(`${e.id}: ${items.length} "not proven" note(s) were not written into the project (the clone is ${this.dirty() ? 'not clean' : `on ${this.currentBranch() || 'no branch'}`}); they are in this run's report`); return 0; }
       const sc = parseSidecar(gitShow(this.clone, dev, m.sidecar));
       const all = this.anchorsFor(e, sc);
       const listed = (t) => (e.unobserved ?? []).some((u) => u.tor === t) || (e.deferred ?? []).includes(t); // those two are listed in their own right
@@ -2987,29 +4305,164 @@ class Run {
         const r = torLifecycle(this.pluginDir, this.clone, 'mark', e.id, '--unconfirmed', about, `${who[u.source] ?? 'the final check'}: ${String(u.text).replace(/\s+/g, ' ').trim()}`);
         if (r.code === 0) wrote += 1; else this.log(`${e.id}: a "not proven" note could not be written into the project (${(r.err || r.out).split('\n')[0]})`);
       }
-      if (!wrote || !this.dirty()) return;
-      this.g('add', m.sidecar);
-      this.g('commit', '--no-verify', '-q', '-m', `docs(epic-${e.id}): note what a person should still confirm`);
-      this.log(`${e.id}: ${wrote} "not proven" note(s) written into ${m.sidecar} on ${dev}, for the project's status to list`);
-    } catch (err) { this.log(`${e.id}: the "not proven" notes were not written into the project (${err.message}); they are in this run's report`); }
+      return wrote && this.dirty() ? wrote : 0;
+    } catch (err) { this.log(`${e.id}: the "not proven" notes were not written into the project (${err.message}); they are in this run's report`); return 0; }
+  }
+
+  /** Parks on the conflict gate (`restartGate`): a technical stop that "Resume" settles with a catch-up session. `then`: the gate whose answer it carries on. */
+  parkCatchUp(e, reason, files, phase, then = null) {
+    const m = this.meta(e); const old = then ? tryJson(this.gatePath(then)) : null;
+    this.writeGate(e, { ...restartGate('conflict', { label: m.label, old: old ? { file: then, ...old } : null, files, branch: m.branch, integration: this.state.integration, phase }), reason });
+    return this.park(e, reason);
+  }
+
+  /**
+   * Brings a branch that no longer merges cleanly up to date with the integration line, before the epic goes on (the
+   * conflict gate, handoff Step 3). A clean merge needs no session. Otherwise one catch-up session merges and settles
+   * the clashing lines, and the driver judges what it left: the integration line merged in, no conflict markers, a
+   * clean tree, no file changed that did not clash, no requirement file of its own making, no test weakened. Anything
+   * else is undone (kept under refs/autopilot/rejected/) and the same question parks again: a technical stop, so the
+   * standing answer's count stops it looping. It does not use the epic's one fix round. True to go on, null on a park.
+   */
+  async doCatchUp(e) {
+    const m = this.meta(e); const dev = this.state.integration; const b = m.branch;
+    const via = e.mergeIn; const after = e.catchUpAfter;
+    e.mergeIn = null;
+    const caught = e.caughtUp ?? null;
+    const stuck = this.catchUp(e, 'it goes on');
+    e.catchUpThen = via?.then ?? null; // carried into the next run if this stops before it is done
+    const done = () => { if ((e.caughtUp ?? null) !== caught) e.resumeSession = null; Object.assign(e, { catchUpAfter: null, catchUpFrom: null, catchUpThen: null, catchUpConflicts: null }); this.save(); return true; };
+    if (!stuck) return done(); // already up to date, or it merged cleanly after all (the other side changed again)
+    // A park here is not a repair: the epic's fix round stays as it was before the gate was entered.
+    const parked = () => { e.fixRounds = via?.fixRounds ?? e.fixRounds; e.catchUpFrom = null; this.record(e); this.save(); return null; };
+    if (!stuck.conflicts) { this.parkResumable(e, stuck.why, 'CATCH_UP'); return parked(); }
+    const from = this.branchTip(b);
+    Object.assign(e, { catchUpFrom: from, catchUpConflicts: stuck.conflicts }); this.save();
+    const s = await this.step(e, 'catchup', (stepDir) => {
+      const rules = path.join(stepDir, 'catchup-rules.md');
+      fs.writeFileSync(rules, CATCHUP_RULES + presenceRule(this.config.attended, e.unanswered));
+      // The last catch-up of this same branch state that was undone, and why (its gate's reason).
+      const undone = readGates(this.stateDir).filter((g) => g.epic === e.id && g.branchTip === from && /^catchup-\d+ did not bring it up to date: /.test(g.reason ?? '')).at(-1)?.reason.replace(/^catchup-\d+ did not bring it up to date: /, '') ?? null;
+      return { prompt: catchUpPrompt({ branch: b, integration: dev, files: stuck.conflicts, testCommand: this.state.testCommand, undone }), appendFiles: [rules] };
+    });
+    if (!s) return parked();
+    const problems = this.catchUpProblems(e, { from, files: stuck.conflicts });
+    if (problems.length) {
+      // Its commits are kept under rejected/ below; only what it left uncommitted (or a merge left half done) needs a pin.
+      // Seen live (Pilot Light hTO7PZa): a clean rejected merge was pinned under parked/, where a final check's work goes.
+      this.keepBefore(e, 'the catch-up was undone');
+      if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
+      const tip = this.branchTip(b);
+      if (tip && tip !== from) { const ref = `refs/autopilot/rejected/${e.id}-catchup-${Date.now()}`; this.g('update-ref', ref, tip); e.catchUpRejected = [...(e.catchUpRejected ?? []), ref]; }
+      if (this.currentBranch() !== b) this.g('checkout', '-q', '-f', b);
+      this.g('reset', '-q', '--hard', from); this.clean();
+      const why = `${s.name} did not bring it up to date: ${problems.join('; ')}`;
+      this.log(`${e.id}: ${why}; its work is undone (kept at ${(e.catchUpRejected ?? []).at(-1) ?? 'nothing to keep'}) and ${b} is back at ${from.slice(0, 9)}`);
+      this.parkCatchUp(e, why, stuck.conflicts, after ?? 'VERIFY', via?.then ?? null);
+      return parked();
+    }
+    e.caughtUp = { from, to: this.branchTip(b), integration: this.integrationSha(), session: s.name };
+    this.log(`${e.id}: ${s.name} brought ${b} up to date with ${dev} (${from.slice(0, 9)} → ${e.caughtUp.to.slice(0, 9)}); the epic goes on at ${after}`);
+    return done();
+  }
+
+  /** What a catch-up session left that the epic must not go on with. Empty when the branch is up to date and only the clash was settled. */
+  catchUpProblems(e, { from, files }) {
+    const b = this.meta(e).branch; const dev = this.state.integration; const tip = this.branchTip(b);
+    const out = [];
+    if (gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) out.push('the merge was left unfinished');
+    else if (this.dirty()) out.push('it left uncommitted changes');
+    if (!tip || !gitOk(this.clone, 'merge-base', '--is-ancestor', dev, b)) { out.push(`${dev} is not merged into the branch`); return out; }
+    const names = (...args) => gitRun(this.clone, 'diff', '--name-only', ...args).out.split('\n').filter(Boolean);
+    const changed = names(from, tip);
+    const marked = changed.length ? gitRun(this.clone, 'grep', '-l', '-E', '^(<{7}|>{7})( |$)', tip, '--', ...changed).out.split('\n').filter(Boolean).map((l) => l.replace(`${tip}:`, '')) : [];
+    if (marked.length) out.push(`conflict markers are left in ${marked.join(', ')}`);
+    // Every file that did not clash must be what git's own merge of the two sides makes of it: nothing dropped from either
+    // side (a `merge -s ours` or `-X ours` names no file, so only this sees it), nothing added. Only the clash is the session's.
+    // The branch first, as the session's `git merge <integration>` on the branch has it: a union-merged file keeps both
+    // sides in that order (seen live, Pilot Light hTO7PZa: the other order put the same changelog lines the other way
+    // round, and a correct catch-up was undone).
+    const auto = gitRun(this.clone, 'merge-tree', '--write-tree', '--no-messages', from, dev).out.split('\n')[0];
+    const differs = /^[0-9a-f]{40,64}$/.test(auto) ? names(auto, tip).filter((x) => !files.includes(x) && x !== '.autopilot/test-changes.jsonl') : null;
+    if (!differs) out.push('git could not make its own merge of the two sides to compare with');
+    else if (differs.length) out.push(`${differs.join(', ')} ${differs.length === 1 ? 'is' : 'are'} not what the merge of the two sides makes ${differs.length === 1 ? 'it' : 'them'}: only the clashing lines may be settled by hand`);
+    // A requirement is the owner's: a clash in one is asked, never settled here.
+    const reqs = files.filter((x) => x.startsWith('docs/requirements/'));
+    if (reqs.length) out.push(`the requirement file ${reqs.join(', ')} clashed: a requirement is never settled by a catch-up`);
+    const dirs = (this.pre?.testDirs ?? []).map((d) => `${String(d).replace(/\/+$/, '')}/`);
+    // Everything under a listed directory, as before, and a test-named file anywhere else.
+    for (const x of files.filter((y) => checkedAsTest(y, dirs, new Set()))) {
+      const weak = [from, dev].map((side) => testWeakening(gitRun(this.clone, 'diff', '-U0', side, tip, '--', x).out.split('\n'))).find((w) => w.lost || w.off || w.loosened || w.wrapped);
+      if (weak) out.push(`it weakened the test ${x}`);
+    }
+    return out;
   }
 
   async runEpic(e, entry = 'PLAN') {
     let phase = entry;
+    // The conflict gate's "Resume": the branch is brought up to date before the epic goes on where the answer says.
+    if (e.mergeIn && phase) {
+      const stop = this.runStop();
+      e.catchUpAfter = phase; this.save();
+      if (stop) return this.parkResumable(e, `run stopped (${stop}) before the branch was brought up to date`, 'CATCH_UP');
+      if (!(await this.doCatchUp(e))) return null;
+    }
     while (phase) {
       const stop = this.runStop();
+      if (stop && phase === 'RECHECK') return this.parkRecheck(e, `run stopped (${stop}) before the final check's kept work was merged again`);
+      if (stop === 'STOP file' && phase === 'PLAN' && this.requeueUnbuilt(e, 'the wait before its plan')) return null;
       if (stop) return this.parkResumable(e, `run stopped (${stop}) before ${phase}`, phase === 'CHECK_BUILD_INTERRUPTED' ? 'CHECK_BUILD' : phase);
-      if (phase === 'PLAN') phase = await this.doPlan(e);
-      else if (phase === 'BUILD') phase = await this.doBuild(e, false);
+      if (phase === 'PLAN') {
+        phase = await this.doPlan(e);
+        if (phase === 'BUILD' && this.hold(e)) return null;
+      } else if (phase === 'BUILD') phase = await this.doBuild(e, false);
       else if (phase === 'FIX_PLAN' || phase === 'FIX_BUILD') phase = await this.doBuild(e, true); // FIX_PLAN: a state saved by an earlier driver, when a repair was two sessions
       else if (phase === 'CHECK_BUILD') phase = this.doCheckBuild(e);
       else if (phase === 'CHECK_BUILD_INTERRUPTED') phase = this.doCheckBuild(e, { interrupted: true });
       else if (phase === 'AUDIT') phase = await this.doAudit(e);
       else if (phase === 'VERIFY') phase = await this.doVerify(e);
       else if (phase === 'CHECK_VERIFY') phase = this.doCheckVerify(e);
+      else if (phase === 'RECHECK') phase = this.remergeVerified(e, readJson(this.gatePath(e.recheck.gate)));
       else throw new Error(`unknown phase ${phase}`);
     }
     return null;
+  }
+
+  /**
+   * The code files this epic's plan names that a parked epic's unmerged branch already changed, by epic. Facts only: the
+   * paths the plan writes out, against `git diff` of each branch since it left the integration line. Shared files git
+   * merges by itself (`UNION_FILES`) and docs are left out: a clash there is cheap. Measured on Pilot Light (2026-12-03):
+   * hTO7PZa's plan named 10 of the 11 files it went on to share with the parked lPVkB6F.
+   */
+  overlaps(e) {
+    const plan = e.plan ? path.join(this.stateDir, e.plan) : null;
+    const named = plan && exists(plan) ? pathsNamed(read(plan)) : [];
+    if (!named.length) return [];
+    const dev = this.state.integration; const out = [];
+    for (const q of this.state.queue.filter((x) => x.id !== e.id && x.state === 'PARKED')) {
+      const b = this.meta(q).branch;
+      if (!this.branchTip(b)) continue;
+      const changed = gitRun(this.clone, 'diff', '--name-only', `${dev}...${b}`).out.split('\n').filter(Boolean);
+      const files = changed.filter((f) => !UNION_FILES.includes(f) && !f.startsWith('docs/') && named.some((n) => f === n || f.endsWith(`/${n}`)));
+      if (files.length) out.push({ id: q.id, files });
+    }
+    return out;
+  }
+  /**
+   * After its plan, an epic whose plan names code a parked epic's branch changed waits for that epic, instead of being
+   * built beside it from the same base (seen live: built side by side while the owner was away, the second to merge
+   * clashed, and two catch-ups were undone). It builds, plan kept, once the other merges or can no longer merge in this
+   * run; it is BLOCKED if the run ends first. True when held.
+   */
+  hold(e) {
+    const by = this.overlaps(e);
+    if (!by.length) return false;
+    Object.assign(e, { state: 'QUEUED', heldBy: by.map((x) => x.id), held: by, step: null });
+    this.save();
+    const what = by.map((x) => `${x.id} (both change ${x.files.join(', ')})`).join('; ');
+    this.log(`${e.id}: planned; waits for ${what} before it is built, so it is built on that work rather than beside it`);
+    this.event('held', e, { by });
+    return true;
   }
 
   /**
@@ -3019,6 +4472,8 @@ class Run {
    */
   stopOnPark(e) {
     if (this.config.onPark !== 'stop' || this.stopReason || !['PARKED', 'FAILED'].includes(e.state)) return;
+    this.giveGate(e);
+    if (this.standingFor(this.liveGate(e))) return; // not the owner's question: the standing answer takes it on (`pickUp`)
     this.stopReason = `${e.id} ${e.state === 'PARKED' ? 'parked' : 'failed'} (onPark: stop)`;
     this.state.stoppedOnPark = { epic: e.id, state: e.state, from: this.config.onParkFrom ?? 'default' };
     this.log(`${e.id} ${e.state}: stopping the run (${this.config.onParkFrom === 'project' ? 'the project\'s settings say onPark "stop"' : 'the owner did not say they would be away, so they are there to answer'})`);
@@ -3033,6 +4488,7 @@ class Run {
    */
   syncWithProject(integration) {
     const project = this.config.project;
+    this.mergeRecords();
     if (!this.setAside('before the run started')) throw new Error(`the private clone has uncommitted changes on ${this.currentBranch()} that could not be set aside; a run does not start on a dirty clone`);
     const f = gitRun(this.clone, 'fetch', '-q', '--no-tags', project, integration);
     if (f.code !== 0) throw new Error(`could not fetch ${integration} from ${project}: ${f.err}`);
@@ -3049,6 +4505,14 @@ class Run {
 
   // ---- entering an epic: from scratch, or from the owner's decision on its gate (P3.5 Part 2) ----
 
+  /** Live gates of an epic already Complete (finished by hand since it parked) stop counting: nothing is asked or resumed for it. */
+  retireCompleteGates() {
+    const done = new Set(this.pre.epics.filter((p) => p.eligibility === 'complete').map((p) => p.id));
+    const stale = readGates(this.stateDir).filter((g) => gateLive(g) && done.has(g.epic));
+    if (!stale.length) return;
+    for (const g of stale) { this.markGate(g.file, { cleared: { why: CLEARED_COMPLETE, run: this.runName, date: new Date().toISOString() } }); this.gates.delete(g.epic); delete this.state.gateFacts?.[g.epic]; }
+    this.log(`gates: ${stale.length} gate(s) no longer count, their epic is Complete (${[...new Set(stale.map((g) => g.epic))].join(', ')})`);
+  }
   /** Other live gates of this epic stop counting once it is entered again. */
   supersedeGates(e, keep) {
     const now = { run: this.runName, date: new Date().toISOString() };
@@ -3058,7 +4522,7 @@ class Run {
   supersedeBranch(e) {
     const b = this.meta(e).branch; const tip = this.branchTip(b);
     if (!tip) return;
-    if (this.currentBranch() === b) this.g('checkout', '-q', '-f', this.state.integration);
+    if (this.currentBranch() === b) { this.keepBefore(e, 'the epic started over'); this.g('checkout', '-q', '-f', this.state.integration); }
     const ref = `refs/autopilot/superseded/${e.id}-${Date.now()}`;
     this.g('update-ref', ref, tip);
     this.g('branch', '-q', '-D', b);
@@ -3068,21 +4532,94 @@ class Run {
   }
 
   /**
+   * A re-check of a failed merge check (issue #35): the final check's kept work (`g.verifiedTip`) is merged
+   * again, --no-ff, onto the integration line as it now is, and CHECK_VERIFY judges that merge. No session runs.
+   * Work that is gone, no longer builds on the branch, or no longer merges parks with a gate to run the final
+   * check again: nothing is merged that the checks have not judged, and nothing is started over unasked.
+   */
+  /** A stop before a re-check: the same question again, so the kept work is still merged and checked next time. */
+  parkRecheck(e, reason) {
+    const g = readJson(this.gatePath(e.recheck.gate));
+    const keep = ['kind', 'skillStep', 'phase', 'technical', 'approvesFix', 'options', 'question', 'why', 'artifacts', 'resume', 'verifiedTip', 'verifyStep'];
+    this.writeGate(e, { ...Object.fromEntries(keep.filter((k) => k in g).map((k) => [k, g[k]])), reason });
+    return this.finish(e, 'PARKED', reason);
+  }
+
+  remergeVerified(e, g) {
+    const m = this.meta(e); const dev = this.state.integration; const tip = g.verifiedTip ?? null;
+    const toVerify = (why) => {
+      const reason = `the final check's kept work could not be merged again: ${why}`;
+      this.writeGate(e, {
+        kind: 'resume', skillStep: 'autopilot driver', phase: 'VERIFY', technical: true, reason,
+        question: `${m.label}: the final check passed earlier, but its work could not be merged again (${why}). Run the final check again?`,
+        options: [ANSWERS.resume, ANSWERS.startOver],
+        why: `nothing is merged that was not checked. "${ANSWERS.resume}" runs the final check again on the same branch; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch`,
+        artifacts: g.artifacts ?? [], resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${e.id}`,
+      });
+      return this.finish(e, 'PARKED', reason);
+    };
+    if (!tip || !gitOk(this.clone, 'cat-file', '-e', `${tip}^{commit}`)) return toVerify('it is no longer in the private clone');
+    if (!gitOk(this.clone, 'merge-base', '--is-ancestor', g.branchTip, tip)) return toVerify(`it does not build on ${m.branch} as the branch now is`);
+    if (!this.mergeForCheck(e, tip, { branchTip: g.branchTip, why: 'the kept work was merged again' })) { e.preVerify = null; return toVerify(`it conflicts with ${dev} as it now is`); }
+    this.log(`${e.id}: the final check's kept work (${tip.slice(0, 9)}) merged again onto ${dev} (${e.preVerify.developSha.slice(0, 9)}); checking that merge, no final check is run`);
+    return this.doCheckVerify(e);
+  }
+
+  /**
+   * The one --no-ff merge of `tip` into the integration line that a final check would make, made by the driver for the
+   * merge gate to judge (`doCheckVerify`): the kept work of a refused merge (`remergeVerified`), or a final check that
+   * verified everything and did not merge (H1, `doVerify`). `branchTip` is where the branch stood before the final
+   * check: the gate judges the work after it. With `keep`, the rest of `e.preVerify` stays (this run's final check).
+   * True when merged. On a conflict the merge is aborted, the integration line and the clone are as they were, and
+   * `e.preVerify` is what it was before; false.
+   */
+  mergeForCheck(e, tip, { branchTip, why, keep = false }) {
+    const m = this.meta(e); const dev = this.state.integration;
+    this.keepBefore(e, why);
+    if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
+    this.g('checkout', '-q', '-f', dev);
+    this.clean();
+    const before = e.preVerify; const state = e.state;
+    // Saved first: a driver killed from here re-enters CHECK_VERIFY (`recover`), which judges or undoes whatever is on the line.
+    e.preVerify = { ...(keep ? before : {}), developSha: this.integrationSha(), branchTip, branch: m.branch };
+    e.state = 'CHECK_VERIFY'; this.save();
+    const r = gitRun(this.clone, 'merge', '--no-ff', '-q', '-m', `Merge branch '${m.branch}' into ${dev}`, tip);
+    if (r.code === 0) return true;
+    if (gitOk(this.clone, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) gitRun(this.clone, 'merge', '--abort');
+    this.g('reset', '-q', '--hard', e.preVerify.developSha);
+    this.clean();
+    e.preVerify = before; e.state = state; this.save();
+    return false;
+  }
+
+  /**
    * The phase an epic starts at in this run: `PLAN` from scratch, or the phase the owner's decided
    * gate names (the Part 2 table), on the branch the earlier run left. Returns null when the epic
    * already reached a terminal state here.
    */
   enter(e) {
-    const m = this.meta(e); const f = this.gates.get(e.id);
+    const m = this.meta(e); let f = this.gates.get(e.id);
     const now = () => new Date().toISOString();
     if (f?.state === 'resume') {
-      const g = readJson(this.gatePath(f.gate)); const rec = this.records()[e.id] ?? {};
+      let g = { file: f.gate, ...readJson(this.gatePath(f.gate)) }; const rec = this.records()[e.id] ?? {};
+      if (bringsUpToDate(g)) {
+        // The conflict gate (`restartGate`), or a catch-up session that stopped (a question, a budget, STOP): the branch
+        // is brought up to date first (`runEpic` → `doCatchUp`), then the epic goes on with the answer it carries
+        // (`then`), entered exactly as that answer would have been; without one, at the phase it was brought up to date for.
+        this.markGate(f.gate, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase: 'CATCH_UP', date: now() } } }));
+        const thenFile = g.mergeIn ? g.then ?? null : rec.catchUpThen ?? null;
+        e.mergeIn = { gate: f.gate, then: thenFile, fixRounds: rec.fixRounds ?? 0 };
+        const old = thenFile ? tryJson(this.gatePath(thenFile)) : null;
+        const carried = old?.decided?.answer && !old.void && !old.superseded && !old.cleared ? gateEntry(old) : null;
+        if (!(carried && !carried.fresh) && !g.mergeIn) f = { ...f, entry: { phase: rec.catchUpAfter ?? 'VERIFY' } };
+        if (carried && !carried.fresh) { f = { ...f, gate: thenFile, kind: old.kind, answer: old.decided.answer, by: old.decided.by, entry: carried }; g = { file: thenFile, ...old }; this.markGate(thenFile, (x) => { const { restarted, ...rest } = x; return { ...rest, carried: { by: e.mergeIn.gate, run: this.runName, date: now() }, decided: { ...x.decided, used: undefined } }; }); }
+      }
       const entry = f.entry; let phase = entry.phase;
       // A build that was cut short is continued, not checked (see `resumePhase`).
       const to = resumePhase(this.stateDir, g, phase);
       const fixBrief = rec.fixBrief ?? null;
       if (to !== phase && (to === 'BUILD' ? rec.plan && exists(path.join(this.stateDir, rec.plan)) : fixBrief)) { phase = to; e.continuing = (rec.buildSteps ?? []).at(-1)?.name ?? 'an earlier session'; }
-      Object.assign(e, { fixRounds: rec.fixRounds ?? 0, verifyFixRounds: rec.verifyFixRounds ?? 0, plan: rec.plan ?? null, planApprovedBy: rec.planApprovedBy ?? null, buildSteps: rec.buildSteps ?? [], audits: rec.audits ?? [], unproven: (rec.unproven ?? []).filter((u) => u.source !== 'verifier') }); // a verifier's "not run" is of that verify session; the next one says its own
+      Object.assign(e, { parked: rec.parked ?? null, fixRounds: rec.fixRounds ?? 0, verifyFixRounds: rec.verifyFixRounds ?? 0, plan: rec.plan ?? null, planApprovedBy: rec.planApprovedBy ?? null, buildSteps: rec.buildSteps ?? [], audits: rec.audits ?? [], unproven: (rec.unproven ?? []).filter((u) => u.source !== 'verifier') }); // a verifier's "not run" is of that verify session; the next one says its own
       if (rec.fixBrief) fs.writeFileSync(path.join(this.epicDir(e), 'fix-brief.md'), rec.fixBrief);
       if (rec.prototype?.length) e.prototype = rec.prototype;
       if (rec.skippedLook) e.skippedLook = true;
@@ -3123,12 +4660,15 @@ class Run {
         // A gate written for an epic an earlier driver left FAILED: its brief is from the round already spent.
         const report = g.briefFrom ? tryJson(path.join(this.stateDir, g.briefFrom, 'result.json'))?.result : null;
         if (report) this.writeFixBrief(e, 'The independent verifier returned FAIL again, after the repair that followed its first report. Its final report:', [report], 'a further repair, which the owner asked for after the final check');
+        // What the owner wrote with "Resume" is part of the brief, as on every other repair gate.
+        const brief = path.join(this.epicDir(e), 'fix-brief.md');
+        if (g.decided?.note && exists(brief)) fs.appendFileSync(brief, `\nThe owner's note (${g.decided.by}, on ${f.gate}): ${g.decided.note}\n`);
       }
-      e.resumed = { gate: f.gate, kind: f.kind, answer: f.answer, by: f.by, phase, branch: g.branch, branchTip: g.branchTip, fromRun: g.run ?? null, ...(g.approvesFix ? { approvesFix: true } : {}), ...(g.decided.standing ? { standing: true } : {}), ...(g.decided.standing || g.decided.asked ? { unasked: g.decided.standing ? 'standing' : g.decided.asked } : {}) }; // `unasked`: the gate's own question was never put to the owner (autopilot answered it, or they said "Try again")
+      e.resumed = { gate: f.gate, kind: f.kind, answer: f.answer, by: f.by, phase, branch: g.branch, branchTip: g.branchTip, fromRun: g.run ?? null, ...(g.approvesFix ? { approvesFix: true } : {}), ...(phase === 'CHECK_VERIFY' ? { verifiedTip: g.verifiedTip ?? null, verifyStep: g.verifyStep ?? null } : {}), ...(g.decided.standing ? { standing: true } : {}), ...(g.decided.standing || g.decided.asked ? { unasked: g.decided.standing ? 'standing' : g.decided.asked } : {}) }; // `unasked`: the gate's own question was never put to the owner (autopilot answered it, or they said "Try again")
       this.supersedeGates(e, f.gate);
       const used = (extra = {}) => this.markGate(f.gate, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase, date: now(), ...extra } } }));
       if (entry.approve) { e.plan = g.artifacts?.[0] ?? null; e.planApprovedBy = g.decided.by; e.planStep = g.session ?? null; }
-      if (g.lookAfter) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)) };
+      if (g.lookAfter) e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e) };
       if (entry.look) e.look = { gate: f.gate, by: g.decided.by, date: g.decided.date, note: g.decided.note ?? null, observations: g.decided.observations ?? [], branchTip: g.branchTip, artifacts: g.artifacts ?? [] };
       if (entry.fix) {
         // The one repair is autopilot's own limit, for an answer nobody gave (a standing answer, a retry it asked for). A person who
@@ -3138,7 +4678,13 @@ class Run {
         if (e.fixRounds >= 1) this.log(`${e.id}: the one fix round was used; ${f.by} asked on ${f.gate} for another, so one more runs`);
         e.fixRounds = 1;
         this.event('fix-round', e, { why: e.resumed.unasked ? 'standing' : 'owner' });
-        if (entry.fix === 'audit') {
+        if (entry.fix === 'checks') {
+          // The checks that failed after the repair, from the last build check the gate's run wrote.
+          const dir = path.join(runDirOf(this.stateDir, g.run ?? this.runName), 'epics', e.id);
+          const last = exists(dir) ? fs.readdirSync(dir).filter((n) => /^check-build-\d+\.json$/.test(n)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0])).at(-1) : null;
+          const failed = (last ? tryJson(path.join(dir, last), {}).checks ?? [] : []).filter((c) => !c.pass);
+          this.writeFixBrief(e, `The driver's done-ness checks still failed after the repair, and the owner (${g.decided.by}) asked for one more:`, [...(failed.length ? failed.map((c) => `- **${c.name}** — ${typeof c.evidence === 'string' ? c.evidence : JSON.stringify(c.evidence)}`) : ['(the failing checks could not be read: run the checks named in the gate\'s reason)']), ...(g.decided.note ? ['', `The owner's note: ${g.decided.note}`] : [])], 'one more repair, which the owner asked for');
+        } else if (entry.fix === 'audit') {
           const audit = tryJson(path.join(this.stateDir, g.artifacts?.[0] ?? '-'), {});
           const parks = (audit.findings ?? []).filter((x) => x.parks);
           this.writeFixBrief(e, e.resumed.unasked ? `The auditor reported these high findings. They are treated as real ${g.decided.standing ? 'on the owner\'s standing answer' : 'because the owner asked autopilot to try again'}; nobody judged them:` : `The auditor reported these high findings and the owner (${g.decided.by}) confirmed they are real:`, [...parks.map((x) => `- **${x.id} ${x.category}** — ${x.explanation} (evidence: ${x.evidence})`), ...(g.decided.note ? ['', `The owner's note: ${g.decided.note}`] : [])]);
@@ -3159,15 +4705,32 @@ class Run {
         if (prev?.sessionId && prev.kind && KINDS[prev.kind]?.state === phase) e.resumeSession = { kind: prev.kind, sessionId: prev.sessionId, step: g.session, run: g.run };
       }
       if (f.kind === 'audit' && phase === 'VERIFY') e.auditOverruled = { gate: f.gate, by: g.decided.by };
+      // "Verify as built" after a thin review: that review now counts as the audit of this work; "Review again" leaves it uncounted.
+      if (f.kind === 'thin-review' && phase === 'VERIFY') { const t = (e.audits ?? []).filter((a) => a.thin && !a.accepted).at(-1); if (t) t.accepted = g.decided.by; }
       if (!entry.question) used(); // a question gate is marked used by hook R8 when it answers
       e.resumed.behind = f.behind ?? 0;
       this.log(`${e.id}: resuming at ${phase} on ${g.branch} (${String(g.branchTip).slice(0, 9)}${f.behind ? `, ${f.behind} commit(s) behind ${this.state.integration}; it merges cleanly` : ''}): ${g.decided.by} answered "${f.answer}" on ${f.gate}${e.continuing ? ` — ${e.continuing} was cut short, so a session continues it instead of checking a part-built branch` : ''}`);
+      // The kept work is merged and checked in one step (RECHECK), so no stop falls between a merge and its check.
+      if (phase === 'CHECK_VERIFY') { e.recheck = { gate: f.gate }; this.save(); return 'RECHECK'; }
       return phase;
     }
     if (f?.state === 'void') {
-      this.markGate(f.gate, { void: { run: this.runName, date: now(), why: f.why } });
-      e.voided = { gate: f.gate, answer: f.answer, why: f.why };
-      this.log(`${e.id}: the decision on ${f.gate} ("${f.answer}") is void — ${f.why}; planning the epic again from scratch`);
+      // Found when the run starts (status between runs writes the same question): one question (`restartGate`), never a
+      // silent start over. Only a provisional run starts an epic with nothing left to continue from over itself, and lists it.
+      const old = { file: f.gate, ...readJson(this.gatePath(f.gate)) };
+      const name = this.writeGate(e, { ...restartGate(f.voidKind, { label: m.label, old, files: f.files ?? [], why: f.why, branch: m.branch, integration: this.state.integration }) });
+      const mark = { run: this.runName, date: now(), why: f.why, by: `gates/${name}` };
+      this.markGate(f.gate, f.voidKind === 'conflict' ? { restarted: mark } : { void: mark });
+      e.voided = { gate: f.gate, answer: f.answer, why: f.why, asked: `gates/${name}` };
+      if (f.voidKind !== 'gone' || this.config.mode !== 'provisional') {
+        this.log(`${e.id}: the decision on ${f.gate} ("${f.answer}") can no longer be used as given — ${f.why}; asking how to go on (gates/${name}); no session started`);
+        return this.finish(e, 'PARKED', readJson(this.gatePath(name)).reason);
+      }
+      const decided = { answer: ANSWERS.startOver, by: PROVISIONAL_BY, date: today(), scope: 'next-run', standing: true, prototype: true, run: this.runName, used: { run: this.runName, phase: 'PLAN', date: now() } };
+      this.markGate(name, (x) => ({ ...x, decided }));
+      e.voided.startedOver = true;
+      e.resumed = { gate: `gates/${name}`, kind: 'resume', answer: ANSWERS.startOver, by: PROVISIONAL_BY, phase: 'PLAN', fresh: true };
+      this.log(`${e.id}: nothing is left to continue from (${f.why}); a provisional run starts it over from scratch and lists that for the owner (gates/${name})`);
     } else if (f?.state === 'fresh') {
       this.markGate(f.gate, (x) => ({ ...x, decided: { ...x.decided, used: { run: this.runName, phase: 'PLAN', date: now() } } }));
       e.resumed = { gate: f.gate, kind: f.kind, answer: f.answer, by: f.by, phase: 'PLAN', fresh: true };
@@ -3181,7 +4744,7 @@ class Run {
     if (this.config.mode !== 'provisional') for (const x of prototypeReasked(readGates(this.stateDir), e.id)) { this.markGate(x.file, { superseded: { run: this.runName, date: now(), why: 'a full run starts the epic again and asks the owner' } }); this.log(`${e.id}: the answer a provisional run took for ${x.tor} ("${x.decided.answer}") does not stand in a full run; if the question comes up, the owner is asked`); }
     this.supersedeGates(e, null);
     // From scratch: every other answer given about the earlier attempt is not handed to the new one.
-    for (const g of readGates(this.stateDir).filter((x) => x.epic === e.id && x.decided?.used && !x.superseded && !x.void && gateEntry(x)?.question && !amendment(x))) this.markGate(g.file, { superseded: { run: this.runName, date: now() } });
+    for (const g of readGates(this.stateDir).filter((x) => x.epic === e.id && (x.decided?.used || x.restarted) && !x.superseded && !x.void && gateEntry(x)?.question && !amendment(x))) this.markGate(g.file, { superseded: { run: this.runName, date: now() } });
     // The planner meets the same requirement first, the builder writes the change: both are told.
     const carried = ownerAnswers(this.stateDir, e.id).filter((a) => /^amendment/.test(a.gateKind) && /^amend\b/i.test(a.answer));
     e.answers = carried.flatMap((a) => ['plan', 'build'].map((kind) => ({ ...a, kind })));
@@ -3192,6 +4755,23 @@ class Run {
     return 'PLAN';
   }
 
+  /**
+   * A provisional run, at its start: an epic of this run whose question says nothing is left to continue from
+   * (`restartGate` "gone", written between runs) is started over on "Start over", in the run's name, listed under
+   * "Decided for you" (owner decision 2026-11-24). A full run leaves it to the owner.
+   */
+  startOverGone() {
+    const queue = this.config.queue;
+    const done = completeEpics(this.config.project, this.stateDir); // its gates are cleared next, never started over
+    const live = readGates(this.stateDir).filter((g) => gateLive(g) && g.kind !== 'preflight' && !done.has(g.epic));
+    for (const id of new Set(live.map((g) => g.epic))) {
+      const g = live.filter((x) => x.epic === id).at(-1);
+      if (g.restart !== 'gone' || g.decided || (queue && !queue.includes(id))) continue;
+      this.markGate(g.file, (x) => ({ ...x, decided: { answer: ANSWERS.startOver, by: PROVISIONAL_BY, date: today(), scope: 'next-run', standing: true, prototype: true, run: this.runName } }));
+      this.log(`${id}: nothing is left to continue from (${g.reason}); a provisional run starts it over from scratch and lists that for the owner (${g.file})`);
+    }
+  }
+
   // ---- crash resume (§9): an in-flight step is never re-trusted ---------------------------------
 
   recover() {
@@ -3199,7 +4779,7 @@ class Run {
       if (TERMINAL.has(e.state) || e.state === 'QUEUED') continue;
       const st = e.step;
       if (st?.pid && pidAlive(st.pid)) {
-        const cmdline = sh('ps', ['-p', String(st.pid), '-o', 'command=']).out;
+        const cmdline = processTable().find((p) => p.pid === st.pid)?.command ?? '';
         if (cmdline.includes(st.sessionId)) { killGroup(st.pid, 'SIGKILL'); this.log(`${e.id}: killed leftover session ${st.name} (pid ${st.pid})`); }
       }
       e.resumes = e.resumes ?? {};
@@ -3207,12 +4787,27 @@ class Run {
       let entry;
       if (e.state === 'PLAN') entry = again(e.state) ? e.state : null;
       else if (e.state === 'FIX_PLAN') entry = again(e.state) ? 'FIX_BUILD' : null;
+      // A repair is owed until a repair session ends by itself: checking a finished build would pass and drop its brief.
+      else if (e.state === 'FIX_BUILD' && exists(path.join(this.epicDir(e), 'fix-brief.md')) && again('FIX_BUILD')) { entry = 'FIX_BUILD'; e.continuing = st?.name ?? (e.buildSteps ?? []).at(-1)?.name ?? 'an earlier session'; }
       else if (e.state === 'BUILD' || e.state === 'FIX_BUILD') entry = 'CHECK_BUILD_INTERRUPTED';
+      // A re-check that has not merged yet: there is no merge to judge, so the kept work is merged first.
+      else if (e.state === 'CHECK_VERIFY' && e.recheck && e.resumed?.phase === 'CHECK_VERIFY' && e.preVerify && this.integrationSha() === e.preVerify.developSha) entry = 'RECHECK';
       else if (e.state === 'CHECK_BUILD' || e.state === 'AUDIT' || e.state === 'CHECK_VERIFY') entry = e.state;
+      else if (e.state === 'CATCH_UP') {
+        // What the catch-up session did is not trusted: the branch goes back to where it was and is brought up to date again.
+        // Its files as it left them (conflict markers and all) are kept under a ref first.
+        const b = this.meta(e).branch;
+        const mid = gitOk(this.clone, 'rev-parse', '-q', '--verify', 'MERGE_HEAD');
+        if (e.catchUpFrom && this.branchTip(b) && (mid || this.dirty() || this.branchTip(b) !== e.catchUpFrom)) this.snapshot(e, 'the driver restarted during a catch-up', { base: e.catchUpFrom });
+        if (mid) gitRun(this.clone, 'merge', '--abort');
+        if (e.catchUpFrom && this.branchTip(b) && (this.branchTip(b) !== e.catchUpFrom || this.dirty())) { if (this.currentBranch() !== b) this.g('checkout', '-q', '-f', b); this.g('reset', '-q', '--hard', e.catchUpFrom); this.clean(); }
+        if (again('CATCH_UP')) { e.mergeIn = { gate: null, then: e.catchUpThen ?? null, fixRounds: e.fixRounds }; entry = e.catchUpAfter ?? 'VERIFY'; }
+        else { e.step = null; this.parkCatchUp(e, `interrupted twice while bringing ${b} up to date`, e.catchUpConflicts ?? [], e.catchUpAfter ?? 'VERIFY', e.catchUpThen ?? null); continue; }
+      }
       else if (e.state === 'VERIFY') {
         if (e.preVerify && this.integrationSha() !== e.preVerify.developSha) entry = 'CHECK_VERIFY';
         else if (again('VERIFY')) { if (e.preVerify) this.rollback(e); entry = 'VERIFY'; }
-        else entry = null;
+        else { if (e.preVerify) this.rollback(e); entry = null; } // parked below: its work waits under its ref, off the branch
       }
       this.log(`${e.id}: driver restarted while ${e.state}${st ? ` (${st.name})` : ''}; ${entry ? `re-entering at ${entry}` : 'already re-run once — parking'}`);
       e.step = null;
@@ -3224,24 +4819,87 @@ class Run {
 
   // ---- the run loop ------------------------------------------------------------------------------
 
-  /** The next epic to run, after marking every epic whose dependencies can no longer be met as BLOCKED. */
+  /** A parked epic's latest gate that can still take it on in this run: an open question, or an answer not used yet. Null for one nothing can. */
+  liveGate(e) {
+    if (e.state !== 'PARKED') return null;
+    const g = readGates(this.stateDir).filter((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight').at(-1) ?? null;
+    return g && (g.options ?? []).length && !gateEntry(g)?.fresh ? g : null;
+  }
+
+  /**
+   * Parked epics of this run that can go on are put back in the queue, before anything new starts: one a person has
+   * answered since, and one whose technical stop the standing answer covers. Seen live (Pilot Light v0.4.0): gates were
+   * judged only at run start, so an answered look waited for another run and held back every epic that depends on it.
+   * Each uses up an answer, or one of the standing answers for that epic, so it cannot loop. "Start over" waits for the
+   * next run. An answer that no longer fits its branch is re-entered too: `enter` turns it into its question.
+   */
+  pickUp() {
+    for (const e of this.state.queue.filter((q) => q.state === 'PARKED')) {
+      this.giveGate(e);
+      const g = this.liveGate(e);
+      // Never the same answer twice, and (several questions at once) only when all of them are answered.
+      if (!g || (e.pickedGates ?? []).includes(g.file) || (g.decided && readGates(this.stateDir).some((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight' && !x.decided && (x.options ?? []).length))) continue;
+      const standing = g.decided?.answer ? null : this.standingFor(g);
+      if (standing) {
+        try { decideGate(this.stateDir, g.file, standing, { standing: true }); }
+        catch (err) { this.log(`${e.id}: the standing answer could not be recorded on ${g.file} (${err.message}); the owner is asked`); continue; }
+      } else if (!g.decided?.answer) continue;
+      const f = gateFacts(this.stateDir, this.state.integration).get(e.id);
+      if (!['resume', 'void'].includes(f?.state)) continue;
+      const kept = Object.fromEntries(RUN_FIELDS.filter((k) => k in e).map((k) => [k, e[k]]));
+      for (const k of Object.keys(e)) delete e[k];
+      Object.assign(e, kept, { state: 'QUEUED', reason: null, fixRounds: 0, verifyFixRounds: 0, planStep: null, preVerify: null, step: null, pickedUp: (kept.pickedUp ?? 0) + 1, pickedGates: [...(kept.pickedGates ?? []), g.file] });
+      this.gates.set(e.id, f);
+      this.state.gateFacts = { ...this.state.gateFacts, [e.id]: f };
+      this.save();
+      this.log(`${e.id}: picked up again in this run: ${standing ? `the standing answer for technical stops covers ${g.file}` : `${f.by} answered "${f.answer}" on ${f.gate}`}`);
+      this.event('picked-up', e, standing ? { standing: true, did: standingDid(g, standing) } : {});
+    }
+  }
+  /** The standing answer for a technical stop on an open gate, or null. */
+  standingFor(g) { return g && !g.decided ? standingAnswer(g, readGates(this.stateDir), this.config.autoContinue ?? 0) : null; }
+  /** A technical stop parked with no gate of its own (the build's checks still fail) gets the one written between runs, when a standing answer could take it on. */
+  giveGate(e) {
+    if (!(this.config.autoContinue > 0) || readGates(this.stateDir).some((x) => x.epic === e.id && gateLive(x) && x.kind !== 'preflight')) return;
+    for (const m of missingResumeGates(this.stateDir).filter((x) => x.gate.epic === e.id && !x.replaces)) writeJson(path.join(this.stateDir, 'gates', m.name), m.gate);
+  }
+
+  /**
+   * The next epic to run. One whose dependency is parked on a question waits while anything else can run: the answer may
+   * come in time. When nothing can, every epic whose dependencies can no longer be met in this run is BLOCKED.
+   */
   next() {
     const byId = new Map(this.state.queue.map((q) => [q.id, q]));
+    let waiting = new Set(this.state.queue.filter((q) => this.liveGate(q)).map((q) => q.id));
     const depState = (d) => {
       const q = byId.get(d);
-      if (q) return q.state === 'MERGED' ? 'met' : TERMINAL.has(q.state) ? 'dead' : 'pending';
+      if (q) return q.state === 'MERGED' ? 'met' : TERMINAL.has(q.state) && !waiting.has(d) ? 'dead' : 'pending';
       return this.pre.epics.find((p) => p.id === d)?.eligibility === 'complete' ? 'met' : 'dead';
     };
-    for (let changed = true; changed;) {
+    const block = () => { for (let changed = true; changed;) {
       changed = false;
       for (const e of this.state.queue.filter((q) => q.state === 'QUEUED')) {
         const dead = this.meta(e).deps.filter((d) => depState(d) === 'dead');
         if (dead.length) { this.finish(e, 'BLOCKED', `dependency not merged: ${dead.map((d) => `${d} (${byId.get(d)?.state ?? 'not queued and not Complete'})`).join(', ')}`); changed = true; }
       }
+    } };
+    block();
+    // An epic held after its plan (`hold`) is built once what it waits for has merged, or can no longer merge in this run.
+    const held = () => this.state.queue.filter((q) => q.state === 'QUEUED' && q.heldBy?.length);
+    for (const q of held()) {
+      if (q.heldBy.some((d) => depState(d) === 'pending')) continue;
+      this.log(`${q.id}: ${q.heldBy.map((d) => `${d} ${byId.get(d)?.state === 'MERGED' ? 'merged' : `is ${String(byId.get(d)?.state).toLowerCase()}`}`).join(', ')}; it is built now, on its plan`);
+      Object.assign(q, { heldBy: null, held: null }); this.entry[q.id] = 'BUILD'; this.save();
     }
     const resumed = this.state.queue.find((q) => this.entry[q.id]);
     if (resumed) return resumed;
-    const ready = this.state.queue.find((q) => q.state === 'QUEUED' && this.meta(q).deps.every((d) => depState(d) === 'met'));
+    const can = this.state.queue.filter((q) => q.state === 'QUEUED' && !q.heldBy?.length && this.meta(q).deps.every((d) => depState(d) === 'met'));
+    const ready = can.find((q) => q.pickedUp) ?? can[0];
+    if (!ready) {
+      // Nothing else can run while it waits for the owner: it is not built beside that work after all.
+      for (const q of held()) this.finish(q, 'BLOCKED', `waits for ${q.held.map((x) => `${x.id}, which waits for the owner (both change ${x.files.join(', ')})`).join('; ')}: it is built once that merges`);
+      waiting = new Set(); block();
+    }
     if (!ready) for (const e of this.state.queue.filter((q) => q.state === 'QUEUED')) this.finish(e, 'BLOCKED', 'dependency cycle in the queue');
     return ready ?? null;
   }
@@ -3287,19 +4945,24 @@ class Run {
         if (this.currentBranch() !== integration) { if (!this.setAside('before the run started')) throw new Error(`the private clone has uncommitted changes on ${this.currentBranch()} that could not be set aside; a run does not start on a dirty clone`); this.g('checkout', '-q', integration); }
         this.state.startSha = this.integrationSha();
       } else if (!this.state.queue.some((q) => !TERMINAL.has(q.state) && q.state !== 'QUEUED') && this.currentBranch() !== integration && !this.dirty()) this.g('checkout', '-q', integration);
+      // What sessions of earlier runs (or a crash) left as worktrees in their scratch folders: no session is running now.
+      try { this.removeWorktrees(path.join(this.stateDir, 'runs'), 'left by an earlier run'); } catch (err) { this.log(`could not remove worktrees left by earlier runs: ${err.message}`); }
       // Gate decisions are judged once, at run start: valid ones resume, void ones are planned again.
+      if (!resuming && this.config.mode === 'provisional') this.startOverGone();
       if (!resuming) this.state.gateFacts = Object.fromEntries(gateFacts(this.stateDir, integration));
       this.gates = new Map(Object.entries(this.state.gateFacts ?? {}));
       this.pre = preflight(this.clone, cfg, { pluginDir: this.pluginDir, gates: this.gates });
       this.pre.epics = this.pre.epics.map((p) => ({ ...p }));
       this.metaById = new Map(this.pre.epics.map((p) => [p.id, p]));
+      if (!resuming) this.retireCompleteGates();
       if (!resuming) {
         this.state.queue = buildQueue(this.pre, cfg).map((m) => ({ id: m.id, name: m.name, label: m.label, state: 'QUEUED', reason: null, attempts: {}, fixRounds: 0, verifyFixRounds: 0, costUsd: 0, turns: 0, wallMs: 0, sessions: [], gates: [], checks: [], planStep: null, preVerify: null, step: null }));
         writeJson(path.join(this.runDir, 'preflight.json'), this.pre);
         this.state.testCommand = this.pre.testCommand;
       } else {
         // Epics already in the run keep the eligibility they started with; their sidecars have moved since.
-        for (const q of this.state.queue) { const m = this.metaById.get(q.id); if (m && q.state !== 'QUEUED') { m.eligibility = 'eligible'; m.reasons = []; } }
+        // What the look needs is kept: a resumed epic with screens still keeps its pictures (provisional, "look": "after").
+        for (const q of this.state.queue) { const m = this.metaById.get(q.id); if (m && q.state !== 'QUEUED') { m.eligibility = 'eligible'; m.reasons = lookReasons(m.reasons); } }
       }
       // What sessions may read outside the clone, resolved once per launch: the referee reads it from state.json.
       const badRead = readOnlyProblems(cfg.readOnly, { project: cfg.project, workspace: this.stateDir });
@@ -3319,13 +4982,15 @@ class Run {
       for (const r of named.refused) this.log(`CLAUDE.md names ${r.path}; sessions may not read it: ${r.why}`);
       this.log(`run ${this.runName}: queue ${this.state.queue.map((q) => q.id).join(', ') || '(empty)'}; integration line ${integration}`);
       // The limits this run really has, for whoever launched it to hold against what the owner confirmed.
-      const limits = { runBudgetUsd: cfg.runBudgetUsd ?? null, endBy: cfg.endBy ?? null, autoContinue: cfg.autoContinue ?? 0, onPark: cfg.onPark, onParkFrom: cfg.onParkFrom ?? 'default' };
+      const limits = { runBudgetUsd: cfg.runBudgetUsd ?? null, budgetFrom: cfg.budgetFrom ?? null, endBy: cfg.endBy ?? null, autoContinue: cfg.autoContinue ?? 0, onPark: cfg.onPark, onParkFrom: cfg.onParkFrom ?? 'default' };
       const parkWhy = { project: 'set by the project', provisional: 'a provisional run keeps going', attended: 'you said you would be away', default: 'you did not say you would be away' }[limits.onParkFrom];
       // A run that continues others has what is left of their shared budget: said as such, so it never reads as a different budget from `status`.
       const chain = chainOf(this.stateDir, this.runName);
-      if (chain.runs.length > 1) Object.assign(limits, { chainBudgetUsd: chain.runBudgetUsd, chainSpentBeforeUsd: +chain.spentBefore.toFixed(2) });
-      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of $${limits.chainBudgetUsd} (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)})` : `$${limits.runBudgetUsd}`;
-      this.log(`run ${this.runName}: limits: run budget ${budgetWords}; end by ${limits.endBy ?? 'no end time'}; technical stops continued ${limits.autoContinue} per epic; when an epic parks: ${limits.onPark} (${parkWhy}); mode ${MODE_LINE[cfg.mode]}`);
+      if (chain.runs.length > 1) Object.assign(limits, { chainBudgetUsd: chain.runBudgetUsd, chainSpentBeforeUsd: +chain.spentBefore.toFixed(2), budgetFrom: chain.budgetFrom ?? limits.budgetFrom });
+      // Where the figure came from, when it is not simply what this launch was given (H5).
+      const fromWords = limits.runBudgetUsd != null && limits.budgetFrom && !['launch', 'chain'].includes(limits.budgetFrom) ? `, from ${limits.budgetFrom === 'owner' ? 'the total you named' : limits.budgetFrom}` : '';
+      const budgetWords = limits.runBudgetUsd == null ? 'none' : limits.chainBudgetUsd != null ? `$${Number(limits.runBudgetUsd).toFixed(2)} left of the $${limits.chainBudgetUsd} launched with (the ${chain.runs.length - 1} earlier run${chain.runs.length > 2 ? 's' : ''} of this chain spent $${limits.chainSpentBeforeUsd.toFixed(2)}${fromWords})` : `$${limits.runBudgetUsd}${fromWords ? ` (${fromWords.slice(2)})` : ''}`;
+      this.log(`run ${this.runName}: limits: budget for this launch ${budgetWords}; end by ${limits.endBy ?? 'no end time'}; technical stops continued ${limits.autoContinue} per epic; when an epic parks: ${limits.onPark} (${parkWhy}); mode ${MODE_LINE[cfg.mode]}`);
       this.event('run-start', null, { run: this.runName, queue: this.state.queue.map((q) => q.label ?? q.id), mode: cfg.mode, ...limits, ...(resuming ? { resuming: true } : {}) });
 
       if (!this.pre.ok) this.stopReason = `preflight: ${this.pre.refuse.join('; ')}`;
@@ -3333,6 +4998,7 @@ class Run {
 
       while (!this.stopReason) {
         if (this.runStop()) break;
+        this.pickUp();
         const e = this.next();
         if (!e) break;
         const m = this.meta(e);
@@ -3357,12 +5023,13 @@ class Run {
           // A project with no tests yet has no base to be red: the first epic's own checks run the tests.
           const noTests = this.noTestsYet();
           if (noTests) { this.state.baseEmpty = { before: e.id, testDirs: noTests }; this.log(`no test files under ${noTests.join(' ')} on ${integration} yet: the base test run is skipped; ${e.id}'s own checks run the tests`); }
-          const t = noTests ? { pass: true, skips: null } : this.runTests();
-          if (!t.pass) { this.stopReason = 'base red'; this.state.baseRed = { before: e.id, exit: t.code, timedOut: t.timedOut, couldNotRun: t.couldNotRun, tail: t.tail }; this.log(`base red: \`${cfg.testCommand}\` fails on ${integration} (exit ${t.code}); stopping the run`); break; }
-          this.state.baseSkips = t.skips;
-          e.startedAt = new Date().toISOString();
+          const { t, tries } = noTests ? { t: { pass: true, skips: null } } : this.baseCheck(e, integration);
+          if (!t.pass) { this.stopReason = 'base red'; this.state.baseRed = { before: e.id, exit: t.code, timedOut: t.timedOut, couldNotRun: t.couldNotRun, ms: t.ms, sleptSec: t.sleptSec, tries, tail: t.tail }; this.log(`base red: \`${cfg.testCommand}\` fails on ${integration} (exit ${t.code}); stopping the run`); break; }
+          if (t.skips != null) this.state.baseSkips = t.skips; // the last count read: a run whose output had none keeps it
+          e.startedAt ??= new Date().toISOString();
         }
         const phase = entry ?? this.enter(e);
+        e.sessionsAtEntry = (e.sessions ?? []).length; // `spendResumed`: whether a session ran on the answer it entered on
         this.save();
         if (phase) this.event('epic-start', e, entry || (e.resumed && !e.resumed.fresh) ? { resumedAt: phase } : {});
         if (phase) await this.runEpic(e, phase);
@@ -3388,12 +5055,30 @@ class Run {
   }
 }
 
+/**
+ * The launch's warning about sleep (#41 B10): a machine that sleeps mid-run fails a check by timeout. macOS runs the
+ * driver under caffeinate, which a closed lid on battery still overrides; Windows has no such wrapper here, so the owner
+ * sets the power plan. Null where nothing is known to help.
+ */
+export function sleepWarning(platform = process.platform) {
+  if (platform === 'darwin') return 'a laptop with the lid closed on battery may still sleep, even under caffeinate: leave it on power';
+  if (platform === 'win32') return 'Windows may put the computer to sleep mid-run, and a check it sleeps through fails: set the power plan to never sleep while plugged in, and leave it plugged in';
+  return null;
+}
+/** Windows is new for autopilot: its testers are told so at launch, and what to send when a run breaks. */
+export function windowsWarning(platform = process.platform) {
+  return platform === 'win32' ? "Windows is new for autopilot and not yet proven. If a run breaks, send the run's report and its hooks.jsonl to the maintainer (issue #41)" : null;
+}
+
 /** What the skill needs to know before it offers a launch: read-only facts about the project and its workspace. */
 export function launchFacts(project, workspace, config, { epics = null } = {}) {
   const refuse = []; const warn = [];
   const integration = detectIntegration(project);
   if (!integration) refuse.push(`${project} is not the root of a git repository with a develop, main or master branch`);
-  const dirty = integration ? gitRun(project, 'status', '--porcelain').out.split('\n').filter(Boolean).length : 0;
+  // Every untracked file listed one by one, so autopilot's own settings file (which `configure` writes and the owner may
+  // not have committed yet) is not counted as the owner's uncommitted change.
+  const own = path.relative(project, projectSettingsFile(project)).split(path.sep).join('/');
+  const dirty = integration ? gitRun(project, 'status', '--porcelain', '--untracked-files=all').out.split('\n').filter(Boolean).filter((l) => l.replace(/^\S{1,2}\s+/, '').replace(/^"|"$/g, '') !== own).length : 0; // not by column: `sh` trims the first line's leading space (" M")
   if (dirty) warn.push(`${dirty} uncommitted change(s) in the project are not part of the run: autopilot clones committed work on ${integration}`);
   let freeGb = null;
   try { const f = fs.statfsSync(exists(workspace) ? workspace : path.dirname(workspace)); freeGb = +((f.bavail * f.bsize) / 1024 ** 3).toFixed(1); } catch { /* unknown */ }
@@ -3419,13 +5104,14 @@ export function launchFacts(project, workspace, config, { epics = null } = {}) {
 
   const clone = path.join(workspace, 'clone');
   const sync = syncFacts(project, workspace, integration);
-  const gates = readGates(workspace).filter(gateLive);
+  const done = completeEpics(project, workspace);
+  const gates = readGates(workspace).filter((g) => gateLive(g) && !done.has(g.epic));
   const facts = gateFacts(workspace, integration, { integrationTip: sync.state === 'project-ahead' ? sync.projectTip : null });
   const brief = (g) => ({ file: g.file, epic: g.epic, kind: g.kind, run: g.run ?? null, question: g.question ?? null, answer: g.decided?.answer ?? null, ...(facts.get(g.epic)?.gate === g.file ? { state: facts.get(g.epic).state, enters: facts.get(g.epic).enters ?? null, why: facts.get(g.epic).why ?? null } : {}) });
   const openGates = gates.filter((g) => !g.decided && (g.options ?? []).length).map(brief);
   const decidedGates = gates.filter((g) => g.decided?.answer).map(brief);
   const voidGates = decidedGates.filter((g) => g.state === 'void');
-  if (voidGates.length) warn.push(`${voidGates.length} decision(s) can no longer be used (${voidGates.map((g) => `${g.epic}: ${g.why}`).join('; ')}); those epics are planned again from scratch`);
+  if (voidGates.length) warn.push(`${voidGates.length} decision(s) can no longer be used as given (${voidGates.map((g) => `${g.epic}: ${g.why}`).join('; ')}); autopilot asks how to go on with those epics`);
   if (openGates.length) warn.push(`${openGates.length} gate(s) wait for your decision (${[...new Set(openGates.map((g) => g.epic))].join(', ')}); decide them with /peak-workflow:autopilot report`);
 
   const env = integration ? envFacts(project, workspace, config) : null;
@@ -3433,18 +5119,39 @@ export function launchFacts(project, workspace, config, { epics = null } = {}) {
   if (sync.state === 'diverged') refuse.push(divergedText(sync, project, clone, integration));
   if (sync.state === 'clone-ahead') warn.push(`autopilot has merged work the project has not fetched yet; the run builds on top of it. Waiting in the clone: ${sync.waiting.join('; ')}. Bring it in with: ${fetchCommand(clone, integration)}`);
   if (sync.state === 'project-ahead') warn.push(`${integration} moved in the project since the last run; the run fast-forwards the clone to it first; a decision on a parked branch still holds if that branch merges cleanly into the new tip`);
-  if (process.platform === 'darwin') warn.push('a laptop with the lid closed on battery may still sleep, even under caffeinate: leave it on power');
+  const sleepy = sleepWarning();
+  if (sleepy) warn.push(sleepy);
+  const windows = windowsWarning();
+  if (windows) warn.push(windows);
   // What the owner confirmed last time, minus what has finished since: offered beside the full queue, never chosen for them.
   const confirmed = lastRun ? tryJson(path.join(lastRun.runDir, 'config.json'))?.queue : null;
   const byId = new Map((epics ?? []).map((e) => [e.id, e]));
   const left = Array.isArray(confirmed) && epics ? confirmed.filter((id) => byId.has(id) && byId.get(id).eligibility !== 'complete') : [];
   const lastQueue = left.length ? { run: lastRun.run, ids: left, labels: left.map((id) => byId.get(id).label), finishedSince: confirmed.filter((id) => byId.get(id)?.eligibility === 'complete') } : null;
   const wsBudgets = tryJson(path.join(workspace, 'settings.json'), {})?.budgets;
+  const connectors = connectorFacts(project, config, warn);
+  // What earlier runs already spent on the epics that can run now (cause 11): the budget is per launch, and the confirm
+  // screen says so, with this beside it. Per epic, every epic not Complete; `total` and `runs` over the eligible ones.
+  const earlierSpend = { total: 0, byEpic: {}, runs: 0 };
+  if (epics) {
+    const open = new Set(epics.filter((e) => e.eligibility !== 'complete').map((e) => e.id));
+    const ready = new Set(epics.filter((e) => e.eligibility === 'eligible').map((e) => e.id));
+    for (const r of runs.filter((x) => x.started)) {
+      let counted = false;
+      for (const q of tryJson(path.join(r.runDir, 'state.json'))?.queue ?? []) {
+        if (!open.has(q.id) || !(q.costUsd > 0)) continue;
+        earlierSpend.byEpic[q.id] = +((earlierSpend.byEpic[q.id] ?? 0) + q.costUsd).toFixed(2);
+        if (ready.has(q.id)) { earlierSpend.total += q.costUsd; counted = true; }
+      }
+      if (counted) earlierSpend.runs += 1;
+    }
+    earlierSpend.total = +earlierSpend.total.toFixed(2);
+  }
   const run = newRunName(workspace);
   return {
     ok: refuse.length === 0, refuse, warn, integration, freeGb, workspace, clone, run, runDir: runDirOf(workspace, run), settingsFileExists: exists(path.join(workspace, 'settings.json')),
     projectSettingsFile: projectSettingsFile(project), projectSettingsFileExists: exists(projectSettingsFile(project)),
-    runs, lastRun, lastQueue, openGates, decidedGates, sync, env,
+    runs, lastRun, lastQueue, openGates, decidedGates, sync, env, connectors, earlierSpend, budgetFrom: config.budgetFrom ?? 'default',
     // Per-step settings in the workspace's settings.json win over the project's file: named so the confirm screen can say so.
     workspaceBudgets: wsBudgets && typeof wsBudgets === 'object' ? Object.fromEntries(BUDGET_STEPS.filter((k) => wsBudgets[k] && typeof wsBudgets[k] === 'object').map((k) => [k, wsBudgets[k]])) : {}, endByLocal: config.endBy ? new Date(config.endBy).toString() : null,
     // `onPark` is null here unless the project set it: before launch nobody has said whether they will be there, and it follows that answer.
@@ -3452,6 +5159,25 @@ export function launchFacts(project, workspace, config, { epics = null } = {}) {
     // The per-session safety caps, sized for the confirm screen: ceilings, never estimates.
     caps: ['plan', 'build', 'audit', 'verify', 'fix'].filter((k) => config.budgets[k]).map((k) => ({ session: k, size: capSize(config.budgets[k].wallMin), minutes: config.budgets[k].wallMin, usd: config.budgets[k].usd, model: config.budgets[k].model ?? null, effort: config.budgets[k].effort ?? null })),
   };
+}
+
+/**
+ * The owner's connectors, for the launch screen (#43): `{ list: [{name, source, status}], connected, needsSignIn, failed }`
+ * from `claude mcp list` (about 2 s, no model). Its "Connected" is a health check, not proof a session can use one. Null,
+ * with one warning, when it cannot be listed; sessions can still use them. AUTOPILOT_SKIP_MCP_LIST: a test that names
+ * the real `claude` never lists the owner's real connectors.
+ */
+function connectorFacts(project, config, warn) {
+  if (config.claudeBin === 'claude' && process.env.AUTOPILOT_SKIP_MCP_LIST === '1') return null;
+  const script = /\.(mjs|cjs|js)$/.test(config.claudeBin);
+  const r = sh(script ? process.execPath : config.claudeBin, [...(script ? [config.claudeBin] : []), 'mcp', 'list'], { cwd: exists(project) ? project : undefined, timeout: 30000 });
+  if (r.code !== 0 || r.timedOut) {
+    warn.push(`could not list your connectors (\`claude mcp list\` ${r.timedOut ? 'took over 30 s' : `exited ${r.code}`}); sessions can still use them, but this screen cannot name them`);
+    return null;
+  }
+  const list = parseMcpList(`${r.out}\n${r.err}`).filter((c) => c.status !== 'not-configured');
+  const n = (st) => list.filter((c) => c.status === st).length;
+  return { list, connected: n('connected'), needsSignIn: n('needs-sign-in'), failed: n('failed') };
 }
 
 /**
@@ -3463,18 +5189,12 @@ export function ensureResumeGates(workspace, { write = true } = {}) {
   const missing = missingResumeGates(workspace);
   if (write) for (const m of missing) {
     // The question the new gate replaces stops counting: the owner answers one thing, not two.
-    if (m.replaces) { const f = path.join(workspace, m.replaces); writeJson(f, { ...readJson(f), superseded: { date: new Date().toISOString(), by: `gates/${m.name}`, why: m.gate.reason } }); }
+    // A void decision (`restartGate`): marked void, or, when the branch only needs bringing up to date, kept to be carried on.
+    if (m.replaces) { const f = path.join(workspace, m.replaces); const mark = { date: new Date().toISOString(), by: `gates/${m.name}`, why: m.why ?? m.gate.reason }; writeJson(f, { ...readJson(f), [m.restart === 'conflict' ? 'restarted' : m.restart ? 'void' : 'superseded']: mark }); }
     writeJson(path.join(workspace, 'gates', m.name), m.gate);
   }
   return missing.map((m) => m.name);
 }
-/**
- * The gate for a merge check that failed only because a fix made on the standing answer was held
- * back (`check` is the check-verify record). Judged against today's limits: a fix they now allow
- * (an earlier driver refused any changed test line, seen live on a four-file test-race fix) is
- * simply run again; a bigger one is the owner's to approve. Null when anything else failed, or the
- * fix touched a requirement or weakened a test.
- */
 /**
  * The question for a final check that still returns FAIL after its own repair. Before, the epic
  * was FAILED with nothing to answer and was planned and built again (issue #41 B5).
@@ -3487,27 +5207,96 @@ export function verifyFailGate(label, reason, { artifacts = [] } = {}) {
   };
 }
 
-export function fixLimitGate(label, check, limits) {
+/** Where a failed merge check keeps the final check's work (issue #35). */
+export const verifiedRef = (id) => `refs/autopilot/verified/${id}`;
+/** Where a parked session's work waits (`snapshot`) until the next final check puts it back on the branch. */
+export const parkedRef = (id) => `refs/autopilot/parked/${id}`;
+
+/**
+ * How a merge check before 3.1.0's trusted agent model refused the final check's own fix (a small-fix limit, a weaker
+ * test, files outside docs/ nobody allowed). Read only from records already on disk: none of these refuses now.
+ */
+const LEGACY_REFUSAL = /^(the fix made on the standing answer |commits added during verify touch files outside docs\/)/;
+/** The checks a "merge gate failed (<names>[: <words>])" reason names (`doCheckVerify`). */
+export const mergeGateNames = (reason) => ((String(reason ?? '').match(/^merge gate failed \(([^):]*)/) ?? [])[1] ?? '').split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Why the `verdict` check failed, in the owner's words, for the watch line, the park reason and the metrics (H2): a
+ * requirement file changed outside an amendment, the merge commit's own changes, or the merge's shape. Null when none.
+ */
+export function verdictWords(evidence) {
+  const all = [].concat(evidence ?? []).map(String).filter((p) => !LEGACY_REFUSAL.test(p) || /changes a requirement file/.test(p));
+  const req = all.some((p) => /changes a requirement file/.test(p));
+  const own = all.some((p) => /merge commit itself changes files/.test(p));
+  const shape = all.some((p) => !/changes a requirement file|merge commit itself changes files/.test(p));
+  return [
+    ...(req ? ['the final check changed a requirement file outside an approved amendment'] : []),
+    ...(own ? ['the merge commit itself changes files'] : []),
+    ...(shape ? ['the merge was not one --no-ff merge of the epic branch'] : []),
+  ].join('; ') || null;
+}
+
+/**
+ * The gate for a failed merge check (`check` is the check-verify record; issue #35). Every failure asks, and the
+ * final check's work is kept. Where that work can stand as it is (the tests or the requirements check failed only
+ * once it was merged, or the merge itself was malformed), "Resume" merges the kept work again and checks it
+ * (`phase: CHECK_VERIFY`), with no new final check. Where it cannot (it changed a requirement outside an amendment,
+ * left a requirement without its verified line, or counted a deferral nobody took), or when no work was kept
+ * (`verifiedTip` null), "Resume" runs the final check again (`phase: VERIFY`). Either is a technical stop the standing
+ * answer may take. The final check's own fixes are never a reason: they are listed (`checkVerify`).
+ */
+/**
+ * `merge-refused.md` for the final check that follows a refused merge (P3): what the merge gate refused and why, and
+ * the owner's answer, so the next check does not make the same change and get refused again.
+ */
+export function mergeRefusedText(gate, check, { integration = 'develop' } = {}) {
   const failed = (check?.checks ?? []).filter((c) => !c.pass);
-  const problems = failed.length === 1 && failed[0].name === 'verdict' && Array.isArray(failed[0].evidence) ? failed[0].evidence : [];
-  if (!limits || !problems.length || !problems.every((p) => String(p).startsWith(SMALL_FIX_PROBLEM))) return null;
-  if (problems.some((p) => /requirement file|removes checks from a test/.test(p))) return null;
+  const lines = failed.flatMap((c) => (Array.isArray(c.evidence) ? c.evidence : [typeof c.evidence === 'string' ? c.evidence : `${c.name} did not pass`]).map((x) => `- ${c.name}: ${x}`));
+  const without = gate.decided?.answer === ANSWERS.withoutFiles;
+  return `# Why the last merge was refused
+
+The final check before this one finished, and autopilot's merge gate refused its merge into
+\`${integration}\` and undid it:
+
+${lines.join('\n') || `- ${gateReason(gate)}`}
+
+The owner answered "${gate.decided?.answer ?? '?'}" (${gate.file}).${without ? ` They chose to run the final check again without ${gate.stray?.length ? gate.stray.map((f) => `\`${f}\``).join(', ') : 'those files'}: do not change ${gate.stray?.length === 1 ? 'it' : 'them'} again. If the epic cannot pass without such a change, ask "Seen but not fixed yet: …" with "Recommendation: Fix now"; the owner's "Fix now" is the permission.` : ' Do not repeat what was refused; the rules say what each change needs.'}
+`;
+}
+
+export function mergeCheckGate(label, check, { verifiedTip = null } = {}) {
+  const failed = (check?.checks ?? []).filter((c) => !c.pass);
+  const names = new Set(failed.map((c) => c.name));
+  const v = failed.find((c) => c.name === 'verdict');
+  const problems = v ? (Array.isArray(v.evidence) ? v.evidence : [v.evidence ?? 'the merge was not the one autopilot expects']).map(String) : [];
   const head = label ? `${label}: ` : '';
-  // A missing test was to be added, and the fix changed product code as well: the owner's to allow.
-  const code = (problems.map((p) => p.match(/changes a file that is not a test \(([^)]*)\)/)).find(Boolean) ?? [])[1];
-  if (code) return { kind: 'resume', phase: 'VERIFY', approvesFix: true, technical: true, options: [ANSWERS.resume, ANSWERS.startOver],
-    question: `${head}the final check passed everything, but to meet a requirement it changed the product itself (${code}), where your standing answer covers only adding a missing test. It was not merged. Allow that change for this epic and run the final check again?`,
-    why: `nothing else failed. "${ANSWERS.resume}" runs the final check again and lets it make this fix, in your name; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch` };
-  const n = (re) => Number((problems.map((p) => p.match(re)).find(Boolean) ?? [])[1] ?? 0);
-  const files = n(/changes (\d+) files/); const lines = n(/changes (\d+) lines/);
-  const over = [...(files > limits.files ? [`${files} files (your limit is ${limits.files})`] : []), ...(lines > limits.lines ? [`${lines} changed lines (your limit is ${limits.lines})`] : [])];
-  return over.length
-    ? { kind: 'resume', phase: 'VERIFY', approvesFix: true, technical: true, options: [ANSWERS.resume, ANSWERS.startOver],
-      question: `${head}the final check passed everything, but the fix it made was bigger than your standing answer for small fixes allows: ${over.join(', ')}. It was not merged. Allow a fix of that size for this epic and run the final check again?`,
-      why: `nothing else failed. "${ANSWERS.resume}" runs the final check again and lets it make this fix, in your name; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch` }
-    : { kind: 'resume', phase: 'VERIFY', technical: true, options: [ANSWERS.resume, ANSWERS.startOver],
-      question: `${head}the final check passed everything, and an earlier autopilot held back the small fix it made under a rule that has since been loosened. Run the final check again?`,
-      why: `nothing else failed, and the fix is within your standing answer for small fixes as it is now. "${ANSWERS.resume}" runs the final check again; nothing is rebuilt. "${ANSWERS.startOver}" plans the epic again from scratch` };
+  const options = [ANSWERS.resume, ANSWERS.startOver];
+  const startOver = `"${ANSWERS.startOver}" plans the epic again from scratch`;
+  // What needs a new final check, in the owner's words. The final check is trusted with any file it changes; what it
+  // cannot do is change a requirement outside an amendment, or leave the record it keeps incomplete.
+  const redo = [];
+  if (problems.some((p) => /changes a requirement file/.test(p))) redo.push('it changed a requirement file outside an approved amendment');
+  if (names.has('sidecar-on-integration')) redo.push('the epic\'s status file does not record every requirement as verified');
+  if (names.has('no-waivers')) redo.push('its handoff counts a deferral or a waiver nobody took');
+  // What a re-check of the kept work can settle.
+  const recheck = [];
+  // A refusal an earlier autopilot made under a rule since dropped: the kept work is merged again and checked.
+  if (problems.some((p) => LEGACY_REFUSAL.test(p) && !/changes a requirement file/.test(p))) recheck.push('an earlier autopilot held back a fix it made under a rule that has since been dropped');
+  const shape = problems.filter((p) => !/changes a requirement file/.test(p) && !LEGACY_REFUSAL.test(p));
+  if (shape.length) recheck.push(`its merge was not the one merge autopilot expects (${shape.join('; ')})`);
+  if (names.has('tests-green-on-integration')) recheck.push('the tests failed once its work was merged');
+  if (names.has('requirements-health')) recheck.push('the requirements check failed once its work was merged');
+  if (names.has('removal-on-integration')) recheck.push('the removal check failed once its work was merged');
+  if (!redo.length && !recheck.length) recheck.push('autopilot\'s checks on its merge did not pass');
+  if (redo.length || !verifiedTip) {
+    const what = [...redo, ...(redo.length ? [] : recheck)];
+    return { kind: 'resume', phase: 'VERIFY', technical: true, options,
+      question: `${head}the final check passed, but ${what.join('; and ')}. It was not merged. Run the final check again?`,
+      why: `next: "${ANSWERS.resume}" runs the final check again on the same branch, told what was refused; nothing is rebuilt. ${startOver}` };
+  }
+  return { kind: 'resume', phase: 'CHECK_VERIFY', technical: true, options,
+    question: `${head}the final check passed, but ${recheck.join('; and ')}. The merge was undone and its work is kept. Check the merge again?`,
+    why: `next: "${ANSWERS.resume}" merges the kept work again and runs autopilot's checks on that merge; nothing is rebuilt and no final check is run again. ${startOver}` };
 }
 
 /**
@@ -3529,11 +5318,26 @@ function redoneCheck(workspace, gates, id) {
 function missingResumeGates(workspace) {
   const clone = path.join(workspace, 'clone'); const made = [];
   const records = tryJson(path.join(workspace, 'epics.json'), {}) ?? {};
-  const last = currentRun(workspace); const project = last ? tryJson(path.join(runDirOf(workspace, last), 'config.json'))?.project : null;
+  const project = lastProject(workspace);
+  const done = completeEpics(project, workspace); // a Complete epic gets no new question
   let lookAfter = false; try { lookAfter = !!project && projectSettings(project).look === 'after'; } catch { /* an unreadable settings file is reported at launch */ }
   const gates = readGates(workspace);
+  // A decision that can no longer be used as given becomes one question (`restartGate`), never a silent start over.
+  // Without the clone nothing can be judged here: the run that recreates it finds the void decision itself (`enter`).
+  const integrationNow = exists(clone) ? detectIntegration(clone) : null;
+  for (const [id, f] of integrationNow ? gateFacts(workspace, integrationNow) : []) {
+    if (f.state !== 'void' || done.has(id)) continue;
+    const old = gates.find((g) => g.file === f.gate);
+    const tipNow = integrationNow && old.branch ? gitRun(clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${old.branch}`).out || null : null;
+    made.push({ name: `${id}-${gates.filter((g) => g.epic === id).length + 1}.json`, replaces: old.file, restart: f.voidKind, why: f.why, gate: {
+      epic: id, epicName: old.epicName ?? id, run: old.run ?? null, session: null, branch: old.branch ?? null, branchTip: tipNow, base: integrationNow ? gitRun(clone, 'rev-parse', integrationNow).out || null : null,
+      resume: old.resume ?? null, decided: null,
+      ...restartGate(f.voidKind, { label: labelOf(workspace, id), old, files: f.files ?? [], why: f.why, branch: old.branch, integration: integrationNow ?? 'the integration line' }),
+    } });
+  }
   for (const [id, rec] of Object.entries(records)) {
-    if (!['PARKED', 'FAILED'].includes(rec.state) || !rec.branch) continue;
+    if (!['PARKED', 'FAILED'].includes(rec.state) || !rec.branch || done.has(id)) continue;
+    if (made.some((x) => x.gate.epic === id)) continue;
     const redo = rec.state === 'PARKED' ? redoneCheck(workspace, gates, id) : null;
     // The project says "look": "after", and this epic waits only for a look at its screens (asked before the setting,
     // or by a driver that started before it): the owner's setting is the answer. A line a person must observe still waits.
@@ -3546,7 +5350,7 @@ function missingResumeGates(workspace) {
         kind: 'resume', skillStep: 'autopilot driver', phase: 'VERIFY', lookAfter: true, reason: 'the project is set to "look": "after": its screens are reviewed after the final check, not before',
         question: `${look.epicName ?? id}: go on to the final check without a look at the screens first?`, options: [ANSWERS.resume, ANSWERS.startOver],
         why: 'answered by the project setting "look": "after"; the pictures are listed for review once it has merged',
-        artifacts: look.artifacts ?? [], decided: { answer: ANSWERS.resume, by: '"look": "after" (project setting)', date: new Date().toISOString().slice(0, 10), scope: 'next-run' },
+        artifacts: look.artifacts ?? [], decided: { answer: ANSWERS.resume, by: '"look": "after" (project setting)', date: today(), scope: 'next-run' },
       } });
       continue;
     }
@@ -3555,21 +5359,31 @@ function missingResumeGates(workspace) {
     // An earlier driver called a verify that recorded no verdicts a FAIL (seen live: the owner had put a sign-in off).
     const verify = rec.state === 'FAILED' && (reason.match(/^(verify-\d+) FAIL after the fix round: /) ?? [])[1];
     const m = rec.state === 'PARKED' && reason.match(/^(CHECK_BUILD)\b|^interrupted: .*(CHECK_BUILD)/);
-    // A merge gate that failed only on the size of a fix made on the standing answer, parked with nothing to answer.
-    const checkFile = rec.state === 'PARKED' && /^merge gate failed \(verdict\)/.test(reason) ? fs.readdirSync(path.join(runDirOf(workspace, rec.run ?? ''), 'epics', id)).filter((f) => /^check-verify-\d+\.json$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) : null;
-    const fix = checkFile ? fixLimitGate(null, tryJson(path.join(runDirOf(workspace, rec.run), 'epics', id, checkFile), {}), smallFixLimits({ smallFixes: tryJson(path.join(workspace, 'settings.json'), {})?.smallFixes })) : null;
+    // A failed merge check an earlier driver parked with nothing to answer (issue #35): the gate this driver writes,
+    // with the final check's work taken from the undone merge it kept under refs/autopilot/rejected/.
+    const mergeFailed = rec.state === 'PARKED' && /^merge gate failed \(/.test(reason);
     const tip = gitRun(clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${rec.branch}`).out;
     const integration = detectIntegration(clone);
-    if (!(m || redo || fix || (verify && (NO_VERDICT.test(reason) || rec.fixBrief))) || !tip || !integration) continue;
+    if (!(m || redo || mergeFailed || (verify && (NO_VERDICT.test(reason) || rec.fixBrief))) || !tip || !integration) continue;
     const st = tryJson(path.join(runDirOf(workspace, rec.run ?? ''), 'state.json'), {});
     const q = (st.queue ?? []).find((x) => x.id === id) ?? {};
     const n = gates.filter((g) => g.epic === id).length + 1;
     const last = (rec.buildSteps ?? []).at(-1);
-    if (fix) {
+    if (mergeFailed) {
+      const epicDir = path.join(runDirOf(workspace, rec.run ?? ''), 'epics', id);
+      const checkFile = exists(epicDir) ? fs.readdirSync(epicDir).filter((f) => /^check-verify-\d+\.json$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) : null;
+      // No record of the checks: the names in the reason say what failed.
+      const check = (checkFile && tryJson(path.join(epicDir, checkFile))) || { checks: mergeGateNames(reason).map((name) => ({ name, pass: false })) };
+      // Only the latest undone merge is the merge check's own: an older one is another session's, undone for another reason.
+      const lastRejected = (q.rejected ?? []).at(-1);
+      const p2 = lastRejected ? gitRun(clone, 'rev-parse', '--verify', '--quiet', `${lastRejected}^2`).out : '';
+      const verifiedTip = p2 && gitOk(clone, 'merge-base', '--is-ancestor', tip, p2) ? p2 : null;
+      const gate = mergeCheckGate(q.label ?? id, check, { verifiedTip });
+      const verifyStep = /^verify-\d+$/.test(q.lastStep ?? '') ? `runs/${rec.run}/epics/${id}/${q.lastStep}` : null;
       made.push({ name: `${id}-${n}.json`, gate: {
         epic: id, epicName: q.name ?? id, run: rec.run ?? null, session: null, branch: rec.branch, branchTip: tip, base: gitRun(clone, 'rev-parse', integration).out,
         resume: `open a new session in the fetched repo: /peak-workflow:wrapup-epic ${id}`, decided: null, skillStep: 'autopilot driver', reason,
-        ...fix, question: `${q.label ?? id}: ${fix.question}`, artifacts: [`runs/${rec.run}/epics/${id}/${checkFile}`],
+        ...gate, artifacts: checkFile ? [`runs/${rec.run}/epics/${id}/${checkFile}`] : [], ...(gate.phase === 'CHECK_VERIFY' ? { verifiedTip, verifyStep } : {}),
       } });
       continue;
     }
@@ -3614,7 +5428,9 @@ function missingResumeGates(workspace) {
       kind: 'resume', skillStep: 'autopilot driver', phase: 'CHECK_BUILD', reason: rec.reason,
       question: `${q.label ?? id} stopped: ${rec.reason}. Continue it in the next run?`,
       options: [ANSWERS.resume, ANSWERS.startOver],
-      why: `nothing was decided for you: the build finished and autopilot's own checks stopped it. "${ANSWERS.resume}" runs those checks again on the same branch, with the current driver; "${ANSWERS.startOver}" plans it again from scratch`,
+      why: stuckAfterFix(rec.reason)
+        ? `nothing was decided for you: the build was repaired once and autopilot's own checks still fail, so running them again would fail the same way. "${ANSWERS.resume}" runs one more repair, told which checks fail; "${ANSWERS.startOver}" plans it again from scratch`
+        : `nothing was decided for you: the build finished and autopilot's own checks stopped it. "${ANSWERS.resume}" runs those checks again on the same branch, with the current driver; "${ANSWERS.startOver}" plans it again from scratch`,
       artifacts: last ? [last.dir] : [],
     } });
   }
@@ -3628,28 +5444,32 @@ function missingResumeGates(workspace) {
  * is `standingAnswer` in lib.mjs (which gates, which answer, one count of `n` per epic).
  */
 export const standingCovers = (gate, gates, n) => !!standingAnswer(gate, gates, n);
-/** What autopilot did when it answered a technical stop itself, in the owner's words: for the `continue` line and the closing screen. */
-function standingDid(gate, answer) {
-  if (answer === ANSWERS.replan) return 'had it planned again';
-  if (answer === ANSWERS.auditReal) return 'had what the reviewer found repaired';
-  if (gate.approvesFix) return 'let the final check make its own fix and ran it again';
-  if (gate.phase === 'FIX_BUILD' && /FAIL after the fix round/.test(gate.reason ?? '')) return 'had it repaired once more';
-  if (gate.phase === 'VERIFY') return 'ran the final check again';
-  return 'continued it from where it stopped';
-}
-/** What a provisional run did when it answered a session's question itself, in the owner's words. */
-export function prototypeDid(gate) {
-  const a = gate.decided?.answer ?? ''; const tor = gate.tor ?? 'a requirement';
-  if (gate.kind === 'amendment') return `took the proposed correction to ${tor}`;
-  if (/^\W*defer\b/i.test(a)) return `deferred ${tor} to a later epic, as the builder recommended`;
-  if (/^\W*fix now\b/i.test(a)) return `had ${tor} fixed in the same build, as the builder recommended`;
-  return `answered "${a}" about ${tor}`;
-}
+export { prototypeDid };
 /** What re-checks one requirement of a finished epic with a person there: the command for the owner (or whoever helps them) to run in the project. */
 export const reverifyCommand = (epicId, tor) => `/peak-workflow:wrapup-epic ${epicId} reverify ${tor}`;
-/** Per epic, its latest live gate when that gate still needs an answer (the one `gateFacts` would call `waiting`). */
-function openGates(gates) {
-  const live = gates.filter((g) => gateLive(g) && g.kind !== 'preflight');
+/**
+ * The epics whose status file says Complete: in the project, or on the clone's integration line (merged by autopilot,
+ * not fetched yet). A gate of such an epic no longer counts: it was finished, by hand or by a run (#46 item 6).
+ */
+export function completeEpics(root, workspace) {
+  const done = new Set();
+  // Read from each repository's integration line, never its working tree: a status file made Complete on a branch not
+  // merged yet (team mode, a pull request open) is not finished, and a run on the clone would build the epic again.
+  const fromLine = (repo) => {
+    const integration = repo && exists(repo) ? detectIntegration(repo) : null;
+    if (integration) for (const e of readEpics(repo, { sidecarText: (rel) => gitShow(repo, integration, rel) ?? '' })) if (e.status === 'Complete') done.add(e.id);
+  };
+  try { fromLine(root); } catch { /* an unreadable plan is reported at launch */ }
+  try { fromLine(path.join(workspace, 'clone')); } catch { /* the clone is judged at run start */ }
+  return done;
+}
+const CLEARED_COMPLETE = 'the epic is Complete';
+/** The project the workspace's latest run was confirmed for. */
+const lastProject = (workspace) => { const last = currentRun(workspace); return last ? tryJson(path.join(runDirOf(workspace, last), 'config.json'))?.project ?? null : null; };
+
+/** Per epic, its latest live gate when that gate still needs an answer (the one `gateFacts` would call `waiting`). `done`: Complete epics, left out. */
+function openGates(gates, done = new Set()) {
+  const live = gates.filter((g) => gateLive(g) && g.kind !== 'preflight' && !done.has(g.epic));
   return [...new Set(live.map((g) => g.epic))].map((id) => live.filter((g) => g.epic === id).at(-1)).filter((g) => !g.decided?.answer && (g.options ?? []).length);
 }
 /** An epic's label as the latest run that queued it named it. */
@@ -3673,8 +5493,15 @@ export function continueRun(workspace, { by } = {}) {
   if (pid) throw new Error(`autopilot is running here (pid ${pid}): a stop is continued after the run has ended`);
   ensureResumeGates(ws);
   const n = standingLimit(ws, currentRun(ws));
-  const continued = []; const left = [];
-  for (const g of openGates(readGates(ws))) {
+  const continued = []; const left = []; const retired = [];
+  // A gate of an epic since finished (by hand, or merged) is never decided: it stops counting, and is listed.
+  const done = completeEpics(lastProject(ws), ws);
+  for (const g of readGates(ws).filter((x) => gateLive(x) && done.has(x.epic))) {
+    const f = path.join(ws, g.file);
+    writeJson(f, { ...readJson(f), cleared: { why: CLEARED_COMPLETE, date: new Date().toISOString() } });
+    retired.push({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), kind: g.kind, why: CLEARED_COMPLETE });
+  }
+  for (const g of openGates(readGates(ws), done)) {
     const gates = readGates(ws);
     const had = gates.filter((x) => x.epic === g.epic && x.decided?.standing && !x.decided.prototype).length;
     const answer = standingAnswer(g, gates, n);
@@ -3686,7 +5513,7 @@ export function continueRun(workspace, { by } = {}) {
     const d = decideGate(ws, g.file, answer, { by, standing: true });
     continued.push({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), why: plainReason(gateReason(g)), answer, did: standingDid(g, answer), enters: d.enters, standingAnswers: had + 1, of: n });
   }
-  return { autoContinue: n, continued, left };
+  return { autoContinue: n, continued, left, ...(retired.length ? { retired } : {}) };
 }
 
 // ---- where things stand: the one answer an attending session asks for --------------------------
@@ -3722,10 +5549,10 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   if (lastCfg.mode === 'prototype') lastCfg.mode = 'provisional'; // its name before 3.1.0
   const chain = runChain(ws, run);
   const spentUsd = +chain.reduce((sum, name) => sum + (stateOf(name)?.spentUsd ?? 0), 0).toFixed(2);
-  // The budget the owner set when the chain began; raised mid-chain when they have since set a higher one for the project.
-  const firstBudget = (chain.length ? cfgOf(chain[0]).runBudgetUsd ?? stateOf(chain[0])?.runBudgetUsd : null) ?? null;
-  let projectBudget = null; try { projectBudget = projectSettings(root).runBudgetUsd ?? null; } catch { /* reported at launch */ }
-  const runBudgetUsd = firstBudget == null ? null : Math.max(firstBudget, Number(projectBudget) || 0);
+  // The chain's budget, read as the watch reads it (`chainOf`): the one set when the chain began, raised by a higher one
+  // the owner has since set for the project, or the total they named for the chain on a relaunch; and where it came from.
+  const chainBudget = run ? chainOf(ws, run) : { runBudgetUsd: null, budgetFrom: null, budgetConfirmed: false };
+  const runBudgetUsd = chainBudget.runBudgetUsd;
   const n = standingLimit(ws, run);
   // Inside the step in flight: the command the session has open, and whether it is waiting for the owner.
   const active = pid ? (state?.queue ?? []).find((q) => q.step) : null;
@@ -3734,37 +5561,64 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   const merged = new Map(chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').map((q) => [q.id, q.label ?? q.id])));
   // What the merged work leaves not proven for real: the reviewer's findings of that kind and the verifier's own "not run" lines.
   const seen = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.seen ?? []).length).map((q) => ({ epic: q.id, label: q.label ?? q.id, lines: q.seen })));
-  const unproven = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').flatMap((q) => (q.unproven ?? []).map((u) => ({ epic: q.id, label: q.label ?? q.id, source: u.source, text: u.text }))));
+  // The design choices the final check listed for each merged epic: counted on the closing screen, listed in the record.
+  const derived = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.derived ?? []).length).map((q) => ({ epic: q.id, label: q.label ?? q.id, count: q.derived.length, record: q.record ?? null })));
+  const unprovenAll = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').flatMap((q) => (q.unproven ?? []).map((u) => ({ epic: q.id, label: q.label ?? q.id, source: u.source, kind: u.kind ?? null, text: u.text }))));
+  // What the final check saw wrong and left: a known defect, not something unproven, so it has its own list.
+  const left = unprovenAll.filter((u) => u.kind === 'left').map(({ kind, source, ...u }) => u);
+  const unproven = unprovenAll.filter((u) => u.kind !== 'left').map(({ kind, ...u }) => u);
 
-  // Small fixes the final check made on the owner's standing answer, for the closing screen: what was asked and what changed.
-  // `auto`: a fix autopilot itself allowed on the standing answer for technical stops (product code, or over the small-fix size). Only the verifier judged it.
-  const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && (q.fixedAtWrapup?.standing || q.fixedAtWrapup?.auto)).map((q) => ({ epic: q.id, label: q.label ?? q.id, files: q.fixedAtWrapup.files, asked: q.fixedAtWrapup.standing ? q.fixedAtWrapup.standing.map((x) => x.question) : [q.fixedAtWrapup.auto.question].filter(Boolean), ...(q.fixedAtWrapup.auto ? { auto: true } : {}) })));
+  // What the final check fixed and decided itself, for the closing screen: what was asked, what changed, and any test it
+  // changed that checks less (with its reason). Older runs recorded `standing` or `auto` instead of `asked`.
+  const fixes = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.fixedAtWrapup && (q.fixedAtWrapup.files?.length || q.fixedAtWrapup.asked?.length || q.fixedAtWrapup.standing || q.fixedAtWrapup.auto)).map((q) => {
+    const f = q.fixedAtWrapup;
+    const asked = f.asked ? f.asked.map((x) => (x.answer ? `${x.question} → ${x.answer}` : x.question)) : f.standing ? f.standing.map((x) => x.question) : [f.auto?.question].filter(Boolean);
+    return { epic: q.id, label: q.label ?? q.id, files: f.files ?? [], asked, ...(f.weakened?.length ? { weakened: f.weakened } : {}), ...(f.redundant?.length ? { redundant: f.redundant } : {}), ...(f.cited?.length ? { cited: f.cited } : {}) };
+  }));
 
   // Screens merged without the owner's look ("look": "after"), with where the pictures are, for the closing screen.
-  const unlooked = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.unlooked).map((q) => ({ epic: q.id, label: q.label ?? q.id, pictures: q.unlooked.pictures ?? [], ...(q.unlooked.prototype ? { prototype: true } : {}), ...(q.unlooked.claudeMd ? { claudeMd: q.unlooked.claudeMd } : {}) })));
+  const unlooked = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED' && q.unlooked).map((q) => ({ epic: q.id, label: q.label ?? q.id, pictures: q.unlooked.pictures ?? [], ...(q.unlooked.prototype ? { prototype: true } : {}), ...(q.unlooked.claudeMd ? { claudeMd: q.unlooked.claudeMd } : {}), ...(q.unlooked.page ? { page: q.unlooked.page } : {}) })));
   // Requirements merged in a provisional run that only a person can observe and nobody did: recorded as not verified, with how to check each later.
   const unobserved = chain.flatMap((name) => (stateOf(name)?.queue ?? []).filter((q) => q.state === 'MERGED').flatMap((q) => (q.unobserved ?? []).map((u) => ({ epic: q.id, label: q.label ?? q.id, tor: u.tor, clauses: u.clauses ?? [], check: reverifyCommand(q.id, u.tor) }))));
   // What a provisional run answered with a session's own recommendation, each with what the owner needs to review it.
   const tookOf = new Map(chain.flatMap((name) => (stateOf(name)?.queue ?? []).flatMap((q) => (q.prototype ?? []).map((x) => [x.gate, x]))));
 
+  // What sessions did with the owner's connectors (#43), per epic over the chain: one line each, the off-site pages a
+  // browser call ended on and the refused calls, for the closing screen. Only epics that used one.
+  const useOf = new Map();
+  for (const name of chain) for (const q of stateOf(name)?.queue ?? []) {
+    const u = epicConnectorUse(path.join(runDirOf(ws, name), 'epics', q.id), (q.sessions ?? []).map((x) => x.name));
+    if (u.calls.length || u.denied.length) useOf.set(q.id, { label: q.label ?? q.id, uses: [...(useOf.get(q.id)?.uses ?? []), u] });
+  }
+  const connectors = [...useOf].map(([epic, { label, uses }]) => { const u = mergeConnectorUse(uses); return { epic, label, line: connectorLine(u), offsite: u.offsite, refused: u.denied.map((d) => d.tool) }; });
+
   // Gates as they are, plus the ones `report` or `continue` would write for a dead-end park (reported, not written).
   const toWrite = pid ? [] : missingResumeGates(ws);
   const gates = [...readGates(ws).filter((g) => !toWrite.some((m) => m.replaces === g.file)), ...toWrite.map((m) => ({ file: `gates/${m.name}`, ...m.gate }))];
-  const open = openGates(gates); // while a driver runs these are the questions already asked; they can be answered now and are used by the next run
+  const done = completeEpics(root, ws); // a gate of an epic finished since (by hand, or merged) waits for nothing
+  const open = openGates(gates, done); // while a driver runs these are the questions already asked; they can be answered now and are used by the next run
   // A technical stop autopilot may not answer itself any more is put to the owner as one plain question, in place of the gate's own.
-  const brief = (g) => { const lim = atLimitAsk(g, gates, n, labelOf(ws, g.epic)); return { file: g.file, epic: g.epic, label: labelOf(ws, g.epic), kind: g.kind, question: lim?.question ?? g.question ?? null, ...(lim ? { options: lim.options, atLimit: { stops: lim.stops } } : {}), ...(g.kind === 'resume' || technicalAnswer(g) ? { why: plainReason(gateReason(g)) } : {}) }; };
+  const brief = (g) => { const lim = atLimitAsk(g, gates, n, labelOf(ws, g.epic)); return { file: g.file, epic: g.epic, label: labelOf(ws, g.epic), kind: g.kind, question: lim?.question ?? g.question ?? null, ...(lim ? { options: lim.options, atLimit: { stops: lim.stops } } : {}), ...(g.kind === 'resume' || technicalAnswer(g) ? { why: plainReason(gateReason(g)) } : {}), ...(g.live?.length ? { live: g.live.map((l) => l.tor) } : {}) }; };
   const covered = open.filter((g) => standingCovers(g, gates, n));
   const waiting = open.filter((g) => !covered.includes(g));
   // What autopilot decided in the owner's name in this chain of runs, for the closing screen.
-  const decidedForYou = gates.filter((g) => g.decided?.standing && chain.includes(g.run)).map((g) => (g.decided.prototype
+  const decidedForYou = gates.filter((g) => g.decided?.standing && !g.cleared && chain.includes(g.decided.run ?? g.run)).map((g) => (g.decided.prototype
     ? { gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), prototype: true, kind: g.kind, tor: g.tor ?? null, answer: g.decided.answer, did: prototypeDid(g), question: g.question ?? null, ...(tookOf.get(g.file)?.was ? { was: tookOf.get(g.file).was } : {}), ...(tookOf.get(g.file)?.proposed ? { proposed: tookOf.get(g.file).proposed } : {}), ...(g.void || g.superseded ? { dropped: true } : {}) }
     : { gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), did: standingDid(g, g.decided.answer), why: plainReason(gateReason(g)) }));
+
+  const skipsUnread = chain.map((name) => stateOf(name)?.skipsUnread).filter(Boolean).at(-1) ?? null;
+  const leftForYou = leftForYouList(root, ws, chain.map(stateOf), { unlooked, unobserved, unproven, left, decidedForYou, skipsUnread });
 
   const out = {
     next: 'nothing', why: null, project: root, workspace: ws, run, runDir, running: pid ? { pid } : null, integration: state?.integration ?? null,
     epics, spentUsd, runBudgetUsd, endBy: lastCfg.endBy ?? null, autoContinueLimit: n, realSpend: typeof lastCfg.realSpend === 'boolean' ? lastCfg.realSpend : null, attended: typeof lastCfg.attended === 'boolean' ? lastCfg.attended : null, mode: MODES.includes(lastCfg.mode) ? lastCfg.mode : null,
     inFlight: inFlight ? { description: inFlight.description, minutes: inFlight.minutes, needsYou: inFlight.needsYou } : null,
-    waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou, merged: [...merged.values()], unproven, seen, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, smallFixes: smallFixLimits({ smallFixes: lastCfg.smallFixes ?? tryJson(path.join(ws, 'settings.json'), {})?.smallFixes }), friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
+    waiting: waiting.map(brief), autoContinue: covered.map(brief), decidedForYou,
+    // The skipped-test check found no count it could read in the test output (cause 16): it was off for that run.
+    skipsUnread, leftForYou,
+    // A note the owner wrote that no session has read yet (hand-off rule 5): listed until one does.
+    unreadNotes: gates.filter((g) => !done.has(g.epic) && !g.void && !g.cleared && !g.delivered?.length && ((g.decided?.note && !g.decided.prototype && !g.decided.standing) || g.notes?.length))
+      .map((g) => ({ gate: g.file, epic: g.epic, label: labelOf(ws, g.epic), note: g.decided?.note ?? g.notes.at(-1).note, answer: g.decided?.answer ?? null })), merged: [...merged.values()], unproven, left, seen, derived, connectors, unlooked, unobserved, look: (() => { try { return projectSettings(root).look === 'after' ? 'after' : 'before'; } catch { return 'before'; } })(), fixes, friction: friction(ws, chain), sync: null, refuse: [], relaunch: null, say: [],
   };
   const say = () => {
     const word = { MERGED: 'finished and merged', PARKED: 'stopped, waiting', FAILED: 'did not pass', BLOCKED: 'not started', SKIPPED: 'skipped', QUEUED: pid ? 'waiting its turn' : 'not started' };
@@ -3802,9 +5656,18 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
 
   const interrupted = launch?.lastRun?.status === 'interrupted';
   const held = new Set(open.map((g) => g.epic));
-  const runnable = (pre?.epics ?? []).filter((e) => e.eligibility === 'eligible' && !held.has(e.id) && (!queue || queue.includes(e.id)));
+  let runnable = (pre?.epics ?? []).filter((e) => e.eligibility === 'eligible' && !held.has(e.id) && (!queue || queue.includes(e.id)));
   // Skipped only because it is paused or someone else's: readiness may offer it to be queued explicitly. Never once a queue is confirmed.
-  const askable = queue ? [] : (pre?.epics ?? []).filter((e) => e.eligibility === 'skip' && !held.has(e.id) && e.reasons.length > 0 && e.reasons.every((r) => /queue it explicitly/.test(r)));
+  let askable = queue ? [] : (pre?.epics ?? []).filter((e) => e.eligibility === 'skip' && !held.has(e.id) && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).length > 0 && e.reasons.filter((r) => !UNDECIDED_NOTE.test(r)).every((r) => /queue it explicitly/.test(r)));
+  // An epic runs only once each dependency is Complete or runs before it; one held by a parked dependency would only be
+  // blocked again (Pilot Light Jc6zg9k: offered as ready while fBjNYiO waited on its look).
+  const complete = new Set((pre?.epics ?? []).filter((e) => e.eligibility === 'complete').map((e) => e.id));
+  for (let changed = true; changed;) {
+    const can = new Set([...complete, ...runnable.map((e) => e.id), ...askable.map((e) => e.id)]);
+    const ok = (e) => (e.deps ?? []).every((d) => can.has(d));
+    changed = !runnable.every(ok) || !askable.every(ok);
+    runnable = runnable.filter(ok); askable = askable.filter(ok);
+  }
 
   // A decided gate waits to be used: the run that continues the last one, exactly as the owner confirmed it.
   if (pre && launch && state && !interrupted && !out.refuse.length) {
@@ -3814,14 +5677,24 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
     const before = confirmed ?? (state.queue ?? []).map((q) => q.id);
     const ids = before.filter((id) => byId.get(id)?.eligibility === 'eligible' && !held.has(id));
     const left = runBudgetUsd == null ? null : +(runBudgetUsd - spentUsd).toFixed(2);
-    const limit = ['end time', 'run budget'].includes(state.stoppedBecause) ? state.stoppedBecause : left !== null && left <= 0 ? 'run budget' : null;
+    // A run that stopped at its budget waits only while nothing is left: once the owner raises the budget
+    // (`configure --run-budget`), the chain goes on with what the raise left.
+    const limit = state.stoppedBecause === 'end time' ? 'end time' : left !== null && left <= 0 ? 'run budget' : null;
     if (ids.some((id) => ['resume', 'fresh'].includes(byId.get(id).gate?.state)) && !limit) {
       // Launch questions this chain never put to the owner (seen live: a chain started before the question existed ran
       // on with `attended` unset). Asked once: the answer goes into the config and every later relaunch carries it.
-      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : [])];
+      // Whether the owner is there is asked again once the last run ended more than an hour ago: the answer is about now.
+      // Seen live (Pilot Light, 2026-12-03): one "I'll be away" from the night before rode through a dozen relaunches,
+      // and while one epic waited on a look the next was built beside it, from the same base; they clashed later.
+      const stale = !!state.endedAt && Date.now() - Date.parse(state.endedAt) > ATTENDED_FOR_MS;
+      // H5: a chain budget that came from the project's autopilot.json (a figure saved there, perhaps a computed remainder,
+      // not one the owner gave at launch) is asked about once per chain: keep it, or name a total for the chain.
+      const askBudget = chainBudget.budgetFrom === 'project autopilot.json' && !chainBudget.budgetConfirmed;
+      const ask = [...(typeof lastCfg.realSpend !== 'boolean' && (launch.env?.copy ?? []).length ? ['realSpend'] : []), ...(typeof lastCfg.attended !== 'boolean' || stale ? ['attended'] : []), ...(!MODES.includes(lastCfg.mode) ? ['mode'] : []), ...(askBudget ? ['budget'] : [])];
       out.relaunch = {
-        run: launch.run, runDir: launch.runDir, ask,
-        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.smallFixes !== undefined ? { smallFixes: lastCfg.smallFixes } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
+        run: launch.run, runDir: launch.runDir, ask, budgetFrom: chainBudget.budgetFrom ?? launch.budgetFrom,
+        budget: { chainUsd: runBudgetUsd, spentUsd, leftUsd: left, from: chainBudget.budgetFrom ?? launch.budgetFrom, confirmed: chainBudget.budgetConfirmed },
+        config: { project: root, queue: ids, explicit: (lastCfg.explicit ?? []).filter((id) => ids.includes(id)), endBy: lastCfg.endBy && Date.parse(lastCfg.endBy) > Date.now() ? lastCfg.endBy : null, runBudgetUsd: left ?? launch.config.runBudgetUsd, ...(chainBudget.budgetFrom && !['launch', 'chain'].includes(chainBudget.budgetFrom) ? { budgetFrom: chainBudget.budgetFrom } : {}), autoContinue: n, continues: run, ...(typeof lastCfg.realSpend === 'boolean' ? { realSpend: lastCfg.realSpend } : {}), ...(typeof lastCfg.attended === 'boolean' && !stale ? { attended: lastCfg.attended } : {}), ...(MODES.includes(lastCfg.mode) ? { mode: lastCfg.mode } : {}), ...(lastCfg.allowTestDouble ? { allowTestDouble: true } : {}) },
       };
     }
   }
@@ -3836,10 +5709,180 @@ export function status(project, workspace = null, { queue = null, pluginDir = PL
   else if (askable.length) { out.next = 'readiness'; out.why = `${askable.length} epic(s) can be queued explicitly`; }
   else if (out.sync?.state === 'clone-ahead') { out.next = 'fetch'; out.why = 'merged work waits in the clone'; }
   else out.why = out.refuse.length ? 'nothing can run' : 'nothing is left to run';
+  // The last run stopped because the project's tests already failed: which ones, in the runner's words.
+  const red = state?.stoppedBecause === 'base red' && state.baseRed && !state.baseRed.couldNotRun ? failingTests(state.baseRed.tail) : [];
+  if (red.length) out.why += `; the last run stopped because these tests failed on ${state.integration ?? 'the integration line'}: ${red.join('; ')}`;
   return say();
 }
 
+// ---- coming back: what needs the owner, and the one thing that clears each ----------------------------
+
+/** The owner's answers given on the closing screen (`confirm`), newest last: `<ws>/confirmed.json`. */
+const confirmedFile = (ws) => path.join(ws, 'confirmed.json');
+const CONFIRM_WHAT = /^(look|epic-note|decided:gates\/[^/\\]+\.json)$/;
+const CONFIRM_ANSWERS = ['right', 'wrong', 'later'];
+
+/** Whether an epic's merge is in the project's own integration line (brought in), as opposed to waiting in the clone. */
+function mergedInProject(project, integration, sha) {
+  return !!(sha && integration && gitOk(project, 'cat-file', '-e', `${sha}^{commit}`) && gitOk(project, 'merge-base', '--is-ancestor', sha, integration));
+}
+
+/**
+ * Everything a chain of runs left for a person, one entry per thing, each `{kind, epic, label, what, see, clear}`, plus
+ * `confirm` (the `driver.mjs confirm --what` value) when the closing screen can clear it now. `clear` is the one action
+ * that clears it: an answer on the closing screen before the work is brought in, else the skill that clears it in the
+ * project. An entry leaves the list when the owner said "right" (`confirmed.json`) or when the epic's status file no
+ * longer holds its note (a reverify in the project cleared it). Kinds: look, unobserved, unproven, decided, amendment,
+ * left, deferred, skipsUnread (informational: nothing to clear).
+ */
+export function leftForYouList(project, ws, states, { unlooked = [], unobserved = [], unproven = [], left = [], decidedForYou = [], skipsUnread = null } = {}) {
+  const answers = tryJson(confirmedFile(ws), []) ?? [];
+  const answerOf = (epic, what) => answers.filter((c) => c.epic === epic && c.what === what).at(-1) ?? null;
+  const merged = new Map();
+  for (const st of states) for (const q of st?.queue ?? []) if (q.state === 'MERGED') merged.set(q.id, { ...q, integration: st.integration });
+  const facts = new Map();
+  const factsOf = (id) => {
+    if (facts.has(id)) return facts.get(id);
+    const q = merged.get(id); const line = q?.integration ?? null;
+    const here = mergedInProject(project, line, q?.mergeSha);
+    const text = line ? gitShow(here ? project : path.join(ws, 'clone'), line, `${PLAN_DIR}/status/epic-${id}.md`) : null;
+    const f = { here, recorded: !!q?.record, sc: text ? parseSidecar(text) : null, deferred: q?.deferred ?? [] };
+    facts.set(id, f); return f;
+  };
+  const notes = (sc) => Object.values(sc?.unconfirmed ?? {}).flat();
+  const norm = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const out = [];
+  const add = (item, key = item.confirm) => {
+    const a = key ? answerOf(item.epic, key) : null;
+    if (a?.answer === 'right') return;
+    if (a?.answer === 'wrong') Object.assign(item, { clear: `/peak-workflow:quick-fix (or /peak-workflow:triage): ${a.note || 'what you said was not right'}` });
+    out.push({ ...item, ...(a ? { answered: { answer: a.answer, note: a.note ?? null, by: a.by ?? null, date: a.date } } : {}) });
+  };
+  const reverify = (id) => `/peak-workflow:wrapup-epic ${id} reverify`;
+
+  for (const u of unlooked) {
+    const f = factsOf(u.epic);
+    // A changed CLAUDE.md with no screens (it never parks an epic): the owner reads it when they can.
+    if (!u.pictures.length && u.claudeMd) {
+      if (f.recorded && f.sc && !notes(f.sc).some((n) => n.includes('CLAUDE.md'))) continue; // cleared in the project
+      add({ kind: 'claude-md', epic: u.epic, label: u.label, what: `it changed CLAUDE.md${u.claudeMd.sections?.length ? ` in ${u.claudeMd.sections.join(', ')}` : ''}; read it when you can: every later session follows that file`, see: 'CLAUDE.md', claudeMd: u.claudeMd,
+        clear: 'read the change; if it is not right, /peak-workflow:quick-fix', confirm: null }, null);
+      continue;
+    }
+    if (u.pictures.length && f.recorded && f.sc && !notes(f.sc).some((n) => n.includes(LOOK_NOTE))) continue; // cleared in the project
+    const folder = u.pictures.length ? path.dirname(u.pictures[0]) : null;
+    add({ kind: 'look', epic: u.epic, label: u.label, what: `its screens${u.claudeMd ? ' (and its change to CLAUDE.md)' : ''} were merged without your look`, see: u.page ?? folder, pictures: u.pictures.length, ...(u.claudeMd ? { claudeMd: u.claudeMd } : {}),
+      clear: f.here ? reverify(u.epic) : 'say "looks right", "not right: <what>" or "later"', confirm: f.here ? null : 'look' }, 'look');
+  }
+  for (const u of unobserved) {
+    if (factsOf(u.epic).sc?.verified?.[u.tor]) continue; // observed since, and recorded as verified
+    add({ kind: 'unobserved', epic: u.epic, label: u.label, tor: u.tor, what: `nobody observed ${u.tor}`, see: u.clauses, clear: u.check, confirm: null });
+  }
+  for (const u of unproven) {
+    const f = factsOf(u.epic); const head = norm(u.text).slice(0, 60);
+    if (f.recorded && f.sc && !notes(f.sc).some((n) => norm(n).includes(head))) continue;
+    add({ kind: 'unproven', epic: u.epic, label: u.label, what: u.text, see: u.text, clear: f.here ? `${reverify(u.epic)} (answer "Yes, acceptable" there to remove the note)` : 'say "acceptable", "not acceptable: <what>" or "later"', confirm: f.here ? null : 'epic-note' }, 'epic-note');
+  }
+  const decidedTors = new Set();
+  for (const d of decidedForYou.filter((x) => !x.dropped)) {
+    if (d.tor) decidedTors.add(d.tor);
+    if (d.kind === 'amendment') { add({ kind: 'amendment', epic: d.epic, label: d.label, tor: d.tor, what: `${d.tor} was changed as the planner proposed`, see: { was: d.was ?? null, proposed: d.proposed ?? null }, clear: `/peak-workflow:capture-requirements ${d.tor} (keep it or change it)`, confirm: null }); continue; }
+    const what = d.question ? `${d.question} → ${d.answer ?? d.did}` : `${d.why}, so autopilot ${d.did}`;
+    add({ kind: 'decided', epic: d.epic, label: d.label, gate: d.gate, what, see: d.question ?? d.why ?? null, clear: 'keep it: say "keep it"; change it: /peak-workflow:quick-fix or /peak-workflow:triage', confirm: `decided:${d.gate}` });
+  }
+  for (const l of left) add({ kind: 'left', epic: l.epic, label: l.label, what: l.text, see: l.text, clear: '/peak-workflow:quick-fix', confirm: null });
+  for (const [id, q] of merged) for (const tor of q.deferred ?? []) {
+    if (decidedTors.has(tor)) continue;
+    add({ kind: 'deferred', epic: id, label: q.label ?? id, tor, what: `${tor} was left for a later epic`, see: tor, clear: 'cleared when the epic it was handed to is built', confirm: null });
+  }
+  if (skipsUnread) out.push({ kind: 'skipsUnread', epic: null, label: null, what: skipsUnread.note, see: skipsUnread.note, clear: null, confirm: null });
+  return out;
+}
+
+/**
+ * The owner's answer to one entry of `leftForYou`, given on the closing screen before the work is brought in.
+ *   look       right: the look note is removed from the epic's status file on the clone's integration line
+ *              (`tor-lifecycle mark --confirmed`) and committed; the next bring-in carries it, so the project's own
+ *              status drops it too. wrong: the note stays and the owner's words are added to it.
+ *   epic-note  the same, for the epic's other "not proven" notes.
+ *   decided:<gate>  nothing in the project to change: recorded only.
+ *   later      changes nothing.
+ * Every answer is recorded in `<ws>/confirmed.json`. Work already in the project is never changed here: the answer is
+ * refused with the reverify that clears it there. Returns `{recorded, commit, say}`.
+ */
+export function confirmItem(project, workspace, { epic, what, answer, note = null, by = null }, { pluginDir = PLUGIN_DIR } = {}) {
+  const root = path.resolve(project); const ws = path.resolve(workspace ?? `${root}.autopilot`);
+  if (!epic) throw new Error('confirm needs --epic');
+  if (!CONFIRM_WHAT.test(String(what ?? ''))) throw new Error('confirm needs --what look, epic-note or decided:gates/<file>.json');
+  if (!CONFIRM_ANSWERS.includes(answer)) throw new Error('confirm needs --answer right, wrong or later');
+  if (answer === 'wrong' && !String(note ?? '').trim()) throw new Error('"wrong" needs --note: what is not right');
+  if (driverPid(ws)) throw new Error('a run is going: answer once it has ended');
+  const who = by || ownerName(root) || null;
+  const record = (extra = {}) => {
+    const list = tryJson(confirmedFile(ws), []) ?? [];
+    writeJson(confirmedFile(ws), [...list, { epic, what, answer, note: note || null, by: who, date: new Date().toISOString(), ...extra }]);
+  };
+  if (what.startsWith('decided:')) {
+    const gate = tryJson(path.join(ws, 'gates', path.basename(what.slice(8))));
+    if (!gate || gate.epic !== epic) throw new Error(`no gate ${what.slice(8)} for ${epic}`);
+    record();
+    return { recorded: true, commit: null, say: answer === 'right' ? 'kept as decided' : answer === 'wrong' ? `left for a fix: /peak-workflow:quick-fix (or /peak-workflow:triage): ${note}` : 'still on the list' };
+  }
+  if (answer === 'later') { record(); return { recorded: true, commit: null, say: 'still on the list' }; }
+  // A look or a note: written on the clone's integration line, and only while the work waits there.
+  const runs = listRuns(ws).map((name) => tryJson(path.join(runDirOf(ws, name), 'state.json'))).filter(Boolean);
+  const q = runs.flatMap((st) => (st.queue ?? []).filter((x) => x.id === epic && x.state === 'MERGED').map((x) => ({ ...x, integration: st.integration }))).at(-1);
+  if (!q) throw new Error(`autopilot has not merged ${epic}`);
+  const line = q.integration; const clone = path.join(ws, 'clone');
+  if (mergedInProject(root, line, q.mergeSha)) {
+    return { recorded: false, commit: null, inProject: true, say: `${epic}'s work is already in your project, so autopilot does not change it: run /peak-workflow:wrapup-epic ${epic} reverify there` };
+  }
+  if (gitRun(clone, 'branch', '--show-current').out !== line || gitRun(clone, 'status', '--porcelain').out) throw new Error(`autopilot's copy is not a clean checkout of ${line}`);
+  const rel = `${PLAN_DIR}/status/epic-${epic}.md`;
+  const sc = parseSidecar(gitShow(clone, line, rel));
+  const isLook = (n) => n.includes(LOOK_NOTE) || /instructions file \(CLAUDE\.md\)/.test(n);
+  // `epic-note`: only the "not proven" notes. The final check's "left as is" defects share the epic's line (seen live,
+  // shelf Sh2Pag6: confirming one note removed two defects with it); they are cleared by a fix, never by this answer.
+  const norm = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+  const heads = (q.unproven ?? []).filter((u) => u.kind !== 'left').map((u) => norm(u.text).slice(0, 60)).filter(Boolean);
+  const mine = (n) => (what === 'look' ? isLook(n) : !isLook(n) && heads.some((h) => norm(n).includes(h)));
+  const keys = Object.entries(sc.unconfirmed).filter(([, ns]) => ns.some(mine)).map(([k]) => k);
+  if (!keys.length) throw new Error(`${epic} has no ${what === 'look' ? 'look' : '"not proven"'} note left in its status file`);
+  const tl = (...args) => { const r = torLifecycle(pluginDir, clone, 'mark', epic, ...args); if (r.code !== 0) throw new Error((r.err || r.out).split('\n')[0]); };
+  const undated = (n) => n.replace(/^\d{4}-\d{2}-\d{2}\s+/, '');
+  if (answer === 'right') {
+    // `mark --confirmed` removes a key's every note: the ones this answer is not about are written back (dated today).
+    for (const k of keys) {
+      tl('--confirmed', k);
+      const rest = sc.unconfirmed[k].filter((n) => !mine(n)).map(undated);
+      if (rest.length) tl('--unconfirmed', k, rest.join(' | '));
+    }
+  } else tl('--unconfirmed', keys.includes('epic') ? 'epic' : keys[0], `the owner${who ? ` (${who})` : ''} said ${what === 'look' ? 'the screens are' : 'this is'} not right: ${String(note).replace(/\s+/g, ' ').trim()}`);
+  gitRun(clone, 'add', '--', rel);
+  const msg = answer === 'right' ? `docs(epic-${epic}): ${who ?? 'the owner'} confirmed ${what === 'look' ? 'the look' : 'what was not proven'} (autopilot)` : `docs(epic-${epic}): ${who ?? 'the owner'} says ${what === 'look' ? 'the screens are' : 'it is'} not right (autopilot)`;
+  const c = gitRun(clone, 'commit', '--no-verify', '-q', '-m', msg);
+  if (c.code !== 0) throw new Error(`the answer could not be committed in autopilot's copy: ${(c.err || c.out).split('\n')[0]}`);
+  const commit = gitRun(clone, 'rev-parse', 'HEAD').out;
+  record({ commit });
+  return { recorded: true, commit, say: answer === 'right' ? `recorded in ${rel} in autopilot's copy; it comes into your project with the work` : `kept on the list with your note; clear it with /peak-workflow:quick-fix (or /peak-workflow:triage): ${note}` };
+}
+
 /** Records a person's answer in a gate file (§6.8). The driver never chooses the answer; it only writes what it is given. */
+/**
+ * Who reads a note recorded with an answer that enters `phase` (hand-off rule 5): `decide` says so to the owner.
+ * Every later acting session of the epic reads it too, until the epic merges or starts over (`ownerNotes`).
+ */
+export function noteReader(phase) {
+  const later = 'and every later session of this epic until it merges or starts over';
+  if (!phase) return 'nobody yet: the next session of this epic reads it when the epic goes on';
+  if (/^PLAN/.test(phase)) return `the plan session that starts next, ${later}`;
+  if (phase === 'BUILD') return `the build session that starts next, ${later}`;
+  if (phase === 'FIX_BUILD') return `the repair session that starts next (in its brief), ${later}`;
+  if (phase === 'CATCH_UP') return `the session that brings the branch up to date, ${later}`;
+  if (phase === 'CHECK_VERIFY' || phase === 'RECHECK') return 'nobody: this answer only re-checks the merge of work already done; if that merge is refused, the next final check reads it';
+  return `the final check (or a repair, if the checks before it fail), ${later}`;
+}
+
 export function decideGate(workspace, gateName, answer, { by, note, observations, standing = false } = {}) {
   const file = path.join(workspace, 'gates', path.basename(gateName));
   if (!exists(file)) throw new Error(`no gate file ${file}`);
@@ -3849,11 +5892,17 @@ export function decideGate(workspace, gateName, answer, { by, note, observations
   // The at-limit question for a technical stop (`atLimitAsk`): "Try again" is the owner's, and records the answer that
   // takes this stop forward; autopilot picks which. "Leave it for now" decides nothing.
   let asked = null;
-  if (!standing && technicalAnswer(gate)) {
-    const said = String(answer ?? '').trim().toLowerCase();
-    if (said === LEAVE_IT.toLowerCase()) return { gate: path.basename(file), epic: gate.epic, kind: gate.kind, decided: null, effect: 'none', enters: null };
-    if (said === TRY_AGAIN.toLowerCase()) { asked = TRY_AGAIN; answer = technicalAnswer(gate); }
+  const said = String(answer ?? '').trim().toLowerCase();
+  if (!standing && said === LEAVE_IT.toLowerCase() && (technicalAnswer(gate) || (gate.options ?? []).includes(LEAVE_IT))) {
+    // Nothing is decided, but what the owner wrote is kept: the session that takes the epic up again reads it.
+    if (String(note ?? '').trim()) {
+      const project = tryJson(path.join(workspace, 'settings.json'))?.project ?? null;
+      gate.notes = [...(gate.notes ?? []), { note: String(note).trim(), by: by || ownerName(project) || 'the owner', date: today(), answer: LEAVE_IT }];
+      writeJson(file, gate);
+    }
+    return { gate: path.basename(file), epic: gate.epic, kind: gate.kind, decided: null, effect: 'none', enters: null, ...(String(note ?? '').trim() ? { noteGoesTo: noteReader(null) } : {}) };
   }
+  if (!standing && technicalAnswer(gate) && said === TRY_AGAIN.toLowerCase()) { asked = TRY_AGAIN; answer = technicalAnswer(gate); }
   const options = asked ? [answer] : gate.options ?? [];
   if (!options.length) throw new Error(`${path.basename(file)} (${gate.kind}) has no answer to record: ${gate.kind === 'preflight' ? 'the fix is in the project, and the gate clears when preflight passes' : 'it offers no options, so nothing is decided here'}`);
   const label = options.find((o) => o.trim().toLowerCase() === String(answer).trim().toLowerCase());
@@ -3895,19 +5944,37 @@ export function decideGate(workspace, gateName, answer, { by, note, observations
   }
   const run = gate.run && exists(runDirOf(workspace, gate.run)) ? gate.run : currentRun(workspace);
   const project = tryJson(path.join(workspace, 'settings.json'))?.project ?? (run ? tryJson(path.join(runDirOf(workspace, run), 'config.json'))?.project : null) ?? null;
-  const who = by ?? (project ? sh('git', ['config', 'user.name'], { cwd: project }).out : '') ?? '';
-  if (!who) throw new Error('no name to record: set git config user.name, or pass --by');
+  const who = by || ownerName(project);
+  if (!who) throw new Error('no name to record: this project has no git config user.name and no commit by a person; pass --by "<your name>"');
   gate.decided = { answer: label ?? String(answer).trim(), by: who, date: today(), scope: 'next-run', ...(String(note ?? '').trim() ? { note: String(note).trim() } : {}), ...(obs?.length ? { observations: obs } : {}), ...(standing ? { standing: true } : {}), ...(asked ? { asked } : {}) }; // `asked`: what the owner was offered when it was not the gate's own option. `standing`: the owner's answer given once at launch, applied by `continue`
   writeJson(file, gate);
   if (run && exists(path.join(runDirOf(workspace, run), 'state.json'))) writeReport(runDirOf(workspace, run));
   // Every decided gate resumes its epic in the next run; the gate's `resume` command stays in the file as a record.
   const entry = gateEntry(gate);
+  const enters = entry?.fresh ? 'PLAN (from scratch, on a fresh branch)' : entry?.phase ? resumePhase(workspace, gate, entry.phase) : null;
   return {
     gate: path.basename(file), epic: gate.epic, kind: gate.kind, decided: gate.decided, effect: 'resume',
-    enters: entry?.fresh ? 'PLAN (from scratch, on a fresh branch)' : entry?.phase ? resumePhase(workspace, gate, entry.phase) : null,
-    validWhile: entry?.fresh ? null : `${gate.branch} stays at ${String(gate.branchTip).slice(0, 9)} and still merges cleanly into the integration line; otherwise the decision is void and the epic is planned again`,
+    enters,
+    ...(gate.decided.note ? { noteGoesTo: noteReader(entry?.fresh ? 'PLAN' : entry?.phase ? enters : null) } : {}),
+    validWhile: entry?.fresh ? null : `${gate.branch} stays at ${String(gate.branchTip).slice(0, 9)}${bringsUpToDate(gate) ? '' : ' and still merges cleanly into the integration line'}; otherwise autopilot asks how to go on`,
     resume: gate.resume ?? null,
   };
+}
+
+/**
+ * Who answers a gate when no `--by` is given: the project's `git config user.name`, else the author of the newest commit
+ * that a person made (seen live: a repository with no user.name whose commits carried a name set elsewhere). Never an
+ * autopilot name: the answer may become the approver of a correction in the project's change record. '' when none.
+ */
+export function ownerName(project) {
+  if (!project || !exists(project)) return '';
+  const set = sh('git', ['config', 'user.name'], { cwd: project }).out.trim();
+  const robot = (n) => !n || /autopilot/i.test(n) || UNAPPROVED_BY.includes(n);
+  if (set && !robot(set)) return set;
+  // The owner's own commits first, when an email is configured: in a shared repository the newest commit may be a teammate's.
+  const email = sh('git', ['config', 'user.email'], { cwd: project }).out.trim().toLowerCase();
+  const authors = sh('git', ['log', '-n', '500', '--format=%ae%x09%an'], { cwd: project }).out.split('\n').map((l) => { const [e, ...n] = l.split('\t'); return { email: e.trim().toLowerCase(), name: n.join('\t').trim() }; }).filter((a) => !robot(a.name));
+  return (email ? authors.find((a) => a.email === email) : null)?.name ?? authors[0]?.name ?? '';
 }
 
 /** Programmatic entry point (the CLI and the tests both use it). `stateDir` is an alias of `workspace`. */
@@ -3924,7 +5991,47 @@ export async function run({ project, workspace, stateDir, run: runName, queue, e
   if (!name) throw new Error(`${ws} holds no run to resume`);
   const config = loadConfig(ws, { project: root, run: name, overrides });
   if (dry) return dryRun({ project: config.project, workspace: ws, config, pluginDir, out });
-  return new Run({ workspace: ws, runName: name, config, pluginDir, verbose }).run({ resume });
+  return new Run({ workspace: ws, runName: name, config, pluginDir, verbose, loadArgs: { project: root, run: name, overrides } }).run({ resume });
+}
+
+/**
+ * `record`: writes the decision record (`recordEpic`) of epics merged by an earlier run, into the clone's integration
+ * line, as one commit; the project gets it with the next fetch. `epics`: the ids to write; `all`: every epic merged in
+ * any run of the workspace. A record already up to date is left alone, so a second call commits nothing. Refused while
+ * a driver runs, and unless the clone is a clean checkout of the integration line.
+ */
+export function recordEpics(workspace, { epics = [], all = false } = {}) {
+  const ws = path.resolve(workspace);
+  const lock = tryJson(path.join(ws, 'lock'));
+  if (lock?.pid && pidAlive(lock.pid)) throw new Error(`a driver is running in ${ws} (pid ${lock.pid}); try again when it has finished`);
+  const clone = path.join(ws, 'clone');
+  if (!exists(clone)) throw new Error(`${ws} has no clone: no run has merged anything`);
+  const runsDir = path.join(ws, 'runs');
+  const states = (exists(runsDir) ? fs.readdirSync(runsDir) : []).map((n) => tryJson(path.join(runsDir, n, 'state.json'))).filter(Boolean)
+    .sort((a, b) => String(a.run ?? '').localeCompare(String(b.run ?? '')));
+  const integration = states.at(-1)?.integration;
+  if (!integration) throw new Error(`${ws} holds no run`);
+  const on = gitRun(clone, 'branch', '--show-current').out;
+  if (on !== integration) throw new Error(`the clone is on ${on || 'no branch'}, not ${integration}`);
+  if (gitRun(clone, 'status', '--porcelain').out) throw new Error('the clone is not clean');
+  const merged = new Set(states.flatMap((s) => (s.queue ?? []).filter((q) => q.state === 'MERGED').map((q) => q.id)));
+  const want = all ? [...merged] : epics;
+  const result = { integration, written: [], unchanged: [], skipped: [], commit: null };
+  for (const id of want) {
+    if (!merged.has(id)) { result.skipped.push({ epic: id, why: 'no run merged it' }); continue; }
+    const rel = recordPath(id); const file = path.join(clone, rel);
+    const text = renderEpicRecord(epicRecord(ws, id));
+    if (exists(file) && fs.readFileSync(file, 'utf8') === text) { result.unchanged.push({ epic: id, file: rel }); continue; }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    git(clone, 'add', '--', rel);
+    result.written.push({ epic: id, file: rel });
+  }
+  if (result.written.length) {
+    git(clone, 'commit', '--no-verify', '-q', '-m', `docs(autopilot): record what autopilot decided (${result.written.length} epic(s))`);
+    result.commit = git(clone, 'rev-parse', 'HEAD');
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3937,7 +6044,8 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const key = a.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-    if (['dryRun', 'resume', 'json', 'verbose', 'help', 'allowTestDouble', 'probe', 'once', 'replay'].includes(key)) o[key] = true;
+    if (key === 'all') o.allEpics = true; // `o.all` is every value of a repeated flag
+    else if (['dryRun', 'resume', 'json', 'verbose', 'help', 'allowTestDouble', 'probe', 'once', 'replay'].includes(key)) o[key] = true;
     else { o[key] = argv[++i]; (o.all[key] = o.all[key] ?? []).push(o[key]); } // `all`: every value of a flag given more than once (--gate, --budget)
   }
   return o;
@@ -3946,7 +6054,7 @@ function parseArgs(argv) {
 async function main(argv) {
   const o = parseArgs(argv);
   const cmd = o._[0];
-  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
+  const usage = 'usage: driver.mjs preflight --project <dir> [--workspace <dir>] [--allow-test-double] [--json]\n       driver.mjs prepare --project <dir> [--workspace <dir>] [--gate <command>]… [--probe] [--allow-test-double]\n       driver.mjs configure --project <dir> [--setup <command>] [--copy path,path] [--read-only dir,dir] [--network host,host] [--budget <step>.<key>=<value>]…\n       driver.mjs run [--project <dir>] [--workspace <dir>] [--run <name>] [--queue id,id] [--explicit id,id] [--dry-run] [--resume] [--claude-bin <path>] [--allow-test-double] [--verbose]\n       driver.mjs stop --workspace <dir>\n       driver.mjs report --workspace <dir> [--run <name>]\n       driver.mjs decide --workspace <dir> --gate <file> --answer <text> [--note <text>] [--by <name>]\n       driver.mjs watch --workspace <dir> [--run <name>] [--heartbeat-min <n>] [--once [--after <n>]] [--replay]\n       driver.mjs status --project <dir> [--workspace <dir>] [--queue id,id] [--json]\n       driver.mjs continue --workspace <dir> [--json]\n       driver.mjs record --workspace <dir> (--epic id,id | --all) [--json]\n       driver.mjs confirm --project <dir> [--workspace <dir>] --epic <id> --what look|epic-note|decided:gates/<file> --answer right|wrong|later [--note <text>] [--by <name>] [--json]\n       (--state is an alias of --workspace; the default workspace is <project>.autopilot)';
   if (o.help || !cmd) { console.log(usage); return 0; }
   const wsArg = o.workspace ?? o.state;
   if (cmd === 'preflight') {
@@ -3980,9 +6088,9 @@ async function main(argv) {
   if (cmd === 'configure') {
     if (!o.project) throw new Error('configure needs --project');
     const list = (v) => (v === undefined ? undefined : String(v).split(','));
-    if ([o.setup, o.copy, o.readOnly, o.network, o.budget, o.look, o.runBudget].every((v) => v === undefined)) throw new Error('configure needs --setup, --copy, --read-only, --network, --budget, --run-budget or --look (an empty value removes the entry)');
+    if ([o.setup, o.copy, o.readOnly, o.network, o.budget, o.look, o.runBudget, o.humanCheck].every((v) => v === undefined)) throw new Error('configure needs --setup, --copy, --read-only, --network, --budget, --run-budget, --look or --human-check (an empty value removes the entry)');
     const root = path.resolve(o.project);
-    console.log(JSON.stringify(configureProject(root, { setup: o.setup, look: o.look, runBudget: o.runBudget, copy: list(o.copy), readOnly: list(o.readOnly), network: list(o.network), budgets: o.all.budget?.flatMap((b) => b.split(',')), workspace: path.resolve(wsArg ?? `${root}.autopilot`) }), null, 2));
+    console.log(JSON.stringify(configureProject(root, { setup: o.setup, look: o.look, runBudget: o.runBudget, humanCheck: o.humanCheck, copy: list(o.copy), readOnly: list(o.readOnly), network: list(o.network), budgets: o.all.budget?.flatMap((b) => b.split(',')), workspace: path.resolve(wsArg ?? `${root}.autopilot`) }), null, 2));
     return 0;
   }
   if (cmd === 'run') {
@@ -3996,11 +6104,11 @@ async function main(argv) {
     console.log(o.json ? JSON.stringify(s, null, 2) : [...s.say, `next: ${s.next} (${s.why})`].join('\n'));
     return 0;
   }
-  if (!wsArg && ['stop', 'report', 'decide', 'watch', 'continue'].includes(cmd)) throw new Error(`${cmd} needs --workspace`);
+  if (!wsArg && ['stop', 'report', 'decide', 'watch', 'continue', 'record'].includes(cmd)) throw new Error(`${cmd} needs --workspace`);
   const ws = path.resolve(wsArg ?? '.');
   if (cmd === 'continue') {
     const r = continueRun(ws, { by: o.by });
-    console.log(o.json ? JSON.stringify(r, null, 2) : [...r.continued.map((c) => `decided for the owner, ${c.label}: ${c.why}, so autopilot ${c.did} (${c.standingAnswers} of ${c.of})`), ...r.left.map((l) => `left for the owner ${l.label}: ${l.why}`)].join('\n') || 'nothing to continue');
+    console.log(o.json ? JSON.stringify(r, null, 2) : [...r.continued.map((c) => `decided for the owner, ${c.label}: ${c.why}, so autopilot ${c.did} (${c.standingAnswers} of ${c.of})`), ...r.left.map((l) => `left for the owner ${l.label}: ${l.why}`), ...(r.retired ?? []).map((x) => `no longer counts, ${x.label}: ${x.why} (${x.gate})`)].join('\n') || 'nothing to continue');
     return r.continued.length ? 0 : 1;
   }
   if (cmd === 'watch') {
@@ -4027,6 +6135,18 @@ async function main(argv) {
     const r = writeReport(runDirOf(ws, name));
     console.log(`${path.join(runDirOf(ws, name), 'report.md')} (${r.epics.length} epic(s); ${r.stoppedBecause ?? 'still running'})`);
     return 0;
+  }
+  if (cmd === 'record') {
+    if (!o.allEpics && !o.epic) throw new Error('record needs --epic id,id or --all');
+    const r = recordEpics(ws, { all: !!o.allEpics, epics: o.epic ? String(o.epic).split(',').filter(Boolean) : [] });
+    console.log(o.json ? JSON.stringify(r, null, 2) : [...r.written.map((x) => `wrote ${x.file}`), ...r.unchanged.map((x) => `up to date: ${x.file}`), ...r.skipped.map((x) => `skipped ${x.epic}: ${x.why}`), r.commit ? `committed on ${r.integration}: ${r.commit.slice(0, 9)}` : 'nothing to commit'].join('\n'));
+    return 0;
+  }
+  if (cmd === 'confirm') {
+    if (!o.project) throw new Error('confirm needs --project');
+    const r = confirmItem(o.project, wsArg, { epic: o.epic, what: o.what, answer: o.answer, note: o.note ?? null, by: o.by ?? null });
+    console.log(o.json ? JSON.stringify(r, null, 2) : r.say);
+    return r.recorded ? 0 : 1;
   }
   if (cmd === 'decide') {
     if (!o.gate || o.answer === undefined) throw new Error('decide needs --workspace, --gate and --answer');

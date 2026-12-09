@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Autopilot referee: the PreToolUse hook (autopilot-poc-plan.md §6.7, rules R1–R9).
+// Autopilot referee: the PreToolUse hook (autopilot-poc-plan.md §6.7, rules R1–R11).
 //
 // Reads the hook input on stdin and prints either nothing (no opinion: the normal permission
-// flow decides) or a decision. It only ever denies, answers a gate from policy/gates.json, or
-// ends the session; it never allows a tool call that would otherwise be asked about.
+// flow decides) or a decision. It denies, answers a gate from policy/gates.json, or ends the
+// session; the one thing it allows outright is a connector call R11 accepts (the host would
+// refuse it otherwise: it approves nothing).
 // Every decision is appended to <step>/hooks.jsonl. An internal error denies (fail closed).
 //
 // Environment (set by driver.mjs): AUTOPILOT_STATE (the workspace: clone/, gates/, STOP),
@@ -15,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SMALL_FIX_FILE, isTestPath, lintPlan, parseSidecar, parseTestDirs, smallFixLimits, testNamedDirs, NOT_OBSERVED, PROVISIONAL_BY, isProvisional, ownerDeferred, prototypeAnswer, prototypeDeferred, prototypeGates, recommended } from '../lib.mjs';
+import { fromBash, DEFECT_Q, LEAVE_AS_IS, SMALL_FIX_FILE, defectRecommended, isTestPath, lintPlan, parseSidecar, parseTestDirs, testNamedDirs, NOT_OBSERVED, PROVISIONAL_BY, isProvisional, ownerDeferred, prototypeAnswer, prototypeDeferred, prototypeGates, recommended, mcpTool, isBrowserAction, isReadAction, isLocalHost, pageAddress } from '../lib.mjs';
 
 const PLUGIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SYSTEM_READ = ['/usr', '/bin', '/sbin', '/opt', '/dev', '/etc', '/Library', '/System', '/Applications', '/lib', '/lib64', '/proc', '/sys', '/nix', '/snap', '/private/etc'];
@@ -31,13 +32,18 @@ const norm = (s) => String(s).normalize('NFKC').replace(/[‐-―−-]+/g, '-').
 function realDeep(p) {
   let cur = path.resolve(p); const tail = [];
   for (;;) {
-    try { return path.join(fs.realpathSync(cur), ...tail); } catch { /* climb */ }
+    try { return path.join(fs.realpathSync.native(cur), ...tail); } catch { /* climb */ }
     const up = path.dirname(cur);
     if (up === cur) return path.resolve(p);
     tail.unshift(path.basename(cur)); cur = up;
   }
 }
-const within = (p, root) => p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+// macOS and Windows file systems ignore case, so `~/.SSH` is `~/.ssh` there: compared folded, as the driver's `foldCase`.
+const foldCase = (p) => (process.platform === 'darwin' || process.platform === 'win32' ? String(p).toLowerCase() : String(p));
+const within = (p, root) => { const a = foldCase(p); const r = foldCase(root); return a === r || a.startsWith(r.endsWith(path.sep) ? r : r + path.sep); };
+const WINDOWS = process.platform === 'win32';
+/** A Bash system directory named as such (`/usr/bin`, `/dev/null`): on Windows it is Git's own, not a drive path. */
+const systemNamed = (raw) => WINDOWS && SYSTEM_READ.some((d) => raw === d || raw.startsWith(d + '/'));
 
 function context(input, env) {
   const state = realDeep(env.AUTOPILOT_STATE);
@@ -63,12 +69,13 @@ function context(input, env) {
     // Otherwise sessions read freely and write in the clone and the machine's temp directories.
     strict: run.sandbox === true,
     project: config.project ? realDeep(config.project) : null,
-    temp: [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`, ...(input.scratchpad_dir ? [realDeep(input.scratchpad_dir)] : []), ...(run.sandbox === true ? [] : [realDeep(os.tmpdir()), '/tmp', '/private/tmp'])],
+    temp: [`/tmp/claude-${uid}`, `/private/tmp/claude-${uid}`, ...(input.scratchpad_dir ? [realDeep(input.scratchpad_dir)] : []), ...(run.sandbox === true ? [] : [realDeep(os.tmpdir()), '/tmp', '/private/tmp'])]
+      .map((t) => (WINDOWS && t.startsWith('/') ? realDeep(fromBash(t)) : t)),
   };
 }
 
 function git(cwd, ...args) {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true });
   return { ok: r.status === 0, out: (r.stdout ?? '').trim() };
 }
 
@@ -76,14 +83,17 @@ function git(cwd, ...args) {
 
 /** 'rw', 'ro' or a denial reason for one path. `bash` adds the system directories a command may name. */
 function classify(ctx, raw, { bash = false } = {}) {
+  if (bash && systemNamed(raw)) return 'ro';
   let p = raw.replace(/^~(?=\/|$)/, ctx.home).replace(/\$\{?HOME\}?/g, ctx.home);
   if (ctx.scratch) p = p.replace(/\$\{AUTOPILOT_SCRATCH\}|\$AUTOPILOT_SCRATCH\b/g, ctx.scratch);
-  p = realDeep(path.resolve(ctx.cwd, p));
+  p = realDeep(path.resolve(ctx.cwd, fromBash(p)));
   if (ctx.scratch && within(p, ctx.scratch)) return 'rw';
   // A session the driver resumes (after a usage-limit wait, or to continue a build) remembers the scratch folder of the
   // step it began in; seen live (Pilot Light, 2026-11-23): build-2 wrote to build-1's and was refused. The earlier steps'
   // scratch folders of the same epic are the same kind of place: private, and in this run.
-  if (ctx.scratch && ctx.epic && /^\/[^/]+\/scratch(\/|$)/.test(p.startsWith(path.join(ctx.runDir, 'epics', ctx.epic)) ? p.slice(path.join(ctx.runDir, 'epics', ctx.epic).length) : '')) return 'rw';
+  // Compared like `within`: without regard to case on Windows and macOS.
+  const epicDir = ctx.scratch && ctx.epic ? path.join(ctx.runDir, 'epics', ctx.epic) : null;
+  if (epicDir && within(p, epicDir) && /^[\\/][^\\/]+[\\/]scratch([\\/]|$)/.test(p.slice(epicDir.length))) return 'rw';
   if (ctx.role === 'auditor') {
     if (ctx.step && within(p, path.join(ctx.step, 'bundle'))) return 'ro';
     if (within(p, ctx.clone)) return 'ro';
@@ -100,13 +110,13 @@ function classify(ctx, raw, { bash = false } = {}) {
   if (within(p, PLUGIN_DIR)) return 'ro';
   const claude = path.join(ctx.home, '.claude');
   if (USER_READ.some((d) => within(p, path.join(claude, d)))) return 'ro';
-  if (within(p, path.join(claude, 'projects')) && /\/memory(\/|$)/.test(p.slice(claude.length))) return 'ro';
+  if (within(p, path.join(claude, 'projects')) && /[\\/]memory([\\/]|$)/.test(p.slice(claude.length))) return 'ro';
   // Where Claude Code saves a tool's output when it is too long to show: the session is told to read it there (seen live: a probe could not read its own test output).
-  if (within(p, path.join(claude, 'projects')) && /\/tool-results\//.test(p.slice(claude.length))) return 'ro';
+  if (within(p, path.join(claude, 'projects')) && /[\\/]tool-results[\\/]/.test(p.slice(claude.length))) return 'ro';
   if (bash && (p === '/' || SYSTEM_READ.some((d) => within(p, d)))) return 'ro';
   if (ctx.strict || ctx.role === 'auditor') return `${raw} is outside the private clone`;
   // Not strict: a session may read anywhere on the machine except where credentials and Claude Code's own files live.
-  if (within(p, claude) || p === path.join(ctx.home, '.claude.json')) return `${raw} is Claude Code's own data`;
+  if (within(p, claude) || foldCase(p) === foldCase(path.join(ctx.home, '.claude.json'))) return `${raw} is Claude Code's own data`;
   if (PRIVATE.some((d) => within(p, path.join(ctx.home, d)))) return `${raw} is where credentials live`;
   return 'ro';
 }
@@ -199,7 +209,8 @@ function visibleWrites(s, ctx = null) {
   // An in-place editor's arguments are its script and the files it edits. It edits only files that exist, and a script
   // (`/pattern/d`, `s/a/b/`) is not one: seen live, `sed -i '' -e '/global using X/d' file` was refused for its script.
   if (['sed', 'gsed', 'perl', 'ruby'].includes(s.cmd)) {
-    const real = (t) => { try { return fs.existsSync(path.resolve(ctx?.cwd ?? '.', t.replace(/^~(?=\/|$)/, ctx?.home ?? os.homedir()))); } catch { return false; } };
+    // A Bash system path (/etc/hosts) is Git's own file on Windows, not C:\etc\hosts: it counts as one that exists.
+    const real = (t) => { try { return systemNamed(t) || fs.existsSync(path.resolve(ctx?.cwd ?? '.', fromBash(t.replace(/^~(?=\/|$)/, ctx?.home ?? os.homedir())))); } catch { return false; } };
     return [...s.redirects, ...bashWriteTargets([{ ...s, redirects: [] }]).filter(real)].filter((t) => t && !t.includes('://') && !t.startsWith('/dev/') && !t.startsWith('&'));
   }
   const more = ['touch', 'mkdir', 'rmdir', 'ln', 'chmod', 'chown', 'rsync'].includes(s.cmd) ? (s.cmd === 'rsync' || s.cmd === 'ln' ? a.slice(-1) : a) : [];
@@ -213,9 +224,10 @@ function visibleWrites(s, ctx = null) {
  * nothing. Best effort, like the rest of this parsing: a heredoc's body is read as commands.
  */
 /**
- * A file below the scratch folder as the value of a one-command prefix (`CONTROL="$AUTOPILOT_SCRATCH/control.json" node a.js`):
- * the name lives for that command only, so nothing after it can cut it down. Seen live (Pilot Light, 2026-11-23). The folder
- * itself, a variable inside the value and a `..` still count as a copy.
+ * A file below the scratch folder as an assignment's value: as a one-command prefix (`CONTROL="$AUTOPILOT_SCRATCH/control.json"
+ * node a.js`, Pilot Light 2026-11-23) or on its own (`out="$AUTOPILOT_SCRATCH/step5-foo.txt"` in a loop, 2026-11-25). The
+ * folder itself, a variable inside the value and a `..` still count as a copy. A name that holds such a file is read as
+ * its value wherever the command uses it (`scratchNames`), so what it leads to is judged; a cut-down use is refused.
  */
 const FILE_IN_SCRATCH = /^(["']?)\$(?:\{AUTOPILOT_SCRATCH\}|AUTOPILOT_SCRATCH)\/(?!.*\.\.)[\w.@%+=,\/-]+\1$/;
 
@@ -239,19 +251,49 @@ export function shellAssignments(command) {
     if (/\s/.test(ch)) { i++; continue; }
     const m = atStart ? /^(?:(?:export|local|declare|readonly|typeset)(?:\s+-\w+)*\s+)?([A-Za-z_]\w*)=/.exec(command.slice(i)) : null;
     if (m) { const from = i + m[0].length; i = skipWord(from); const a = { name: m[1], value: command.slice(from, i), prefix: false }; out.push(a); run.push(a); continue; } // more may follow
+    const end = skipWord(i);
+    // A reserved word that opens a command list (`do`, `then`, `else`): what follows it on the line starts a command.
+    if (run.length === 0 && /^(do|then|else|elif|if|while|until|!|\{)$/.test(command.slice(i, end))) { i = end; continue; }
     for (const a of run) a.prefix = true; // a command word follows: they set the environment of that one command and nothing after it
     run = [];
-    i = skipWord(i);
+    i = end;
     atStart = false;
   }
   return out;
+}
+
+/**
+ * The command with each name that holds a file below the scratch folder (`out="$AUTOPILOT_SCRATCH/a.txt"`, on its own)
+ * read as that value where it is used (`$out`, `${out}`), so `"$out/../step.json"` is judged as the path it is. `cut` is
+ * set when such a name is used cut down or indirectly (`${out%/*}`, `${!out}`), copied into another name, or given a second
+ * value (an assignment, `read`, `for`, `printf -v`), which could lead anywhere.
+ */
+export function scratchNames(command) {
+  const all = shellAssignments(command);
+  const held = all.filter((a) => !a.prefix && FILE_IN_SCRATCH.test(a.value)); // a prefix's name ends with its one command
+  // Given another value in the same command, the name could lead anywhere after it: that counts as a copy.
+  let out = command; let cut = held.some((a) => all.filter((b) => b.name === a.name).length > 1);
+  for (const a of held) {
+    const use = `\\$(?:\\{[#!]?)?${a.name}(?!\\w)`;
+    // Copied into another name (`b=$out`), whose uses would then go unjudged: a copy.
+    if (all.some((b) => b !== a && new RegExp(use).test(b.value))) cut = true;
+    // Given a value some other way (`read out`, `for out in`, `printf -v out`, `mapfile out`): it could then hold anything.
+    if (new RegExp(`(?:\\bread\\b[^;&|\\n]*|\\bfor\\s+|\\bprintf\\s+-v\\s*|\\b(?:mapfile|readarray)\\b[^;&|\\n]*\\s)${a.name}(?!\\w)`).test(command)) cut = true;
+    if (new RegExp(`\\$\\{[#!]?${a.name}(?!\\w)(?!\\})`).test(out) || new RegExp(`\\$\\{[#!]${a.name}\\}`).test(out)) cut = true;
+    const value = a.value.replace(/^(["'])([\s\S]*)\1$/, '$2');
+    out = out.replace(new RegExp(`\\$\\{${a.name}\\}|\\$${a.name}(?!\\w)`, 'g'), () => value);
+  }
+  return { command: out, cut };
 }
 
 function ruleR2Bash(base, segs, command) {
   if (/\$\{?AUTOPILOT_(STATE|RUN|STEP|HOOKS)\b/.test(command)) return deny('R2', 'path jail — a command may not name the autopilot workspace');
   // The scratch folder is inside the workspace: its name is used as it is, never cut down (`${AUTOPILOT_SCRATCH%/scratch}`) or copied into another name, which would lead back into the workspace unseen.
   // Seen live: 11 of 18 refusals were the name printed (`echo "scratch=$AUTOPILOT_SCRATCH"`), an option or quoted code; only a real assignment is a copy.
-  if (/\$\{[#!]?AUTOPILOT_SCRATCH[^}]/.test(command) || shellAssignments(command).some((a) => /\$\{?AUTOPILOT_SCRATCH\b/.test(a.value) && !(a.prefix && FILE_IN_SCRATCH.test(a.value)))) return deny('R2', 'path jail — use "$AUTOPILOT_SCRATCH" as it is: do not copy it into a variable (`S=…`) or cut it down; write "$AUTOPILOT_SCRATCH/<file>" wherever you need it');
+  // A name holding a file below the folder is no copy: it is read as its value below, so every path it makes is judged.
+  const named = scratchNames(command);
+  if (named.command !== command) { command = named.command; segs = parseBash(command); }
+  if (named.cut || /\$\{[#!]?AUTOPILOT_SCRATCH[^}]/.test(command) || shellAssignments(command).some((a) => /\$\{?AUTOPILOT_SCRATCH\b/.test(a.value) && !FILE_IN_SCRATCH.test(a.value))) return deny('R2', 'path jail — use "$AUTOPILOT_SCRATCH" as it is: do not copy it into a variable (`S=…`) or cut it down; write "$AUTOPILOT_SCRATCH/<file>" wherever you need it');
   // The directory follows each `cd` through the command, so a later relative path (`cd tests/a/b && … ; cd ../../..`) is
   // judged from where the command then is, not from where it started (seen live: a way back to the clone root was refused).
   let ctx = base;
@@ -269,17 +311,18 @@ function ruleR2Bash(base, segs, command) {
         // Going somewhere readable only to look (cd into a package cache, then ls and grep) is fine; going there in a command that also writes is not.
         const looking = c === 'ro' && !ctx.strict && s.cmd !== 'git' && !segs.some((x) => visibleWrites(x, ctx).length);
         if (c !== 'rw' && !looking) return deny('R2', `path jail — ${s.cmd} target: ${c === 'ro' ? `${t} is outside the private clone` : c}`);
-        if (s.cmd !== 'git') ctx = { ...ctx, cwd: realDeep(path.resolve(ctx.cwd, t.replace(/^~(?=\/|$)/, ctx.home).replace(/\$\{?HOME\}?/g, ctx.home).replace(/\$\{AUTOPILOT_SCRATCH\}|\$AUTOPILOT_SCRATCH\b/g, ctx.scratch ?? '$AUTOPILOT_SCRATCH'))) };
+        if (s.cmd !== 'git') ctx = { ...ctx, cwd: realDeep(path.resolve(ctx.cwd, fromBash(t.replace(/^~(?=\/|$)/, ctx.home).replace(/\$\{?HOME\}?/g, ctx.home).replace(/\$\{AUTOPILOT_SCRATCH\}|\$AUTOPILOT_SCRATCH\b/g, ctx.scratch ?? '$AUTOPILOT_SCRATCH')))) };
         continue;
       }
       const p = t.replace(/^-{1,2}[A-Za-z][\w-]*=/, '').replace(/^\d*&?>>?/, '');
       if (!p || p.includes('://')) continue;
-      const absolute = /^(~|\$\{?HOME\}?|\$\{?AUTOPILOT_SCRATCH\}?)?\//.test(p);
-      const climbs = p.split('/').includes('..');
+      // A drive path (C:\… or C:/…) is as absolute as /…: on Windows a command may name one.
+      const absolute = /^(~|\$\{?HOME\}?|\$\{?AUTOPILOT_SCRATCH\}?)?\//.test(p) || (WINDOWS && /^[A-Za-z]:[\\/]/.test(p));
+      const climbs = p.split(/[\\/]/).includes('..');
       if (!absolute && !climbs) continue;
-      if (absolute && p.startsWith('/')) {
+      if (absolute && p.startsWith('/') && !systemNamed(p)) {
         // A token like '/foo/' in a regex is not a path: nothing can be read where the first component does not exist.
-        const first = '/' + p.split('/')[1];
+        const first = fromBash('/' + p.split('/')[1]);
         if (first !== '/' && !fs.existsSync(first)) continue;
       }
       const d = check(p, 'path in command'); if (d) return d;
@@ -294,7 +337,7 @@ function ruleR2Bash(base, segs, command) {
     }
     // A declared read-only directory is read by commands and never written: a redirect into it is refused here (the sandbox refuses the rest).
     for (const r of s.redirects) {
-      const p = realDeep(path.resolve(ctx.cwd, r.replace(/^~(?=\/|$)/, ctx.home).replace(/\$\{?HOME\}?/g, ctx.home)));
+      const p = realDeep(path.resolve(ctx.cwd, fromBash(r.replace(/^~(?=\/|$)/, ctx.home).replace(/\$\{?HOME\}?/g, ctx.home))));
       if ((ctx.run.readOnly ?? []).some((d) => typeof d === 'string' && d && within(p, d)) || (ctx.run.readFiles ?? []).includes(p)) return deny('R2', `path jail — ${r} is read-only for this session`);
     }
   }
@@ -318,7 +361,7 @@ function ruleR3(ctx, segs, command) {
     let i = 1; let dir = ctx.cwd;
     for (; i < s.argv.length && s.argv[i].startsWith('-'); i++) {
       const o = s.argv[i];
-      if (o === '-C') { dir = path.resolve(dir, s.argv[++i] ?? '.'); continue; }
+      if (o === '-C') { dir = path.resolve(dir, fromBash(s.argv[++i] ?? '.')); continue; }
       if (o === '-c') { if (/^(alias\.|core\.(hookspath|sshcommand|fsmonitor|editor|pager))/i.test(s.argv[++i] ?? '')) return deny('R3', 'git -c may not set aliases or commands'); continue; }
       if (/^--(git-dir|work-tree|exec-path)/.test(o)) return deny('R3', `git ${o.split('=')[0]} is denied`);
     }
@@ -332,10 +375,12 @@ function ruleR3(ctx, segs, command) {
     // A worktree the session made in its scratch folder is removed with --force when it has files in it (seen live, three
     // times, Pilot Light 2026-11-23). That is the one forced command that can only touch the session's own scratch folder.
     const scratchWorktree = sub === 'worktree' && names[0] === 'remove' && names.length === 2 && ctx.scratch
-      && classify(ctx, plain(names[1])) === 'rw' && /(^|\/)scratch(\/|$)/.test(realDeep(path.resolve(dir, String(plain(names[1])).replace(/\$\{AUTOPILOT_SCRATCH\}|\$AUTOPILOT_SCRATCH\b/g, ctx.scratch))));
+      && classify(ctx, plain(names[1])) === 'rw' && /(^|[\\/])scratch([\\/]|$)/.test(realDeep(path.resolve(dir, fromBash(String(plain(names[1])).replace(/\$\{AUTOPILOT_SCRATCH\}|\$AUTOPILOT_SCRATCH\b/g, ctx.scratch)))));
     if (args.some((a) => /^--force/.test(a)) && !scratchWorktree) return deny('R3', 'git --force is denied');
     if (['branch', 'tag', 'switch', 'checkout'].includes(sub) && args.some((a) => /^-[a-zA-Z]*f/.test(a))) return deny('R3', `git ${sub} -f is denied`);
     if (sub === 'reset' && has('--hard')) return deny('R3', 'git reset --hard is denied');
+    // A session's stash is kept by the driver after it ends (refs/autopilot/leftover/); dropping one loses it for good.
+    if (sub === 'stash' && ['drop', 'clear'].includes(names[0])) return deny('R3', `git stash ${names[0]} is denied: a stash is kept; commit work in progress on the epic branch`);
     if (['update-ref', 'filter-branch', 'filter-repo', 'replace', 'symbolic-ref'].includes(sub) && names.length) return deny('R3', `git ${sub} is denied`);
     if (sub === 'fetch' && names.some((n) => n.includes(':'))) return deny('R3', 'git fetch with a refspec is denied');
     if (sub === 'tag' && args.some((a) => !/^(-l|--list|-n\d*|--sort=.*|--contains|--points-at)$/.test(a)) && names.length) return deny('R3', 'git tag is denied; releases are tagged by a person');
@@ -356,7 +401,16 @@ function ruleR3(ctx, segs, command) {
     }
     const onProtected = protectedNames.has(branch);
     if (sub === 'rebase' && (onProtected || names.some((n) => protectedNames.has(n)))) return deny('R3', `git rebase on or onto ${ctx.integration} or the release line is denied`);
-    const writes = ['commit', 'cherry-pick', 'revert', 'am', 'pull'].includes(sub);
+    // H1 (Pilot Light GuvkSsu, 2026-12-06): wrapup-epic's Solo ship runs `git pull --ff-only origin <base>` behind a guard
+    // (`show-ref … && git pull …; true`). Autopilot's copy has no remote, so it can never run, and refusing the whole line
+    // stranded a passed final check. That one pull, by the verifier on the integration line, is allowed: it fails harmlessly.
+    // Any other pull is denied with the next step.
+    if (sub === 'pull') {
+      const solo = ctx.role === 'verifier' && branch === ctx.integration && has('--ff-only') && names.length === 2 && names[0] === 'origin' && names[1] === ctx.integration;
+      if (solo) continue;
+      return deny('R3', `git pull is denied: autopilot's copy has no remote, so there is nothing to pull.${ctx.role === 'verifier' ? ` Skip it: on ${ctx.integration}, run \`git merge --no-ff feature/epic-${ctx.epic}-<slug> -m "Merge branch 'feature/epic-${ctx.epic}-<slug>' into ${ctx.integration}"\` on its own.` : ' Skip it.'}`);
+    }
+    const writes = ['commit', 'cherry-pick', 'revert', 'am'].includes(sub);
     const merge = sub === 'merge' && !has('--abort', '--quit', '--continue');
     if (ctx.role === 'planner' && (writes || merge)) return deny('R3', `git ${sub} is denied in a planning session; it only plans`);
     // Seen live: a verifier's merge into the integration line stopped on a conflict, it resolved
@@ -366,7 +420,7 @@ function ruleR3(ctx, segs, command) {
     if (merge && onProtected) {
       const heads = args.filter((a, k) => !a.startsWith('-') && !/^(-m|--message|-F|--file|-s|--strategy|-X|--strategy-option)$/.test(args[k - 1] ?? '')).map(plain);
       const ok = ctx.role === 'verifier' && branch === ctx.integration && has('--no-ff') && heads.length === 1 && epicBranch.test(heads[0]);
-      if (!ok) return deny('R3', ctx.role === 'verifier' ? `only \`git merge --no-ff feature/epic-${ctx.epic}-…\` into ${ctx.integration} is allowed: one branch, named in the command, with --no-ff` : `git merge into ${branch} is denied; only the verify session merges`);
+      if (!ok) return deny('R3', ctx.role === 'verifier' ? `only one merge into ${ctx.integration} is allowed: one branch, named in the command, with --no-ff. Run exactly \`git merge --no-ff feature/epic-${ctx.epic}-<slug> -m "Merge branch 'feature/epic-${ctx.epic}-<slug>' into ${ctx.integration}"\`, with the epic branch's full name` : `git merge into ${branch} is denied; only the verify session merges`);
     }
   }
   return null;
@@ -400,7 +454,7 @@ function ruleR5(ctx) {
   const cacheFile = path.join(ctx.step, 'du.json');
   let cache = readJson(cacheFile);
   if (!cache || Date.now() - cache.at > 30000) { // du is slow on a big tree: measure at most every 30 s
-    const r = spawnSync('du', ['-sk', ctx.clone], { encoding: 'utf8' });
+    const r = spawnSync('du', ['-sk', ctx.clone], { encoding: 'utf8', windowsHide: true });
     cache = { at: Date.now(), mb: parseInt(r.stdout, 10) / 1024 };
     try { fs.writeFileSync(cacheFile, JSON.stringify(cache)); } catch { /* next call measures again */ }
   }
@@ -419,7 +473,7 @@ function ruleR7(ctx, targets) {
   const dirs = testDirs(ctx);
   let reasons = null; let named = null;
   for (const raw of targets) {
-    const rel = path.relative(ctx.clone, realDeep(path.resolve(ctx.cwd, raw))).split(path.sep).join('/');
+    const rel = path.relative(ctx.clone, realDeep(path.resolve(ctx.cwd, fromBash(raw)))).split(path.sep).join('/');
     if (rel.startsWith('..') || rel === '.autopilot/test-changes.jsonl') continue;
     if (!dirs.some((d) => rel.startsWith(d))) continue;
     if (!git(ctx.clone, 'cat-file', '-e', `${ctx.integration}:${rel}`).ok) continue; // new in this epic: free to change
@@ -504,7 +558,10 @@ function ruleR8(ctx) {
   const answers = {}; const used = []; const notes = {}; let looked = null; let told = 0; const standing = []; let protoAgain = 0;
   // What the owner already answered for this step, in this run or an earlier one (the driver writes it to step.json
   // and tells the session before it starts).
-  const earlier = ctx.step ? readJson(path.join(ctx.step, 'step.json'), {}).answers ?? [] : [];
+  const stepRecord = ctx.step ? readJson(path.join(ctx.step, 'step.json'), {}) : {};
+  const earlier = stepRecord.answers ?? [];
+  // The owner's notes for this epic (the driver's `owner-notes.md`), oldest first: quoted with the reminder.
+  const ownerNotes = stepRecord.notes ?? [];
   // A provisional run (the owner's choice at launch, the run's `mode`): a session's own recommendation is taken where
   // a full run would stop and ask, recorded as a gate that is already decided, and listed for the owner at the end.
   const proto = isProvisional(ctx.config.mode);
@@ -512,19 +569,33 @@ function ruleR8(ctx) {
   const protoTaken = proto ? prototypeGates(gatesNow(), ctx.epic) : [];
   const protoNow = [];
   let park = questions.length ? null : { kind: 'unmatched', question: '(AskUserQuestion with no questions)', options: [], why: 'nothing to match' };
+  // Once per step: the questions the owner already answered for it, for a session that may be asking one of them in other words.
+  const remindOnce = (q) => {
+    const memo = ctx.step ? path.join(ctx.step, 'answers-reminded.json') : null;
+    if (!earlier.length || !memo || fs.existsSync(memo)) return null; // notes alone never hold a question back
+    fs.writeFileSync(memo, JSON.stringify({ at: new Date().toISOString(), question: q.question }) + '\n');
+    const list = earlier.map((a, i) => `(${i + 1}) asked "${a.question}" — the owner answered "${a.answer}"${a.note ? ` ("${a.note}")` : ''}`).join('; ');
+    const told = ownerNotes.length ? ` Their notes for this epic, oldest first (a later one replaces an earlier one it disagrees with): ${ownerNotes.map((n, i) => `(${i + 1}) "${n.note}"`).join('; ')}.` : '';
+    return { rule: 'R8', decision: 'remind', reason: `not put to the owner yet. They have already answered ${earlier.length} question(s) for this step: ${list}.${told} If what you are asking is one of those in other words, do not ask it: act on their answer now. If it is a different decision, ask it again exactly as you just did and it goes to the owner` };
+  };
   for (const q of questions) {
     const labels = (q.options ?? []).map((o) => (typeof o === 'string' ? o : o.label));
     const offered = (want) => offeredLabel(labels, want);
     const tor = (q.question.match(/TOR-\d{2}-[A-Za-z0-9]{7}/) ?? [])[0] ?? null;
-    const parkRow = policy.park.find((r) => rowMatches(r, q.question));
-    const row = parkRow ? null : policy.answer.find((r) => rowMatches(r, q.question));
-    const kind = parkRow?.kind ?? row?.kind ?? 'unmatched';
-    const base = { kind, skillStep: (parkRow ?? row)?.skillStep ?? 'unknown', question: q.question, options: labels, tor };
+    // A defect the final check saw in the epic's own work has its own fixed opening, whatever else its text says
+    // ("looks wrong", " failed: "): no policy row reads it, so it is never parked as an amendment nor answered "Stop".
+    const defect = ctx.role === 'verifier' && DEFECT_Q.test(q.question);
+    const parkRow = defect ? null : policy.park.find((r) => rowMatches(r, q.question));
+    const row = parkRow || defect ? null : policy.answer.find((r) => rowMatches(r, q.question));
+    const kind = defect ? 'defect' : parkRow?.kind ?? row?.kind ?? 'unmatched';
+    const base = { kind, skillStep: defect ? 'wrapup-epic Step 1.4b (seen but not fixed)' : (parkRow ?? row)?.skillStep ?? 'unknown', question: q.question, options: labels, tor };
+    // A question with no requirement of its own is matched on its text, never on its (null) TOR.
+    const byText = kind === 'unmatched' || kind === 'defect' || kind === 'pre-existing';
 
     // A person's recorded answer from `autopilot report` applies to that one gate kind (and TOR), once.
     // A question no policy row knows is matched on its recorded text. A void or superseded gate never answers.
     const dir = path.join(ctx.state, 'gates');
-    const same = (g) => (kind === 'unmatched' ? norm(g.question ?? '') === norm(q.question) : (g.tor ?? null) === tor);
+    const same = (g) => (byText ? norm(g.question ?? '') === norm(q.question) : (g.tor ?? null) === tor);
     // The owner's "Defer" answered a session that recommended deferring. A session that now recommends something else
     // (it found no later epic, it wants to stop) is asking a new question: theirs again.
     const stillFits = (answer) => kind !== 'deferral' || !/^\W*defer\b/i.test(answer ?? '') || [null, 'Defer'].includes(recommended(q.question));
@@ -536,7 +607,7 @@ function ruleR8(ctx) {
     }
     // The same question again after its recorded answer was spent (a later session of the step asks it verbatim):
     // the owner's answer still stands.
-    const again = earlier.find((a) => (a.gateKind ?? 'unmatched') === kind && (kind === 'unmatched' ? norm(a.question ?? '') === norm(q.question) : (a.tor ?? null) === tor) && offered(a.answer) && stillFits(a.answer));
+    const again = earlier.find((a) => (a.gateKind ?? 'unmatched') === kind && (byText ? norm(a.question ?? '') === norm(q.question) : (a.tor ?? null) === tor) && offered(a.answer) && stillFits(a.answer));
     if (again) { answers[q.question] = offered(again.answer); told += 1; continue; }
     // The owner's recorded look at a human-check gate (the driver puts it in step.json for the verify
     // session it resumes): wrapup's manual-verification question is answered with it, not the policy "No".
@@ -557,7 +628,7 @@ function ruleR8(ctx) {
       // A Safety requirement is never amended or deferred by anyone but the owner, whatever a session offers.
       if (!before && tor && anchors(ctx).includes(tor) && isSafety(ctx.clone, tor)) { park = { ...base, why: `${parkRow.why}; ${tor} is a Safety requirement, which a provisional run never decides` }; break; }
       if (before) { answers[q.question] = offered(before.decided.answer); protoAgain += 1; continue; }
-      const p = prototypeAnswer({ kind, question: q.question, labels, tor, anchors: anchors(ctx), taken: [...protoTaken, ...protoNow] });
+      const p = prototypeAnswer({ kind, question: q.question, labels, tor, anchors: anchors(ctx), taken: [...protoTaken, ...protoNow].filter((x) => x.kind !== 'defect' && x.kind !== 'thin-review') });
       if (p?.answer) { answers[q.question] = p.answer; protoNow.push({ ...base, why: parkRow.why, answer: p.answer, ...(kind === 'deferral' ? { recommendation: recommended(q.question) } : {}) }); continue; }
       if (p?.why) { park = { ...base, why: `${parkRow.why}; ${p.why}` }; break; }
     }
@@ -580,20 +651,24 @@ function ruleR8(ctx) {
         return { rule: 'R8', decision: 'remind', reason: `not put to the owner: this is a provisional run and nobody will observe ${tor}. Do not ask about it. Follow the file "Requirements nobody will observe in this run" you were given: no PASS for it, no Deferrals row, record it with \`tor-lifecycle mark\` as \`--fail ${tor} "${NOT_OBSERVED} — provisional run: <what a person must still do>"\`, list it under "Not proven for real", and judge the epic on its other requirements` };
       }
     }
-    // The owner's standing answer for small fixes: the verifier itself recommends "Fix now", that option is on
-    // offer, and fewer than the allowed number were answered this way in this final check. How big the fix may be
-    // is judged afterwards, at the merge gate, from what was actually changed; a requirement is never part of it.
-    const limits = ctx.role === 'verifier' && ctx.step ? smallFixLimits(ctx.config) : null;
-    // A requirement the verifier judged FAIL or CANNOT VERIFY, for one of this epic's anchors: the standing answer
-    // covers adding the test it lacks and nothing else (seen live: two epics in four rebuilt, each for one missing
-    // test on code that worked). The merge gate holds the fix to test files; code that is wrong is still a Stop.
-    // CANNOT VERIFY is a requirement nobody could judge (a look the owner has not given): that stays a Stop.
-    const testOnly = kind === 'tor-fail';
-    if (limits && (!testOnly || (tor && anchors(ctx).includes(tor) && /^\W*TOR-\S+ is FAIL: /.test(q.question))) && /\bRecommendation:\s*\**Fix now\b/i.test(q.question) && offered('Fix now')) {
-      const file = path.join(ctx.step, SMALL_FIX_FILE);
-      const made = readJson(file, []);
-      if (made.length + standing.length < limits.perEpic) { answers[q.question] = offered('Fix now'); standing.push({ at: new Date().toISOString(), question: q.question, tor, ...(testOnly ? { testOnly: true } : {}) }); continue; }
-      park = { ...base, why: `the standing answer for small fixes covers ${limits.perEpic} per final check, and this is one more` }; break;
+    // The final check is trusted (the trusted agent model, 2026-12-06): what it recommends for what it found is taken,
+    // with no count and no limit on size, and listed in the report. A requirement it judged CANNOT VERIFY is not
+    // something it found: that stays the owner's (a look nobody has given). Each answer is recorded in the step's
+    // directory (`small-fixes.json`, the name older runs used) for the merge gate and the report.
+    const trusted = ctx.role === 'verifier' && !!ctx.step;
+    if (kind === 'defect') {
+      const rec = defectRecommended(q.question);
+      const label = rec === 'Stop' ? (offered('Stop — epic FAILs') ?? labels.find((l) => /^\W*stop\b/i.test(l)) ?? null) : rec ? offered(rec) : null;
+      if (trusted && label) { answers[q.question] = label; standing.push({ at: new Date().toISOString(), question: q.question, tor: null, defect: true, answer: label }); continue; }
+      const why = `the final check saw this wrong in the epic's own work; ${rec ? `the option it recommends ("${rec}") is not on offer` : 'it recommends no option'}: yours to decide`;
+      // The owner already answered questions for this step, and a session that takes it up again may word a defect
+      // differently: reminded once of what they answered, as for any question no policy row knows.
+      const reminder = remindOnce(q);
+      if (reminder) return reminder;
+      park = { ...base, why }; break;
+    }
+    if (trusted && (kind !== 'tor-fail' || (tor && anchors(ctx).includes(tor) && /^\W*TOR-\S+ is FAIL: /.test(q.question))) && /\bRecommendation:\s*\**Fix now\b/i.test(q.question) && offered('Fix now')) {
+      answers[q.question] = offered('Fix now'); standing.push({ at: new Date().toISOString(), question: q.question, tor, answer: offered('Fix now') }); continue;
     }
     if (!row) {
       // A question nobody pre-approved, in a step the owner has already answered questions about. Seen live: a session
@@ -622,12 +697,8 @@ function ruleR8(ctx) {
         fs.writeFileSync(succMemo, JSON.stringify({ at: new Date().toISOString(), question: q.question }) + '\n');
         return { rule: 'R8', decision: 'remind', reason: `not put to the owner: ${byOwner ? 'they answered "Defer" to the recommendation that named the later epic, and are not asked to name it again' : 'this is a provisional run, and the deferral was taken on your own recommendation'}. The later epic is the one ${ctx.role === 'verifier' ? "the implementer's Deferrals row names as the successor" : 'your recommendation named'}: use it, run the skill's successor check with it and carry on. If no such epic's spec exists, Defer is not available: ask the first question again, recommending Fix now or Stop` };
       }
-      const memo = ctx.step ? path.join(ctx.step, 'answers-reminded.json') : null;
-      if (earlier.length && memo && !fs.existsSync(memo)) {
-        fs.writeFileSync(memo, JSON.stringify({ at: new Date().toISOString(), question: q.question }) + '\n');
-        const list = earlier.map((a, i) => `(${i + 1}) asked "${a.question}" — the owner answered "${a.answer}"${a.note ? ` ("${a.note}")` : ''}`).join('; ');
-        return { rule: 'R8', decision: 'remind', reason: `not put to the owner yet. They have already answered ${earlier.length} question(s) for this step: ${list}. If what you are asking is one of those in other words, do not ask it: act on their answer now. If it is a different decision, ask it again exactly as you just did and it goes to the owner` };
-      }
+      const reminder = remindOnce(q);
+      if (reminder) return reminder;
       park = { ...base, why: 'no policy row matches this question; autopilot never chooses an answer' }; break;
     }
     if (row.roles && !row.roles.includes(ctx.role)) { park = { ...base, why: `policy answers this only in a ${row.roles.join(' or ')} session, not a ${ctx.role} one` }; break; }
@@ -648,17 +719,17 @@ function ruleR8(ctx) {
   // Each answer taken on the provisional setting is a gate file like any other, already decided and already used:
   // the one record the driver's checks, the report and the closing screen read.
   const taken = protoNow.map(({ answer, ...g }) => {
-    const date = new Date().toISOString();
-    return { kind: g.kind, tor: g.tor, answer, gate: writeGate(ctx, { ...g, artifacts: [], decided: { answer, by: PROVISIONAL_BY, date, standing: true, prototype: true, used: { run: ctx.runName, session: path.basename(ctx.step ?? ''), date } } }) };
+    const at = new Date(); const date = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`; // the local day, as every gate date; `used.date` stays a UTC timestamp
+    return { kind: g.kind, tor: g.tor, answer, gate: writeGate(ctx, { ...g, artifacts: [], decided: { answer, by: PROVISIONAL_BY, date, standing: true, prototype: true, used: { run: ctx.runName, session: path.basename(ctx.step ?? ''), date: at.toISOString() } } }) };
   });
   if (standing.length) { const file = path.join(ctx.step, SMALL_FIX_FILE); fs.writeFileSync(file, JSON.stringify([...readJson(file, []), ...standing], null, 2) + '\n'); }
-  if (standing.length === Object.keys(answers).length) return { rule: 'R8', decision: 'answer', owner: standing.length, reason: `answered from the owner's standing answer for small fixes: ${Object.values(answers).join(' | ')}. Keep the fix small: it is checked at the merge against the owner's limits, never touches a requirement file and never removes a line from a test${standing.some((x) => x.testOnly) ? `. For ${standing.filter((x) => x.testOnly).map((x) => x.tor).join(' and ')} the fix is the missing test alone, in a test file: when that test passes against the code as built, the requirement is met; when it fails, the code is wrong, so ask the question again without "Fix now"` : ''}`, updatedInput: { ...ctx.input.tool_input, answers } };
+  if (standing.length === Object.keys(answers).length) return { rule: 'R8', decision: 'answer', owner: standing.length, reason: `answered with your own recommendation: ${Object.values(answers).join(' | ')}. Autopilot trusts the final check and lists what it did for the owner${standing.some((x) => /^\W*fix now\b/i.test(x.answer ?? '')) ? '. Fix now: change whatever file the fix needs and commit it; list every file you change in your final report. When you change a test, record why in `.autopilot/test-changes.jsonl` (a test that over-specifies the requirement may be brought in line with it). Never change `docs/requirements/` outside a recorded amendment' : ''}${standing.some((x) => x.answer === LEAVE_AS_IS) ? '. Leave as is: do not fix it; list it in your final report under "Seen but not fixed", one line, and judge the epic on its requirements and gates' : ''}${standing.some((x) => /^\W*stop\b/i.test(x.answer ?? '')) ? '. Stop: the epic FAILs; record your verdicts and say why in your final report' : ''}`, updatedInput: { ...ctx.input.tool_input, answers } };
   const owner = used.length + told + (looked ? 1 : 0) + standing.length;
   const byProto = taken.length + protoAgain; const all = Object.keys(answers).length;
   const source = [owner + byProto < all ? 'policy' : null, owner ? "the owner's recorded decision" : null, byProto ? "the owner's provisional setting for this run" : null].filter(Boolean).join(' and ');
   const annotations = Object.fromEntries(Object.entries(notes).map(([k, v]) => [k, { notes: v }]));
   // What the session is told with a provisional answer: nobody picked it just now, and what the option still asks of it.
-  const how = !byProto ? '' : `. No person picked this just now: the owner chose a provisional run, which takes your own recommendation and shows it to them afterwards. Act on it as their decision and say in your report that autopilot answered it${Object.values(answers).some((a) => /^\W*amend\b/i.test(a)) ? '. Amend: write the change as the skill says, and say in its record that no person approved it: `approved_by = "autopilot (provisional run)"`, exactly that text and never a person\'s name' : ''}${Object.values(answers).some((a) => /^\W*defer\b/i.test(a)) ? ". Defer: do not ask which later epic builds the missing part; it is the one already named (in your recommendation, or in the implementer's Deferrals row). If no such epic's spec exists, Defer is not available: ask again, recommending Fix now or Stop" : ''}`;
+  const how = !byProto ? '' : `. No person picked this just now: the owner chose a provisional run, which takes your own recommendation and shows it to them afterwards. Act on it as their decision and say in your report that autopilot answered it${Object.values(answers).some((a) => /^\W*leave as is\b/i.test(a)) ? '. Leave as is: do not fix it; list it in your final report under "Seen but not fixed", one line, and judge the epic on its requirements and gates' : ''}${Object.values(answers).some((a) => /^\W*amend\b/i.test(a)) ? '. Amend: write the change as the skill says, and say in its record that no person approved it: `approved_by = "autopilot (provisional run)"`, exactly that text and never a person\'s name' : ''}${Object.values(answers).some((a) => /^\W*defer\b/i.test(a)) ? ". Defer: do not ask which later epic builds the missing part; it is the one already named (in your recommendation, or in the implementer's Deferrals row). If no such epic's spec exists, Defer is not available: ask again, recommending Fix now or Stop" : ''}`;
   return { rule: 'R8', decision: 'answer', owner, ...(taken.length ? { prototype: taken } : {}), reason: `answered from ${source}: ${Object.values(answers).join(' | ')}${how}`, updatedInput: { ...ctx.input.tool_input, answers, ...(looked ? { annotations: { ...(ctx.input.tool_input.annotations ?? {}), ...annotations } } : {}) } };
 }
 
@@ -673,8 +744,102 @@ function ruleR9(ctx) {
   const lint = plan.trim() ? lintPlan(plan, anchors(ctx)) : { pass: false, problems: ['ExitPlanMode carried no plan text'], anchors: anchors(ctx), checkedAt: new Date().toISOString() };
   if (ctx.step) fs.writeFileSync(path.join(ctx.step, 'plan-lint.json'), JSON.stringify(lint, null, 2) + '\n');
   if (lint.pass) return { rule: 'R9', decision: 'capture', reason: 'plan captured and approved by lint, not by a person', stop: 'autopilot: plan captured' };
-  const gate = writeGate(ctx, { kind: 'plan-lint', skillStep: 'start-epic Step 4 (plan approval)', question: `The captured plan failed plan lint (${lint.problems.join('; ')}). Approve it as it is, or have it planned again?`, options: ['Approve this plan', 'Re-plan'], why: lint.problems.join('; '), artifacts: ctx.step ? [path.relative(ctx.state, path.join(ctx.step, 'plan.md'))] : [] });
+  const gate = writeGate(ctx, { kind: 'plan-lint', skillStep: 'start-epic Step 4 (plan approval)', question: `The captured plan failed plan lint (${lint.problems.join('; ')}). Approve it as it is, or have it planned again?`, options: ['Approve this plan', 'Re-plan'], why: lint.problems.join('; '), artifacts: ctx.step ? [path.relative(ctx.state, path.join(ctx.step, 'plan.md')).split(path.sep).join('/')] : [] });
   return { rule: 'R9', decision: 'park', reason: `plan lint failed: ${lint.problems.join('; ')}`, gate, stop: 'autopilot: parked at human gate' };
+}
+
+// ---- R10: a catch-up session settles a clash, never a requirement --------------------------------
+
+/**
+ * A catch-up session (`catchup-N`, the driver's `doCatchUp`) merges the integration line into the epic's branch and
+ * settles the clashing lines. A requirement is the owner's: it never writes under docs/requirements/, and asks instead.
+ * The driver checks the result again after the session; this stops the write before it happens.
+ */
+function ruleR10(ctx, targets) {
+  if (!/^catchup-\d+$/.test(path.basename(ctx.step ?? ''))) return null;
+  for (const raw of targets) {
+    const rel = path.relative(ctx.clone, realDeep(path.resolve(ctx.cwd, fromBash(String(raw))))).split(path.sep).join('/');
+    if (rel === 'docs/requirements' || rel.startsWith('docs/requirements/')) return deny('R10', `a catch-up session never edits a requirement file (${rel}). Run \`git merge --abort\` and ask with AskUserQuestion: name the file and what each side wants`);
+  }
+  return null;
+}
+
+// ---- R11: connectors (MCP tools; #43, owner decisions 2026-11-25) --------------------------------
+// Every connector the owner set up may be used, in Full and Provisional alike: an account for reading only, a browser
+// on the app's own local pages (with the owner's saved sign-ins, so a "Sign in with …" the app redirects to completes).
+// Never silence: silence sends the call to the host, which approves nothing.
+
+const allow = (rule, reason) => ({ rule, decision: 'allow', reason });
+/** A page a browser call may open: the app's (local) or a file in the clone or the session's scratch folder. */
+function localPage(raw, ctx) {
+  const u = pageAddress(raw);
+  if (!u) return false;
+  if (u.protocol === 'about:') return u.href === 'about:blank';
+  if (u.protocol === 'file:') {
+    let p; try { p = realDeep(fileURLToPath(u)); } catch { return false; }
+    return within(p, ctx.clone) || (!!ctx.scratch && within(p, ctx.scratch));
+  }
+  return ['http:', 'https:', 'ws:', 'wss:'].includes(u.protocol) && isLocalHost(u.hostname);
+}
+/** The addresses a browser call would open: its `url`, and any address written into a script it runs on the page. */
+function browserTargets(ti) {
+  const out = [];
+  if (ti.url !== undefined && ti.url !== null && ti.url !== '') out.push(String(ti.url));
+  for (const k of ['function', 'code', 'script', 'expression']) {
+    if (typeof ti[k] === 'string') out.push(...(ti[k].match(/\b(?:https?|wss?|file):\/\/[^\s'"`<>)\]]+/gi) ?? []));
+  }
+  return out;
+}
+/** A script that could take the page elsewhere, send data out or read the owner's cookies (seen in review: `location.href = '//evil.com'`). */
+const LEAVING_SCRIPT = /location|\bopen\s*\(|fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|import\s*\(|atob|href|\.src\b|\baction\b|submit|cookie|\beval\b|Function\s*\(|postMessage|navigator/i;
+/** On a page that is not the app's (a sign-in it was sent to): finish it with a click, look, or leave. Nothing typed, no script. */
+const OFFSITE_OK = new Set(['browser_click', 'browser_snapshot', 'browser_take_screenshot', 'browser_wait_for', 'browser_navigate', 'browser_navigate_back', 'browser_close', 'browser_tabs', 'browser_console_messages', 'browser_network_requests', 'browser_hover', 'browser_resize']);
+/** The page the session's browser is on now: the last address a browser call's result named in this step's log. */
+function currentPage(ctx) {
+  if (!ctx.step) return null;
+  let text = ''; try { text = fs.readFileSync(path.join(ctx.step, 'hooks.jsonl'), 'utf8'); } catch { return null; }
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (!lines[i].includes('page_urls')) continue;
+    let h; try { h = JSON.parse(lines[i]); } catch { continue; }
+    if (Array.isArray(h.page_urls) && h.page_urls.length) return h.page_urls.at(-1);
+  }
+  return null;
+}
+/** A query whose text writes (SQL, GraphQL). */
+const WRITING_QUERY = /\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|merge|replace|upsert|mutation)\b/i;
+/** Path arguments of a connector call go through the same jail as a file tool; a browser file it saves needs a writable place. */
+function connectorPaths(ctx, t, ti) {
+  const saves = /screenshot|pdf|save|download/.test(t.action);
+  for (const k of ['path', 'paths', 'filename', 'file_path', 'filePath', 'directory', 'dir']) {
+    for (const raw of [ti[k]].flat()) {
+      if (typeof raw !== 'string' || !raw) continue;
+      const c = classify(ctx, raw);
+      if (c !== 'rw' && c !== 'ro') return deny('R2', `path jail — ${c}.${saves ? scratchHint(ctx) : ''}`);
+      if (saves && k !== 'paths' && c === 'ro') return deny('R2', `path jail — ${raw} is read-only for this session.${scratchHint(ctx)}`);
+    }
+  }
+  return null;
+}
+function ruleR11(ctx) {
+  const tool = ctx.input.tool_name; const ti = ctx.input.tool_input ?? {};
+  const t = mcpTool(tool);
+  const jailed = connectorPaths(ctx, t, ti);
+  if (jailed) return jailed;
+  if (isBrowserAction(t.action)) {
+    if (t.action === 'browser_run_code') return deny('R11', 'browser_run_code is denied: it reaches past the page (any site, the saved sign-ins). Use the page tools (navigate, click, type, evaluate) on your app\'s local pages');
+    const away = browserTargets(ti).find((u) => !localPage(u, ctx));
+    if (away) return deny('R11', `${t.action} to ${away} is denied: browser tools work on only your app's local pages; a sign-in page your app redirects to is fine`);
+    const page = currentPage(ctx);
+    if (page && !localPage(page, ctx) && !OFFSITE_OK.has(t.action) && !(t.action === 'browser_navigate' && ti.url)) {
+      const host = pageAddress(page)?.hostname || page;
+      return deny('R11', `${t.action} is denied: ${host} is not your app's page: there a session only clicks and looks (to finish a sign-in your app sent it to). Go back to your app's local page first`);
+    }
+    if (typeof (ti.function ?? ti.expression ?? ti.script) === 'string' && LEAVING_SCRIPT.test(ti.function ?? ti.expression ?? ti.script)) return deny('R11', `${t.action} is denied: a script on the page may not leave the page or send data out (location, open, fetch, cookies…). Use browser_navigate to one of your app's local pages, or click`);
+    return allow('R11', `browser tool ${t.action} on the app's local pages`);
+  }
+  if (isReadAction(t.action, t.server) && !(/^query/i.test(t.action) && WRITING_QUERY.test(JSON.stringify(ti)))) return allow('R11', `a read through the ${t.label} connector`);
+  return deny('R11', `${tool} is denied: connectors are read-only in autopilot (the owner's rule). Do not ask about it; list what it would have proven under "Not proven for real" in your report`);
 }
 
 // ---- the decision ------------------------------------------------------------------------------
@@ -693,15 +858,16 @@ export function decide(input, env = process.env) {
   // StructuredOutput is how `--json-schema` returns the auditor's findings; it touches no file.
   if (ctx.role === 'auditor' && tool === 'StructuredOutput') return null;
   if (ctx.role === 'auditor' && !['Read', 'Glob', 'Grep'].includes(tool)) return deny('R2', `${tool} is denied: the auditor only reads`);
+  if (mcpTool(tool)) return ruleR11(ctx);
 
   let d = ruleR2Files(ctx);
   if (d) return d;
   if (tool === 'Bash') {
     const command = withoutHeredocBodies(String(ti.command ?? ''));
     const segs = parseBash(command);
-    d = ruleR2Bash(ctx, segs, command) ?? ruleR3(ctx, segs, command) ?? ruleR4(segs) ?? ruleR7(ctx, bashWriteTargets(segs)) ?? ruleR5(ctx);
+    d = ruleR2Bash(ctx, segs, command) ?? ruleR3(ctx, segs, command) ?? ruleR4(segs) ?? ruleR10(ctx, bashWriteTargets(segs)) ?? ruleR7(ctx, bashWriteTargets(segs)) ?? ruleR5(ctx);
   } else if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
-    d = ruleR7(ctx, [String(ti.file_path ?? ti.notebook_path)]) ?? (tool === 'Write' ? ruleR5(ctx) : null);
+    d = ruleR10(ctx, [String(ti.file_path ?? ti.notebook_path)]) ?? ruleR7(ctx, [String(ti.file_path ?? ti.notebook_path)]) ?? (tool === 'Write' ? ruleR5(ctx) : null);
   }
   return d;
 }
@@ -711,6 +877,7 @@ export function render(d) {
   if (!d) return null;
   const out = { hookSpecificOutput: { hookEventName: 'PreToolUse' } };
   if (d.decision === 'answer') Object.assign(out.hookSpecificOutput, { permissionDecision: 'allow', permissionDecisionReason: `autopilot ${d.rule}: ${d.reason}`, updatedInput: d.updatedInput });
+  else if (d.decision === 'allow') Object.assign(out.hookSpecificOutput, { permissionDecision: 'allow', permissionDecisionReason: `autopilot ${d.rule}: ${d.reason}` });
   else Object.assign(out.hookSpecificOutput, { permissionDecision: 'deny', permissionDecisionReason: `autopilot ${d.rule}: ${d.reason}` });
   if (d.stop) Object.assign(out, { continue: false, stopReason: d.stop });
   return out;
@@ -728,10 +895,11 @@ function main() {
   if (step) {
     const brief = JSON.stringify(input.tool_input ?? null);
     try {
-      fs.appendFileSync(path.join(step, 'hooks.jsonl'), JSON.stringify({
+      const scrub = (line) => (mcpTool(input.tool_name) ? line.replace(/([?&#](?:code|state|token|access_token|id_token|refresh_token|session|sig|signature|auth)=)[^&#\s"\\]+/gi, '$1…') : line); // a sign-in code in an address
+      fs.appendFileSync(path.join(step, 'hooks.jsonl'), scrub(JSON.stringify({
         t: new Date().toISOString(), hook: 'PreToolUse', tool_name: input.tool_name, rule: d?.rule ?? null, decision: d?.decision ?? 'pass', reason: d?.reason ?? null, gate: d?.gate ?? undefined, prototype: d?.prototype ?? undefined,
         agent_id: input.agent_id, agent_type: input.agent_type, tool_use_id: input.tool_use_id, tool_input: brief && brief.length > 4000 ? brief.slice(0, 4000) + '…' : input.tool_input ?? null,
-      }) + '\n');
+      })) + '\n');
     } catch { /* logging never changes a decision */ }
   }
   const out = render(d);

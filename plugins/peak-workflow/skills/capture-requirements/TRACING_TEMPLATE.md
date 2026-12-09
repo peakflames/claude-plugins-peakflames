@@ -10,7 +10,11 @@ Used by the Haiku sub-agent invoked in Step 3A.5 and Step 3B.4. One sidecar per
 The tracing sidecar captures the **static linkage** from each TOR ID to its upstream sources
 at the time the requirement was written. It answers: "Why does this requirement exist?" — by
 pointing back to the product vision section and ConOps scenario step it serves, or — for
-baseline TORs — to the `CLAUDE.md` Tool Hygiene & Operability or UX Baseline line it implements.
+baseline TORs — to the `CLAUDE.md` Tool Hygiene & Operability or UX Baseline line it implements, and
+for a real-thing TOR written for a faked boundary — to that boundary (`Faked boundaries`, which
+is not a `CLAUDE.md` section but the list of boundaries tests fake, capture-requirements Step 1
+item 0d; it is recorded under `claude_md` because that list comes from the stack `CLAUDE.md`
+declares, and `tor-lifecycle` prints it as `faked boundary — <name>`).
 
 **The sidecar covers the live set only.** It has one entry per Scenario in its feature file —
 no more, no less. An entry is added when a requirement is added (including a supersede
@@ -50,6 +54,12 @@ For each TOR ID in the feature file:
 4b. If the Scenario sits under the `# Safety` banner, trace it to the ConOps §8
    `What Must Never Happen` table under `conops` with `"scenario": "§8"`, `"step": null`, and a
    paraphrase naming the hazard. Never record a Safety TOR as `orphan_requirement`.
+4c. The main agent's brief lists the real-thing TORs written for faked boundaries (Step 1 item 0d),
+   one `<TOR ID> — <boundary name>` per line. Trace each under `claude_md` with `section:
+   "Faked boundaries"` and `line` = the boundary name verbatim, plus a 1–2 sentence paraphrase
+   naming what the real boundary is and why tests fake it — in addition to any vision or ConOps
+   trace you find. Never record such a TOR as `orphan_requirement`, and never infer a faked-boundary
+   TOR yourself: only the IDs the brief lists.
 5. If a credible trace cannot be found for any source: record the TOR ID under
    `coverage_gaps` with `gap_type: "orphan_requirement"`.
 6. After processing all TOR IDs, enumerate ConOps scenario steps and PV goals that are
@@ -94,9 +104,9 @@ Write the sidecar as valid JSON to `docs/requirements/{NN}-{name}.feature.tracin
         ],
         "claude_md": [
           {
-            "section": "{Tool Hygiene & Operability | UX Baseline}",
-            "line": "{bold line label, e.g. Screen states, or Desktop conventions — single instance}",
-            "paraphrase": "{1–2 sentences in your own words explaining which baseline convention this requirement implements}"
+            "section": "{Tool Hygiene & Operability | UX Baseline | Faked boundaries}",
+            "line": "{bold line label, e.g. Screen states, or Desktop conventions — single instance; for Faked boundaries, the boundary name, e.g. email provider}",
+            "paraphrase": "{1–2 sentences in your own words explaining which baseline convention (or faked boundary) this requirement implements}"
           }
         ]
       }

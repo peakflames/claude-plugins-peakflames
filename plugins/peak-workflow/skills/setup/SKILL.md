@@ -50,7 +50,7 @@ Check for the presence and completeness of each section below. Report a status f
 | **Tool Hygiene & Operability** | Declares project type (CLI / Web app / Desktop app / Service / Library / Embedded / Hybrid) and the project's chosen mechanisms for: version exposure to the user, version stamped at log startup, version single source of truth, logging convention (levels and format), exit code convention, stdout/stderr discipline, and error-message standard. These mechanisms become baseline TOR requirements via `/peak-workflow:capture-requirements`. |
 | **UX Baseline** | Project type Web app, Desktop app, or Hybrid with a UI only. Declares the design system (default shadcn/ui on Tailwind, themed only through CSS-variable tokens) and the interaction conventions every screen must meet: screen states, keyboard & focus, forms, destructive actions, progress feedback, layout floor, contrast, reduced motion, navigation, and (desktop) application-menu conventions. Each TOR line becomes a baseline UX TOR via `/peak-workflow:capture-requirements` (Step 3A.2.2); the walking skeleton in `/peak-workflow:plan-project` installs the design system; `/peak-workflow:wrapup-epic` runs the UX Baseline check on every UI epic. For CLI / Service / Library / Embedded projects report `[N/A] UX Baseline — no user interface`. If Tool Hygiene & Operability is also missing, the Project type is not yet known — report `[MISS] UX Baseline — resolved after Project type is captured in Step 3` and let Step 3 turn it into `[N/A]` or a populated section. |
 | **Security Baseline** | Lists the load-bearing coding-standard reminders that are NOT testable as positive observable shall-statements: no `shell=True` / `eval` on user input, no logging of secrets or PII, no secrets committed to the repo. Reviewed by `/peak-workflow:wrapup-epic`, not derived as TORs. |
-| **Peak Workflow** | References the peak commands (`/peak-workflow:discover`, `/peak-workflow:mockup`, `/peak-workflow:capture-requirements`, `/peak-workflow:plan-project`, `/peak-workflow:add`, `/peak-workflow:triage`, `/peak-workflow:start-epic`, `/peak-workflow:wrapup-epic`, `/peak-workflow:pause`, `/peak-workflow:quick-fix`, `/peak-workflow:refresh-docs`, `/peak-workflow:status`, `/peak-workflow:setup`, `/peak-workflow:upgrade`, `/peak-workflow:new-project`) and points to the requirements directory (`docs/requirements/`) and implementation plan |
+| **Peak Workflow** | References the peak commands (`/peak-workflow:discover`, `/peak-workflow:mockup`, `/peak-workflow:capture-requirements`, `/peak-workflow:plan-project`, `/peak-workflow:add`, `/peak-workflow:triage`, `/peak-workflow:start-epic`, `/peak-workflow:wrapup-epic`, `/peak-workflow:pause`, `/peak-workflow:quick-fix`, `/peak-workflow:refresh-docs`, `/peak-workflow:status`, `/peak-workflow:doctor`, `/peak-workflow:setup`, `/peak-workflow:upgrade`, `/peak-workflow:new-project`) and points to the requirements directory (`docs/requirements/`) and implementation plan |
 | **Verification & Quality Gates** | Lists concrete checks to run before marking an epic complete (e.g., build, tests, linting, visual checks, brand audits) |
 | **Important Reminders** | Project-specific constraints that prevent common mistakes |
 | **Reference Materials** | Pointers to docs, patterns, or external resources that inform implementation |
@@ -227,7 +227,7 @@ than letting the user infer that deferral keeps the project small.
 
 | Provider answer | What goes in the stack |
 |---|---|
-| Named and approved | The sheet's auth layer with that provider enabled (the web sheet's 6.3 shows Google and Microsoft). Record the provider in the Tech Stack table. Tests still sign in through the email-and-password test helper; the provider round-trip is verified by hand against the real tenant. **Ask who signs in:** only people inside the organization (*org-only* — restrict to the organization's domain), or outsiders too — volunteers, customers (*mixed audience* — no domain restriction; the organization's role, e.g. coordinator, is granted only to accounts the provider verifies as inside the organization's domain; outsiders may use the same provider with a personal account or email and password). Record the mode next to the provider. |
+| Named and approved | The sheet's auth layer with that provider enabled (the web sheet's 6.3 shows Google and Microsoft; for any other provider, such as Okta, the sheet has no recipe — the skeleton configures it from the provider's own documentation, and if that cannot be done there, use Deferred mode and record the provider as the candidate). Record the provider in the Tech Stack table. Tests still sign in through the email-and-password test helper; the provider round-trip is verified by hand against the real tenant. **Ask who signs in:** only people inside the organization (*org-only* — restrict to the organization's domain), or outsiders too — volunteers, customers (*mixed audience* — no domain restriction; the organization's role, e.g. coordinator, is granted only to accounts the provider verifies as inside the organization's domain; outsiders may use the same provider with a personal account or email and password). Record the mode next to the provider. |
 | A vendor is likely but unconfirmed — *"I think we use Microsoft, I'd have to ask IT"* | **Deferred mode** below, and record the candidate and who confirms it. Hand the user the one question to ask: *"Are we on Microsoft Entra ID, and can we register an application?"* A named vendor usually turns the later work into a configuration change, not a rebuild — do not discard the hint. |
 | Still to be worked out, or "I don't know" | **Deferred mode** below. |
 
@@ -322,10 +322,10 @@ simply absent reads as an oversight, while `N/A — no file uploads (shape Q3)` 
 decision.
 
 On the web sheet the rows each answer drops are: Q2 "no" → Auth; Q3 "no" → Object storage and
-Local S3; Q4 "no" → Live updates; Q5 "no" → Secrets (only reachable when Q2 and Q3 are also "no").
+Local S3; Q4 "no" → Live updates; Q5 "no" → Secrets (only reachable when Q2 and Q3 are also "no"). Email delivery follows Auth (sheet 2.1): it is dropped only when sign-up is not public and the product sends no mail of its own.
 Per-request streaming is marked `N/A — no streamed responses` unless the product streams a long
 generated reply (an AI answer, a report being written). A Service or API marks the frontend rows
-(Frontend build, UI, Styling, Icons, Client state, Routing, Component tests)
+(Frontend build, UI, Styling, Icons, Client state, Routing)
 `N/A — no user interface (Service or API)`.
 On the desktop sheet: Q6 "no" → Auto-update. Each sheet with a **Section 2.1 Dropping a
 layer** lists what else leaves with the row — `plan-project` applies it. Not every "no" maps onto
@@ -340,7 +340,13 @@ the user in the single confirmation at the end of this step as a few short plain
 runs, where data lives, how people sign in, how it is checked — technical names in parentheses),
 not as its own question and not as one line per layer. Record the accepted picks in
 `CLAUDE.md`'s Tech Stack table, and note in the section which sheet it came from so
-`plan-project` can read the same one. Sections 3 (Repository Layout), 4 (Configuration Files),
+`plan-project` can read the same one. **A provider that costs money is written as a decision still to
+make:** when the sheet leaves the concrete provider open — the web sheet's Hosting row and, when
+kept, its Email delivery row — the Tech Stack row carries the sheet's pick as the candidate and
+ends `— TBD — set by the walking-skeleton epic (provider confirmed with the user)`, so `plan-project`
+lists it in the skeleton and `start-epic` asks which provider before anything is bought. A row the
+sheet already settles at no cost (the static sheet's GitHub Pages hosting) is written as decided.
+Sections 3 (Repository Layout), 4 (Configuration Files),
 and the later sections are for `plan-project` to apply when it builds the walking skeleton —
 not to be dumped into the conversation here.
 
@@ -356,12 +362,12 @@ confirmation; where no clear standard exists, write `TBD — set by the walking-
 | Rust | `cargo run --` | `cargo test` (`tests/`) | `cargo clippy -- -D warnings` / `cargo fmt` | `cargo build --release` | `Cargo.toml [package.version]` | `tracing` to stderr (`src/main.rs`) |
 | Go | `go run .` | `go test ./...` (`.`) | `go vet ./...` / `gofmt -w .` | `go build ./...` | `const Version` in `version.go` | `log/slog` to stderr (`main.go`) |
 | C# / .NET | `dotnet run --project src/<Name>` | `dotnet test` (`tests/`) | `dotnet format --verify-no-changes` / `dotnet format` | `dotnet build` | `<Version>` in the app's `.csproj` (or `Directory.Build.props`) | `Microsoft.Extensions.Logging` JSON console (`Program.cs`) |
-| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side unit tests in `tests/unit`, hardware-in-the-loop in `tests/hil`) (`tests/unit tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
+| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side tests in `tests/host` that run the whole firmware with the hardware faked, hardware-in-the-loop in `tests/hil`) (`tests/host tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
 
 The toolchain table is the *language* default and exists only for projects no sheet covers; it
 never overrides a sheet or existing code. Embedded values that depend on the board are all `TBD`
 until the skeleton confirms the board — a bare CMake guess would be wrong for most boards.
-`tests/hil` holds the hardware-in-the-loop checks that need the board connected.
+`tests/host` holds the host-side tests that run the whole firmware with the hardware faked; `tests/hil` holds the hardware-in-the-loop checks that need the board connected (which requirements go where: start-epic's plan template, "Requirements-based tests" block).
 
 Every project type that stores data: start with SQLite unless the user names another database,
 the product has no persistence, or it is Embedded (record storage as `TBD — set by the
@@ -392,16 +398,20 @@ that has them:
 | Stack | Start | Tests | Notes to write |
 |---|---|---|---|
 | Existing code | The manifest's scripts / the README; where they are silent, the toolchain-table row for the detected language | The manifest's test script, else the toolchain row | Whatever the code already does |
-| Toolchain table row (named language, or CLI tool / Library / Embedded) | Its *Run / start* column | Its *Tests* column | Embedded: host-side tests run on the computer; `tests/hil` and on-device runs need the board connected and are `TBD — set by the walking-skeleton epic` until it is chosen |
-| Web sheet | `bun run dev` (API on `:3000`, web on `:5173` with proxy); `docker compose up -d s3 s3-init` first when object storage is in the stack | `bun run test`; `bun run test:e2e` (needs Docker running and `.env` copied from `.env.example`) | The sheet's Section 10 Daily Commands. Name Docker as a prerequisite |
-| Static SPA sheet | `bun run dev` (Vite on `:5173`) | `bun run test`; `bun run test:e2e` (builds and previews the production bundle first) | No server — nothing to mock; verification uses the real app and its real IndexedDB |
-| Desktop sheet | `bun run dev` (electron-vite, live main process, renderer HMR) | `bun run test`; `bun run test:e2e` (builds, then Playwright Electron against the build) | Needs Bun and Node.js 22.12+ (LTS) installed — Playwright and electron-vite run on Node. Add the web sheet's rows only if the app also runs a service of its own |
+| Toolchain table row (named language, or CLI tool / Library / Embedded) | Its *Run / start* column | Its *Tests* column | Embedded: host-side tests (`tests/host`) run on the computer; `tests/hil` and on-device runs need the board connected and are `TBD — set by the walking-skeleton epic` until it is chosen |
+| Web sheet | `bun run dev` (API on `:3000`, web on `:5173` with proxy); `docker compose up -d s3 s3-init` first when object storage is in the stack | `bun run test` (API tests in `tests/api`, against the real database); `bun run test:e2e` (needs Docker running and `.env` copied from `.env.example`) | The sheet's Section 10 Daily Commands. Name Docker as a prerequisite |
+| Static SPA sheet | `bun run dev` (Vite on `:5173`) | `bun run test:e2e` (builds and previews the production bundle first) | No server — nothing to mock; verification uses the real app and its real IndexedDB |
+| Desktop sheet | `bun run dev` (electron-vite, live main process, renderer HMR) | `bun run test:e2e` (builds, then Playwright Electron against the build) | Needs Bun and Node.js 22.12+ (LTS) installed — Playwright and electron-vite run on Node. Add the web sheet's rows only if the app also runs a service of its own |
 
 Always write this line, for every project type — it is a plugin convention, not a question:
 *"Verification runs against the real, running project with its real local data. Never mock the
-project's own API or database to make a check pass."* Embedded adds: *"Host-side unit tests may
-fake the hardware (sensors, relays); any requirement about the device itself is verified on the
-connected board."*
+project's own API or database to make a check pass."* Then append: *"Tests are requirements-based
+only: every test traces to a TOR and drives the running product through an interface a person or
+another system uses; no unit or component tests (the full rule: peak-workflow's start-epic plan
+template, 'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded also appends: *"Host-side
+tests in `tests/host` run the whole firmware on the computer with the hardware faked (sensors,
+motors, relays); real-hardware, Safety and device-identity requirements are verified on the
+connected board (`tests/hil`) — the same plan template block says which."*
 
 **Playwright browsers (web and static SPA sheets, UI project types only)** — also written into Local Environment.
 `bun run test:e2e` needs the Chromium build that matches the project's pinned `@playwright/test`.
@@ -426,7 +436,8 @@ every one has a correct answer for the project type.
 2. *Version exposure* — how does an end user observe the running tool's version? The
    mechanism varies by project type; the requirement that *some mechanism exists* is
    universal. Defaults:
-   - CLI: `--version` flag printing `<name> v<semver>` to stdout, exit 0
+   - CLI: `--version` flag printing `<name> v<semver>` to stdout, exit 0 — declare any short alias
+     with it (`-v/--version`) so the requirement names the alias too
    - Web app (with a server): GET `/version` endpoint returning JSON `{name, version}`, plus the
      version in the app footer (web sheet: `apps/api/src/app.ts` and
      `apps/web/src/components/app-footer.tsx`, both reading `packages/core/src/app.ts`)
@@ -649,7 +660,8 @@ line by line only where the user asks.
       visible display.
     - Single instance: launching the app while it is running focuses and restores the existing
       window (and opens any passed file in it) instead of starting a second instance.
-    - Open / Save / Export use the platform's native file dialogs with file-type filters.
+    - Open / Save / Export use the platform's native file dialogs, with file-type filters when
+      a file is picked (a folder picker has none).
 
 Generate the section using this template. Keep the bold labels exactly as written — downstream
 skills cite them. Bracketed `[Web app: … / Desktop app: …]` choices are resolved to the one
@@ -728,8 +740,8 @@ form input survives an accidental reload of the same screen. (WCAG 2.2 SC 3.3.7)
   with a shortcut displays it.
 - Window size, position, and maximized state are restored on relaunch, clamped to a visible display.
 - A second launch focuses and restores the running window instead of starting a new instance.
-- [N/A unless a file operation exists: Open / Save / Import / Export use native file dialogs
-  with file-type filters.]
+- [N/A unless a file operation exists: Open / Save / Import / Export use native file dialogs,
+  with file-type filters when a file is picked (a folder picker has none).]
 ```
 
 **Security Baseline** (if missing):
@@ -799,16 +811,17 @@ touches user data.
   (link them even before they exist; `plan-project` Step 7 reads this section)
 - Requirements baseline: `docs/requirements/`
 - Implementation plan: `docs/implementation-plan/` — run `/peak-workflow:status` for the dashboard
-- List the peak commands: `/peak-workflow:discover`, `/peak-workflow:mockup`, `/peak-workflow:capture-requirements`, `/peak-workflow:plan-project`, `/peak-workflow:add`, `/peak-workflow:triage <issue|description>`, `/peak-workflow:start-epic <id>`, `/peak-workflow:wrapup-epic <id>`, `/peak-workflow:pause`, `/peak-workflow:quick-fix <issue|description>`, `/peak-workflow:refresh-docs`, `/peak-workflow:status`, `/peak-workflow:setup`, `/peak-workflow:upgrade`, `/peak-workflow:new-project`
+- List the peak commands: `/peak-workflow:discover`, `/peak-workflow:mockup`, `/peak-workflow:capture-requirements`, `/peak-workflow:plan-project`, `/peak-workflow:add`, `/peak-workflow:triage <issue|description>`, `/peak-workflow:start-epic <id>`, `/peak-workflow:wrapup-epic <id>`, `/peak-workflow:pause`, `/peak-workflow:quick-fix <issue|description>`, `/peak-workflow:refresh-docs`, `/peak-workflow:status`, `/peak-workflow:doctor`, `/peak-workflow:setup`, `/peak-workflow:upgrade`, `/peak-workflow:new-project`
 - Leave room for a `**Recommended skills:**` line — Step 8 writes it for Web app / Desktop app / Hybrid-with-UI projects only; for CLI / Service / Library / Embedded projects write nothing.
 
 **Verification & Quality Gates** (if missing) — **default, no questions.** Fill every row from
 the same source as Local Environment (existing code → sheet → toolchain table):
 
-- *Build, Tests, Lint* — reference-sheet stacks: Build `bun run build`, Tests `bun run test` plus
-  `bun run test:e2e`, Lint `bun run lint`; `bun run check` (typecheck + lint + deadcode + tests)
-  is the single pre-commit gate when the project took the sheet's `package.json` unchanged.
-  Otherwise the toolchain table's columns.
+- *Build, Tests, Lint* — reference-sheet stacks: Build `bun run build`, Tests `bun run test`
+  (web sheet only) plus `bun run test:e2e`, Lint `bun run lint`; `bun run check` (web sheet: typecheck + lint + deadcode
+  + tests; static SPA and desktop sheets: typecheck + lint + deadcode) is the single pre-commit gate when the project took the sheet's `package.json` unchanged,
+  and is written as the **Check** row so `wrapup-epic` Step 1.3 runs typecheck and deadcode too.
+  Otherwise the toolchain table's columns, and no **Check** row unless the toolchain has one.
 - *Visual / console* (UI only) — `playwright-cli` against the running app for a web UI; the
   Playwright Electron harness in `tests/e2e/` for a desktop app.
 - *Brand* — omit unless the user mentioned brand guidelines or a brand skill is installed.
@@ -816,9 +829,8 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
   debug console after flashing, or `TBD — set by the walking-skeleton epic` until the board is
   known.
 - *Test directories* — the directories the project will actually have, space-separated, E2E
-  last: web sheet `tests/unit tests/api tests/components tests/e2e`; static SPA
-  `tests/unit tests/components tests/e2e`; desktop sheet `tests/unit tests/components tests/e2e`;
-  otherwise the toolchain table's *Tests* column.
+  last: web sheet `tests/api tests/e2e`; static SPA `tests/e2e`; desktop sheet `tests/e2e`;
+  Embedded `tests/host tests/hil`; otherwise the toolchain table's *Tests* column.
 - *E2E browsers* (web and static SPA sheets, UI only) — keep the Tests row's `[web / static SPA
   only]` note; drop it for every other project.
 
@@ -827,22 +839,24 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
   `Test directories` line, which is **space-separated**, no commas, E2E directory last). Omit
   the `(UI only)` rows for CLI / Service / Library / Embedded projects; include the `Run the
   tool` row for CLI and Embedded projects only; drop the second half of the `Tests` row when
-  there is no E2E suite.
+  there is no E2E suite, and the first half when the sheet has no `bun run test` (static SPA and
+  desktop sheets: E2E only).
 
-  `tests/ e2e/` in the template below is a placeholder, not a default — write the directories
+  `tests/api tests/e2e` in the template below is a placeholder, not a default — write the directories
   listed above. A directory named here that does not exist makes every `start-epic` and
   `wrapup-epic` grep silently return nothing:
 
 ```markdown
 ## Verification & Quality Gates
 
-**Test directories:** tests/ e2e/
+**Test directories:** tests/api tests/e2e
 
 Run every applicable check before marking an epic Implemented or Complete:
 
 - **Build:** `[build command]`
-- **Tests:** `[unit command]` (tests/); `[e2e command]` (e2e/) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
+- **Tests:** `[test command]` ([its directory: tests/api, tests/host, or the toolchain table's]); `[e2e command]` (tests/e2e) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
 - **Lint / format:** `[lint command]`
+- **Check (typecheck, lint, deadcode):** `[check command]` *(sheet stacks: `bun run check`; omit when the project has no such command)*
 - **Run the tool:** `[invocation with known input]` → `[expected output]` *(CLI: the walking-skeleton epic uses the `--version` invocation here; Embedded: the boot banner read from the connected board — domain inputs apply once the owning epic ships)*
 - **Visual / console (UI only):** [`playwright-cli` against the running app / the Playwright Electron harness in `tests/e2e/`]
 - **Brand (UI only, if a brand skill is configured):** [skill name]
@@ -862,9 +876,11 @@ If the second answer is still ambiguous, accept it and add a note in the written
 decision this run recorded that a later session could undo by accident — for example *"Browser-only
 app: there is no server; anything needing one is a Product shape change (see above)"*, the
 deferred-sign-in rule, or an attribution field — *"Every record carries an Entered by field (typed
-initials); there is no sign-in"*. For an Embedded product that switches mains power or heat, always
+initials); there is no sign-in"*. For an Embedded product that drives anything that moves or heats (mains power, a heater, a
+motor, a valve, an actuator), always
 write the **Bench only** rule here: *"Bench only: before flashing or running the board or anything
-under tests/hil/, the user confirms the equipment is unplugged and the output drives a test lamp;
+under tests/hil/, the user confirms the equipment is unplugged, any motor or actuator is uncoupled
+from its mechanism, and the output drives a test lamp or dummy load;
 `HIL_BENCH=1` goes only on that confirmed command line."* With nothing to record, write *"None yet — add project-specific gotchas here
 as they are discovered."*; on a new project that line counts as populated, not `[WEAK]`.
 
@@ -907,7 +923,7 @@ them. Format fix: the sheet's `bun run lint:fix`, or the toolchain table's *form
   - *CLI tool:* run the tool with a known input and check stdout (e.g., `python -m fibcalc 10` → expect `55`). For the walking-skeleton epic, which has no domain logic, the known input is the `--version` invocation (`python -m fibcalc --version` → `fibcalc v0.1.0`, exit 0).
   - *Web app / Service:* `curl` the version endpoint on the port the project actually uses (web sheet: `curl http://localhost:3000/version`; .NET: the port in `Properties/launchSettings.json`) or use `playwright-cli`. Static SPA: `bun run test:e2e`, which builds and previews the bundle.
   - *Desktop app:* `bun run test:e2e` alone — it builds and launches the app itself; do not also run `bun run dev`.
-  - *Embedded:* host-side tests, then flash and read the boot banner on the debug console, on the bench setup when the product switches mains power or heat — or `TBD — set by the walking-skeleton epic`.
+  - *Embedded:* host-side tests, then flash and read the boot banner on the debug console, on the bench setup when the product drives anything that moves or heats — or `TBD — set by the walking-skeleton epic`.
 
 When generating the Verification Before Commit section for a CLI tool or Embedded project, omit the `curl` and `playwright` references — replace the "Verify" step with the tool invocation (or flash + boot banner) command, drop the `[stop command]` line from the example, and reword its comments to "Build" and "Run the tool with a known input". For desktop projects replace curl / playwright with `bun run test:e2e`, which builds and launches the app itself.
 - Generate the section using this template, filling in the project-specific commands:
@@ -1010,8 +1026,8 @@ something different.
 What it is: A habit tracker for one person, used in the browser on their own devices.
 How it's built (the recommended stack): runs entirely in the browser (React + Vite), saves to
   the browser's own storage (IndexedDB), published free on GitHub Pages.
-How it's checked before each commit (standard for this stack): type check, lint, tests
-  (`bun run check`), plus browser tests (`bun run test:e2e`).
+How it's checked before each commit (standard for this stack): type check, lint, dead-code
+  check (`bun run check`), plus browser tests (`bun run test:e2e`).
 Version: shown in the app footer and the first console line (from package.json).
 Screens: follow standard accessibility rules — keyboard use, readable contrast, clear error
   messages, confirmation before deleting.
@@ -1032,7 +1048,7 @@ The summary also carries the housekeeping that used to be separate questions: re
 will be created (README, CHANGELOG, the docs stubs, and on a new project the format stamp
 `docs/.peak-workflow.toml` — listed as *"skipped until Python 3.11+ is installed"* when Step 1
 found none, with the install hint), `.gitignore` entries that will be appended (existing
-repositories), recommended add-on skills not yet installed (Step 8), the shadcn helper on shadcn
+repositories), the LF line-ending rule when `.gitattributes` lacks one (Step 7.4b), recommended add-on skills not yet installed (Step 8), the shadcn helper on shadcn
 stacks when it is not already present (Step 9.0 — *"I'll add the shadcn/ui helper for Claude — a
 skill and a component-lookup server — so it builds screens with the right components"*), the
 Playwright browser download on web and static SPA stacks (*"I'll download the test browser"* when
@@ -1415,6 +1431,33 @@ Check whether `.gitignore` exists at the repo root.
   bare `.claude/` line) — Step 9.0 commits them. List a fix in the confirmation that narrows such a
   pattern to `.claude/settings.local.json`, which stays ignored.
 
+### 7.4b: Line endings (.gitattributes)
+
+Run with 7.4, before the Step 3 confirmation. Git for Windows checks text out with CRLF by
+default, and formatters (Biome, Prettier, Ruff), linters and peak-workflow's own scripts expect
+LF, so a Windows checkout without an LF rule fails its lint for no real reason. Every project type
+gets the rule, because a teammate or a later machine may be on Windows.
+
+Check the repo-root `.gitattributes` for a line that sets `eol=lf` on `*` (e.g. `* text=auto eol=lf`).
+
+- **Present:** `[PASS] .gitattributes — line endings pinned to LF`.
+- **Missing** (no file, or no such line): `[MISS] .gitattributes — line endings not pinned`. List
+  in the Step 3 confirmation *"I'll pin line endings to LF so the project checks out the same on
+  Windows"*, and on a confirmed setup add these lines to `.gitattributes` (creating it when
+  absent, keeping any existing lines):
+
+  ```
+  # Same line endings on every machine (Git for Windows checks text out as CRLF by default).
+  * text=auto eol=lf
+  *.bat text eol=crlf
+  *.cmd text eol=crlf
+  ```
+
+  Then `git add --renormalize .`, so the setup commit also carries any file that was committed
+  with CRLF. After the setup commit, on a Windows checkout of existing code, refresh the working
+  tree to LF: `git rm -rq --cached . && git reset -q --hard` (safe only on the clean tree right
+  after that commit; never with uncommitted changes).
+
 ### 7.5: CI Configuration
 
 Check whether any of these exist:
@@ -1487,6 +1530,7 @@ Print a final checklist:
 [PASS / MISS / WEAK] CHANGELOG.md
 [PASS / MISS]        LICENSE
 [PASS / MISS / WEAK / N/A] .gitignore
+[PASS / MISS]        .gitattributes (LF)
 [PASS / MISS / N/A]  CI configuration
 [PASS / MISS / N/A]  Lockfile ({stack-specific filename})
 ```

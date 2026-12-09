@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { PLUGIN_DIR, defaultConfig, effortFor, eventLine, loadConfig, noteSubject, presenceRule, spendRule, unprovenLines, lintPlan, networkProblems, REGISTRIES, scopeFlags, sessionSettings } from '../driver.mjs';
-import { DRIVER, E1, FAKE, SEED, addEpic, alive, buildActions, buildScript, git, happy, makeProject, planScript, planText, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
+import { PLUGIN_DIR, defaultConfig, localDate, ownerLook, verdictWords, scratchRule, effortFor, eventLine, loadConfig, noteSubject, presenceRule, spendRule, unprovenLines, lintPlan, networkProblems, REGISTRIES, scopeFlags, sessionSettings } from '../driver.mjs';
+import { estimateCost, failingTests } from '../lib.mjs';
+import { DRIVER, E1, FAKE, SEED, addEpic, alive, killFakes, buildActions, buildScript, git, happy, makeProject, planScript, planText, quick, readJson, waitFor, wrapupActions, wrapupScript } from './helpers.mjs';
 
 const go = (p, opts = {}) => p.go(opts);
 
@@ -65,10 +66,15 @@ test('happy path: plan captured, build gets prompt.md with ${CLAUDE_PLUGIN_ROOT}
   assert.equal(answer.response.response.behavior, 'deny');
   assert.equal(readJson(path.join(dir, 'build-1', 'control-requests.json'))[0].tool_name, 'Bash');
 
-  // Checks and merge are recorded; the merge is a --no-ff merge on the clone's develop.
+  // Checks and merge are recorded; the merge is a --no-ff merge on the clone's develop, and the epic's decision record
+  // is one commit on top of it.
   assert.equal(readJson(path.join(dir, 'check-build-1.json')).pass, true);
   assert.equal(readJson(path.join(dir, 'check-verify-1.json')).pass, true);
-  assert.equal(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop').split(' ').length, 3);
+  assert.equal(git(p.clone, 'rev-list', '--parents', '-n', '1', 'develop~1').split(' ').length, 3);
+  assert.equal(git(p.clone, 'rev-parse', 'develop~1'), p.epic(E1.id).mergeSha);
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop'), `docs(epic-${E1.id}): record what autopilot decided and what a person should confirm`);
+  assert.equal(git(p.clone, 'diff', '--name-only', 'develop~1', 'develop'), `docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`);
+  assert.equal(git(p.clone, 'status', '--porcelain'), '');
   assert.equal(git(p.clone, 'branch', '--list', E1.branch), '');
   assert.equal(git(p.clone, 'remote'), '');
 
@@ -81,6 +87,36 @@ test('happy path: plan captured, build gets prompt.md with ${CLAUDE_PLUGIN_ROOT}
   assert.equal(report.epics[0].outcome, 'MERGED');
   assert.equal(report.spentUsd, 2.01); // plan 0.40 + build 0.30 + audit 0.01 + verify 1.30
   assert.ok(!fs.existsSync(path.join(p.state, 'lock')));
+});
+
+test('a step\'s model changed while a run goes reaches the next step; the run\'s own keys are never read again; step.json names model and effort', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/plan`]: { ...planScript(E1), actions: [{ do: 'sleep', ms: 1500 }, ...planScript(E1).actions] } });
+  const running = go(p);
+  await waitFor(() => fs.existsSync(p.dir(E1.id, 'plan-1', 'step.json')));
+  // The owner asks for Opus for the build while the plan runs, and something changes the run's mode by hand.
+  const settings = path.join(p.state, 'settings.json');
+  fs.writeFileSync(settings, JSON.stringify({ ...readJson(settings), budgets: { build: { model: 'opus' } } }));
+  const cfgFile = path.join(p.runDir(), 'config.json');
+  fs.writeFileSync(cfgFile, JSON.stringify({ ...readJson(cfgFile), mode: 'provisional', realSpend: true }));
+  await running;
+
+  assert.deepEqual([readJson(p.dir(E1.id, 'plan-1', 'step.json')).model, readJson(p.dir(E1.id, 'plan-1', 'step.json')).effort], ['sonnet', 'high'], 'the running step keeps what it started with');
+  const build = p.calls().find((c) => c.key === `${E1.id}/build-1`);
+  assert.equal(build.argv[build.argv.indexOf('--model') + 1], 'opus');
+  assert.equal(build.argv[build.argv.indexOf('--effort') + 1], 'medium', 'effort follows the new model when none is set');
+  assert.deepEqual([readJson(p.dir(E1.id, 'build-1', 'step.json')).model, readJson(p.dir(E1.id, 'build-1', 'step.json')).effort], ['opus', 'medium']);
+  const log = fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8');
+  assert.equal((log.match(/settings changed: /g) ?? []).length, 1, 'logged once');
+  assert.match(log, /settings changed: build model now opus \(was sonnet\); build effort now medium \(was high\)\n/);
+  assert.match(log, new RegExp(`${E1.id}: build-1 starting \\(builder, opus, effort medium, `));
+  const starts = fs.readFileSync(path.join(p.runDir(), 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((e) => e.type === 'step-start');
+  assert.deepEqual(starts.map((e) => [e.step, e.model, e.effort]), [['plan-1', 'sonnet', 'high'], ['build-1', 'opus', 'medium'], ['audit-1', 'opus', 'medium'], ['verify-1', 'opus', 'medium']]);
+  // The run's own keys stay as they were at launch: a run never switches mode or a money answer mid-way.
+  const state = readJson(path.join(p.runDir(), 'state.json'));
+  assert.deepEqual([state.mode, state.realSpend], ['full', null]);
+  assert.doesNotMatch(log, /provisional/);
+  assert.equal(p.epic(E1.id).state, 'MERGED');
 });
 
 test('events: a happy run writes one line per milestone, in order, and each reads as a plain sentence', async (t) => {
@@ -96,7 +132,7 @@ test('events: a happy run writes one line per milestone, in order, and each read
   const label = `${E1.id} (${E1.slug}) — CSV import`;
   assert.deepEqual(events.filter((e) => e.epic).map((e) => [e.epic, e.label]).at(0), [E1.id, label]);
   assert.deepEqual([events.at(-1).why, events.at(-1).spentUsd], ['queue done', 2.01]);
-  const lines = events.map(eventLine);
+  const lines = events.map(eventLine).map(quick);
   assert.deepEqual(lines.filter((l) => !/finished in/.test(l)), [
     'Autopilot started: 1 epic queued.', `Starting ${E1.id} — CSV import`, `Planning ${E1.id} — CSV import`, `Building ${E1.id} — CSV import`,
     "Autopilot's checks on the build passed", `Reviewing ${E1.id} — CSV import`, 'The independent reviewer found nothing', `Verifying ${E1.id} — CSV import`,
@@ -111,6 +147,11 @@ test('events: a happy run writes one line per milestone, in order, and each read
   assert.equal(ev({ type: 'step-end', kind: 'verify', outcome: 'infra', why: 'exit 1, no result line', minutes: 2 }), 'Verification stopped on a technical error after 2 min');
   assert.equal(ev({ type: 'epic-start', resumedAt: 'CHECK_BUILD' }), `Continuing ${E1.id} — CSV import from where it stopped`);
   assert.equal(ev({ type: 'check', name: 'build', pass: false, failed: ['tests-green', 'clean-tree'] }), "Autopilot's checks on the build found a problem: the tests do not pass; files were left uncommitted");
+  assert.equal(ev({ type: 'check', name: 'verify', pass: false, failed: ['verdict'] }), 'Final checks after the merge found a problem: the merge was not made the expected way');
+  assert.equal(ev({ type: 'check', name: 'verify', pass: false, failed: ['verdict'], verdict: verdictWords(['changes a requirement file outside an approved amendment (docs/requirements/01-a.feature.md)']) }), 'Final checks after the merge found a problem: the final check changed a requirement file outside an approved amendment');
+  // A refusal under a rule dropped in 3.1.0 (an old record) has no words; the merge's own shape and changes do (H2).
+  assert.equal(verdictWords(['the fix made on the standing answer changes 6 files (the limit is 5): src/a.js, src/b.js', 'commits added during verify touch files outside docs/: src/a.js']), null);
+  assert.equal(verdictWords(['develop advanced by 2 first-parent commits, not exactly one merge', 'the merge commit itself changes files']), 'the merge commit itself changes files; the merge was not one --no-ff merge of the epic branch');
   assert.equal(ev({ type: 'parked', kind: 'human-check', gate: 'gates/x-1.json', question: 'UI epic. Does what was built look right?', reason: 'human check needed before verify' }), `Waiting for you: ${E1.id} — CSV import — UI epic. Does what was built look right?`);
   assert.equal(ev({ type: 'parked', kind: 'resume', gate: 'gates/x-1.json', question: 'x stopped: budget: build-1 hit wall clock. Continue it in the next run?', reason: 'budget: build-1 hit wall clock' }), `Stopped: ${E1.id} — CSV import — a step reached its time limit`);
   assert.equal(ev({ type: 'failed', reason: 'verify-2 FAIL after the fix round: no' }), `Did not pass: ${E1.id} — CSV import — it did not pass its independent check, even after the one repair`);
@@ -209,7 +250,26 @@ test('verify FAIL, one fix round, verify PASS: MERGED', async (t) => {
   assert.ok(git(p.clone, 'ls-tree', '-r', '--name-only', 'develop').includes('src/fix.js'));
 });
 
-test('verified but not merged: the epic parks with a resume gate and is never called FAILED, even after a fix round', async (t) => {
+test('"Not proven for real": the build, repair and verify sessions are told the heading, in a full run and in a provisional one', async (t) => {
+  for (const mode of ['full', 'provisional']) {
+    const p = makeProject(t, { config: { mode } });
+    p.scenario({
+      ...happy(E1),
+      [`${E1.id}/verify-1`]: { actions: [], result: { result: 'Verdict: FAIL\nTOR-01-Hd3Yc8L: the description is trimmed' } },
+      [`${E1.id}/fix`]: { actions: [{ do: 'write', path: 'src/fix.js', content: 'export const fixed = true;\n' }, { do: 'commit', message: `fix(epic-${E1.id}): keep the description verbatim` }] },
+    });
+    await go(p);
+    assert.equal(p.epic(E1.id).state, 'MERGED', mode);
+    const appended = (step) => fs.readFileSync(p.dir(E1.id, step, 'system-append.md'), 'utf8').replace(/\s+/g, ' ');
+    for (const step of ['build-1', 'fix-1']) {
+      assert.match(appended(step), /a requirement you marked CANNOT VERIFY, a stand-in for a service, a check you left for the final check\) is also listed, one line each, under the heading "Not proven for real" in your handoff and in your final message, with what it was checked against instead/, `${mode} ${step}`);
+      assert.match(appended(step), /Keep "CANNOT VERIFY" wherever the skill asks for it/, `${mode} ${step}`);
+    }
+    for (const step of ['verify-1', 'verify-2']) assert.match(appended(step), /The build's handoff may list things under the heading "Not proven for real"\. Each one you do not prove for real yourself goes, one line each, under the same heading in your final report/, `${mode} ${step}`);
+  }
+});
+
+test('verified but not merged (H1): the driver makes the one --no-ff merge itself and the merge gate judges it, even after a fix round', async (t) => {
   const unmerged = { actions: wrapupActions(E1).slice(0, 5), result: { result: 'Epic passed verification, 4/4, and is marked Complete on its feature branch. It is not merged into develop yet.' } };
   const p = makeProject(t);
   p.scenario({
@@ -222,13 +282,40 @@ test('verified but not merged: the epic parks with a resume gate and is never ca
   await go(p);
 
   const e = p.epic(E1.id);
-  assert.equal(e.state, 'PARKED', e.reason);
-  assert.match(e.reason, /verified every requirement and marked the epic Complete .* but did not merge it into develop/);
-  const g = readJson(path.join(p.state, 'gates', e.gates.at(-1)));
-  assert.deepEqual([g.kind, g.phase, g.options], ['resume', 'VERIFY', ['Resume from where it stopped', 'Start over']]);
-  assert.match(g.why, /nothing failed/);
-  assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha, 'develop is untouched');
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.equal(e.gates.length, 0, 'nobody is asked');
+  assert.equal(git(p.clone, 'log', '-1', '--format=%s', 'develop~1'), `Merge branch '${E1.branch}' into develop`);
+  assert.equal(readJson(p.dir(E1.id, 'check-verify-1.json')).pass, true);
+  assert.deepEqual(p.steps().filter((x) => /verify/.test(x)), [`${E1.id}/verify-1`, `${E1.id}/verify-2`], 'no new final check');
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /verify-2 verified every requirement and did not merge; autopilot merged .* into develop itself and checks that merge/);
 });
+
+test('verified but not merged, and the branch conflicts with develop: the merge is undone and the epic parks with the next step', async (t) => {
+  const p = makeProject(t);
+  p.scenario({ ...happy(E1), [`${E1.id}/verify`]: { actions: [], result: { result: 'Stopped with no verdict recorded.' } } });
+  await go(p);
+  assert.match(p.epic(E1.id).reason, /ended without a verdict/);
+  // The owner adds a file on develop meanwhile; the final check that resumes undoes its catch-up and adds the same file.
+  fs.writeFileSync(path.join(p.project, 'src', 'shared.js'), 'export const shared = "develop";\n');
+  git(p.project, 'add', '-A'); git(p.project, 'commit', '-q', '-m', 'feat: shared on develop');
+  const clash = { do: 'exec', unchecked: 'undoing the catch-up, which the referee refuses: the test needs a branch that clashes', cmd: `git checkout -q ${E1.branch} && git reset -q --hard HEAD^1 && printf 'export const shared = "branch";\\n' > src/shared.js && git add -A && git commit -qm "feat: shared on the branch"` };
+  p.scenario({ [`${E1.id}/verify`]: { actions: [clash, ...wrapupActions(E1).slice(1, 5)], result: { result: 'Verified, marked Complete; not merged.' } } });
+  const dev = git(p.project, 'rev-parse', 'develop');
+  const r = cliDecide(p);
+  assert.equal(r.status, 0, r.stderr);
+  await go(p, { resume: false });
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'PARKED', e.reason);
+  assert.match(e.reason, /verified every requirement and marked the epic Complete on .*, but it does not merge cleanly into develop$/);
+  assert.equal(git(p.clone, 'rev-parse', 'develop'), dev, 'nothing merged');
+  assert.equal(git(p.clone, 'status', '--porcelain'), '', 'no merge left half done');
+  const g = readJson(path.join(p.state, 'gates', e.gates.at(-1)));
+  assert.deepEqual([g.kind, g.phase, g.technical, g.options], ['resume', 'VERIFY', true, ['Resume from where it stopped', 'Start over']]);
+  assert.match(g.why, /Next: "Resume from where it stopped" brings the branch up to date with the other finished work and runs the final check again/);
+});
+
+/** Answers the epic's first gate "Resume" through the CLI, as the skill does. */
+const cliDecide = (p) => spawnSync(process.execPath, [DRIVER, 'decide', '--workspace', p.state, '--gate', `gates/${E1.id}-1.json`, '--answer', 'Resume from where it stopped', '--by', 'Pat Owner'], { encoding: 'utf8' });
 
 test('safety caps are sized for the confirm screen, and a scenario\'s Then lines are read without their keywords', async () => {
   const { capSize, thenClauses, launchFacts, defaultConfig } = await import('../driver.mjs');
@@ -248,7 +335,7 @@ test('bad merge (an extra commit on develop) is rolled back and the epic parks',
 
   const e = p.epic(E1.id);
   assert.equal(e.state, 'PARKED');
-  assert.match(e.reason, /merge gate failed \(verdict\); develop rolled back/);
+  assert.equal(e.reason, 'merge gate failed (verdict: the merge was not one --no-ff merge of the epic branch); develop rolled back');
   assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha);
   assert.equal(git(p.clone, 'rev-parse', E1.branch), e.preVerify.branchTip);
   assert.equal(git(p.clone, 'branch', '--show-current'), 'develop');
@@ -258,7 +345,7 @@ test('bad merge (an extra commit on develop) is rolled back and the epic parks',
   assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence[0], /advanced by 2 first-parent commits/);
 });
 
-test('merge gate: a commit added during verify may touch only docs/', async (t) => {
+test('merge gate: a commit added during verify outside docs/ merges, and the file is listed (the final check is trusted)', async (t) => {
   const p = makeProject(t);
   const code = [{ do: 'write', path: 'src/sneaky.js', content: 'export const late = 1;\n' }, { do: 'commit', message: 'fix: change code at wrapup' }];
   p.scenario({ ...happy(E1), [`${E1.id}/verify`]: wrapupScript(E1, { extraOnBranch: code }) });
@@ -266,9 +353,9 @@ test('merge gate: a commit added during verify may touch only docs/', async (t) 
   await go(p);
 
   const e = p.epic(E1.id);
-  assert.equal(e.state, 'PARKED');
-  assert.match(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence[0], /outside docs\/: src\/sneaky\.js/);
-  assert.equal(git(p.clone, 'rev-parse', 'develop'), e.preVerify.developSha);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(readJson(p.dir(E1.id, 'check-verify-1.json')).checks[0].evidence.fixedDuringWrapup, ['src/sneaky.js']);
+  assert.deepEqual(e.fixedAtWrapup.files, ['src/sneaky.js']);
 });
 
 test('merge gate: no waivers — the Deferrals Count line is parsed, and a waived: line fails', async (t) => {
@@ -317,7 +404,23 @@ test('base red stops the run before any session', async (t) => {
   assert.equal(p.epic(E1.id).state, 'QUEUED');
   assert.deepEqual(p.calls(), []);
   assert.equal(readJson(path.join(p.runDir(), 'report.json')).epics[0].outcome, 'NOT STARTED');
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /your project's own tests were already failing on `develop` before autopilot started\. Autopilot cannot repair this itself yet; it needs someone who maintains the code\./);
+  // It says which test fails, in the runner's own words (#42, for beta).
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /your project's own tests were already failing on `develop` before autopilot started \(`✖ red`\)\. Autopilot cannot repair this itself yet; it needs someone who maintains the code\./);
+  const st = JSON.parse(spawnSync(process.execPath, [DRIVER, 'status', '--project', p.project, '--json'], { encoding: 'utf8' }).stdout);
+  assert.match(st.why, /the last run stopped because these tests failed on develop: ✖ red$/);
+});
+
+test('failingTests: the failing tests in the runner\'s own words, never its summary lines', () => {
+  const node = '✔ green (1ms)\n✖ red (0.5ms)\nℹ fail 1\n✖ failing tests:\n\n✖ red (0.5ms)';
+  assert.deepEqual(failingTests(node), ['✖ red']);
+  assert.deepEqual(failingTests('FAILED tests/test_x.py::test_sum - AssertionError\nFAILED (failures=1)'), ['FAILED tests/test_x.py::test_sum - AssertionError']);
+  assert.deepEqual(failingTests('--- FAIL: TestSum (0.00s)\nFAIL\nFAIL\tgithub.com/a/b\t0.012s'), ['--- FAIL: TestSum']);
+  assert.deepEqual(failingTests('FAIL src/x.test.js\n  ✕ adds (3 ms)\n✕ 2 tests failed\n✖ 1 of 3 tests failed'), ['FAIL src/x.test.js', '✕ adds']);
+  assert.deepEqual(failingTests('not ok 1 - sums\nnot ok 2 - later # TODO\nnot ok 3 - skipped # SKIP no db'), ['not ok 1 - sums']);
+  // Bun and Playwright (seen live on Pilot Light: a flaky e2e gate whose first failure was lost).
+  assert.deepEqual(failingTests('(pass) ok [1.00ms]\n(fail) drawer > jumps [12.50ms]'), ['(fail) drawer > jumps']);
+  assert.deepEqual(failingTests('  1 failed\n  1) [chromium] › tests/e2e/progress.spec.ts:48:3 › TOR-01-Ygv51rD progress\n  2 passed (9.0m)'), ['[chromium] › tests/e2e/progress.spec.ts:48:3 › TOR-01-Ygv51rD progress']);
+  assert.deepEqual(failingTests(''), []);
 });
 
 test('STOP mid-step kills the session, parks the epic and stops the run', async (t) => {
@@ -342,6 +445,127 @@ test('STOP mid-step kills the session, parks the epic and stops the run', async 
   assert.ok(!fs.existsSync(path.join(p.state, 'lock')));
 });
 
+test('a session that grows the clone past the growth cap is killed and the epic parks on it', async (t) => {
+  const p = makeProject(t, { config: { growthCapMb: 1, timing: { pollMs: 100, sizeEveryMs: 0, killGraceMs: 300, infraRetryMs: 0 } } });
+  const why = "the growth cap under test is the driver's; the referee's own R5 has its test";
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: [{ do: 'branch', name: E1.branch, unchecked: why }, { do: 'write', path: 'src/big.bin', content: 'x'.repeat(2 * 1024 * 1024), unchecked: why }, { do: 'hang' }] } });
+
+  const running = go(p);
+  const pid = await waitFor(() => p.epic(E1.id).step?.name === 'build-1' && p.epic(E1.id).step.pid);
+  await running;
+
+  assert.equal(p.epic(E1.id).state, 'PARKED');
+  assert.match(p.epic(E1.id).reason, /budget: build-1 hit growth cap/);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /build-1 killed — growth cap/);
+  assert.equal(alive(pid), false);
+});
+
+test('STOP while the plan is still being made, nothing built: no question, the epic goes back to the queue and is planned next time, in a full run and a provisional one (Step 10)', async (t) => {
+  for (const mode of ['full', 'provisional']) {
+    const p = makeProject(t, { config: { mode } });
+    p.scenario({ [`${E1.id}/plan`]: { actions: [{ do: 'branch', name: E1.branch }, { do: 'hang' }] } });
+    const running = go(p);
+    await waitFor(() => p.epic(E1.id)?.step?.name === 'plan-1' && p.epic(E1.id).step.pid);
+    await waitFor(() => git(p.clone, 'branch', '--show-current') === E1.branch);
+    fs.writeFileSync(path.join(p.state, 'STOP'), 'stop\n');
+    const state = await running;
+    assert.deepEqual([state.status, state.stoppedBecause, p.epic(E1.id).state], ['STOPPED', 'STOP file', 'QUEUED'], mode);
+    assert.ok(!fs.existsSync(path.join(p.state, 'gates')) || fs.readdirSync(path.join(p.state, 'gates')).length === 0, `${mode}: no question`);
+    assert.equal(git(p.clone, 'branch', '--list', E1.branch), '', `${mode}: the empty branch is gone`);
+    assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), new RegExp(`${E1.id}: stopped by you during plan-1, before anything was built; no question is left, and it starts from the plan next time`));
+    // The next run plans it from the start.
+    p.scenario(happy(E1));
+    const before = p.calls().length;
+    await go(p);
+    assert.deepEqual(p.steps().slice(before), ['plan-1', 'build-1', 'audit-1', 'verify-1'].map((x) => `${E1.id}/${x}`), mode);
+    assert.equal(p.epic(E1.id).state, 'MERGED', mode);
+  }
+  // Planned again on the owner's decided answer: that answer belongs to its question, which stays.
+  const r = makeProject(t);
+  r.scenario({ [`${E1.id}/plan`]: planScript(E1, { omit: ['mark'] }) });
+  await go(r);
+  assert.equal(readJson(path.join(r.state, 'gates', `${E1.id}-1.json`)).kind, 'plan-lint');
+  assert.equal(spawnSync(process.execPath, [DRIVER, 'decide', '--workspace', r.state, '--gate', `gates/${E1.id}-1.json`, '--answer', 'Re-plan', '--by', 'Pat Owner'], { encoding: 'utf8' }).status, 0);
+  r.scenario({ [`${E1.id}/plan`]: { actions: [{ do: 'branch', name: E1.branch }, { do: 'hang' }] } });
+  const again = go(r);
+  await waitFor(() => r.epic(E1.id)?.step?.name === 'plan-1' && r.epic(E1.id).step.pid);
+  fs.writeFileSync(path.join(r.state, 'STOP'), 'stop\n');
+  await again;
+  assert.equal(r.epic(E1.id).state, 'PARKED', r.epic(E1.id).reason);
+  assert.deepEqual([readJson(path.join(r.state, 'gates', `${E1.id}-2.json`)).kind, readJson(path.join(r.state, 'gates', `${E1.id}-2.json`)).phase], ['resume', 'PLAN']);
+  // A plan session that committed on its branch has left work: the question stays.
+  const q = makeProject(t);
+  const earlier = 'stands for work an earlier session left on the branch; a planner may not write';
+  q.scenario({ [`${E1.id}/plan`]: { actions: [{ do: 'branch', name: E1.branch }, { do: 'write', path: 'notes.md', content: 'x\n', unchecked: earlier }, { do: 'commit', message: 'wip', unchecked: earlier }, { do: 'hang' }] } });
+  const running = go(q);
+  await waitFor(() => q.epic(E1.id)?.step?.name === 'plan-1' && git(q.clone, 'log', '-1', '--format=%s') === 'wip');
+  fs.writeFileSync(path.join(q.state, 'STOP'), 'stop\n');
+  await running;
+  assert.equal(q.epic(E1.id).state, 'PARKED');
+  assert.deepEqual([readJson(path.join(q.state, 'gates', `${E1.id}-1.json`)).kind, readJson(path.join(q.state, 'gates', `${E1.id}-1.json`)).phase], ['resume', 'PLAN']);
+});
+
+/**
+ * A build that streams assistant messages on `model`, then hangs until STOP. As in a real stream, an assistant line
+ * carries a message's usage as it starts (output near zero); the CLI's transcript has msg_1's finished count, msg_2's
+ * not at all, and a message of an earlier session (a resumed transcript holds it) that is not this session's.
+ */
+async function stoppedBuildWithUsage(t, model) {
+  const p = makeProject(t);
+  const config = fs.mkdtempSync(path.join(os.tmpdir(), 'autopilot-config-'));
+  const was = process.env.CLAUDE_CONFIG_DIR; process.env.CLAUDE_CONFIG_DIR = config;
+  t.after(() => { if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = was; fs.rmSync(config, { recursive: true, force: true }); });
+  const line = (id, usage) => ({ type: 'assistant', parent_tool_use_id: null, message: { id, model, role: 'assistant', usage } });
+  const m1 = { input_tokens: 3, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 40000, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 40000 } };
+  const m1Final = { ...m1, output_tokens: 900 };
+  const m2 = { input_tokens: 2, output_tokens: 5, cache_read_input_tokens: 40000, cache_creation_input_tokens: 1000, cache_creation: { ephemeral_5m_input_tokens: 1000, ephemeral_1h_input_tokens: 0 } };
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { actions: [
+    { do: 'branch', name: E1.branch },
+    { do: 'transcript', line: line('msg_old', { input_tokens: 1e6, output_tokens: 1e6 }) },
+    { do: 'emit', line: line('msg_1', m1) }, { do: 'emit', line: line('msg_1', m1) }, { do: 'emit', line: line('msg_2', m2) },
+    { do: 'transcript', line: line('msg_1', m1Final) },
+    { do: 'write', path: 'src/half.js', content: '// half done\n' }, { do: 'hang' },
+  ] } });
+  const running = go(p);
+  await waitFor(() => fs.existsSync(path.join(p.clone, 'src', 'half.js')));
+  await waitFor(() => (fs.readFileSync(p.dir(E1.id, 'build-1', 'stream.jsonl'), 'utf8').match(/"type":"assistant"/g) ?? []).length === 3);
+  fs.writeFileSync(path.join(p.state, 'STOP'), 'stop\n');
+  const state = await running;
+  return { p, state, usage: { msg_1: { model, usage: m1Final }, msg_2: { model, usage: m2 } } };
+}
+
+test('a session STOP kills before its result line is booked at the cost estimated from its messages', async (t) => {
+  const { p, state, usage } = await stoppedBuildWithUsage(t, 'claude-sonnet-5-5');
+  // Sonnet 5.5: $2 in, $10 out, $0.10 cache read per MTok; a 1-hour write 2× input, a 5-minute write 1.25×.
+  const want = +(((3 * 2 + 900 * 10 + 40000 * 2 * 2) + (2 * 2 + 5 * 10 + 40000 * 0.1 + 1000 * 2 * 1.25)) / 1e6).toFixed(6);
+  assert.equal(estimateCost(usage).usd, want);
+  const e = p.epic(E1.id);
+  const build = e.sessions.find((x) => x.name === 'build-1');
+  assert.equal(build.outcome, 'stopped');
+  assert.equal(build.costEstimated, true);
+  assert.equal(build.costUsd, want);
+  assert.equal(build.unpriced, undefined);
+  const plan = e.sessions.find((x) => x.name === 'plan-1');
+  assert.equal(plan.costEstimated, undefined); // a session with a result line is booked as before
+  assert.equal(e.costUsd, +(plan.costUsd + build.costUsd).toFixed(4));
+  assert.equal(state.spentUsd, e.costUsd);
+  assert.equal(readJson(p.dir(E1.id, 'build-1', 'cost-estimate.json')).total_cost_usd, want); // what a resume of it subtracts
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /build-1 ended — stopped \(STOP file\), \$0\.\d+ \(estimated from 2 messages, 1 of them without their final output count: the session was stopped before it reported its cost\)/);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /including \$0\.\d\d estimated for 1 session stopped before it reported its cost/);
+});
+
+test('a stopped session on a model with no known price: tokens recorded, no dollars, the model named', async (t) => {
+  const { p, state } = await stoppedBuildWithUsage(t, 'claude-mystery-9');
+  const e = p.epic(E1.id);
+  const build = e.sessions.find((x) => x.name === 'build-1');
+  assert.equal(build.costEstimated, true);
+  assert.equal(build.costUsd, 0);
+  assert.ok(build.tokens > 80000);
+  assert.deepEqual(build.unpriced, ['claude-mystery-9']);
+  assert.equal(state.spentUsd, e.sessions.find((x) => x.name === 'plan-1').costUsd);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /claude-mystery-9 could not be priced/);
+});
+
 /** Starts the driver as its own process and SIGKILLs it once the verify session is running. */
 async function killDriverMidVerify(p) {
   const child = spawn(process.execPath, [DRIVER, 'run', '--workspace', p.state, '--allow-test-double'], { stdio: 'ignore' });
@@ -357,7 +581,11 @@ test('kill -9 of the driver mid-VERIFY, then --resume: leftovers killed, verify 
   await waitFor(() => fs.existsSync(path.join(p.clone, 'docs', 'half-written.md')));
   child.kill('SIGKILL');
   await exited;
-  assert.equal(alive(sessionPid), true, 'the session outlives the driver (own process group)');
+  // macOS and Linux: the session is in its own process group and outlives the driver; resume kills it. Windows: Node
+  // keeps a child that is not detached in a job that ends with the driver, so the session goes with it.
+  const WIN = process.platform === 'win32';
+  if (!WIN) assert.equal(alive(sessionPid), true, 'the session outlives the driver (own process group)');
+  else await waitFor(() => !alive(sessionPid), { timeoutMs: 5000 });
   assert.equal(p.epic(E1.id).state, 'VERIFY');
 
   await assert.rejects(go(p), /did not finish .*pass --resume/);
@@ -367,8 +595,10 @@ test('kill -9 of the driver mid-VERIFY, then --resume: leftovers killed, verify 
   assert.equal(state.status, 'DONE');
   assert.equal(p.epic(E1.id).state, 'MERGED');
   assert.deepEqual(p.steps().slice(3), [`${E1.id}/verify-1`, `${E1.id}/verify-2`]);
-  assert.ok(!git(p.clone, 'ls-tree', '-r', '--name-only', 'develop').includes('half-written.md'));
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), /stale lock taken over[\s\S]*killed leftover session verify-1[\s\S]*re-entering at VERIFY/);
+  // What the killed check wrote is kept and put back for the next one, which the merge gate judges with it (hand-off rule 3);
+  // a docs/ file needs no permission, so it merges.
+  assert.ok(git(p.clone, 'ls-tree', '-r', '--name-only', 'develop').includes('docs/half-written.md'));
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8'), WIN ? /stale lock taken over[\s\S]*re-entering at VERIFY/ : /stale lock taken over[\s\S]*killed leftover session verify-1[\s\S]*re-entering at VERIFY/);
 });
 
 test('kill -9 mid-VERIFY after the merge landed, then --resume: the merge gate decides, no second verify', async (t) => {
@@ -414,7 +644,9 @@ test('dry run prints the queue, commands, settings and policy, and invokes and w
 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /1\. Lg1Csv7 \(csv-import\) — CSV import {3}deps: — {3}branch: feature\/epic-Lg1Csv7-csv-import {3}\[eligible\]/);
-  assert.ok(r.stdout.includes(`$ ${FAKE} -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --include-hook-events --plugin-dir ${PLUGIN_DIR} --settings '${p.state}/runs/<run>/epics/Lg1Csv7/plan-1/settings.json' --permission-mode acceptEdits`));
+  // Quoted and joined as the driver prints it on this system (on Windows: backslashes, so every path is quoted).
+  const q = (s) => (/^[A-Za-z0-9_\-.,/:=@%+]+$/.test(s) ? s : `'${s}'`);
+  assert.ok(r.stdout.includes(`$ ${q(FAKE)} -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --include-hook-events --plugin-dir ${q(PLUGIN_DIR)} --settings '${path.join(p.state, 'runs', '<run>', 'epics', 'Lg1Csv7', 'plan-1', 'settings.json')}' --permission-mode acceptEdits`));
   assert.ok(r.stdout.includes('"text":"/peak-workflow:start-epic Lg1Csv7"'));
   assert.ok(r.stdout.includes('"text":"/peak-workflow:wrapup-epic Lg1Csv7"'));
   assert.match(r.stdout, /--max-turns 150 --max-budget-usd 10 --session-id '<uuid>' --model opus --effort medium/);
@@ -702,8 +934,10 @@ test('not proven for real: a reviewer finding that never parks and the verifier\
   const findings = [
     { category: 'never-ran-real', severity: 'medium', evidence: 'src/cost.js:10', explanation: 'The cost path is tested only against a fake written from the same guess; no real request was sent.' },
     { category: 'claim-without-evidence', severity: 'low', evidence: 'handoff', explanation: 'The handoff counts 113 tests; the last run shows 112.' },
+    // A low one stays in the report only: it reaches neither the owner's list nor the project's status file.
+    { category: 'never-ran-real', severity: 'low', evidence: 'src/open.js:3', explanation: 'The real file picker never ran; the spec allows the seam and the handoff says so.' },
   ];
-  const verdict = '## Verdict: PASS\n\n- **Live gateway:** signed in, tools listed.\n- **Not run:** a real synthesis, to avoid spending the shared credit.\n\n**Not proven for real**\n- The cost lookup: checked against the fake only\n- None of the rest\n\n**What changed**\n- docs only\n';
+  const verdict = '## Verdict: PASS\n\n- **Live gateway:** signed in, tools listed.\n- **Not run:** a real synthesis, to avoid spending the shared credit.\n\n**Not proven for real**\n- The cost lookup: checked against the fake only\n- None of the rest\n\n**What changed**\n- docs only\n\n## Design choices the requirements didn\'t dictate\n- Imports stop at the first bad row — src/import.js:40 — serves TOR-01-Kq7Rm2x\n';
   p.scenario({ ...happy(E1), [`${E1.id}/audit`]: { result: { structured_output: { findings, recommend: 'proceed', summary: 'canned' } } }, [`${E1.id}/verify`]: { ...wrapupScript(E1), result: { total_cost_usd: 1.3, result: verdict } } });
   await go(p);
 
@@ -725,7 +959,15 @@ test('not proven for real: a reviewer finding that never parks and the verifier\
   // note, under the requirement it names or under the epic, and the project's own status reads it from there.
   const side = git(p.clone, 'show', `develop:docs/implementation-plan/status/epic-${E1.id}.md`);
   assert.match(side, new RegExp(`^unconfirmed-epic: \\d{4}-\\d{2}-\\d{2} the reviewer: The cost path is tested only against a fake .* \\| \\d{4}-\\d{2}-\\d{2} the final check: a real synthesis, .* \\| \\d{4}-\\d{2}-\\d{2} the final check: The cost lookup: checked against the fake only$`, 'm'));
-  assert.match(git(p.clone, 'log', '-1', '--format=%s', 'develop'), new RegExp(`^docs\\(epic-${E1.id}\\): note what a person should still confirm$`));
+  assert.match(git(p.clone, 'log', '-1', '--format=%s', 'develop'), new RegExp(`^docs\\(epic-${E1.id}\\): record what autopilot decided and what a person should confirm$`));
+  assert.deepEqual(git(p.clone, 'diff', '--name-only', 'develop~1', 'develop').split('\n').sort(), [`docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`, `docs/implementation-plan/status/epic-${E1.id}.md`], 'one commit: the notes and the record');
+  const rec = git(p.clone, 'show', `develop:docs/implementation-plan/session-handoffs/epic-${E1.id}-autopilot.md`);
+  assert.match(rec, /Not proven for real: 3 notes, written into `docs\/implementation-plan\/status\/epic-Lg1Csv7\.md`/);
+  // The design choices no requirement dictated: kept on the epic, listed in the record, counted for the closing screen; nothing stopped.
+  assert.deepEqual(e.derived, ['Imports stop at the first bad row — src/import.js:40 — serves TOR-01-Kq7Rm2x']);
+  assert.match(rec, /## Design choices the requirements didn't dictate\n.*\n\n- Imports stop at the first bad row — src\/import\.js:40 — serves TOR-01-Kq7Rm2x\n/);
+  assert.deepEqual(status.derived.map((d) => [d.epic, d.count]), [[E1.id, 1]]);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), /Design choices the requirements didn't dictate \(the final check's list, for review; nothing here stopped the epic\):\n- Imports stop at the first bad row/);
   assert.equal(git(p.clone, 'status', '--porcelain'), '');
   assert.match(side, /^status: Complete$/m);
   // The wording the parser accepts, and what it leaves alone.
@@ -749,6 +991,7 @@ test('unprovenLines keeps a point\'s sub-points with it, and noteSubject files a
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^TOR-06-SDvIvsm — the Run screen is readable on a phone\. Recorded as .* What a person must still do: follow .* What it was checked against instead: the checklist matches the requirement; the automated 320 px test \(TOR-06-eiZECdC\) passes; the 320 px screenshots below look readable\. Commands when you're back: start the app with/);
   assert.deepEqual(unprovenLines('### Not proven for real\n- First\n  - its detail\n- Second\n'), ['First its detail', 'Second']);
+  assert.deepEqual(unprovenLines('## Not proven for real\n**On a Mac**\n- First\n\n**Packaged**\n- Second\n\n## Next\n- not this'), ['First', 'Second'], 'a bold group title does not end a # section');
 
   // Filed by its subject: a note that opens with a requirement already listed as not observed is not filed again,
   // even when it mentions another requirement in passing; one with no subject goes under the epic.
@@ -795,5 +1038,105 @@ test('a first launch names the project on the command line, runs on the confirme
   assert.deepEqual([saved.project, saved.queue, saved.runBudgetUsd, saved.autoContinue, saved.endBy], [project, [E1.id], 40, 2, null]);
   const log = fs.readFileSync(path.join(p.runDir(), 'autopilot.log'), 'utf8');
   assert.match(log, new RegExp(`run r1: queue ${E1.id}; integration line develop`));
-  assert.match(log, /run r1: limits: run budget \$40; end by no end time; technical stops continued 2 per epic; when an epic parks: continue/);
+  assert.match(log, /run r1: limits: budget for this launch \$40; end by no end time; technical stops continued 2 per epic; when an epic parks: continue/);
+});
+
+test('gate dates are the machine\'s local date: west of UTC near midnight, the day is still the one on the owner\'s clock (#40)', () => {
+  const at = '2026-11-25T05:30:00Z'; // 21:30 the evening before in Los Angeles
+  const local = (tz) => spawnSync(process.execPath, ['--input-type=module', '-e', `import { localDate } from ${JSON.stringify(new URL('../driver.mjs', import.meta.url).href)}; console.log(localDate(new Date('${at}')));`], { encoding: 'utf8', env: { ...process.env, TZ: tz } }).stdout.trim();
+  assert.equal(local('America/Los_Angeles'), '2026-11-24');
+  assert.equal(local('UTC'), '2026-11-25');
+  assert.equal(local('Asia/Tokyo'), '2026-11-25');
+  assert.match(localDate(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('the scratch rule shows the forms the referee allows: "$AUTOPILOT_SCRATCH/…" as it is or a variable holding a file below it, not a copy or a relative path (Pilot Light)', () => {
+  const rule = scratchRule('/w/runs/r/epics/x/build-1/scratch');
+  assert.match(rule.replace(/\s+/g, ' '), /In a command, use `"\$AUTOPILOT_SCRATCH\/out\.txt"` as it is \(the file tools take the folder above\)\. A variable may hold a file below it \(`out="\$AUTOPILOT_SCRATCH\/out\.txt"`\); copying the folder itself into another variable \(`S="\$AUTOPILOT_SCRATCH"`\), cutting it down, or a path relative to the current folder \(`\.\/out\.txt`\) is refused, or lands in the repository\./);
+  // Cause 8: a worktree goes in the scratch folder, detached, and is gone once the session ends.
+  assert.match(rule.replace(/\s+/g, ' '), /git worktree add --detach "\$AUTOPILOT_SCRATCH\/wt-base" <base>.*removed when your session ends; make it again if a resumed session needs it\./);
+});
+
+test('a test that ends mid-session leaves no fake claude behind: only the fakes working in its own folder are killed', async (t) => {
+  const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'autopilot-fakes-')));
+  const mine = path.join(tmp, 'mine'); const other = path.join(tmp, 'other');
+  fs.mkdirSync(mine); fs.mkdirSync(other);
+  // Stand-ins for a fake session that hangs: a process whose command line names the fake, working in a folder.
+  // The folder is named on the command line too: Windows tells a fake's folder only from there (killFakes).
+  const start = (cwd) => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)', FAKE, cwd], { cwd, stdio: 'ignore' });
+  const a = start(mine); const b = start(other);
+  // Killed before the folder goes: Windows will not remove a folder a running process works in, and a throwing
+  // first hook would leave both running, holding this test file open for good.
+  t.after(() => { for (const c of [a, b]) if (alive(c.pid)) c.kill('SIGKILL'); });
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10 }));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(alive(a.pid) && alive(b.pid));
+  assert.deepEqual(killFakes(mine), [a.pid]);
+  await waitFor(() => !alive(a.pid));
+  assert.equal(alive(b.pid), true, 'a fake in another folder is left alone');
+});
+
+test('connectors (#43): a session can load them (ToolSearch) and is told the rules; the auditor gets neither', async (t) => {
+  const { sessionCommand, CONNECTOR_RULE } = await import('../driver.mjs');
+  const cfg = defaultConfig(SEED);
+  const ws = path.join(os.tmpdir(), 'autopilot-connector-ws');
+  const step = path.join(ws, 'runs', 'r', 'epics', E1.id, 'build-1');
+  const allowedOf = (args) => args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'));
+  assert.ok(allowedOf(sessionCommand(cfg, { kind: 'build', epicId: E1.id, workspace: ws, runDir: ws, stepDir: step, sessionId: 's' }).args).includes('ToolSearch'));
+  const audit = sessionCommand(cfg, { kind: 'audit', epicId: E1.id, workspace: ws, runDir: ws, stepDir: step, sessionId: 's' }).args;
+  assert.equal(audit[audit.indexOf('--tools') + 1], 'Read,Grep,Glob');
+  assert.ok(!audit.includes('ToolSearch'));
+  const flat = CONNECTOR_RULE.replace(/\s+/g, ' ');
+  for (const text of ['ToolSearch', 'read only', 'never send, change or delete', 'your app\'s local pages', 'sign-ins carry over', 'Do not ask the owner about it', '"Not proven for real"']) assert.ok(flat.includes(text), text);
+  // Every working session gets it, and the auditor does not.
+  const p = makeProject(t);
+  p.scenario(happy(E1));
+  await p.go();
+  for (const call of p.calls()) {
+    const file = call.argv[call.argv.indexOf('--append-system-prompt-file') + 1];
+    const text = call.step.startsWith('audit') ? '' : fs.readFileSync(file, 'utf8');
+    assert.equal(text.includes(CONNECTOR_RULE.trim()), !call.step.startsWith('audit'), call.step);
+  }
+});
+
+test('connectors end to end (#43): a build reads Gmail and drives the app through a sign-in with no question and no park; a send is refused, listed as not proven, and the epic merges; the report says what was used', async (t) => {
+  const p = makeProject(t);
+  const s = happy(E1);
+  const text = (t2) => [{ type: 'text', text: t2 }];
+  s[`${E1.id}/build`].actions.unshift(
+    { do: 'tool', tool_name: 'mcp__claude_ai_Gmail__search_threads', tool_input: { query: 'subject:receipt' }, tool_response: text('2 threads'), refused: false },
+    { do: 'tool', tool_name: 'mcp__playwright__browser_navigate', tool_input: { url: 'http://localhost:3000' }, tool_response: text('### Page state\n- Page URL: https://accounts.google.com/o/oauth2/auth?code=secret\n'), refused: false },
+    { do: 'tool', tool_name: 'mcp__playwright__browser_click', tool_input: { element: 'Continue', ref: 'e1' }, tool_response: text('- Page URL: http://localhost:3000/home'), refused: false },
+    { do: 'tool', tool_name: 'mcp__claude_ai_Gmail__send_message', tool_input: { to: 'x@example.invalid' }, refused: true },
+  );
+  s[`${E1.id}/verify`] = { ...wrapupScript(E1), result: { result: '## Verdict: PASS\n\n**Not proven for real**\n- The receipt email: sending is refused in autopilot; checked against the template only\n' } };
+  p.scenario(s);
+  await p.go();
+
+  const e = p.epic(E1.id);
+  assert.equal(e.state, 'MERGED', e.reason);
+  assert.deepEqual(p.steps(), [`${E1.id}/plan-1`, `${E1.id}/build-1`, `${E1.id}/audit-1`, `${E1.id}/verify-1`], 'no question, no second build');
+  assert.deepEqual(fs.existsSync(path.join(p.state, 'gates')) ? fs.readdirSync(path.join(p.state, 'gates')) : [], []);
+  assert.deepEqual(readJson(p.dir(E1.id, 'build-1', 'result.json')).permission_denials.map((d) => d.tool_name), ['mcp__claude_ai_Gmail__send_message']);
+  assert.ok(e.unproven.some((u) => /receipt email/.test(u.text)));
+  const r = readJson(path.join(p.runDir(), 'report.json'));
+  const use = r.epics[0].connectors;
+  assert.deepEqual(use.calls, [{ tool: 'Gmail search_threads', n: 1 }, { tool: 'playwright browser_navigate', n: 1 }, { tool: 'playwright browser_click', n: 1 }]);
+  assert.deepEqual(use.local, ['localhost']);
+  assert.deepEqual(use.offsite, ['https://accounts.google.com/o/oauth2/auth'], 'kept without its query: it can hold a sign-in code');
+  assert.deepEqual(use.denied.map((d) => d.tool), ['Gmail send_message']);
+  const md = fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8');
+  assert.ok(md.includes('Connector use: Gmail search_threads ×1; browser on localhost and accounts.google.com (off-site); 1 refused'), md);
+  assert.ok(!md.includes('code=secret'));
+  assert.match(md, /R11: mcp__claude_ai_Gmail__send_message is denied: connectors are read-only/);
+  const status = JSON.parse(spawnSync(process.execPath, [DRIVER, 'status', '--project', p.project, '--json'], { encoding: 'utf8' }).stdout);
+  assert.deepEqual(status.connectors, [{ epic: E1.id, label: e.label, line: 'Gmail search_threads ×1; browser on localhost and accounts.google.com (off-site); 1 refused', offsite: ['https://accounts.google.com/o/oauth2/auth'], refused: ['Gmail send_message'] }]);
+});
+
+test('ownerLook: what the owner\'s words already accepted is listed, not asked again; anything else is still asked (Pilot Light RFJWWNV, 2026-11-28)', () => {
+  const text = ownerLook({ by: 'owner', date: '2026-11-28', branchTip: 'abc1234', note: 'the empty card around "Open folder…" is fine' }, { reasons: [] });
+  assert.match(text, /already name and accept[\s\S]*do not ask "Seen but not fixed yet" for it/);
+  assert.match(text, /\(accepted at the owner's look\)/);
+  assert.match(text, /Anything their words do not name, or that differs from\s+what they describe, is asked as usual/);
+  assert.match(text, /These change item 7 and that one question only/);
 });

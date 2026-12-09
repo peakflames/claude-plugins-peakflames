@@ -12,6 +12,9 @@
   "budgetUsd": 80,
   "testCommand": "node --test",
   "baseRed": null,
+  "baseRetried": [],
+  "mergeRetried": [],
+  "buildRetried": [],
   "setupFailed": null,
   "realSpend": null,
   "attended": false,
@@ -131,7 +134,16 @@
                 "explanation": "README.md is not a Key Component of this epic; the edit only documents the new command.",
                 "parks": false
               }
-            ]
+            ],
+            "coverage": {
+              "read": 9,
+              "of": 11,
+              "unread": [
+                "src/format.js",
+                "src/index.js"
+              ],
+              "seconds": 184
+            }
           }
         ]
       },
@@ -193,7 +205,9 @@
         }
       ],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": "lint, not a person",
       "plan": "runs/20261112-220500/epics/Lg1Csv7/plan-1/plan.md",
@@ -215,6 +229,7 @@
           }
         ]
       },
+      "thinReviews": [],
       "amended": [
         "TOR-01-Lg1Csv7"
       ],
@@ -231,6 +246,12 @@
         }
       ],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -400,7 +421,9 @@
       ],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": "lint, not a person",
       "plan": "runs/20261112-220500/epics/Lg4Fx2q/plan-1/plan.md",
@@ -410,11 +433,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -531,7 +561,9 @@
       ],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": "lint, not a person",
       "plan": "runs/20261112-220500/epics/Lg5Chr8/plan-1/plan.md",
@@ -541,11 +573,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -787,7 +826,9 @@
       ],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 1,
       "planApprovedBy": "lint, not a person",
       "plan": "runs/20261112-220500/epics/Lg3Sum9/plan-fix-1/plan.md",
@@ -797,11 +838,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -836,7 +884,9 @@
       ],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": null,
       "plan": null,
@@ -846,11 +896,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -871,7 +928,9 @@
       "sessions": [],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": null,
       "plan": null,
@@ -881,11 +940,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -906,7 +972,9 @@
       "sessions": [],
       "testChanges": [],
       "unproven": [],
+      "left": [],
       "rejected": [],
+      "verifiedKept": null,
       "fixRounds": 0,
       "planApprovedBy": null,
       "plan": null,
@@ -916,11 +984,18 @@
       "auditOverruled": null,
       "look": null,
       "fixedAtWrapup": null,
+      "thinReviews": [],
       "amended": [],
       "amendedUnseen": [],
       "seen": [],
       "unanswered": [],
       "unlooked": null,
+      "connectors": {
+        "calls": [],
+        "denied": [],
+        "local": [],
+        "offsite": []
+      },
       "prototype": [],
       "unobserved": [],
       "deferred": []
@@ -948,6 +1023,7 @@
       "open": [],
       "checks": [],
       "checklists": [],
+      "live": [],
       "earlier": null,
       "asks": [],
       "branch": "feature/epic-Lg4Fx2q-currency",
@@ -982,6 +1058,7 @@
       "open": [],
       "checks": [],
       "checklists": [],
+      "live": [],
       "earlier": null,
       "asks": [],
       "branch": "feature/epic-Lg5Chr8-spending-chart",
@@ -1022,6 +1099,7 @@
       "open": [],
       "checks": [],
       "checklists": [],
+      "live": [],
       "earlier": null,
       "asks": [],
       "branch": "feature/epic-Lg6Bud2-budgets",
@@ -1083,8 +1161,10 @@
       "high": 2,
       "medium": 2,
       "low": 1
-    }
+    },
+    "skipsUnread": null
   },
+  "estimated": null,
   "chain": null,
   "workInProject": null,
   "fetch": "git fetch \"<workspace>/clone\" develop:autopilot/develop && git log develop..autopilot/develop",
@@ -1100,7 +1180,7 @@
     "Autopilot worked through 7 epics (an epic is one planned piece of work): 1 finished and passed every check, 3 stopped part-way and need you, 1 failed its independent check, 2 did not start.",
     "The finished work is in autopilot's own private copy of your project, not in your project yet. Nothing in your project has changed; run `/peak-workflow:autopilot` and it brings the work in for you, after asking.",
     "2 questions only you can answer are waiting. Run `/peak-workflow:autopilot report` and it asks you each one; the work then continues from where it stopped in the next run.",
-    "It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of a $80 limit.",
+    "It ran from 2026-11-13 06:05 to 2026-11-13 12:41 and spent $41.20 of the $80 budget for this launch.",
     "What to do: follow \"Do this next\" below, from the top. It has 6 steps."
   ]
 }

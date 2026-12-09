@@ -10,6 +10,41 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`/doctor` tests audit** — a second, parallel section lists tests that over-test (orphan, below-level, duplicate-case, same-level, overlap), cites a system-level orphan to the TOR it checks, keeps legacy extras that check a distinct case, and plans deletion and convert batches for `/quick-fix`. `/doctor tests` runs it alone; still read-only.
+- **Requirements-based testing rule** — one definition in `start-epic`'s plan template: every test drives the running product at a system level, cites a TOR, and checks a distinct case. A coverage guard stops any deletion that leaves a TOR without a system-level test.
+- **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes below-level and duplicate tests this epic added, and cites or deletes its orphans; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
+- **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
+- **Helper checks** — a test proving a test helper catches a planted fault (a `control:` test) is kept with its helper: never an orphan, never cover. Doctor, quick-fix and wrapup delete it only together with the helper.
+- **Partial cites never count as cover** — a test that checks only part of a requirement's Then is cited `<TOR> (in part)`; the coverage guard ignores it, so no removal leaves that requirement with only a partial check.
+- **Convention checks go to the owner** — a test that enforces a `CLAUDE.md` rule (changelog style, a release workflow, a test seam) is never removed by doctor, quick-fix or wrapup; it is listed for the owner to decide.
+- **Bench only covers anything that moves or heats** — motors, valves and actuators join mains power and heaters: board runs need the mechanism uncoupled and a lamp or dummy load, and end stops are triggered on the bench, never by driving into them.
+- **Hardware safeguard row covers motors** — `discover`'s What Must Never Happen table assumes a hardware safeguard for each motor, valve or actuator (a mechanical stop or a power-cutting limit switch) as well as for heat; a missing one blocks planning.
+- **Safety requirements keep their board test** — no test removal (doctor, quick-fix, wrapup) may delete a `# Safety` requirement's last automated `tests/hil` test; a host-side test and a board test of one requirement are distinct cases.
+- **Shorter doctor test hand-offs** — entries carry only path, kind and TOR; quick-fix's coverage guard finds the kept tests itself, so deletion batches stay about 30 files with no length cap.
+- **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
+- **Backup requirement for static web apps** — `capture-requirements` Step 1 item 0e writes one export-and-restore TOR when the project uses the static SPA sheet, so the skeleton's backup test has a requirement to cite.
+- **`tests/host`** — embedded projects get host-side tests that drive the firmware's command interface with hardware faked.
+
+- **Autopilot "What needs you" on the closing screen** — every look skipped, decision made for you, and thing unproven or left, one line each with the one action that clears it (`status --json` `leftForYou`). A guided pass clears looks and decisions one epic at a time; also shown on coming back.
+- **`driver.mjs confirm`** — the owner's "right", "wrong" or "later" on a look, a "not proven" note or a decision, before bring-in. "Right" removes the note in autopilot's copy, so the project's status drops it; once brought in, it names `wrapup-epic <id> reverify`.
+
+- **Autopilot decision record per merged epic** — at the merge, autopilot commits
+  `session-handoffs/epic-<id>-autopilot.md`: each question and who answered, what it decided
+  itself, fixes made without asking, the look, and what its checks left. It arrives with the
+  fetch; the closing screen names it.
+- **Design choices the requirements didn't dictate** — the final check lists each choice the
+  code makes that no requirement decides (where it is, the requirement it serves), in its report
+  and the `-complete.md` handoff. Autopilot puts them in the epic's record and counts them on the
+  closing screen; they never stop an epic.
+- **`driver.mjs record`** — writes the decision record of epics merged before records existed
+  (`--epic` or `--all`) as one commit in autopilot's copy; up-to-date records are left alone,
+  and it refuses while a run is going.
+- **`setup` pins line endings to LF** — a missing `* text=auto eol=lf` rule is listed in the confirmation and added to `.gitattributes`, so a Windows checkout no longer fails its formatter or lint on CRLF (#41, seen on Pilot Light: 194 Biome errors).
+- **Windows launch note** — on Windows the launch screen says autopilot is not yet proven there, and to send the run's report and `hooks.jsonl` to the maintainer (#41) when a run breaks.
+- **`/doctor` skill** — read-only audit for requirements that fix UI copy, labels, layout, or
+  message wording; routes and prices converting each, and plans copy-lift batches for
+  `/quick-fix`, shared text first, merging small groups (≤ 15 requirements, ≤ 4 epics).
+  Optionally hands batch 1 to `/quick-fix`.
 - **Autopilot run announcer** — chat lines now say which epic of how many is starting, what
   comes next after each step, and "n of m done (%)" over the confirmed queue across relaunches;
   the ten-minute "still working" line is relayed. One spend figure: chain total of the budget.
@@ -48,10 +83,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot `report.md` catches up with the closing screen** — whether the owner was there,
   pictures and lines seen for real at the look, the verifier's words on the pictures, approved
   amendments, small fixes made without asking, and sign-ins nobody answered.
-- **Autopilot standing answer for small fixes** — a fix the verifier recommends is made without
-  stopping: up to 2 per epic, 5 files and 80 changed lines, never a requirement file or a
-  test made to check less. A bigger fix is rolled back and put to the owner to approve. Listed in the report and closing
-  screen; `"smallFixes": false` turns it off.
 - **Autopilot clone environment** — `setup` (a command) and `copy` (git-ignored files) in
   `.claude/peak-workflow/autopilot.json` give the private clone what git does not carry; the driver
   applies them at run start and after each merge.
@@ -232,9 +263,52 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `Progress: N merged, N waiting for you, N still to go` after each epic ends.
 - **Autopilot says how a wait for the owner ended** — the watch prints `NO LONGER NEEDS YOU`
   when a `Needs you:` command finishes or gives up, and the skill relays it.
+- **Autopilot sessions use the owner's connectors, read-only** — every connector is reachable
+  through ToolSearch; get, list, search and read pass, any send, change or delete is refused
+  and listed as not proven for real. Same in Full and Provisional.
+- **Autopilot browser tools on the app's local pages** — Playwright click, type and fill work
+  on localhost with the owner's saved sign-ins; on a sign-in page elsewhere only clicks and looks.
+  Opening another site and `browser_run_code` are refused. The report lists off-site pages.
+- **Connectors on the launch screen** — readiness names the owner's connectors (up to five),
+  those needing a sign-in under "Needs you", and a requirement no connector can read back.
 
 ### Changed
 
+- **Rule 3A.2a gains three kinds** — `procedure` (click-paths), `over-constrained` (unpromised counts, order, timing) and `bundled` (a second When/Then). Every path that writes a TOR (capture, amendment gate, wrapup 1.4b, quick-fix) writes the outcome form; lifting one is a Supersede, never a quick-fix.
+- **`/doctor` routes the new kinds to `/capture-requirements <TOR>`** — never batched; copy lifts in the same block ride along.
+- **Stack sheets drop unit and component tests** — no `tests/unit`, `tests/components`, happy-dom, Testing Library or `fake-indexeddb`. Web keeps `tests/api` plus E2E; static SPA and desktop run E2E only, so autopilot test runs take longer (`budgets.testRunMin`).
+- **`setup` test defaults** — `Test directories` are `tests/api tests/e2e` (web), `tests/e2e` (static SPA, desktop), `tests/host tests/hil` (embedded).
+- **`quick-fix` adds no tests** — UI fixes are confirmed by before/after screenshots kept outside the repo; it runs the fast gates plus candidate tests, then offers the full suite (default no).
+- **Autopilot auditor** — citing a test's TOR, or deleting a below-level test whose TOR keeps a system-level test, is not a weakening; deleting a live TOR's only system-level test of a case is a finding, and breaking the coverage guard (Safety HIL included) is high.
+- **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it, though E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
+- **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` ask for the provider.
+- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, never as orphans; `tor-lifecycle` shows them as `faked boundary — <name>`.
+- **Host-verified Embedded epics need no board** — `wrapup-epic` asks for the board only for requirements tested in `tests/hil`; an epic that needs one pauses before Implemented without it.
+- **`setup` writes a Check row** — sheet stacks get `bun run check`, so `wrapup-epic`'s quality gates also run typecheck and deadcode.
+- **Static SPA fault mode on its own server** — the fault build serves on a second port for `*.fault.spec.ts` only; ordinary E2E tests run against the normal build.
+- **Desktop skeleton ships no file-dialog code** — the Save dialog channel, its double and a UI-driven export test move to a pattern for the first epic that saves or opens a file.
+- **Autopilot closing screen lists redundant removals and cites** — tests wrapup removed under the testing rule, and tests it cited to a requirement, get their own lines instead of "now check less".
+- **Wrapup handoff lists "Seen but not fixed"** — defects left as is, or not this epic's, are kept in the handoff as well as the report.
+- **Locate-test greps run under zsh and strict `sh`** — repeated `--exclude-dir` flags replace brace expansion; the added-test and TODO checks skip an empty file list.
+
+- **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
+- **A thin independent review is a line in the report** — it no longer runs the review again or asks "Verify as built"; the report says how little it read, and the final check goes on.
+- **Autopilot build scope: `CLAUDE.md` and lockfiles** — any epic may change `CLAUDE.md` or a lockfile. A `CLAUDE.md` change is listed under "What needs you" to read, never a stop. Builders are told up front what autopilot checks; a provisional amendment's record is not re-checked.
+
+- **Autopilot's reviewer reports less noise** — it no longer reports what the build's handoff already discloses and the spec allows, and a low finding stays in the epic's report instead of the "Not proven for real" list and the project's status file.
+
+- **Autopilot's final check reuses the build's slow suite run** — build and repair run an end-to-end suite through a recorder; when the code is unchanged, verify reads that output instead of running the suite again (10–20 min an epic on Pilot Light).
+
+- **Autopilot build and repair briefs** tell sessions to change test files only with Edit or Write, never through a script; repair briefs also carry the reason-line rule for existing tests.
+
+- **The base-red stop names the failing tests** — the report's "Do this next" and `status` quote the failing test lines from the run, so the owner sees what to fix without opening the log.
+- **The look opens its pictures in the picture viewer** — autopilot opens all of a look's screenshots in one Preview window (or the system viewer), every time; sending them into the chat is now an extra, for another device.
+- **Values still to decide park nothing** (#41) — a `TBD` or a "Not decided yet" line in `CLAUDE.md` no longer parks every epic. The walking skeleton runs and settles them, in any section; other epics run meanwhile. Choices that cost money are still asked.
+- **"Not proven for real" in build and repair handoffs** — what a session did not check against the real thing is listed under that heading too, with what it was checked against; "CANNOT VERIFY" stays. The verifier carries such items into its report.
+- **The launch question names the limits** — it says the run stops at the run budget or the end time, whichever comes first, so the popup no longer hides them.
+- **A step's settings changed mid-run reach the next step** — model, effort and caps are read again before each step and the change is logged; mode, the money answer and the run budget never change mid-run. Each step's log line and `step.json` name its model and effort.
+- **Autopilot catches a thin independent review** — the reviewer reports what it read per
+  requirement, and the driver counts the changed files it opened.
 - **Autopilot "prototype" is now "Provisional"** — the launch option, report heading and
   project records say provisional. Runs and change records written as "prototype" still read
   as provisional; stored field names are unchanged.
@@ -255,9 +329,145 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   gives one, and the run budget is the ceiling.
 - **Autopilot `report` and `stop`** — now shortcuts into the same loop; the skill no longer ends
   with a `tail -f` line or a command to run next.
+- **A defect the final check sees is asked, not just noted** — small ones are fixed on the
+  standing answer; past the count a full run asks the owner, a provisional run leaves it and
+  lists it under "Decided for you". Left defects get their own report list.
+- **Every independent review is told which files to open** — the changed code files are listed
+  by name at the end of its prompt, with the minimum it should open.
+- **Outcome-level requirements** — `capture-requirements` Step 3A.2a keeps UI copy, control
+  labels, and layout out of TORs; they live in `ux/screens.md`, wireframes, and tests, so a copy
+  change is a quick-fix with no Change Record.
+- **Baseline examples rewritten** — UX and exit-code example TORs assert what text tells the user,
+  not its exact words; a new quality check flags quoted copy.
+- **Copy-quoting requirements** — a copy-only change to one recommends Supersede to the outcome
+  form, so later copy changes need no new ID.
+- **Self-check pulls both ways** — the Step 4 trace table defines Ambiguous as differing user
+  outcomes, not wording, and adds an Over-specified column; gaps are tightened at the outcome level.
+- **Exact copy enforced in tests** — `start-epic` loads each screen's `ux/screens.md` States
+  block; the plan template and `wrapup-epic` accept an outcome-form UI Then only when the test
+  asserts the exact copy.
+- **Platform conventions stay exact** — standard menu roles, accelerators, and native dialogs
+  declared in `CLAUDE.md` may be named in TORs.
+- **Copy lift** — quick-fix's amendment path lifts every requirement quoting changed UI text in
+  one Change Record, reverifying once per owning epic; triage routes it TRIVIAL, not HEAVY. A large
+  rename runs the lift first, then a plain copy fix.
+- **Observed requirements in a lift** — an operator-observed successor is checked by its owner,
+  or recorded as not observed (Left for Later), never Verification failed.
+- **Lift retargets everything** — docs and `tests/manual/` citations move to the successor,
+  including checklist file names.
+- **Split renames** — a copy lift over 15 requirements, or too big with its copy change, prints
+  lift commands then a rename sized on its own; a no-code lift commits as `docs:`.
+- **Copy reconciled on lift** — a lift corrects `ux/screens.md` and wireframe copy that differs
+  from the app and tests, and adds missing alert titles.
+- **Hand to quick-fix** — capture-requirements offers it for a copy-only change to a
+  Complete-owned requirement, and removes its own empty `docs/` branch.
+- **Exact-copy rule scoped to changed assertions** — wrapup and quick-fix reverify count a
+  paraphrasing assertion as a gap only when the work under review added or changed it; ID-only
+  retargets do not count.
+- **More exact categories** — screen names, display formats, enum labels, and typed command names
+  stay exact; borrowed text, undeclared log lines, and grammar checks use the outcome form.
+- **Brownfield outcome checks** — new outcome-form text must exist in `ux/screens.md`; predating
+  copy-quoting TORs in edited files are listed as candidates.
+- **`mockup` ConOps steps** — name the screen and action, not control text.
+- **`quick-fix` and `triage`** — a copy or layout change no TOR quotes is TRIVIAL; the fix updates
+  `ux/screens.md` and the wireframe with the code.
+- **`quick-fix` copy check** — greps requirements and ConOps for the old text, and takes the
+  amendment path when new copy no longer says what a requirement's Then asserts.
+- **`triage` routing** — tests and screens.md updates no longer count as extra layers; a new rule
+  adding a state or field is HEAVY, and an unclear rule gets one question.
 
 ### Fixed
 
+- **Wrapup fails a requirement covered only below level** — whoever wrote those tests; Step 1.4b replaces them with a system-level test automatically. A below-level test beside a system-level one is removed or noted, never a FAIL.
+- **Overlap removals survive the re-check** — before deleting B's own test because A's test covers it, wrapup and quick-fix cite B in A's test, so B keeps a citing test.
+- **`quick-fix` test batches run cleanly** — a cite in the same batch counts as cover, the board is checked before any file changes, and a convert batch commits its new tests.
+- **Web sheet E2E sign-in works without public sign-up** — password sign-up stays open under `E2E_HOOKS=1`, so `signInE2E` runs when email delivery is dropped or Google is organization-only.
+- **Static SPA backup requirement is always derived** — capture-requirements' derivation, brownfield path, checklist and tracing all reach Step 1 item 0e, so it is never an orphan.
+- **A test kept for one platform is listed as checking less** — a final-check fix that puts checks behind a platform, OS or CI condition (or `skipIf`/`runIf`) is listed as "checks only on some platforms". Seen live: a focus check kept for Windows only.
+- **A passed final check is never stranded unmerged** (H1) — the referee allows wrapup's guarded Solo pull, which cannot run in autopilot's copy, and names the exact merge command when it refuses. A verified epic left unmerged is merged by the driver and checked; only a conflict parks.
+- **A refused merge says why** (H2) — the park reason, log and lab metrics name each failing check and what the merge gate saw, e.g. "verdict: the final check changed a requirement file outside an approved amendment".
+- **The launch and relaunch say where the run budget comes from** (H5) — `budgetFrom` names the source; a budget from the project's `autopilot.json` the owner never confirmed is asked about once, also on a relaunch, where a new total replaces the chain's.
+
+- **The skipped-test check reads every common runner** — node, Bun, Jest, Vitest, pytest and mocha summaries are read (Bun's was missed, so the check was off on Bun projects). An unreadable count is said in the log, the report and `status`.
+- **Worktrees sessions make are removed** — at each step's end and at run start, with a delete that handles Windows' long paths; sessions add them detached.
+- **Three Windows gaps closed** — the report's two `git` calls open no console window; the referee's same-epic scratch check ignores case, as its other path checks do; the review-coverage count reads Git Bash paths (`/c/…`).
+- **The run budget is per launch, and the screens say so** — the confirm screen shows what earlier runs spent on the same epics, and a remainder is never saved as the project's budget.
+- **A requirement autopilot's look skipped names its pictures** — the status-file note gives the page of pictures, and reverify sends it.
+- **A cut-off repair is resumed, not skipped** — a repair stopped by STOP, a budget, the referee or a driver restart re-enters the repair on "Resume", with its brief and round, instead of passing the build check and dropping the owner's fixes.
+- **A continued session is told the truth about its branch** — the continue lead mentions a `wip(autopilot)` commit only when the branch has one.
+- **A rejected catch-up is not pinned as parked work** — its commits stay under `refs/autopilot/rejected/` only; `parked/` holds a final check's work.
+- **Shared files no longer clash** — `CHANGELOG.md` and `docs/design-notes.md` merge keeping both epics' entries, so two epics built side by side no longer need a catch-up for them.
+- **A catch-up is judged against the same merge it made** — the check builds git's merge in the session's order (branch first), so union-merged files no longer differ in line order and a correct catch-up is kept.
+- **Overlapping epics wait instead of clashing** — an epic whose plan names code a parked epic's branch changed is held after its plan and built once that epic merges; BLOCKED, naming the files, if the run ends first.
+- **A retried catch-up is told why the last was undone** — the rejection reason is in its prompt, so it does not repeat the same change.
+- **"Away" is asked again on a stale relaunch** — a relaunch more than an hour after the last run ended asks whether the owner is there, instead of carrying the old answer.
+- **An answer's record says when no session ran** — an epic that stopped before any session used the answer no longer claims a session was told it.
+- **A parked final check's work is kept** — before any undo the driver pins what a session left, committed or not, under `refs/autopilot/parked/`; nothing a session wrote is reset or cleaned away first.
+- **A parked final check's work comes back, and is judged** — the next final check finds it on the branch, and the merge gate judges it as that check's own; a check that ended without merging no longer leaves unjudged code as the next check's base.
+- **The resume message says what happened to the work** — which commits were put back, or where the work is kept and why, instead of "may have been put back".
+- **Every owner note has a reader** — notes from any gate reach every later plan, build, repair, catch-up and final-check session, oldest first, with "a later note replaces an earlier one"; `decide` says who reads it, and `status` lists notes nobody has read.
+- **The final check is told the rule it is judged by** — changes outside `docs/` need a recorded answer or allowance, and a note is not permission; a refused merge is explained to the next final check.
+- **Files nobody allowed are the owner's question** — "Allow these files and check the merge again", "Run the final check again without them" or "Start over"; never re-run on the standing answer.
+- **Setup and the look's run command skip a dirty clone** — they no longer reset a session's uncommitted work.
+- **Test-change records no longer clash** — autopilot's clone keeps both epics' lines of `.autopilot/test-changes.jsonl`, so that file alone never parks an epic.
+- **One page per look** — all of a look's pictures, captions and the question are on one HTML page, opened instead of each picture file.
+- **An answered question is used in the same run** — a parked epic goes on after the epic being worked on, and the epics that depend on it wait for it instead of being blocked.
+- **The standing answer applies while the run goes on** — a technical stop it covers is continued in the same run, with the same count per epic.
+- **`status` no longer offers an epic held by a parked dependency** — `ready` names only epics whose dependencies are complete or ready themselves.
+- **The look opens on Windows from Git Bash** — the skill opens pages with PowerShell's `Start-Process`; `cmd.exe /c` opened only a bare prompt.
+- **Grouped verifier lists are kept** — bold group titles inside a "What the pictures show", "Seen but not fixed" or "Not proven for real" section no longer end it.
+- **A flaky test no longer undoes a merge** — a failed test command on the merged result runs once more first; one that then passes merges and is listed in the report.
+- **The look page says what an epic was built without** — parked epics not merged yet are named, so missing screens are explained.
+- **Plans carry no commit signature** — the session that commits signs with its own model.
+- **The launch screen shows each step's model** — with its effort, on one line.
+- **"Fix on this branch" allows its fix** — a final check's fix of a failure that was there before now merges on that answer, also after a second question, a catch-up or a technical stop; a provisional run's own answer is held to the guards on tests and requirements.
+- **The look no longer says no pictures could be made** — with pictures but no `**Run:**` command, the question now says the pictures are ready.
+- **Autopilot plans skip the GitHub announce** — `start-epic`'s plan template writes `GitHub announce: SKIP — autopilot run`, so builds no longer try a `gh` call the referee refuses.
+- **The final check does not re-ask what the owner's look accepted** — something the owner's recorded words already accept is listed under "Seen but not fixed", not asked; anything new is still asked.
+- **An owner-approved deferral no longer parks the build** — the deferral check reads only the TOR ID column of the Deferrals table, so a successor's requirement named in a row's "Why" is not counted as a second deferral.
+
+- **Autopilot runs removal epics** — an epic with `retires: CR-…` and no requirement of its own is eligible; the build check and the merge gate fail while any test or source still cites a retired requirement.
+- **A brownfield change of stack has its own walking skeleton** — `plan-project` marks it `**Walking skeleton:** yes`, and autopilot lets that epic write the new stack into `CLAUDE.md`; other epics' specs no longer ask for `CLAUDE.md` edits.
+- **A build still failing a check that re-running cannot cure is asked, not continued** — after its repair, a failure other than the tests alone (test integrity, scope, traceability) goes to the owner; their "Resume" runs one more repair, briefed with the failing checks.
+- **The look's run command can be updated** — `driver.mjs configure --human-check "<command>"` (or `<epic>=<command>`) sets it, and the autopilot skill offers it when a look's app did not start.
+- **A flaky readiness gate names the test that failed** — the first try's failing tests are kept (`first.failing`), now including Bun's and Playwright's output, and the launch screen names them.
+- **A live look is visible outside the gate file** — `status` (`waiting`) and `report.json` list the requirements a person must see for real, so an attending session no longer treats the look as pictures-only.
+- **A look's run output that failed to start is flagged** — the gate notes that the run command did not start cleanly and how to set it (`configure --human-check`), instead of offering its error as evidence.
+- **No console-window flood on Windows** (#41) — sessions are no longer started detached there: a detached process has no console, so every command it ran opened a window of its own (hundreds in one test run). Every spawn also hides its window.
+- **A session is really stopped on Windows** — a timed-out, over-budget or leftover session is stopped with its whole process tree (`taskkill /T`); the process-group kill used elsewhere did nothing there.
+- **Project commands run by `sh` on Windows** — the tests, build and `setup` ran under `cmd.exe`; they now run in Git Bash, as on macOS, so `;`, `>&2` and `$VAR` work and a missing command reads as "could not run".
+- **The referee reads Git Bash paths on Windows** (#41) — `/c/…` is judged as `C:\…` and `/tmp/…` as the temp folder (a write to `/tmp` was refused), and a drive path in a command, `C:/…/.ssh` included, is checked like any other.
+- **Short and long Windows paths match** (#41 B8) — `C:\Users\TODDSC~1` and `C:\Users\Todd Schavey` are one folder: path checks use the native real path, so a project or temp folder under a user name with a space is recognised.
+- **Leftover processes are found on Windows** — `ps -o` and `lsof` do not exist there; a process whose program or command line names the clone is stopped. One started by a relative path only is not seen.
+- **`CLAUDE.md` file names on Windows** — a quoted path, a backtick span that is one path (spaces allowed) and a Git Bash path (`/c/…`) are recognised.
+- **Plugin files stay LF on Windows** — `.gitattributes` pins LF for peak-workflow and its tests, so a checkout with `core.autocrlf=true` (Git for Windows' default) reads skill text and fixtures as macOS does.
+- **`tor-lifecycle` reads a CRLF blob like the file** — text read from git history gets the same newlines as the working file.
+- **The test suites run on Windows** (#41 B8) — driver 381 tests, lab 10, helper 277; the wrapper's shell-script interpreters are skipped there. A Windows-only test covers stray processes by command line.
+- **A stash a session leaves is kept, never hidden** (#46) — it moves to `refs/autopilot/leftover/` and the report names it; sessions may not `git stash drop` or `clear`. Work left uncommitted off the epic branch at a park is set aside, not left on the integration line.
+- **A session cannot fake the owner's answer** — any change a session makes to its epic's gate files, beyond the referee's own writes, is put back (new files go to `gates/.tampered/`), the step is undone, and the epic parks as the owner's question.
+- **The credential check ignores case on macOS and Windows** — `~/.SSH/id_rsa` and `~/.CLAUDE` are refused like their lower-case names.
+- **A Complete epic's stop no longer counts** (#46) — a gate of an epic later finished by hand is left out of `status`, never decided by `continue` (listed as `retired`), and cleared at the next run start; no new question is written for it.
+- **A test that already fails on the base gets a question autopilot can carry out** (#46) — the final check proves it on the base and asks "Accept as pre-existing", "Fix on this branch" or Stop. A full run parks; a provisional run takes the recommendation and lists it.
+- **A run stopped at its budget relaunches after a raise** — once `configure --run-budget` leaves money, `status` offers the relaunch with what is left; before, a budget stop blocked it for good.
+- **A stop during planning asks nothing** — a STOP before anything was built puts the epic back in the queue with no question; it is planned from the start next time.
+- **"Stopped N times" counts every technical stop** — the at-limit question counts the stops the owner answered too and says who answered each; the limit is unchanged.
+- **A variable may hold a scratch file** — `out="$AUTOPILOT_SCRATCH/a.txt"` is no longer refused; its uses are judged as that path. A copy of the folder is still refused.
+- **The format-guard refusal is one line** — with no Python 3.11, readiness says so once, with where to get Python, instead of the whole multi-line install hint.
+- **A connector question no answer could change** (#43) — a session no longer asks the owner
+  for a connector it cannot use; it lists the check under "Not proven for real" instead of
+  relaunching.
+- **Real money is asked before the launch check spends it** — the question moves before `prepare`; with "never spend", checks that need the copied keys are not tried at launch.
+- **Autopilot's own settings file no longer warns** — an untracked `.claude/peak-workflow/autopilot.json` is not counted as an uncommitted change.
+- **`decide` and `continue` work without `git config user.name`** — the newest commit by a person names the owner, never an autopilot name; with none, the skill asks once and passes `--by`.
+- **Preflight follows `"look": "after"` and provisional runs** — an epic with only screens is listed for afterwards, not "parks for a human look"; one a person must observe still parks.
+- **A stopped session's cost is counted** — a session stopped or crashed before reporting its cost is booked at an estimate priced from its messages' tokens, not $0.00; the log and report say "estimated" and name any model with no known price.
+- **The test-weakening guard sees more weakenings** — a fix made on the standing answer is no longer merged unasked when it relaxes or fakes a check, puts one where it never runs, skips or deletes a test, or rewrites a fixture a test compares with; Go, Swift and Rust checks count.
+- **An epic is never started over without asking** — a branch that no longer fits is brought
+  up to date by a short session on the standing answer, a changed branch is checked again, and
+  a gone one is asked (a provisional run starts it over and lists it).
+- **A failed merge check keeps the final check's work** — every failure now asks; "Resume"
+  re-checks the merge without a new final check where that suffices, and epics an earlier
+  driver parked unasked are recovered (#35).
 - **Autopilot: a put-off question no longer hides ready work** — `status` lists `ready` epics even
   while a question waits, and after "Not now" the skill offers them instead of ending.
 - **A person's "Real — fix before verify" after the one repair is spent runs one more repair** —
@@ -301,12 +511,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   variable is refused. On Pilot Light, 11 of 18 refusals were of the harmless kind.
 - **One budget figure across chained runs** — the report and run log say what this run spent
   and what the chain spent of its budget, matching `status`.
-- **Autopilot accepts a lockfile that changes with its dependency list** — `bun.lock`,
-  `package-lock.json` and the like are in scope when the matching manifest changed in the same
-  epic. Before, the one repair round deleted a new project's lockfile to pass the check.
-- **Autopilot's first epic may record setup, run and test commands in `CLAUDE.md`** — only in
-  Tech Stack, Local Environment and Verification & Quality Gates, and the epic then always
-  stops for the owner with the changed lines shown.
 - **`CLAUDE.md` guard no longer misses list items** — a changed line starting with `- ` passed
   the scope check unseen.
 - **Python check finds a newer Python behind an old one** — `tor-lifecycle` now tries
@@ -328,9 +532,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot keeps an approved amendment across a rebuild** — when an epic is started over, the
   owner's approval to amend a requirement is handed to the new plan and build sessions; the same
   contradiction is no longer asked again.
-- **Autopilot final check adds a missing test** — a requirement that fails only because no test
-  covers it gets that test on the standing answer for small fixes, test files only; the epic is
-  no longer rebuilt. Product code changed that way is rolled back and put to the owner.
 - **Autopilot final check has its own fix round** — a repair spent on the build's checks no
   longer leaves a failed final check with none. A final check that still fails after its repair
   parks with "repair it once more?" instead of FAILED with nothing to answer.
@@ -416,6 +617,58 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot verifier no longer rejects a look for an unmentioned line** — "Looks right" is the
   owner's answer to the whole requirement; the verifier sends it back only when the record
   contradicts a line or says it was not checked.
+- **Autopilot watch says its progress line once** — epics blocked together no longer repeat the
+  same "Progress" line once each; it is said again only when it reads differently.
+- **The look question is in the owner's words** — "This epic changed screens; pictures of them are
+  ready" or "<TOR> needs a person to check it", then "Does what was built look right?"; the
+  driver's own reason moves to `why`.
+- **Gate dates use the machine's local day** — an answer given in the evening west of UTC is no
+  longer dated the next day; full timestamps stay UTC.
+- **The scratch rule shows an example** — use `"$AUTOPILOT_SCRATCH/…"` as it is; a copy into
+  another variable or a path relative to the current folder is refused or lands in the repository.
+- **A flaky or slept-through base check no longer ends the run** — a failing base test run is run
+  once more; if it then passes, the epic goes on and the report names the flaky test. The report
+  says when the machine slept during the check.
+- **A gate that fails once is called flaky** — `prepare --gate` runs a failing gate again; one that
+  then passes is listed in `gatesFlaky`, and the launch screen says it may stop an epic now and
+  then, not that every epic will stop.
+- **A Windows launch warns about sleep** — readiness asks for a power plan that never sleeps while
+  plugged in, as macOS launches already warn about a closed lid on battery.
+- **`setup` runs for an epic's new manifest** — when the epic branch changes a manifest or
+  lockfile, `setup` runs on the branch before its checks and later sessions; a failing setup
+  parks the epic, resumable.
+- **Build output an unmerged epic ignores is not set aside** — on the integration line, files
+  another branch's `.gitignore` covers stay where they are; a set-aside records the first 50
+  file names and a count.
+- **An approved amendment reaches the reviewer, the repair and the look** — the reviewer reads the
+  current requirement and an `amendments.md` naming the approval; the repair is told to keep it;
+  the look gate quotes the new requirement and its Then lines.
+- **`check` skips autopilot logs** — `.autopilot/` is treated as history, and an ID cited twice on
+  one line is one E finding.
+- **Stale copy-quoting examples** — `FEATURE_TEMPLATE.md` CLI examples, the `start-epic` plan
+  example, and `SCREENS_TEMPLATE.md`'s brownfield note no longer quote human-read text.
+- **Autopilot's build check runs failing tests once more** — a pass the second time goes on
+  without a repair and is listed in the report as a flaky test, as the base check and merge gate
+  already did.
+- **Autopilot does not re-test code that already passed** — the base check, build check and merge
+  gate skip the test command when exactly that tree (and setup) passed before, in any run;
+  failures are never remembered. The decision record's commit keeps the merge gate's pass.
+- **Report headings with text after them are read** — "Not proven for real (…)", "Seen but not
+  fixed", design choices and pictures headings no longer drop their lists; a "Not proven" list
+  that parses to nothing is logged.
+- **Provisional answers are relayed as given** — the live line for a pre-existing failure or a
+  defect quotes the answer taken ("Leave as is"), instead of saying "fix it now".
+- **A timed-out project command stops everything it started** — tests, setup and quality gates
+  run through `run-tree.mjs`; on its time limit the whole process tree is stopped and reported as
+  a time-out. On Windows that includes Git Bash's background jobs (found through its `ps`), so the
+  driver no longer waits an extra minute on them.
+- **What a finished command leaves running is stopped on Windows too** — as on macOS, a project
+  command's leftover background processes go when it exits.
+- **`run-tree.mjs` finds Git's `sh` on its own** — run by itself on Windows it no longer fails
+  with `spawn sh ENOENT`.
+- **Autopilot finds Git's `sh` on Windows** — the driver adds Git for Windows' `usr\bin` and
+  `bin` to its PATH when `sh` is missing; preflight names a missing `sh` instead of failing the
+  project's tests.
 
 ## [3.0.1] — 2026-11-05
 

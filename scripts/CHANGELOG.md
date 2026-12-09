@@ -28,6 +28,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   real sessions; `scenarios/D.md` is the owner's walkthrough.
 - **`autopilot-lab/oracle-shelf/` and `reference-shelf/`.** Hidden tests and a reference
   implementation for the `shelf` project; `evaluate --run D` judges the first launch.
+- **`autopilot-lab/metrics.mjs`.** Reads an autopilot workspace and reports hand-off friction:
+  parks a person needed against technical and rule parks, wasted sessions, waits, and time and
+  spend per step kind, before and after a chosen run. Read-only.
+
+### Fixed
+
+- **`lab.mjs evaluate` on Windows.** The merged work is unpacked by running `tar` in its folder;
+  Git Bash's GNU tar read a `C:\…` folder given with `-C` as a remote host and stopped.
+- **`lab.mjs` on a normal Windows PATH.** It finds Git's `sh` itself, as the driver does, so
+  `reset` no longer fails with a bare "tor-lifecycle format exited 1:"; a command that cannot
+  start now says why.
+- **`metrics.mjs` shows why a merge was refused.** A park reason is shown up to 140 characters, so
+  the merge gate's own words (which check, and what it saw) are no longer cut off.
 
 ## [0.1.1] — 2026-11-04
 
