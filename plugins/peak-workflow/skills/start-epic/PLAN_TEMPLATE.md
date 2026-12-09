@@ -339,6 +339,7 @@ Middle step example:
 5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
    - Modify `src/myapp/cli.py`: add `-v` / `--version` flag that writes "{name} v{version}" to stdout
    - Modify `src/myapp/cli.py`: add `--help` flag that writes the full usage message
+   - Create `src/myapp/__main__.py` calling `cli.main()`, so `python -m myapp` runs the installed tool
    - Write `tests/test_cli.py::test_version_flag` (cites TOR-01-Afs657G; runs the installed CLI
      as a subprocess, `subprocess.run([sys.executable, "-m", "myapp", "-v"])`): Given tool is installed, When `-v` is passed,
      Then stdout matches /^myapp v\d+\.\d+\.\d+$/
@@ -376,7 +377,7 @@ Middle step example:
      equipment unplugged, the output driving an indicator lamp — never the live equipment.
   - ```bash
     files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
-    [ -n "$files" ] && grep -L "TOR-" $files
+    [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
      Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`). A test file citing
      no TOR is an orphan (Requirements-based tests above): give it a TOR or delete it.
