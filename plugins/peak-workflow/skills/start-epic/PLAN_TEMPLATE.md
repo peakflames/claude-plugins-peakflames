@@ -137,7 +137,7 @@ next to the middle steps.
   - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
     own process is below-level — the in-process exception covers HTTP apps only);
   - a library's public exports;
-  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: ignored in
+  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: honored only when the E2E run enables it, ignored in
     production) — never by calling the job function from the test;
   - the HIL harness (`tests/hil`);
   - embedded host-side tests in `tests/host` that drive the firmware's own command interface
@@ -368,7 +368,7 @@ Middle step example:
 
   Before reporting, run two mechanical checks against the working tree (nothing is committed
   yet, so `git diff <base-branch>` alone would miss new files):
-  - `for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build,__pycache__,.pytest_cache,.venv} "<TOR-ID>" "$d"; done` must hit in at least one
+  - `for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done` must hit in at least one
      directory for every TOR ID. A miss means the test is not traceable — fix the test before
      continuing. A TOR whose scenario carries `# Verification: operator-observed` is traced by a
      checklist `tests/manual/<TOR-ID>.md` (or under `tests/hil/`) that restates its Given / When /
@@ -383,9 +383,9 @@ Middle step example:
      Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`). A test file citing
      no TOR is an orphan (Requirements-based tests above): give it a TOR or delete it.
   - ```bash
-    grep -inE --exclude-dir={.venv,node_modules,__pycache__,.pytest_cache,dist,build,out} \
-      'todo|stub|placeholder|for now|not implemented|NotImplementedError' \
-      $(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
+    files=$(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
+    [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -inHE \
+      'todo|stub|placeholder|for now|not implemented|NotImplementedError'
     ```
      Judge each hit: a marker describing incomplete TOR behavior is a deferral-gate trigger for
      that TOR, unless the TOR already has a Deferrals row (a hit inside a `Deferred:` xfail

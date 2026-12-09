@@ -373,7 +373,7 @@ implement this epic. Do not trust the implementer's self-assessment.
 1. **Read the Given/When/Then** (loaded in Step 1.1 item 4a).
 2. **Locate the test(s)** for this TOR ID by grep only:
    ```bash
-   for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build,__pycache__,.pytest_cache,.venv} "<TOR-ID>" "$d"; done
+   for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done
    ```
    where `<test-directories>` is every directory listed under **Test directories** in
    CLAUDE.md's Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if
