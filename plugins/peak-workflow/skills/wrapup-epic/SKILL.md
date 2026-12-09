@@ -670,11 +670,11 @@ rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md
    the implementation does not satisfy the Then, that is an ordinary FAIL — ask as above and keep
    the old tests.
 3. Only then delete the below-level tests it replaces (the coverage guard of Step 1.4c holds),
-   and the helpers only they used.
+   and the helpers only they used, then re-run the **Tests** gate (Step 1.3).
 4. Record one Deferrals row: Disclosed `n/a (converted)`, Verifier finding
    `FIXED DURING WRAPUP — converted: <TOR> had only below-level tests; <level> test <path:line>
-   now covers it; removed <old paths>`, `Waived by / Date / Reason` `—`. The row counts in `Count:`
-   and `fixed at wrapup` only, and the TOR shows `PASS` in Requirements Implemented. Write each
+   now covers it; removed <old paths>`, `Waived by / Date / Reason` `—`; Unmet and Implementer decision are `—` (as on every
+   redundant row below). The row counts in `Count:` and `fixed at wrapup` only, and the TOR shows `PASS` in Requirements Implemented. Write each
    deleted file's reason to the session's test-change record, as Step 1.4c item 7 says.
 
 A TOR whose FAIL has another cause as well is asked as usual; once Fix now brings it to PASS, any
@@ -790,7 +790,7 @@ the table permanently — fixing or waiving forgives the gap, not the silence.
 ### Step 1.4c: Remove Redundant Tests
 
 Skipped in Reverify Mode (which only notes below-level tests, Step 1.2 item 3) and when Step 1.4b
-ended in Stop or the verdict is FAIL — nothing is removed from work that did not pass. The kinds
+ended in Stop or the verdict, after Step 1.4b's conversions, is FAIL — nothing is removed from work that did not pass. The kinds
 (`orphan`, `below-level`, `duplicate-case`, `same-level`, `overlap`), the convert-then-delete
 order and the coverage guard are defined once in
 `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based tests"; this step
@@ -807,8 +807,9 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
 3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
    test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
-4. **Dead exports.** Remove an export or helper that only the deleted tests used, if it is in this
-   epic's diff; leave anything older.
+4. **Dead exports.** Remove an export, or a helper, that no remaining test or code imports once
+   the deleted tests are gone, if it is in this epic's diff; leave anything older. (A helper is
+   never an orphan; it is removed only as dead.)
 5. **Re-check.** Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
    every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
    -- <path>`) and leave that test in place.
@@ -831,8 +832,8 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    including files this epic added — to `.autopilot/test-changes.jsonl`:
    `{"path":"<file>","reason":"redundant: <kind>; <TOR> kept by <path:line>"}` (an orphan:
    `redundant: orphan, cites no TOR`), and commit that file with the deletions; the closing screen
-   lists each deleted test with this reason. Step 1.4b conversions append their deletions the
-   same way.
+   lists each deleted test with this reason. Step 1.4b conversions append their deletions with
+   `"reason":"converted: below-level; <TOR> now covered by <path:line>"`.
 
 ### Step 1.5: Present Verification Report
 
@@ -860,9 +861,11 @@ its row.)
 - Tests: X passed, Y skipped, Z failed (R removed as redundant, C converted)
 
 (The parenthesis after Tests lists the Step 1.4c removals and the Step 1.4b conversions — R is
-the number of tests deleted, C the number of TORs converted; omit it when both are 0. In the
-TOR Requirements line, F counts TORs brought to PASS by a fix, conversions included; a removal
-that changed no verdict is not counted there, though it is a Deferrals row. Y is the final anchors — a SUPERSEDED row is not counted; Z includes pending TORs. P counts Step 1.4b pending records only; renewals from Step 1.1 item 3a appear under Requirement
+every test deleted by Step 1.4b or 1.4c, conversions included, C the number of TORs converted;
+omit it when both are 0. In the TOR Requirements line, F counts TORs brought to PASS by a fix,
+conversions included; a removal that changed no verdict is not counted there, though it is a
+Deferrals row — so F is a count of TORs, while `fixed at wrapup` in the Deferrals `Count:` line
+is a count of rows, and the two can differ. Y is the final anchors — a SUPERSEDED row is not counted; Z includes pending TORs. P counts Step 1.4b pending records only; renewals from Step 1.1 item 3a appear under Requirement
 Changes. X includes TORs fixed at wrapup; Z and C include waived TORs; xfail/skip results count as
 skipped.)
 

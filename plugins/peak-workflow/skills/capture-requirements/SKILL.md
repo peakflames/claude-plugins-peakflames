@@ -389,7 +389,7 @@ recorded as pending — decide it on this branch, or keep it unchanged."* `Keep 
 created, and end (skip Step 7). On a Removed row it is for a
 requirement the removal does not actually touch; name it in the summary with the reason.
 
-**A requirement that quotes UI copy** (written before 3A.2a, or by hand): when the change is only
+**A requirement that quotes UI copy, or carries another over-specified detail** (procedure, over-constrained, bundled — written before 3A.2a, or by hand): when the change is only
 to that copy, a control label, or layout, recommend **Supersede** with the successor written in
 the outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
 text, and every procedure, over-constrained, or bundled detail in it too — and say *"one new ID
@@ -401,7 +401,8 @@ and drops the rest, and the summary names what was dropped. Then name what still
 quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
 `none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
 owning epic is **Complete**, the requirement is not under `# Safety` (quick-fix never amends
-one), and the code already does what the outcome form says, put
+one), the lift removes only copy, a label or layout (never a `procedure`, `over-constrained` or
+`bundled` detail), and the code already does what the outcome form says, put
 `Hand to quick-fix` first in the L5 question, in place of `Add alongside`: quick-fix appends the
 successor to that epic and reverifies it on the same branch, where this skill would leave the
 successor unassigned and need an `/add` epic only to retarget tests. On **Hand to quick-fix**,
@@ -571,13 +572,15 @@ How to write the outcome form:
 - **State plus one action.** A Given sets the state; the When is one domain action. A When that
   lists keys, clicks, focus moves, or a control sequence is a `procedure`: write the action
   ("jumps to the end"), and let the test choose the keys. Keep the keyboard path only when the
-  title is about the keyboard ("The dialog shall be dismissable with Escape").
+  title is about the keyboard ("The dialog shall be dismissable with Escape") — and then only
+  the keys the title names; "reachable by keyboard" does not license "Tab then Enter".
 - **Assert only what the title promises.** Every Then must follow from the title. A count, an
   order, a timing, or an internal detail (which requests were sent, how many parts) the title
   does not promise is `over-constrained`: drop it, or promote it to a title of its own if it
   matters.
-- **One When/Then.** A scenario with a second When/Then, or a Then about behavior the title does
-  not state, is `bundled`. Split it into its own TOR (own title, own ID) or drop it.
+- **One When/Then.** A scenario with a second When/Then, or a Then about a different behavior
+  than the title states, is `bundled`; a size, count, order or internal detail of the promised
+  behavior itself is `over-constrained`, not bundled. Split it into its own TOR (own title, own ID) or drop it.
 - **A Then repeating another TOR's promise belongs to that TOR.** Do not restate it here.
 
 Worked example — `TOR-10-IqaCBmf` ("The Conversation shall offer, on a long stream, a way to
@@ -1223,7 +1226,8 @@ epic's spec or sidecar to make a finding go away.
 
 Before presenting the summary, verify (in TOR-ID mode only the ID-format, Lifecycle Rules,
 tracing-sidecar, and `validate` / `check` items apply — nothing new was derived — plus the
-`ux/screens.md` copy item when a successor is in the outcome form):
+`ux/screens.md` copy item and the outcome-form items below (no key/click/focus wording, no
+unpromised count/order/timing/internal detail, one When/Then) when a successor is written):
 
 - [ ] Every TOR ID follows the format `TOR-{NN}-{XXXXXXX}` where `{NN}` matches the feature
   file's numeric prefix.

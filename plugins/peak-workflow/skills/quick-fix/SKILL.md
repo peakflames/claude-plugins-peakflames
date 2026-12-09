@@ -99,10 +99,11 @@ Follow these steps exactly:
 5c. **Coverage guard** (test batches only — skip otherwise). Re-check **each** item the args name
    against the guard in `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: after the deletion,
    every live TOR the item touches must still have a system-level test, a `tests/manual/<TOR>.md`
-   checklist, a `tests/hil` test, or a `Deferred:` test (`git grep -l -w <TOR>` over the Test
-   directories, `tests/manual` and `tests/hil`; helpers — setup, support, fixtures, doubles — are not
+   checklist, a `tests/hil` test, or a `Deferred:` test (`git grep --untracked -l -w <TOR>` over the Test
+   directories, `tests/manual` and `tests/hil`; a checklist is matched by its file name
+   `tests/manual/<TOR>.md` and is never run; helpers — setup, support, fixtures, doubles — are not
    tests). Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
-   continue with the rest; when none is left, stop. A test the args call an orphan must really cite no TOR. A **convert** item is write-then-delete: it passes the guard once its new system-level test
+   continue with the rest; when none is left, stop. Evaluate the guard against the batch's end state (every item deleted together), not item by item. A test the args call an orphan must really cite no TOR: one that does is dropped as `Dropped: <item> — not an orphan (cites <TOR>)`; an orphan entry reads `(orphan; no TOR)` in place of `<TOR> kept by <path:line>`. A **convert** item is write-then-delete: it passes the guard once its new system-level test
    exists, so a TOR with no system-level test yet is the normal case for it, not a drop.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
@@ -190,9 +191,9 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 
 1. **Read affected source files** — enumerate the specific files the fix touches.
 1a. **Reproduce — without committing a test** (omit on an amendment-path fix that changes no behavior — item 2b's reverify, or item 5a's citing tests, is its evidence). **Never commit a new test.**
-   - **UI change** (copy, layout, styling, a visible bug) — take **before** and **after** screenshots with the project's Playwright harness or `playwright-cli`, saved in a temp folder **outside the repo** (never staged, never committed), and show both to the owner for visual confirmation before item 3. Name the folder in the plan.
+   - **UI change** (copy, layout, styling, a visible bug) — take **before** and **after** screenshots with the project's Playwright harness or `playwright-cli`, saved in a temp folder **outside the repo** (`mktemp -d`; never staged, never committed), and show both to the owner for visual confirmation before item 3. Name the folder in the plan.
    - **Behavior bug** — reproduce it with an uncommitted probe (a throwaway script or command) or by running the product. If it does not reproduce on the base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to proceed?"` — `["Fix it anyway", "Stop"]`.
-   - **Behavior no requirement states** (item 5 found no TOR for it) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
+   - **Behavior no requirement states** (item 5 found no TOR for it; a purely cosmetic or layout change is not a behavior and does not print the suggestion) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
 2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
@@ -257,9 +258,9 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
      Verification failed) and Step 4 item 7 prints its reverify command. Never leave a successor
      with neither line — it would read as verified.
 3. **Run applicable quality gates from `CLAUDE.md`** — the fast gates (build, typecheck, lint, deadcode) plus the **candidate tests**, never the whole suite unprompted. The candidates are:
-   - tests citing the requirements in play, or the touched screen's requirements (`git grep -l -w <TOR> -- <Test directories>`; the screen's are the scenarios naming its `S-NN`);
-   - tests asserting the changed text (`git grep -l -F '<old text>' -- <Test directories>`);
-   - specs naming the changed components or files — the same `grep -rl "<ComponentName>" <e2e-dir>/` as `start-epic`'s pre-flight E2E audit (Step 1 item 13).
+   - tests citing the requirements in play, or the touched screen's requirements (`git grep -l -w <TOR> -- <Test directories>`; the screen's are the scenarios naming its `S-NN`, even when item 5 put none in play);
+   - tests asserting the changed text (`git grep -l -F '<old text>' -- <Test directories>`; skip for a layout-only change, which has no old text);
+   - specs naming the changed components or files — the same `grep -rlw "<ComponentName>" <e2e-dir>/` as `start-epic`'s pre-flight E2E audit (Step 1 item 13).
 
    When the fix is UI-visible, take the item 1a *after* screenshots here. Then ask with `AskUserQuestion` — question `"Candidate tests passed. Run the full suite too?"`, options `["No — candidate tests are enough", "Run the full suite"]`, **default No** (`wrapup-epic` still runs the full suite for epics). When `CLAUDE.md`'s Important Reminders carry the **Bench only** rule, follow it before any gate that flashes or runs the board or runs `tests/hil/`. Report each as PASS / FAIL / CANNOT VERIFY (only CANNOT VERIFY if the environment genuinely cannot be stood up); a fix with no candidate test says `no candidate tests`.
 4. **Capture manual verification** (asked during execution, after quality gates and before the commit) — ask the user whether they performed any manual verification beyond the automated gates. Claude cannot infer this.
@@ -392,16 +393,16 @@ Enter plan mode. The plan is the complete execution script for this fix — ever
 
 ## Test-Batch Mode (from `/peak-workflow:doctor`)
 
-Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Step 2 (ship mode), Step 3 (branch), items 4 and 6 (ship) stay. The plan lists these numbered items:
+Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Step 2 (ship mode), Step 3 (branch), and Step 4's items 4 and 6 (manual verification, ship) stay. The plan lists these numbered items:
 
 1. **Re-check the coverage guard** (Step 1 item 5c) and print what was dropped.
 2. **Delete batch** (`Remove redundant tests — batch k of n: <path[:line name]> (<kind>; <TOR> kept by <path:line>), …`):
-   - Delete the named tests (a `path:line name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test imports stays).
+   - Delete the named tests (a `path:line name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper).
    - When the batch empties a Test directory, also remove its tooling: preload, devDependencies, the `test` script's path, and exports that only those tests used.
    - Run the **kept tests** that cite the batch's TORs (the `kept by` entries) plus the fast gates (Step 4 item 3), then offer the full suite there (default No).
-3. **Convert batch** (`Convert tests to system level — <TOR> (<level> test in <dir>; then remove …), …`) — per TOR, in order: write the system-level test named (a level from the **Requirements-based tests** block; the TOR ID in the test, a name mirroring its Given/When/Then) and run it. **Passes** → delete the old below-level tests and the helpers only they use, then re-run the guard. **Fails** → ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure. These are the only tests a quick-fix ever writes.
+3. **Convert batch** (`Convert tests to system level — <TOR> (<level> test in <dir>; then remove …), …`) — per TOR, in order: write the system-level test named (a level from the **Requirements-based tests** block; the TOR ID in the test, a name mirroring its Given/When/Then) and run it. **Passes** → delete the old below-level tests and the helpers only they use, then re-run the guard. **Fails** → ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, delete the failing new test file, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure. These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch. A convert batch carries no batch number: use `batch 1` in the subject unless the args say otherwise.
 4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.`
-5. **Commit** — run `git branch --show-current` first (must equal the hotfix branch), stage by specific path (deletions included), and commit `test: remove <N> redundant tests (doctor batch k)` (convert batch: `test: convert <N> TORs to system-level tests (doctor batch k)`), with body lines `Removed: <path::name> — redundant: <TOR> kept by <test>` (convert: `Converted: <TOR> — <old tests> → <new test>`). No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply. Run `tor-lifecycle check --base <base-branch> --json` and fix any blocking C finding (a citation of a deleted ID).
+5. **Commit** — run `git branch --show-current` first (must equal the hotfix branch), stage by specific path (deletions included), and commit `test: remove <N> redundant tests (doctor batch k)` (N counts the tests removed; a whole file counts its tests) (convert batch: `test: convert <N> TOR(s) to system-level tests (doctor batch k)`), with body lines `Removed: <path::name> — redundant: <TOR> kept by <test>` (a whole file: `Removed: <path> — …`; helpers and tooling edits get one `Also removed: <path or file:line>` line) (convert: `Converted: <TOR> — <old tests> → <new test>`). No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply. Run `tor-lifecycle check --base <base-branch> --json` and fix any blocking C finding (a citation of a deleted ID).
 6. **Ship** and **present next steps** as Step 4 items 6–7 (subject prefix `test`; no `Closes` trailer unless an issue number was given). Next steps print any `Dropped:` items and the CLAUDE.md hand edit.
 
 ## Step 5: Execute the Plan
