@@ -15,6 +15,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes below-level and duplicate tests this epic added, and cites or deletes its orphans; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
 - **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
 - **Helper checks** — a test proving a test helper catches a planted fault (a `control:` test) is kept with its helper: never an orphan, never cover. Doctor, quick-fix and wrapup delete it only together with the helper.
+- **Partial cites never count as cover** — a test that checks only part of a requirement's Then is cited `<TOR> (in part)`; the coverage guard ignores it, so no removal leaves that requirement with only a partial check.
+- **Convention checks go to the owner** — a test that enforces a `CLAUDE.md` rule (changelog style, a release workflow, a test seam) is never removed by doctor, quick-fix or wrapup; it is listed for the owner to decide.
 - **Bench only covers anything that moves or heats** — motors, valves and actuators join mains power and heaters: board runs need the mechanism uncoupled and a lamp or dummy load, and end stops are triggered on the bench, never by driving into them.
 - **Hardware safeguard row covers motors** — `discover`'s What Must Never Happen table assumes a hardware safeguard for each motor, valve or actuator (a mechanical stop or a power-cutting limit switch) as well as for heat; a missing one blocks planning.
 - **Safety requirements keep their board test** — no test removal (doctor, quick-fix, wrapup) may delete a `# Safety` requirement's last automated `tests/hil` test; a host-side test and a board test of one requirement are distinct cases.
@@ -376,6 +378,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Wrapup fails a requirement covered only below level** — whoever wrote those tests; Step 1.4b replaces them with a system-level test automatically. A below-level test beside a system-level one is removed or noted, never a FAIL.
+- **Overlap removals survive the re-check** — before deleting B's own test because A's test covers it, wrapup and quick-fix cite B in A's test, so B keeps a citing test.
+- **`quick-fix` test batches run cleanly** — a cite in the same batch counts as cover, the board is checked before any file changes, and a convert batch commits its new tests.
+- **Web sheet E2E sign-in works without public sign-up** — password sign-up stays open under `E2E_HOOKS=1`, so `signInE2E` runs when email delivery is dropped or Google is organization-only.
+- **Static SPA backup requirement is always derived** — capture-requirements' derivation, brownfield path, checklist and tracing all reach Step 1 item 0e, so it is never an orphan.
 - **A test kept for one platform is listed as checking less** — a final-check fix that puts checks behind a platform, OS or CI condition (or `skipIf`/`runIf`) is listed as "checks only on some platforms". Seen live: a focus check kept for Windows only.
 - **A passed final check is never stranded unmerged** (H1) — the referee allows wrapup's guarded Solo pull, which cannot run in autopilot's copy, and names the exact merge command when it refuses. A verified epic left unmerged is merged by the driver and checked; only a conflict parks.
 - **A refused merge says why** (H2) — the park reason, log and lab metrics name each failing check and what the merge gate saw, e.g. "verdict: the final check changed a requirement file outside an approved amendment".
