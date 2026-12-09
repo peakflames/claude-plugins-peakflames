@@ -56,7 +56,7 @@ Follow these steps exactly:
      for a whole file, `(<kind>; <TOR>[, <TOR>…])` for one test, `(orphan; no TOR)` for an orphan,
      and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
      are not named — item 5c finds them. A **cite** entry `(cite <TOR>[, <TOR>…])`: add those TOR
-     IDs to the test's name, docstring or comment, run the test, and keep it — a cite is not a
+     IDs to the test's name, docstring or comment (a TOR the entry marks `(in part)` keeps that mark), run the test, and keep it — a cite is not a
      deletion and needs no guard check. A convert batch reads `Convert tests to system level — batch k of n: <TOR> (<level> test
      in <dir>; then remove <entry>, …), …`.
      For a test batch, item 5 prints one line per TOR the batch touches (`TOR-… — <state>`), not
@@ -110,15 +110,15 @@ Follow these steps exactly:
        States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
 5c. **Coverage guard** (test batches only — skip otherwise). This guard, not the args, decides
    what keeps each TOR covered. For **each** item the args name, read the test(s) it deletes and
-   list every TOR they cite, then check the guard in `PLAN_TEMPLATE.md`'s **Requirements-based
+   list every TOR they cite plus the TOR(s) the entry names, then check the guard in `PLAN_TEMPLATE.md`'s **Requirements-based
    tests** block: after the deletion, each such live TOR must still have a system-level test, a `tests/manual/<TOR>.md`
    checklist, a `tests/hil` test, or a `Deferred:` test (`git grep --untracked -n -w <TOR>` over the Test
    directories, `tests/manual` and `tests/hil`; a checklist is matched by its file name
    `tests/manual/<TOR>.md` and is never run; helpers — setup, support, fixtures, doubles — are not
    tests). A hit counts only when it is a test that cites the TOR in its name, docstring or a
    comment on that test — not a mention elsewhere in the file — and that test drives the product
-   at a level the **Levels** list names; read the hit to judge. A helper check never counts as
-   cover. The hits that pass are the **kept tests** for that TOR (item 2 runs them; the commit
+   at a level the **Levels** list names and checks the TOR's Then; read the hit to judge. A test
+   citing the TOR `(in part)`, or a helper check, never counts as cover. The hits that pass are the **kept tests** for that TOR (item 2 runs them; the commit
    body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
    Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as

@@ -313,7 +313,7 @@ guard recomputes cover for every TOR a deleted test cites and is the authority (
 the full Kept by table for the reader). Entries:
 - a whole file — `path (<kind>[ + <kind>…]; <N> tests)`;
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
-- a cite — `path::name (cite <TOR>[, <TOR>…])`;
+- a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
 - a helper check going with its helper — `path::name (helper check; <helper>)`.
 
 - **Test-deletion batches.** Whole files first, grouped by directory and then by feature file

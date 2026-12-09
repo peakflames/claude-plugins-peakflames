@@ -162,7 +162,7 @@ next to the middle steps.
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
     behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
     comment) and keep it — a distinct case of that TOR. It cites every live TOR it checks; one
-    that checks a TOR's promise only in part cites that TOR too; whatever it checks beyond every
+    that checks a TOR's promise only in part cites that TOR too, marked `<TOR> (in part)`; whatever it checks beyond every
     TOR it cites gets a `/peak-workflow:capture-requirements <behavior>` suggestion (none when that
     rest is a detail 3A.2a keeps out of requirements). A cite-able orphan that checks the same case
     as a test already citing that TOR, or as another orphan cited for it, is a `duplicate-case`
@@ -182,7 +182,8 @@ next to the middle steps.
   first, run it, and delete the old tests only once it passes. When an epic changes an anchor
   whose existing test is below level, it replaces that test with a system-level one.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
-  test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test.
+  test that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
+  `Deferred:` test. A test citing the TOR `(in part)` is not that system-level test.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
   orphans. A helper is a file with no test functions (`conftest.py`, an `__init__.py`,
   `helpers.py`, `tests/setup/…`).

@@ -822,7 +822,7 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    not deleted here: list it under Code Review notes for the owner. Delete the test
    (or the whole file when every test in it goes).
 3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
-   test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
+   test that checks its Then (one citing it `(in part)` does not count), a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports.** Remove an export, or a helper, that no remaining test or code imports once
    the deleted tests are gone, if it is in this epic's diff; leave anything older. (A helper is
