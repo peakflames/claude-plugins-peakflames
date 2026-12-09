@@ -16,6 +16,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.8.0] — 2026-12-09
+
+### Fixed
+
+- **Bundles `peak-workflow` v3.2.0** — `setup` branch protection keeps approvals across new pushes, still requires every review thread resolved, leaves a branch's existing rules alone, and names every rule before Yes (#50). Retired working docs removed. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+
 ## [1.7.0] — 2026-12-09
 
 ### Added
