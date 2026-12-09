@@ -84,7 +84,8 @@ output and stop.
    - a **TOR citation map** — `git grep -n -w -E 'TOR-[0-9]{2}-[A-Za-z0-9]{7}' -- <test dirs>`,
      grouped by file, and by TOR;
    - the TORs tagged `# Verification: operator-observed`;
-   - the `Deferred: <TOR>` markers in test files and epic sidecars;
+   - the `Deferred: <TOR>` markers on tests (a Deferrals row in an epic sidecar is not a test and
+     does not satisfy the coverage guard);
    - the `tests/manual/<TOR>.md` checklists.
 5. **Scope.** Blank → every `docs/requirements/*.feature.md` and every test directory. Feature
    numbers (`03 07`) → those files. `S-NN` → the scenarios whose steps name that screen. Print

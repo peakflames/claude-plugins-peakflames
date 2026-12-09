@@ -102,7 +102,8 @@ Follow these steps exactly:
    checklist, a `tests/hil` test, or a `Deferred:` test (`git grep -l -w <TOR>` over the Test
    directories, `tests/manual` and `tests/hil`; helpers — setup, support, fixtures, doubles — are not
    tests). Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
-   continue with the rest; when none is left, stop. A test the args call an orphan must really cite no TOR.
+   continue with the rest; when none is left, stop. A test the args call an orphan must really cite no TOR. A **convert** item is write-then-delete: it passes the guard once its new system-level test
+   exists, so a TOR with no system-level test yet is the normal case for it, not a drop.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the

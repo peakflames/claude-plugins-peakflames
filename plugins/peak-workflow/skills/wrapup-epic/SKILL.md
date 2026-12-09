@@ -804,7 +804,7 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    helpers for setup, support, fixtures and doubles are not tests and are never orphans),
    `below-level`, `duplicate-case`, `same-level` or `overlap`. Delete the test (or the whole file
    when every test in it goes).
-3. **Coverage guard.** A deletion may not leave a live TOR of this epic without a system-level
+3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
    test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports.** Remove an export or helper that only the deleted tests used, if it is in this
