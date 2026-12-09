@@ -117,7 +117,8 @@ Components. Each middle step must:
   Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
   3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
   wireframe, and finds controls by role plus that exact name; placeholders in that copy
-  (`<folder>`) are filled with the Given's test data. A paraphrase, a loose regex, or a
+  (`<folder>`) are filled with the Given's test data. With no `ux/screens.md` (CLI, Service,
+  Library, Embedded), the test pins the text itself. A paraphrase, a loose regex, or a
   visibility-only check does not mirror it. Where a TOR itself quotes text, the TOR wins over
   `ux/screens.md` — note the difference in the handoff.
 
@@ -136,8 +137,8 @@ next to the middle steps.
   - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
     own process is below-level — the in-process exception covers HTTP apps only);
   - a library's public exports;
-  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI — never by
-    calling the job function from the test;
+  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: ignored in
+    production) — never by calling the job function from the test;
   - the HIL harness (`tests/hil`);
   - embedded host-side tests in `tests/host` that drive the firmware's own command interface
     with the hardware faked.

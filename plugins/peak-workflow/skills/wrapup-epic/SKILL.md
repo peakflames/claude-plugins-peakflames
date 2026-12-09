@@ -385,7 +385,7 @@ implement this epic. Do not trust the implementer's self-assessment.
      `git grep --untracked -l "<TOR-ID>" -- ':!docs'` (`--untracked` so a test file created by a
      Step 1.4b Fix now is found on the re-run).
    Also list the other `tests/*` directories that are not on that line or under one that is
-   (`ls -d tests/*/`, ignoring `__pycache__`) and grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
+   (`ls -d tests/*/`, ignoring `__pycache__`, `tests/manual` and `tests/hil`) and grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
    "no test names TOR" — it is below-level (item 3 **Level**), so it follows the below-level rules
    rather than the FAIL below. Read the matching files.
    **Operator-observed TORs.** A TOR whose feature-file scenario carries the comment
@@ -407,6 +407,9 @@ implement this epic. Do not trust the implementer's self-assessment.
    - Then → test asserts the described observable outcome. A Then about what UI text says
      (outcome form) is mirrored only by an assertion of the exact copy in that screen's
      `ux/screens.md` States block or wireframe (placeholders filled with the Given's test data);
+     when the project has no `ux/screens.md` (CLI, Service, Library, Embedded, or a UI that skipped
+     `mockup`), the test's own pinned text is the mirror — judge only that it asserts what the
+     TOR means;
      where the TOR itself quotes text, the TOR wins. This exact-copy rule is a **gap** only for an
      assertion the work under review added or changed — by diff hunk in the epic branch's diff
      against the base, or, in reverify mode, in commits after the epic's last `verified:` change; a
