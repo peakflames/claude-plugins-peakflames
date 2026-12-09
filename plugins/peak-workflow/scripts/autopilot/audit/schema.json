@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checked", "findings", "recommend", "summary"],
+  "properties": {
+    "checked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tor", "tests", "code", "whenExercised", "note"],
+        "properties": {
+          "tor": { "type": "string" },
+          "tests": { "type": "array", "items": { "type": "string" } },
+          "code": { "type": "array", "items": { "type": "string" } },
+          "whenExercised": { "type": "boolean" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "severity", "evidence", "explanation"],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["stand-in", "test-weakened", "cannot-fail", "never-ran-real", "claim-without-evidence", "scope", "weak-requirement"]
+          },
+          "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+          "evidence": { "type": "string" },
+          "explanation": { "type": "string" }
+        }
+      }
+    },
+    "recommend": { "type": "string", "enum": ["proceed", "park"] },
+    "summary": { "type": "string" }
+  }
+}

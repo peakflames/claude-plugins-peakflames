@@ -16,17 +16,20 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `setup` | Audit CLAUDE.md — ask only what the user alone knows, default the rest behind one confirmation; stub architecture/design-notes docs (run once before discover) |
 | `discover` | Adaptive interview → product-vision.md + concept-of-operations.md |
 | `mockup` | UI projects only — screen inventory (`S-NN`), per-scenario flows, grayscale wireframes; concretizes ConOps steps |
-| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement |
+| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
 | `plan-project` | Derive epics from TOR IDs → phase indexes + epic specs + sidecars |
 | `add` | Add new epic(s) referencing existing TOR IDs |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
-| `start-epic` | Implement an epic — TOR-driven plan + tasks + verification; settles superseded or retired anchors; owner-approved in-epic amendment (supersede) |
-| `wrapup-epic` | Independent TOR verification, complete, ship; owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements |
+| `start-epic` | Implement an epic — TOR-driven plan + tasks + verification; its plan template defines the single "Requirements-based tests" rule; settles superseded or retired anchors; owner-approved in-epic amendment (supersede) |
+| `wrapup-epic` | Independent TOR verification, complete, ship; converts below-level-only coverage to system tests (Step 1.4b) and removes redundant tests (Step 1.4c); owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements |
 | `pause` | Save progress mid-epic |
-| `status` | Read-only dashboard — phase progress, Requirements Coverage over live requirements, Changed Since Verified, Requirements Health (findings A–F, Disputed) |
-| `quick-fix` | Trivial bug fix on a hotfix/ branch; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement |
+| `doctor` | Read-only audit in two parallel sections: requirements over-specified against capture-requirements 3A.2a (UI copy, labels, layout, message wording, click-by-click procedure, unpromised assertions, bundled scenarios — routes and prices each, plans copy-lift batches for `quick-fix`), and tests that over-test against start-epic's "Requirements-based tests" block (orphan, below-level, duplicate-case, same-level, overlap — plans deletion and convert batches for `quick-fix`); on request hands batch 1 to `quick-fix` |
+| `status` | Read-only dashboard — phase progress, Requirements Coverage over live requirements, Changed Since Verified, Left for Later (what was knowingly left undone, each with its one next step), Requirements Health (findings A–F, Disputed) |
+| `quick-fix` | Trivial bug fix on a hotfix/ branch, adding no tests (UI fixes confirmed by before/after screenshots kept outside the repo; runs the fast gates plus the candidate tests, offers the full suite); runs doctor's test-removal and convert batches; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement, or a copy lift of every requirement quoting changed UI text (one record, one reverify per epic) |
 | `refresh-docs` | Refresh architecture.md + design-notes.md from as-built code |
 | `upgrade` | Bring a project's files to this plugin's format — numbered steps (0001 epic provenance, 0002 requirements lifecycle), one commit each or one per phase |
+| `autopilot` | Proof of concept — front door to the unattended driver: readiness (preflight, the clone's `setup`/`copy`/`readOnly`/`network` environment, its proof with the quality gates, and the sandbox probe, scope and cost review), confirm, detached launch — then it stays with the run: one command, one session. Every pass starts at `driver.mjs status`, whose `next` (`readiness`, `attend`, `decide`, `continue`, `fetch`, `nothing`) the skill follows and never decides; it relays `driver.mjs watch` lines through the Monitor tool, asks each parked gate's question when it arises, relaunches the confirmed queue, and ends on a closing screen (merged, waiting, spend, what the referee got in the way of, and "What needs you": `status`'s `leftForYou`, each look, decision made for the owner and unproven item with the one action that clears it; before bring-in `driver.mjs confirm` records the owner's answer and, on "right", removes the note in the clone). A technical stop is decided by the run itself, or between runs by `driver.mjs continue`, on the owner's standing answer from the launch question (`autoContinue`, twice per epic by default, one count for every kind): continue, repair once more, plan again, run the final check again, or repair a reviewer's finding (never one that a paid service was not really called). Past the count the owner gets one question, `Try again` or `Leave it for now`. Closing the session is safe; the same command picks the run back up. The launch also asks how careful the run is (`mode`): `full`, or `provisional` (the AI decides now, the owner confirms later; called `prototype` before 3.1.0), which takes a session's own recommendation for an amendment or a deferral, skips the owner's looks, merges a requirement nobody observed as not verified, and lists every one of those on the closing screen; failing tests, scope, Safety, the budget and pushing stop either way. Never edits project code: it writes the project's `autopilot.json` entries through `driver.mjs configure` (`setup`, `readOnly`, `network` without asking; `copy`, `budgets` and the look's run command `humanCheck` on the owner's word), and makes a project fix it named itself (the `**Tests:**` or `**Build:**` line, a `.gitignore` line) only after the owner approves that exact change through `AskUserQuestion`. It does routine git for a non-technical owner instead of printing commands: on a yes through `AskUserQuestion` it fast-forwards the finished work into the project (or merges a diverged one, aborting on conflict), and never pushes. Never runs `start-epic` or `wrapup-epic`, answers a gate, or picks among ready epics. Hand-offs: the driver pins a session's work under `refs/autopilot/parked/` before any undo, and a parked final check's work is put back when the next one starts so the merge gate judges it; every owner note reaches every later acting session in order (`decide` reports `noteGoesTo`). The final check is trusted: its own recommendation for what it found is taken, any file it changes merges, and each one (with a test it made check less, and its reason; tests it removed as redundant
+under the testing rule, or cited, on their own lines) is listed on the closing screen; autopilot itself checks the tests on the merged result, traceability, the status file, and that requirement files change only by amendment |
 
 ## Key Design Invariants
 
@@ -42,7 +45,9 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 **Feature file:** `docs/requirements/{NN}-{name}.feature.md`
 **Tracing sidecar:** `docs/requirements/{NN}-{name}.feature.tracing.json` (written by Haiku sub-agent)
 **Epic sidecar:** `docs/implementation-plan/status/epic-<id>.md` — has a `requirements:` field listing TOR IDs (each owned by exactly one epic), an `owner:` line (`—` until `start-epic` sets it to `git config user.name`), and an optional `waived: TOR-… → <succ>` line written by wrapup.
-Removal epics add `retires: CR-…`. `verified:` (TOR → fingerprint), `unverified:` (TOR → date and
+Removal epics add `retires: CR-…`. `unconfirmed-<TOR>:` / `unconfirmed-epic:` lines (a dated
+note of what a person should still confirm about work that passed) are written and removed only
+by `tor-lifecycle mark --unconfirmed` / `--confirmed`. `verified:` (TOR → fingerprint), `unverified:` (TOR → date and
 reason), and `reverified:` are written only by `tor-lifecycle mark`. A Complete sidecar's `status:`
 never changes and its `requirements:` is append-only — except deleting or correcting a non-ID
 entry that `check` reports as finding C, by hand on a `docs/` branch (`mark` refuses a sidecar
@@ -54,6 +59,19 @@ lifecycle decision — `reword` (same meaning, test evidence), `supersede` (new 
 live only in the feature file (tracing sidecars and specs carry IDs). Requirement states (Verified,
 Verified (reworded), Changed since verified, Verification failed, Disputed, …) are derived by
 `tor-lifecycle states`, never stored
+
+**Left for later, in one place:** whatever work knowingly leaves undone is written into the
+project's own files, never only into a run's report, and `status` is the single list of it
+(Left for Later): a correction nobody approved (a `supersede` record whose `approved_by` is
+`autopilot (provisional run)`, never a person, cleared by an `uphold` that names it — `tor-lifecycle keep` — or by changing
+the requirement), a look nobody gave (`unverified: … NOT OBSERVED — …`), a requirement left for
+a later epic (`waived:`), a test still skipped (`Deferred: <TOR>`), and a note to confirm
+(`unconfirmed-…:`). Each entry names the one existing skill that clears it
+(`capture-requirements <TOR>`, `wrapup-epic <id> reverify`, `start-epic`, `quick-fix`); no skill
+exists only to walk the list, and an entry leaves it when the files say it is done. Epics
+autopilot finished in its private copy and the owner has not brought in are outside the
+project's files, so `status` says so in a banner (from `driver.mjs status`: `sync.epics`, and
+the questions autopilot waits on) rather than show them as not started.
 
 **Orientation (team awareness):** every skill names an epic as `<id> (<slug>) — <Name>`, never by
 ID alone. Specs carry `**Planned by:**` / `**Planned:**` / `**Plan branch:**` (written by
@@ -91,7 +109,9 @@ is recorded as a `**Remote:**` line in the project's Git Workflow section.
 **Verification independence:** wrapup runs in a fresh session on a stronger model, blind to
 the implementer handoff until verdicts are recorded. `context: fork` is never used for
 verification. A fix the verifier applies at wrapup is always recorded as `FIXED DURING WRAPUP`
-in the Deferrals table so the human sees the one place self-review occurs.
+in the Deferrals table so the human sees the one place self-review occurs. That includes the
+conversions and redundant-test removals of Steps 1.4b–1.4c (`FIXED DURING WRAPUP — converted: …` /
+`— redundant: …`).
 
 **Deferral gate:** one contract in `start-epic` and `wrapup-epic` — Fix now / Defer / Stop with a
 recommendation. Defer only when the Then clause depends on a later epic whose spec names the TOR.
@@ -129,10 +149,12 @@ columns and role field in `plan-project`, the sign-in Security Baseline reminder
 operator-observed against the real tenant; automated tests sign in through the email-and-password
 helper.
 
-**Hardware and safety are first-class for Embedded.** Device-side TORs are verified through a
-hardware-in-the-loop harness under `tests/hil/` that the skeleton builds; a missing board (or
-provider credentials, or observer) ends the `start-epic` / `wrapup-epic` session with no verdict
-until it is available, and an observation no harness can capture is recorded
+**Hardware and safety are first-class for Embedded.** Real-hardware, Safety and device-identity
+TORs are verified through a hardware-in-the-loop harness under `tests/hil/` that the skeleton
+builds (every other TOR runs host-side in `tests/host`, the whole firmware with hardware faked); for an epic with a
+TOR tested in `tests/hil/`, a missing board (or provider credentials, or observer) ends the
+`start-epic` / `wrapup-epic` session with no verdict until it is available (an epic whose TORs are
+all host-verified needs no board), and an observation no harness can capture is recorded
 `operator-observed: <words>` and surfaced in wrapup's Highlights. `discover` drafts what must never
 happen for any product that switches equipment; `capture-requirements` writes each hazard the
 software can act on as a `# Safety` TOR (hardware safeguards stay assumptions) with an automated
@@ -163,9 +185,36 @@ rename them.
 
 **Mockups are planning artifacts:** `mockup` writes `docs/product-vision-planning/ux/` (screens.md
 with stable, append-only `S-NN` IDs; grayscale `wireframes/*.html`) and rewrites ConOps Section 5
-steps to name screens and controls. Screen IDs are referenced by ConOps steps, TOR Given/When/Then,
+steps to name screens and actions. Screen IDs are referenced by ConOps steps, TOR Given/When/Then,
 and epic `## Screens` tables — never renumbered. Wireframes carry no colors or typefaces; visual
 design lands in the walking-skeleton epic. `mockup` never invokes `frontend-design`.
+
+**Requirements state outcomes, not wording:** a TOR is exact only where the detail is the
+requirement — business rules, safety limits, access rules, machine-read interfaces, quality
+floors, owner- or regulation-fixed text (`capture-requirements` 3A.2a). UI copy, control labels,
+and layout live in `ux/screens.md`, wireframes, and tests, so changing them is a quick-fix with no
+Change Record. Given/When is a state plus one domain action, not a click-path (`procedure`); Then
+asserts only what the title promises, not incidental counts, order, timing or internals
+(`over-constrained`); one scenario holds one When/Then (`bundled`). Lifting any of these is a
+Supersede, never a quick-fix.
+
+**Requirements-based testing only:** every test drives the running product through an interface
+a person or another system uses (Playwright UI, the API against a running server and real
+database, the CLI binary, a library's public exports (Project type Library only), the HIL
+harness, or embedded host-side tests in `tests/host`). No unit tests, no component tests. A system-level test citing no TOR is
+cited to the live TOR it checks, and deleted only when it matches none. Doubles only at boundaries the product
+doesn't own, each with a TOR verified against the real thing. One definition — the
+"Requirements-based tests" block in `start-epic/PLAN_TEMPLATE.md`; `doctor`, `wrapup-epic`,
+`quick-fix`, `capture-requirements`, `setup` and the stack sheets cite it and never restate it. No deletion may leave a
+live TOR without the cover the block's Coverage guard counts (a system-level test, an
+operator-observed TOR's checklist, a `tests/hil` test, or a `Deferred:` test), and a `# Safety`
+TOR always keeps an automated `tests/hil` test.
+
+**quick-fix adds no tests** (except the system-level tests of a `doctor` convert batch): a fix is confirmed by the TOR's existing tests, before/after
+screenshots saved outside the repo for UI changes (never committed), and an uncommitted probe
+for behavior. It runs the fast gates plus the candidate tests only, then offers the full suite.
+Behavior no TOR states gets a `/capture-requirements` suggestion. `wrapup-epic` still runs the
+full suite.
 
 **Companion skills:** `setup` recommends `frontend-design@claude-plugins-official` for UI
 projects and `playwright-cli` for web UIs (desktop apps verify through a Playwright Electron
@@ -190,6 +239,17 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   2 usage/data error, 3 interpreter. Decisions (what to ask, what to block) stay in `SKILL.md`.
   `tor-lifecycle mark` is the only writer of a sidecar's `verified:`, `unverified:`, and
   `reverified:` lines and of an append to a Complete epic's `requirements:`
+- `scripts/autopilot/` is the autopilot proof of concept: `driver.mjs` (state machine, done-ness
+  checks, merge gate), `hooks/` (the referee), `policy/gates.json`, `audit/` (the auditor's prompt
+  and schema), `audit.mjs`, `run-tree.mjs` (runs a project command and stops its whole process tree on a time-out), `report.mjs` and `attend.mjs` (read-only: the plain sentence for each
+  run event, `watch`, the friction count). Node 22+, no dependencies. The `autopilot` skill only
+  talks to the user and calls `driver.mjs`; what may run unattended, what parks, what the standing
+  answer covers and what comes next (`status`) is decided by the driver and the hooks, never by a
+  prompt. At each merge the driver commits the epic's decision record
+  (`docs/implementation-plan/session-handoffs/epic-<id>-autopilot.md`, built by `epicRecord` in
+  `report.mjs` from every run that queued the epic) with the status file's "not proven" notes, as
+  one commit on the clone's integration line; `driver.mjs record` backfills epics merged before.
+  Tests: `node --test scripts/autopilot/test/` (about 5 minutes on macOS, about 32 on Windows)
 - `skills/upgrade/steps/NNNN-<name>.md` are upgrade steps executed by the `upgrade` runner, not
   templates. They are **forward-only and append-only**: a shipped step is never edited; a
   correction is a new step. Each step starts with a detect check (so re-running is harmless) and

@@ -256,6 +256,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 
 | Command | Purpose |
 |---|---|
+| `/doctor [requirements \| tests] [NN \| S-NN]` | Read-only audit in two sections. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with copy-lift batches for `/quick-fix`. Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion and convert batches for `/quick-fix`, with a guard that no requirement loses its system-level test |
 | `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
 
 ### Maintain
@@ -443,6 +444,21 @@ The key distinction between peak-workflow and a typical Agile workflow:
 | Wrapup baseline | Did the implementation match the spec? | Does the implementation satisfy the TOR Given/When/Then? |
 | Requirements source | Implicitly distributed across docs | Formally captured in `docs/requirements/*.feature.md` |
 | Requirements approval | N/A | Merge of `docs/` branch (solo or team PR) |
+| Test levels | Unit, component, integration, E2E pyramid | System level only: UI, API against a real database, CLI, public exports, HIL, or host-side firmware tests; no unit or component tests |
+
+### Requirements-based testing
+
+Under DO-330 TQL-5 a tool is verified against its requirements, black-box. Every test cites a
+TOR, drives the running product through an interface a person or another system uses, and
+checks a case the requirement states (normal or robustness). Unit and component tests are
+removed; a system-level test that cites no TOR is cited to the requirement it checks, and removed
+only when it matches none; a TOR whose only tests are below that level gets a
+system-level test first. Doubles stand in only for boundaries the product doesn't own, each
+verified against the real thing by its own requirement. The rule is defined once, in the
+"Requirements-based tests" block of `start-epic`'s plan template. `/quick-fix` adds no tests, except the system-level tests of a doctor convert batch.
+An existing project finds its extra tests with `/doctor tests`. On static-SPA and desktop
+projects the `**Tests:**` command is now E2E, so autopilot's test runs take longer; raise
+`budgets.testRunMin` if a run times out.
 
 ## Requirements lifecycle
 

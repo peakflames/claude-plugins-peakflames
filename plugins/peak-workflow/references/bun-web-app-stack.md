@@ -73,10 +73,10 @@ Unlike the desktop sheet, Bun **is** the runtime here. That unlocks `bun:sqlite`
 | Runtime | Bun 1.2+ | Single runtime for server, tests, scripts and bundling. Native SQLite and S3 clients. |
 | HTTP framework | Hono | Runs natively on `Bun.serve`, tiny, typed routes, built-in SSE helper, `hc` typed RPC client. |
 | API style | Hono RPC (`hono/client`) + Zod validators | End-to-end types with zero codegen. |
-| Live updates | Broadcast SSE via Hono `streamSSE` on `GET /api/events`, consumed with `EventSource` | Someone else's change appears without a reload (5.6, 6.7, 7.5). 15 s heartbeat under the idle timeout (6.2). |
+| Live updates | Broadcast SSE via Hono `streamSSE` on `GET /api/events`, consumed with `EventSource` | Someone else's change appears without a reload (5.6, 6.7, 7.5). 15 s heartbeat under the idle timeout (6.2). Covered by a two-context E2E test that uses the real `EventSource` (9). |
 | Per-request streaming | SSE via Hono `streamSSE` on a `POST`, consumed with `fetch` | A long generated response (e.g. an AI reply) renders as it arrives (6.5, 7.4). Kept only when the product streams one (2.1). |
 | Auth | Better Auth | Bun-native, Drizzle adapter, sessions in SQLite. Email/password always; a named provider only when recorded (6.3). One owner-or-permitted-role rule (5.5). |
-| Email delivery | Transactional email provider's HTTP API via `fetch` in `apps/api/src/mail.ts` (Resend shown); key in `EMAIL_API_KEY`. `EMAIL_DELIVERY=log` prints links to the log and keeps them in an in-memory outbox for dev and tests | Open password sign-up needs verified addresses and password reset (6.3). The provider is confirmed with the user before the first deploy. Kept only while password sign-up is public (2.1). |
+| Email delivery | Transactional email provider's HTTP API via `fetch` in `apps/api/src/mail.ts` (Resend shown); key in `EMAIL_API_KEY`. `EMAIL_DELIVERY=log` prints links to the log and keeps them in an in-memory outbox for dev and tests | Open password sign-up needs verified addresses and password reset (6.3). The provider is confirmed with the user before the first deploy. Kept while password sign-up is public (2.1), and whenever the product sends mail of its own (a daily digest, say). A scheduled job needs a scheduler the project adds itself, and a test-only run-now route, which tests call instead of waiting for the schedule (start-epic `PLAN_TEMPLATE.md`, Requirements-based tests, Levels). |
 | Frontend build | Vite 6 | Fast HMR, Tailwind v4 plugin, output served by Hono in prod. |
 | UI | React 19 + TypeScript 5 (strict) | Boring and correct. |
 | Styling | Tailwind CSS v4 + shadcn/ui | Components copied into the repo, no version lock. |
@@ -91,10 +91,9 @@ Unlike the desktop sheet, Bun **is** the runtime here. That unlocks `bun:sqlite`
 | Config | Environment variables parsed by Zod in `env.ts`, documented in `.env.example` | Every environment difference is a variable; a bad one crashes at boot, not an hour later. |
 | Secrets | Runtime environment variables; `.env` gitignored, never baked into the image | The server holds keys the browser must never see — auth secret, provider client secrets, email API key, storage credentials, a product API key. |
 | Versioning | `package.json#name` and `#version`, read once in `packages/core/src/app.ts` | Served at `GET /version`, rendered in the footer, stamped on the first log line. |
-| Unit tests | `bun test` | Native, Jest-compatible API. |
-| API tests | `bun test` + `app.request()` | Hono apps are testable in-process without a port. |
-| Component tests | `bun test` + happy-dom + Testing Library | One test runner for everything. |
+| API tests | `bun test` + `app.request()` | Hono apps are testable in-process without a port: the full pipeline against the real in-memory database. |
 | E2E | Playwright | Runs against `docker compose up` for full-fidelity tests. |
+| Test levels | API and E2E only | Requirements-based testing: no unit and no component tests (start-epic `PLAN_TEMPLATE.md`, "Requirements-based tests"). |
 | Lint + format | Biome 2 | One tool, one config. |
 | Type-level lint | `tsc --noEmit` with unused checks | Catches what linters miss. |
 | Dead code | Knip | Unused files, exports, types and dependencies. |
@@ -116,10 +115,10 @@ listed stays.
 
 | Dropped row (shape) | Tree (3) | Config and env (4, 5.1) | Code (5–7) | Compose, tests, commands (8.2, 9, 10) | Section 11 rows | Instead |
 |---|---|---|---|---|---|---|
-| **Auth** (Q2) | `apps/api/src/auth.ts`, `apps/api/src/routes/users.ts`, `packages/core/src/access.ts`, `apps/web/src/auth-client.ts`, `tests/setup/auth.ts` | 4.1 `better-auth`; 4.2 `BETTER_AUTH_SECRET` and `GOOGLE_WORKSPACE_DOMAIN`; 4.4 `"/auth"` proxy entry; 4.8 `# Auth` block, including the `GOOGLE_*`/`MICROSOFT_*` lines; 5.1 `BETTER_AUTH_SECRET`, the `GOOGLE_*`/`MICROSOFT_*` lines and `superRefine` | 5.2 Better Auth tables and `userId` columns; `userId` segment of `attachmentKey` (5.4); 6.1 `./auth` and `ROLES` imports, `users` import and `.route("/users", …)`, `/auth/*` handler, `/api` session middleware, `userId`/`role` in `Variables`; 6.3; 6.8; 7.6; `can()` calls, actors and `userId` filters (6.4, 6.5, 6.6) | 9 Access rule, Role change, Unverified sign-up and Organization address squatting rows; `signInForTest`, `json` helper, access-rule, create-refused, role-change, unverified sign-up and squatting tests; E2E sign-in steps | Access rule bypass; Create skips the access rule; Derived data leaks other people's rows; No role change path; Role names scattered; Account takeover through provider linking; Organization address squatting; Org role from user input; Org-only admits any Google account; Provider-written fields editable; Post-login blank page in dev; Provider secrets required everywhere; Auth tables drift; Session cookie cross-origin in dev | Routes are public; keep `/healthz`, `/version` as-is. Email delivery is also `N/A` |
-| **Email delivery** (Q2 — no public password sign-up: Auth `N/A`, Google `org-only`, or every account comes from the named provider) | `apps/api/src/mail.ts` | 4.2 `EMAIL_DELIVERY` line; 4.8 `# Email` block; 5.1 the `EMAIL_*` lines and their `superRefine` check | 6.3 `./mail` import, `requireEmailVerification`, `revokeSessionsOnPasswordReset`, `sendResetPassword`, the `emailVerification` block, the `EMAIL_NOT_VERIFIED` entry, the "or use Forgot password" clause and the `hooks.before` reset branches; 7.6 sign-up `callbackURL` note and the forgot/reset-password lines | 9 Unverified sign-up row and test (keep its `releaseUnverifiedEmail` half when Google is on); the reset clauses of the squatting row and test; `outbox` import, `lastLinkTo`, `mailsTo` and the verification lines in `signInForTest`; "verification link" in the E2E row | Email never delivered; the verification clause of Account takeover through provider linking | Production sets `emailAndPassword.disableSignUp: process.env.NODE_ENV === "production"` (org-only already does, 6.3), so no stranger registers a password account to verify |
+| **Auth** (Q2) | `apps/api/src/auth.ts`, `apps/api/src/routes/users.ts`, `packages/core/src/access.ts`, `apps/web/src/auth-client.ts`, `tests/setup/auth.ts`, `tests/e2e/support.ts` (`signInE2E`) | 4.1 `better-auth`; 4.2 `BETTER_AUTH_SECRET` and `GOOGLE_WORKSPACE_DOMAIN`; 4.4 `"/auth"` proxy entry; 4.8 `# Auth` block, including the `GOOGLE_*`/`MICROSOFT_*` lines; 5.1 `BETTER_AUTH_SECRET`, the `GOOGLE_*`/`MICROSOFT_*` lines and `superRefine` | 5.2 Better Auth tables and `userId` columns; `userId` segment of `attachmentKey` (5.4); 6.1 `./auth` and `ROLES` imports, `users` import and `.route("/users", …)`, `/auth/*` handler, `/api` session middleware, `userId`/`role` in `Variables`; 6.3; 6.8; 7.6; `can()` calls, actors and `userId` filters (6.4, 6.5, 6.6) | 9 Access rule, Role change, Unverified sign-up and Organization address squatting rows; `signInForTest`, `json` helper, access-rule, create-refused, role-change, unverified sign-up and squatting tests; E2E sign-in steps | Access rule bypass; Create skips the access rule; Derived data leaks other people's rows; No role change path; Role names scattered; Account takeover through provider linking; Organization address squatting; Org role from user input; Org-only admits any Google account; Provider-written fields editable; Post-login blank page in dev; Provider secrets required everywhere; Auth tables drift; Session cookie cross-origin in dev | Routes are public; keep `/healthz`, `/version` as-is. Email delivery is also `N/A` (unless the product sends mail of its own) |
+| **Email delivery** (Q2 — no public password sign-up: Auth `N/A`, Google `org-only`, or every account comes from the named provider — and the product sends no mail of its own) | `apps/api/src/mail.ts` | 4.2 `EMAIL_DELIVERY` line; 4.8 `# Email` block; 5.1 the `EMAIL_*` lines and their `superRefine` check | 6.3 `./mail` import, `requireEmailVerification`, `revokeSessionsOnPasswordReset`, `sendResetPassword`, the `emailVerification` block, the `EMAIL_NOT_VERIFIED` entry, the "or use Forgot password" clause and the `hooks.before` reset branches; 7.6 sign-up `callbackURL` note and the forgot/reset-password lines | 9 Unverified sign-up row and test (keep its `releaseUnverifiedEmail` half when Google is on); the reset clauses of the squatting row and test; `outbox` import, `lastLinkTo`, `mailsTo` and the verification lines in `signInForTest` and `signInE2E`; "verification link" in the E2E row | Email never delivered; the verification clause of Account takeover through provider linking | Production sets `emailAndPassword.disableSignUp: process.env.NODE_ENV === "production" && process.env.E2E_HOOKS !== "1"` (org-only already does, 6.3), so no stranger registers a password account to verify, while `signInE2E` can still sign its person up against the E2E stack (8.2) |
 | **Object storage** + **Local S3** (Q3) | `packages/core/src/storage/`, `apps/api/src/routes/attachments.ts`; "+ local S3 (RustFS)" in the `docker-compose.yml` comment | 4.2 the four `S3_*` lines; 4.8 `# S3` block, including its host-dev `S3_ENDPOINT` comment; 5.1 every `S3_*` | 5.2 `attachments` table; 5.4; 5.5 `"attachment"` in `Resource` and every `attachment` grant; 6.1 `attachments` import and `.route("/attachments", …)`; 6.4; 7.3 | 8.2 `s3`, `s3-init`, the app's `S3_*` environment lines and `depends_on`, `s3data` volume, every note under 8.2; 9 S3 wrapper row, `slot` and the upload-slot test, "upload" in the E2E row; 10 `docker compose up -d s3 s3-init` — the create-refused test moves to the project's first create route | Bulk uploads through the app; Trusting client-reported size; Orphaned S3 objects; Presigned URL host mismatch locally; Missing CORS on bucket; Unsafe object keys; Content type allowlist | **Backups:** the host scheduler runs `sqlite3 <data-volume>/app.db ".backup <backup-volume>/app-<date>.db"` into a mounted backup volume (not S3) |
-| **Live updates** (Q4) | `packages/core/src/events.ts`, `apps/api/src/routes/events.ts`, `apps/web/src/queries/live-updates.ts` | 4.2 `FakeEventSource` and its assignment in `tests/setup/happy-dom.ts` | 6.1 `events` import and `.route("/events", …)`; 6.7; `publish` import and calls (6.6); 7.5 | 9 Live updates row; "live updates" in the E2E row | Live updates on one process; SSE dropped by idle timeout (only when Per-request streaming is also `N/A`) | TanStack Query refetch on window focus; `idleTimeout` may stay |
+| **Live updates** (Q4) | `packages/core/src/events.ts`, `apps/api/src/routes/events.ts`, `apps/web/src/queries/live-updates.ts` | — | 6.1 `events` import and `.route("/events", …)`; 6.7; `publish` import and calls (6.6); 7.5 | 9 Live updates row; "live updates" in the E2E row | Live updates on one process; SSE dropped by idle timeout (only when Per-request streaming is also `N/A`) | TanStack Query refetch on window focus; `idleTimeout` may stay |
 | **Per-request streaming** (no shape question — `N/A — no streamed responses`) | `apps/api/src/routes/messages.ts`, `packages/core/src/services/assistant.ts` | — | 5.2 `messages` table and the `attachments.messageId` column that references it; 6.1 `messages` import and `.route("/messages", …)`; 6.5; 7.4 | "streaming" in the 9 E2E row | Abandoned streams waste model calls; SSE dropped by idle timeout (only when Live updates is also `N/A`) | The response is returned whole by a normal route |
 | **Secrets** (Q5 — reachable only when Auth and Object storage are also N/A) | — | Nothing further: those rows already removed every secret | — | — | — | `.env` stays gitignored (it still holds config); the deploy needs no secret store |
 
@@ -195,11 +194,9 @@ my-app/
 │           └── queries/
 │               └── live-updates.ts # EventSource → invalidate queries
 └── tests/
-    ├── setup/                     # happy-dom.ts, env.ts, auth.ts (signInForTest)
-    ├── unit/
+    ├── setup/                     # env.ts, auth.ts (signInForTest) — helpers, not tests
     ├── api/
-    ├── components/
-    └── e2e/
+    └── e2e/                       # *.spec.ts; support.ts (signInE2E) is a helper, not a test
 ```
 
 ---
@@ -226,7 +223,7 @@ my-app/
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "deadcode": "knip",
-    "test": "bun test tests/unit tests/api tests/components",
+    "test": "bun test tests/api",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
@@ -265,9 +262,6 @@ my-app/
     "drizzle-kit": "^0.31",
     "@biomejs/biome": "^2.3",
     "knip": "^5",
-    "@happy-dom/global-registrator": "latest",
-    "@testing-library/react": "^16",
-    "@testing-library/dom": "^10",
     "@playwright/test": "^1",
     "pino-pretty": "^13"
   }
@@ -312,35 +306,10 @@ Workspace manifests — all dependencies stay in the root `package.json`.
 
 ```toml
 [test]
-preload = ["./tests/setup/happy-dom.ts", "./tests/setup/env.ts"]
+preload = ["./tests/setup/env.ts"]
 ```
 
-`tests/setup/happy-dom.ts`:
-
-```ts
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
-
-// A real origin: the default about:blank makes window.location.origin "null", so hc() and $url() throw
-GlobalRegistrator.register({ url: "http://localhost:3000" });
-
-// happy-dom has no EventSource; components under test get one that never connects (7.5)
-export class FakeEventSource extends EventTarget {
-  static readonly instances: FakeEventSource[] = [];
-  onopen: ((event: Event) => void) | null = null;
-  readyState = 0;
-  constructor(readonly url: string | URL) {
-    super();
-    FakeEventSource.instances.push(this);
-  }
-  close() {
-    this.readyState = 2;
-  }
-  emit(type: string, data: string) { // a test delivers a server event
-    this.dispatchEvent(new MessageEvent(type, { data }));
-  }
-}
-globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
-```
+No DOM is registered: this sheet has no component tests (the Test levels row of the Stack Summary).
 
 `tests/setup/env.ts`:
 
@@ -509,7 +478,7 @@ configured under `workspaces`, the root as `"."`.
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["tests/**/*.test.ts?(x)", "tests/e2e/**/*.spec.ts", "tests/setup/*.ts"],
+      "entry": ["tests/api/**/*.test.ts", "tests/e2e/**/*.spec.ts", "tests/setup/*.ts"],
       "project": ["tests/**/*.{ts,tsx}", "*.ts"]
     },
     "apps/api": {
@@ -1493,8 +1462,9 @@ export function takeProviderError(): string | null {
 - **Two Google modes — recorded as `GOOGLE_AUDIENCE`** (5.1 crashes at boot if Google is on without
   it, or either mode lacks the domain). *Org-only*: `hd` is set, so Better Auth rejects any token whose
   verified `hd` claim differs; production also sets `emailAndPassword.disableSignUp:
-  env.GOOGLE_AUDIENCE === "org-only" && process.env.NODE_ENV === "production"` so outsiders cannot
-  register by password (Email delivery is then `N/A`, 2.1). *Mixed* (members of the organization plus outsiders on personal Google or
+  env.GOOGLE_AUDIENCE === "org-only" && process.env.NODE_ENV === "production" && process.env.E2E_HOOKS !== "1"`
+  so outsiders cannot register by password (the E2E stack, which runs the production image with the
+  test-only hooks gate on, still lets `signInE2E` sign up) (Email delivery is then `N/A`, 2.1). *Mixed* (members of the organization plus outsiders on personal Google or
   email/password): no `hd`; everyone signs in, the create hook grants the org role only to a verified `hd`
   equal to `GOOGLE_WORKSPACE_DOMAIN`, and `hooks.before` keeps passwords away from that domain or a subdomain:
   sign-up and sign-in are refused, a reset request sends nothing, and a reset token is refused.
@@ -1947,6 +1917,7 @@ services:
       DATABASE_PATH: /data/app.db
       S3_ENDPOINT: http://s3:9000
       S3_FORCE_PATH_STYLE: "true"
+      E2E_HOOKS: ${E2E_HOOKS:-}   # test-only hooks gate: empty unless the E2E run sets it (see below)
     volumes:
       - appdata:/data
     depends_on:
@@ -2011,16 +1982,14 @@ presigning. The second option is cleaner and is what `presignUpload` should use.
 
 | Scope | Runner | Notes |
 |---|---|---|
-| `core` services | `bun test`, `DATABASE_PATH=:memory:` | One in-memory DB for the whole run: `bun test` runs every file in one process and `@api/db` (6.3) opens once. Tests insert rows with random IDs and never assume an empty table. |
-| API routes | `bun test` + `app.request()` | No port, no network. Sign in with `signInForTest` (`tests/setup/auth.ts`). |
+| API routes | `bun test` + `app.request()`, `DATABASE_PATH=:memory:` | No port, no network, the product's own code and database undoubled. `core` services are exercised through the routes, not on their own. One in-memory DB for the whole run: `bun test` runs every file in one process and `@api/db` (6.3) opens once. Tests insert rows with random IDs and never assume an empty table. Sign in with `signInForTest` (`tests/setup/auth.ts`). |
 | Access rule | `bun test` + `app.request()` | Per resource: owner allowed, non-owner 404, permitted role allowed, and list routes return only readable rows — for every record route. Every create route refuses a role without a create grant (403). |
 | Role change | `bun test` + `app.request()` | `PATCH /api/users/:id/role`: every role but the org role gets 403; a name outside `ROLES` gets 400; the org role succeeds. |
 | Unverified sign-up | `bun test` + `app.request()` | A password sign-up gets no session: sign-in is 403 `EMAIL_NOT_VERIFIED` and emails a fresh link, `/api` is 401. Resend verification link sends a link that verifies. A repeat sign-up emails the owner; a password reset verifies the account and replaces the password. Google provider only: `releaseUnverifiedEmail` removes the row and its credential, so a Google sign-in for that address starts a fresh account. |
 | Organization address squatting | `bun test` + `app.request()` (Google provider only) | At `GOOGLE_WORKSPACE_DOMAIN` or a subdomain, existing address or not: password sign-up and sign-in are refused with `USE_GOOGLE_SIGN_IN` (400); a reset request sends no mail and answers exactly as for an unknown address; a reset token for such an account is refused and creates no password. |
-| Live updates | `bun test` on `events.ts`; E2E with two browser contexts | A change in one context appears in the other without a reload. |
-| S3 wrapper | `bun test` against RustFS from compose | Real client, real bucket. Skip with `test.skipIf(!process.env.S3_UP)` in CI without Docker. |
-| React components | `bun test` + happy-dom + Testing Library | Preloaded via `bunfig.toml` on origin `http://localhost:3000`; `EventSource` is `FakeEventSource` — import it from `tests/setup/happy-dom.ts` and drive it with `FakeEventSource.instances[0]?.emit("change", …)` (4.2). |
-| E2E | Playwright against `docker compose up` | Needs Docker running and a `.env` copied from `.env.example`. Exercises email/password auth (the verification link read from `docker compose logs app`, log mode), upload, streaming, live updates and the served SPA. |
+| Live updates | E2E with two browser contexts | A change in one context appears in the other without a reload. |
+| S3 storage | API test through the attachment routes, against RustFS from compose | Real client, real bucket. Skip with `test.skipIf(!process.env.S3_UP)` in CI without Docker. |
+| E2E | Playwright against `docker compose up` | Every UI requirement. Needs Docker running and a `.env` copied from `.env.example`. Exercises email/password auth (the verification link read from `docker compose logs app`, log mode), upload, streaming, live updates and the served SPA. |
 
 ### `tests/setup/auth.ts` — email/password sign-in for tests
 
@@ -2079,6 +2048,62 @@ export async function signInForTest(app: App, role: string = ROLES.default) {
 E2E signs in the same way — sign up, open the verification link from `docker compose logs app`,
 then the sign-in screen or `request.post("/auth/sign-in/email")` — never through a real identity
 provider.
+
+```ts
+// tests/e2e/support.ts — a helper, not a test (cites no TOR)
+import { execFileSync } from "node:child_process";
+import { expect, type BrowserContext } from "@playwright/test";
+
+const password = "test-password-123";
+
+function lastLinkTo(email: string) {
+  const logs = execFileSync("docker", ["compose", "logs", "--no-color", "--tail", "300", "app"], { encoding: "utf8" });
+  const line = logs.split("\n").filter((l) => l.includes(email)).at(-1);
+  return line?.match(/https?:\/\/[^\s"\\]+/)?.[0];
+}
+
+// Signs a person in on this context through the app's real email/password path (log mode: the
+// link comes from the server log). Pass an earlier `email` to sign the same person in again.
+// There is no `role` option, unlike `signInForTest`: the org role comes only from the identity provider
+// (6.3) and the only role writer, `PATCH /api/users/:id/role`, needs an org-role caller, so an E2E person
+// is always the default role. Role-dependent rules (access, role change) are verified in the API tests,
+// where `signInForTest(app, role)` writes the role straight to the database (9); the org-role sign-in
+// itself is the operator-observed provider TOR (6.3). A UI test that must see an org-role screen needs a
+// seed route the project adds behind the `E2E_HOOKS` gate (8.2).
+export async function signInE2E(context: BrowserContext, baseURL: string, email?: string) {
+  const api = context.request;
+  const headers = { Origin: baseURL }; // Better Auth checks the origin of a POST (6.3)
+  if (!email) {
+    email = `e2e-${crypto.randomUUID()}@example.com`;
+    const signUp = await api.post(`${baseURL}/auth/sign-up/email`, { headers, data: { email, password, name: "E2E User" } });
+    expect(signUp.ok()).toBe(true);
+    await expect.poll(() => lastLinkTo(email!)).toBeTruthy();
+    await api.get(lastLinkTo(email)!); // opens the verification link, as the person would
+  }
+  const signIn = await api.post(`${baseURL}/auth/sign-in/email`, { headers, data: { email, password } }); // cookie lands on the context
+  expect(signIn.ok()).toBe(true);
+  return email;
+}
+```
+
+```ts
+// tests/e2e/live-updates.spec.ts — two contexts, one person, the real EventSource
+import { test, expect } from "@playwright/test";
+import { signInE2E } from "./support";
+
+test("TOR-NN-XXXXXXX: a change in one context appears in the other without a reload", async ({ browser, baseURL }) => {
+  const a = await browser.newContext({ baseURL });
+  const b = await browser.newContext({ baseURL });
+  const email = await signInE2E(a, baseURL!);
+  await signInE2E(b, baseURL!, email);
+  const [pageA, pageB] = await Promise.all([a.newPage(), b.newPage()]);
+  await Promise.all([pageA.goto("/"), pageB.goto("/")]);
+
+  // The action and the exact copy come from the reference screen's ux/screens.md, never the TOR
+  await pageA.getByRole("button", { name: "<create control>" }).click();
+  await expect(pageB.getByText("<new item title>")).toBeVisible(); // no pageB.reload()
+});
+```
 
 ### API test example
 
@@ -2254,15 +2279,19 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",      // otherwise Playwright also collects the bun:test files
-  webServer: { command: "docker compose up --build", url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: true },
+  webServer: { command: "docker compose up --build", env: { E2E_HOOKS: "1" }, url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: false },
   use: { baseURL: "http://localhost:3000" },
 });
 ```
 
-> If the E2E stack is brought up with a flag the ordinary stack does not set (the test-only fault
-> / latency switch the walking skeleton ships), set `reuseExistingServer: false`. Otherwise a
-> compose stack left running from an ordinary `bun run compose:up` gets reused and the hooks are
-> silently absent — the error-state and Progress feedback checks then fail for the wrong reason.
+> **The test-only hooks gate is `E2E_HOOKS=1`, not `NODE_ENV`.** The runtime image sets
+> `NODE_ENV=production` (8.1), and the E2E harness runs that same image, so "ignored in production"
+> cannot be the gate. The walking skeleton's test-only hooks — the fault / latency switch, the data
+> reset, a scheduled job's run-now route — are honored only when `process.env.E2E_HOOKS === "1"`.
+> Compose passes the variable through empty (8.2), the Playwright `webServer` sets it, and no
+> deploy sets it. The E2E stack therefore needs `reuseExistingServer: false`: otherwise a stack
+> left running from an ordinary `bun run compose:up` is reused and the hooks are silently absent,
+> so the error-state and Progress feedback checks fail for the wrong reason.
 
 `webServer` starts the compose stack, so Docker must be running and `.env` must exist
 (`cp .env.example .env`) — compose reads it through `env_file`.
@@ -2334,7 +2363,6 @@ Each of these is already handled by the configuration above.
 | Org role from user input | A sign-up body or outside Google account claims the organization's role. | Role set in `databaseHooks.user.create.before` from Google's `hd` claim on the Google callback only; `role` is `input: false` (6.3). |
 | Org-only admits any Google account | Google on without a mode, or org-only without a domain, sets no `hd`; mixed without a domain grants nobody the org role and skips the squatting check. | `GOOGLE_AUDIENCE` plus `superRefine` (domain required whenever a mode is set) crash at boot; `hd` read from it (5.1, 6.3). |
 | Provider-written fields editable | `authClient.updateUser` rewrites `hostedDomain` or `role`. | `databaseHooks.user.update.before` strips both; no authorization reads `hostedDomain` except the create hook (6.3). |
-| Component tests without an origin | happy-dom's `about:blank` origin is `"null"`, so `hc()`/`$url()` throw; `EventSource` is missing. | Registered with `url: "http://localhost:3000"`; `FakeEventSource` stub (4.2). |
 | Post-login blank page in dev | OAuth returns to APP_URL :3000, which serves no `dist` in dev. | `signIn.social({ callbackURL: window.location.origin })`, :5173 trusted outside production (6.3). |
 | Auth tables drift | Better Auth schema out of sync with Drizzle. | Regenerate with the Better Auth CLI, then `drizzle-kit generate` (5.2). |
 | Session cookie cross-origin in dev | Vite on 5173, API on 3000. | Vite proxy for `/api` and `/auth` so cookies are same-origin (4.4). |
@@ -2342,7 +2370,7 @@ Each of these is already handled by the configuration above.
 | Docker build cache misses | Every code change reinstalls deps. | Lockfile and workspace manifests copied before source (8.1). |
 | Logs unreadable locally | JSON logs in a terminal. | `bun run dev:api:pretty` (4.1). |
 | Lint noise from generated files | shadcn and route tree churn. | Excluded in Biome and Knip (4.5, 4.6). |
-| Generated components drift from the requirement | A TOR names an attribute or behaviour the current library version no longer produces. | Assert against the rendered DOM; set the attribute as a prop rather than editing `components/ui/` (4.10). |
+| Generated components drift from the requirement | A TOR names an attribute or behaviour the current library version no longer produces. | Assert against the rendered page in an E2E test; set the attribute as a prop rather than editing `components/ui/` (4.10). |
 | Scaffold configs that fail their own gate | `bun run check` is red on a fresh, empty repo. | Biome `preset` + CSS parser options (4.5) and knip configuration hints (4.6) are both exit-code-bearing. |
 | Design-system defaults below the contrast floor | Focus rings, muted text and control edges fail WCAG out of the box. | Retuned `--ring`, `--muted-foreground` and `--input` (4.9); measure with a test. |
 | `shadcn init` writing into the wrong workspace | `init` scaffolds rather than configures, and this is a monorepo. | Write `components.json` and `index.css` by hand; run only `add` (4.10). |
@@ -2372,5 +2400,5 @@ When a single container stops being enough, change one layer at a time:
 | Postgres from day one | Correct if you already know you need multiple containers. Otherwise SQLite in WAL mode on a volume is simpler and fast. |
 | AWS SDK v3 instead of `Bun.S3Client` | Needed only for features Bun lacks, such as multipart lifecycle rules or bucket administration. Bun's client covers presign, put, get, stat, delete, and streaming. |
 | LocalStack instead of RustFS | Heavier, slower start. RustFS is enough for S3 semantics. |
-| Vitest | Fine, but a second test runner. `bun test` covers unit, API and component tests. |
+| Vitest, happy-dom + Testing Library | Not chosen: requirements-based testing has no unit or component tests, so the API tests need only `bun test`, and the UI is verified in a real browser by Playwright. |
 | Lucia / Auth.js | Lucia is deprecated as a library; Auth.js is Next-centric. Better Auth is framework-agnostic with a Drizzle adapter. |

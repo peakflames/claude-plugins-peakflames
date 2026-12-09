@@ -62,11 +62,19 @@ Apply throughout when authoring Scenarios:
   unavailable resource), edge cases (boundary values, empty states), and error feedback (what
   the system communicates when something goes wrong).
 - Name **specific, observable outcomes** in the Then clause — not "the system behaves
-  correctly" but "the standard output contains the string 'Version:'", "the standard error
-  matches /^unknown option:/", or "the log contains an Error with Id 6". Numbers, regex
-  matches, exit codes, and named log entries beat prose.
+  correctly" but "the standard output matches /^myapp v\d+\.\d+\.\d+$/", "the exit code
+  should be 2", or "the log contains an Error with Id 6". Numbers, machine-read formats, exit
+  codes, and named log entries beat prose.
+- **Specific is not literal.** Be exact where the detail *is* the requirement — business rules,
+  machine-read output, safety limits. For anything a person reads (UI copy, control labels,
+  layout, error wording), assert what it tells the user and keep the exact text in
+  `ux/screens.md` and the tests (`SKILL.md` Step 3A.2a). A quoted label is fixed until a Change
+  Record replaces it; an outcome survives a copy edit.
 - **One requirement per Scenario.** Do not split a single requirement across multiple
   Scenarios; do not bundle multiple requirements into one Scenario.
+- **State, one action, the promise.** The Given sets the state, the When is one domain action,
+  the Then asserts only what the title promises — no click-path, no incidental counts, one
+  When/Then (`SKILL.md` Step 3A.2a).
 
 ---
 
@@ -147,7 +155,7 @@ Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {requirement involving structur
 Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {negative-path or error-handling requirement}
     Given {precondition that sets up the error condition}
     When {action that triggers the error}
-    Then {observable error signal — message text, exit code, named log entry, UI state}
+    Then {observable error signal — what the message names, exit code, named log entry, UI state}
     And {additional observable outcome}
 ```
 
@@ -207,8 +215,8 @@ Scenario: [TOR-01-Def4567] The tool shall load configuration from a YAML file sp
 Scenario: [TOR-01-Cde3456] The tool shall reject unknown commandline flags with exit code 2 and a usage hint pointing to --help
     Given the user passes the commandline args '--bogus'
     When the Tool is Run
-    Then the standard error should contain the string "unknown option: --bogus"
-    And the standard error should contain the string "Try 'myapp --help' for usage."
+    Then the standard error should name the unrecognized flag "--bogus"
+    And the standard error should point the user to '--help'
     And the exit code should be 2
 ```
 
@@ -232,6 +240,11 @@ Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {new requirement in shall form}
 ```
 
 A supersede successor is not appended: it takes its predecessor's place (below).
+
+New scenarios use the outcome form (`SKILL.md` Step 3A.2a) even when older scenarios in the same
+file quote copy or name controls by label. That mix is expected: an older scenario changes only
+through a Change Record, when it is next amended, or converted in a `/peak-workflow:doctor` batch run by
+`/peak-workflow:quick-fix`.
 
 ---
 

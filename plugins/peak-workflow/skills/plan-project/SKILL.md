@@ -140,8 +140,8 @@ skeleton must:
   files in its **Section 4 Configuration Files** verbatim, substituting the project name — except
   what the sheet's **Section 2.1 Dropping a layer** table removes for every row `CLAUDE.md` marks
   `N/A` (and, on the desktop sheet, the blocks for operating systems not in `Target OS`; for a
-  Service or API on the web sheet, everything under `apps/web/` and its Vite, router, and
-  component-test configuration, which `setup` marks `N/A — no user interface (Service or API)`)
+  Service or API on the web sheet, everything under `apps/web/` and its Vite and router
+  configuration, which `setup` marks `N/A — no user interface (Service or API)`)
   — then `bun install`. On web and static SPA skeletons, the next named plan step is
   `bunx playwright install chromium` (after `bun install`, so the browser matches the lockfile's
   `@playwright/test`; Linux also needs `bunx playwright install-deps chromium`, run by the user as a
@@ -151,7 +151,7 @@ skeleton must:
   sheets, even though the shadcn skill documents `init`; this rule wins over the skill. Its flags have changed (`--base-color` is gone), it leans toward scaffolding a new
   project rather than configuring an existing one, and it does not recognize electron-vite or a
   workspace layout. All three sheets now ship `components.json`, `lib/utils.ts`, and the token
-  stylesheet themselves (static 4.8/4.11, web 4.9/4.10, desktop 4.10/4.11), so write those files
+  stylesheet themselves (static 4.8/4.11, web 4.9/4.10, desktop 4.10), so write those files
   from the sheet and run only `bunx shadcn@latest add <name>`. Two things `add` does that the
   sheet's aliases exist to absorb: it emits `import { cn } from "cn"` (resolve via the `cn` path
   alias — if nothing resolves it, the CLI installs an unrelated npm package by that name), and it
@@ -159,7 +159,7 @@ skeleton must:
   on the router (a static host has no rewrite rules), `base` taken from `BASE_PATH` so the
   GitHub Pages project path resolves, `__APP_VERSION__` injected from `package.json#version`
   (this is the Version exposure mechanism — the footer and the first console line both read it),
-  the Dexie `version().stores()` block, `fake-indexeddb` preloaded for tests, the JSON
+  the Dexie `version().stores()` block, the JSON
   export/import pair, and the deploy workflow in `.github/workflows/`. Web-sheet specifics the
   skeleton must not drop: `packages/core/src/app.ts` as the one reader of `package.json#version`,
   feeding `GET /version`, the footer, and the first log line from `apps/api/src/logger.ts`; the root
@@ -189,7 +189,7 @@ skeleton must:
   in the audience mode `CLAUDE.md` records (org-only or mixed). The skeleton plan includes a plain
   checklist for the person who administers the provider — create the OAuth client, register the
   local and production callback URLs, set the consent screen's audience and publish it (an
-  unpublished app admits only listed test users), and paste the client ID and secret into `.env`.
+  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; for another provider, such as Okta or Entra ID, the sheet has no recipe — configure it from the provider's own documentation and word the checklist for its console.)
   Substitute the role names `CLAUDE.md` records into the sheet's single roles constant — nowhere
   else.
   When the Tech Stack records `Auth: local accounts now, org SSO deferred`, the organization's
@@ -205,12 +205,16 @@ skeleton must:
   Destructive actions, and Progress feedback TORs need; a file-dialog TOR needs one Export
   action on it. The screens the note names are skeleton-owned: a later slice that extends one
   of them does not re-list it. "No domain logic" means no business rules, not no data.
+- Static SPA: the skeleton owns the backup round-trip TOR (capture-requirements Step 1 item 0e)
+  and ships the export/import pair with the E2E test that cites it.
 - Ship a **test-only fault / latency injection switch**: an environment variable read at
   startup (a build-time `import.meta.env` flag for a static SPA, which has no process
-  environment), honored by the E2E harness, and ignored in anything a user runs — a packaged
-  desktop app (`app.isPackaged`), a production server (`NODE_ENV=production`,
-  `ASPNETCORE_ENVIRONMENT=Production`), a deployed static build. The harness runs
-  the production build, so "ignored in production builds" is the wrong gate. The error-state and
+  environment), honored only when the E2E run sets it (a dedicated variable such as
+  `E2E_HOOKS=1` that no deployment sets) and ignored in anything a user runs — a packaged desktop
+  app, a production server, a deployed static build. The harness runs the production build, so
+  `NODE_ENV=production` and `ASPNETCORE_ENVIRONMENT=Production` are the wrong gate; a desktop
+  app, whose harness runs the unpackaged build, may also require `!app.isPackaged` (the desktop
+  sheet's Section 7) — never in place of the variable. The error-state and
   Progress feedback TORs cite it in their Givens — an app with a local database has nothing else
   to throttle or fail. Ship a **test-only data reset** beside it, in the form the stack actually
   has: a desktop app redirects the database location (normally `app.getPath('userData')`) to a
@@ -218,8 +222,8 @@ skeleton must:
   database file the same way; a static SPA has no process environment and no data directory, so it
   deletes and recreates its IndexedDB database in the harness's per-test setup (the static sheet's
   Section 7 shows this). Either way, empty-state, populated-state, and destructive-action Givens
-  start from an empty database instead of the developer's live data. Name both switches in Key
-  Components.
+  start from an empty database instead of the developer's live data. A scheduled job's test-only run-now route is gated the same way as the fault switch (honored only when the
+  E2E run enables it, never reachable by a user). Name these switches in Key Components.
 - Make the **E2E harness self-contained**: its `globalSetup` (or the `test:e2e` script) runs the
   production build the entry point needs (reference-sheet desktop stack: `bun run build`, whose
   electron-vite output is the `out/main/index.js` that `package.json#main` points at, and the sheet's Section 7 E2E example launches the app directory (`args: ["."]`) so Electron reads that `package.json`;
@@ -244,12 +248,12 @@ switch and data reset described for UI products apply to a Service or API, a CLI
 desktop app alike (an environment variable read at startup, ignored in anything a user runs), so
 an error-path TOR such as "database unavailable" has a Given to cite.
 
-**Bench only, for anything that switches mains power or heat.** Every `tests/hil/` run — automated or
-operator-observed — happens on the bench: the equipment unplugged from mains, the output wired to an
-indicator lamp or LED instead of the load. `start-epic` and `wrapup-epic` ask the user before each run to confirm that setup in one
-plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*); if they cannot
+**Bench only, for anything that moves or heats (mains power, a heater, a motor, a valve, an actuator).** Every `tests/hil/` run — automated or
+operator-observed — happens on the bench: the equipment unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load (an LED or lamp module).
+End stops and limit switches are triggered by hand or a fixture on the bench, never by driving into the real ones. `start-epic` and `wrapup-epic` ask the user before each run to confirm that setup in one
+plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*, *"Is the vent motor uncoupled from the vent?"*); if they cannot
 confirm, do not run it. The same rule covers flashing or running the board. The harness
-itself refuses to run a mains or heat output check unless `HIL_BENCH=1` is on that command line —
+itself refuses to run a check that drives such an output unless `HIL_BENCH=1` is on that command line —
 added by the agent only right after the user confirms the bench setup for that run, never exported
 or written into `CLAUDE.md` or a script — so no command line can drive live equipment by accident. Every epic that drives such an output names this refusal in its Key
 Components, and its spec carries the PLAN_TEMPLATE **Bench only** standing rule.
@@ -267,6 +271,13 @@ physical fault fixture on the bench (e.g. a switch that disconnects the sensor).
 `CLAUDE.md` Local Environment a `HIL port:` line naming the variable and how to find the port on
 the user's OS, label the harness command `(tests/hil)` on the `Verification & Quality Gates` Tests
 line, and name the harness, the `HIL_BENCH` refusal, and the fault mechanism in Key Components.
+The skeleton owns the **host-side harness** too: a host build of the whole firmware with a fake
+hardware layer (sensors it can set, outputs it can read) and a driver for the command interface,
+under `tests/host/`, with one host test proving the loop end to end — the level the
+PLAN_TEMPLATE **Requirements-based tests** block names for `tests/host`. That test cites a
+TOR the skeleton already owns — its version or boot-banner Tool Hygiene TOR, read through the
+command interface, as a `tests/host` case beside that TOR's `tests/hil` test (the block's
+**Levels** bullet allows it); never a TOR invented for it, and never an uncited smoke test, which wrapup would delete as an orphan.
 
 **Reference stacks (greenfield only).** The sheet named in `CLAUDE.md`'s Tech Stack — under the
 installed plugin's `references/` directory (`${CLAUDE_PLUGIN_ROOT}/references/`, not a path
@@ -463,6 +474,18 @@ ConOps scenario. Appending rows to a phase index is always allowed; existing row
 
 **Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
 
+**A change of stack gets its own walking skeleton.** When the delta changes how the project is
+built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
+a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
+Started epic, its spec carries `**Walking skeleton:** yes`, and it alone updates `CLAUDE.md`'s
+Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
+
+**`CLAUDE.md` belongs to the skeleton and the owner.** No other epic spec asks for a `CLAUDE.md`
+edit beyond the `**Test directories:**` line — `/peak-workflow:autopilot` refuses one, and a
+person reviews the file every later session follows. A command or note another epic establishes
+goes in `docs/architecture.md`; a `CLAUDE.md` change it implies is listed in the Step 8 summary
+as a follow-up for the owner.
+
 Proceed to Step 3C.
 
 ## Step 3C: Removal Epics (Both Modes)
@@ -582,6 +605,7 @@ For each epic, write the spec file following the exact format below (the same fo
 **Planned by:** {planner}
 **Planned:** {YYYY-MM-DD}
 **Plan branch:** {plan-branch}
+**Walking skeleton:** yes
 **Source:** Issue #{N}
 
 > **Design:** UI epic — `/peak-workflow:start-epic` runs a Design pass with the design skills installed at that time (brand kit, `frontend-design`, shadcn) for {relevant UI elements}.
@@ -633,6 +657,7 @@ skeleton's app shell and design system — no new component library, no new toke
 
 - Include the **Design** note only if the epic involves UI work. Omit it entirely otherwise.
 - Always include the three provenance lines, filled at write time — never leave a placeholder: `{planner}` is `git config user.name`, `{YYYY-MM-DD}` is today, and `{plan-branch}` is `git branch --show-current` (the `docs/` branch). `/peak-workflow:status` and `/peak-workflow:start-epic` show them so a teammate can tell who planned an epic.
+- Include the `**Walking skeleton:** yes` line only on a walking-skeleton epic: the greenfield Foundation epic (3A.1), or the first epic of a brownfield change of stack (3B.3). Omit it entirely otherwise. `/peak-workflow:autopilot` reads it to let that epic, and no other, write the new stack into `CLAUDE.md`.
 - Include the `**Source:** Issue #{N}` line only when the epic was spawned from a specific GitHub issue — rare from `/plan-project`, more common from `/add` after `/triage`. Omit it entirely otherwise.
 - Include the `## Removal` section only for a removal epic (Step 3C). Omit it entirely otherwise. A removal epic with no guard requirements keeps the Requirements Anchors heading with the line `None — a removal epic; see Removal.` in place of the table.
 - Include the `## Screens` section only for a UI epic when `screens_present = true` (Step 1 item 6). Omit it entirely otherwise. A screen appears in **exactly one** epic's Screens table — the skeleton owns every `S-NN` the `# Note: reference screen` line names (the list screen and, when listed, its form screen); a slice owns the other screens its TORs name, and a slice that extends a skeleton-owned screen does not re-list it as owner. Brownfield: a slice that extends an existing screen may list it with `extends — <what changes>` in the States column (Step 4); that row is not ownership. Copy the name verbatim from `ux/screens.md`, and the wireframe path verbatim from its `Wireframe` column, resolved under `docs/product-vision-planning/ux/`; a screen marked `n/a — not data-bearing` lists `populated` only. The Application menu and Window rows (desktop apps) carry `—` in that column and write `—` here — `mockup` draws no wireframe for them; their contract is the `ux/screens.md` row and the Desktop conventions TORs. `/peak-workflow:start-epic` reads the wireframes as the layout contract and `/peak-workflow:wrapup-epic` checks fidelity against them.

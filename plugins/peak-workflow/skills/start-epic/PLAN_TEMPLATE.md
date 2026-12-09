@@ -17,7 +17,7 @@ Placeholder reference:
   (CR-…)`, `Drop TOR-old (retired in CR-…)`, `Correct the Feature File cell of TOR-…`), or `none`
 - `<retired-IDs>` — removal epics only: the retired IDs from the spec's `## Removal` section
 - `<test-directories>` — every directory listed under Test directories in CLAUDE.md's
-  Verification & Quality Gates section, space-separated (e.g., `tests/ e2e/`; if the line is
+  Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if the line is
   absent, the single test directory that section names). If no directory can be derived (a
   legacy Tests row like `pytest` names none), `start-epic` Step 1 item 4b already asked the
   user and resolved this value before plan mode; if the user declined to record it, replace
@@ -71,7 +71,9 @@ paragraph verbatim…"); keep every rule.
    make the same swap or removal. Touch no other epic's files.
 
 3. **Announce work-started on GitHub** — if Step 1 captured no source issue, replace this plan
-   item with: `GitHub announce: SKIP — no source issue`. Otherwise, run only if (a) this is a
+   item with: `GitHub announce: SKIP — no source issue`. If this is an autopilot run (the session
+   was given rules headed "Autopilot"), replace it with:
+   `GitHub announce: SKIP — autopilot run (gh is off limits unattended)`. Otherwise, run only if (a) this is a
    fresh transition (not a resumption) and (b) `gh auth status` succeeds:
    ```bash
    gh issue comment <N> --body "Epic <id> work has started on branch \`feature/epic-<id>-<short-name>\`. I'll follow up here when the PR opens."
@@ -105,13 +107,108 @@ Components. Each middle step must:
   to satisfy **TOR-01-Afs657G** ('the system shall report its part number and version to
   standard output when invoked with `-v`')."
 - **Name the specific files to create or modify** — use actual paths from Key Components.
-- **Include a test for each TOR ID** — the test must mirror the Gherkin structure: arrange the
-  Given preconditions, act on the When, assert the Then outcome. Name the test file and test
-  method/function. **The TOR ID must appear literally in the test** (name, docstring, or a
-  comment on the test) — wrapup locates tests by grepping every directory in
-  `<test-directories>` for the TOR ID and nothing else. If the Then names a quantity or
-  boundary (e.g., 10,000 rows), the test's Given must construct it; a test that only checks a
-  flag is accepted does not mirror the Then.
+- **Include a requirements-based test for each TOR ID** — see **Requirements-based tests**
+  below. The test must mirror the Gherkin structure: arrange the Given preconditions, act on
+  the When, assert the Then outcome. Name the test file and test method/function. **The TOR ID
+  must appear literally in the test** (name, docstring, or a comment on the test) — wrapup
+  locates tests by grepping every directory in `<test-directories>` for the TOR ID and nothing
+  else. If the Then names a quantity or boundary (e.g., 10,000 rows), the test's Given must
+  construct it; a test that only checks a flag is accepted does not mirror the Then. When the
+  Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
+  3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
+  wireframe, and finds controls by role plus that exact name; placeholders in that copy
+  (`<folder>`) are filled with the Given's test data. With no `ux/screens.md` (CLI, Service,
+  Library, Embedded), the test pins the text itself. A paraphrase, a loose regex, or a
+  visibility-only check does not mirror it. Where a TOR itself quotes text, the TOR wins over
+  `ux/screens.md` — note the difference in the handoff.
+
+**Requirements-based tests.** This block is the one definition of the project's testing rule;
+`quick-fix`, `doctor`, `wrapup-epic`, `capture-requirements`, `setup` and the stack sheets cite
+it by this name. A TOR is verified against the running product, black-box, and nothing else is
+tested. Copy the rule's short form ("every test traces to a TOR and drives the running product
+through an interface a person or another system uses; no unit or component tests") into the plan
+next to the middle steps.
+
+- **Levels.** Every test drives the running product through an interface a person or another
+  system uses:
+  - Playwright UI (browser or Electron);
+  - the product's API against a running server and a real database (Hono `app.request()`
+    counts: the full in-process pipeline against the real database);
+  - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
+    own process is below-level — the in-process exception covers HTTP apps only);
+  - a library's public exports (Project type Library only — elsewhere an exported `src` module
+    is an internal);
+  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: honored only when the E2E run enables it, ignored in
+    production) — never by calling the job function from the test;
+  - the HIL harness (`tests/hil`);
+  - embedded host-side tests in `tests/host`: the whole firmware built for the host and run
+    through its own entry point, fed through faked hardware (a sensor reading) or its command
+    interface, and observed at faked hardware (a motor output) or the command interface. Calling
+    one firmware function from the test is below level.
+  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
+    device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil` (a `tests/host` test
+    may add cases); every other TOR in `tests/host`, plus `tests/hil` where the epic also wants it
+    on the board.
+- **No unit tests and no component tests** — nothing that renders a component in isolation
+  (`render(`, Testing Library, a DOM shim) or imports the product's own modules (by any path or
+  alias, `src/…` or `@core/…`) to call one function. A UI test performs its When through the
+  screen: one that does it by calling the app's IPC from the page (`window.api.invoke`) or
+  main-process code through `app.evaluate` is below level (setting up a double through
+  `app.evaluate` is fine, and so is activating a native surface Playwright cannot reach — the
+  application menu, the tray). The directory name is only a hint; what the test drives decides its level.
+- **Doubles** are allowed only at boundaries the product does not own: the identity provider,
+  payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
+  the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
+  against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
+  only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
+  media query (`page.emulateMedia` for reduced motion) is not a double.
+- **Several tests per TOR are allowed** — a normal case plus robustness cases (DO-178C §6.4.2,
+  §6.4.4.1). Each extra test must check a distinct case. There is no case-label convention: the
+  test's name mirrors its Given/When/Then, and doctor and wrapup judge by reading the tests
+  whether an extra test checks a distinct case. A level tag in a name, such as `(component)`,
+  means nothing.
+- **Citing.** The TOR ID appears literally in the test, as above, on its enclosing `describe`,
+  or in a `${tor}` template the test's name is built from. A test that cites no TOR is an orphan.
+- **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
+  - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
+    first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
+    behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
+    comment) and keep it — a distinct case of that TOR. It cites every live TOR it checks; one
+    that checks a TOR's promise only in part cites that TOR too, marked `<TOR> (in part)`; whatever it checks beyond every
+    TOR it cites gets a `/peak-workflow:capture-requirements <behavior>` suggestion (none when that
+    rest is a detail 3A.2a keeps out of requirements). A cite-able orphan that checks the same case
+    as a test already citing that TOR, or as another orphan cited for it, is a `duplicate-case`
+    instead — unless it checks a distinct case of another TOR, which it then cites. Only a
+    system-level orphan that matches no live TOR is deleted; if it checks behavior the product
+    should keep, suggest `/peak-workflow:capture-requirements <behavior>`. One that checks a
+    detail capture-requirements 3A.2a keeps out of requirements (layout polish, copy) is deleted
+    with no suggestion — the `# UX Baseline` TOR's own tests still guard that screen. An orphan
+    that a `CLAUDE.md` line names, or that enforces what a `CLAUDE.md` line or section requires
+    (changelog style, a release workflow, a test seam, a quality gate), is a **convention check**:
+    never deleted silently, it is listed for the owner — even when it also checks a TOR.
+  - `below-level` — a unit or component test.
+  - `duplicate-case` — the same TOR, the same case, as another test.
+  - `same-level` — the same TOR at two system levels checking the same thing. A `tests/host` test
+    and a `tests/hil` test of one TOR are never same-level: faked and real hardware are distinct cases.
+  - `overlap` — TOR A's test fully exercises TOR B, so B's own test adds nothing; cite B in A's
+    test before B's own test is deleted.
+- **Convert, then delete.** When a TOR's only tests are below level, write the system-level test
+  first, run it, and delete the old tests only once it passes. When an epic changes an anchor
+  whose existing test is below level, it replaces that test with a system-level one.
+- **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
+  test citing it that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
+  `Deferred:` test. A checklist counts only for a TOR tagged `# Verification: operator-observed`.
+  A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
+  keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
+  never made, whatever other cover remains.
+  Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
+  orphans. A helper is a file with no test functions (`conftest.py`, an `__init__.py`,
+  `helpers.py`, `tests/setup/…`).
+- **Helper checks.** A test whose only subject is a test helper — it plants a fault and proves a
+  checker (a layout check, a contrast check, a log scanner) catches it, often named `control:` —
+  is a **helper check**: part of its helper, not a test of the product. It is not an orphan,
+  cites no TOR, and never counts as cover. It is kept while its helper is used by a kept test and
+  deleted with the helper; without it every test using the checker could pass when it cannot fail.
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.
@@ -140,14 +237,15 @@ Drop the clauses for tools 11b did not find. If it found nothing, the step reads
 `N. Design pass [UI]: none installed — UX Baseline and tokens only` plus 11b's install hint; if
 11b reported shadcn tooling missing, add its restart or install line to the step.
 
-**Bench only (products that switch mains power or heat).** Before any command that flashes the
+**Bench only (products that drive anything that moves or heats — mains power, a heater, a motor, a valve, an actuator).** Before any command that flashes the
 board, runs it, or runs anything under `tests/hil/` — in a middle step, the self-assessment, or a
 quality gate — ask the user in one plain question to confirm the bench setup: the equipment
-unplugged from mains, the output wired to an indicator lamp instead of the load. If they do not
+unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load; end stops and limit switches are
+triggered by hand or a bench fixture, never by driving into the real ones. If they do not
 confirm, do not run it. `HIL_BENCH=1` goes on that one command line only, right after the user
 confirms for this run (e.g. `HIL_BENCH=1 <harness command>`) — never exported, never written into
 `CLAUDE.md`, a script, or a config file, and never set without the confirmation. For a product that
-switches mains power or heat, copy this paragraph verbatim into the plan as a standing rule ahead
+drives anything that moves or heats, copy this paragraph verbatim into the plan as a standing rule ahead
 of the first middle step, next to the Deferral gate; omit it for every other product.
 
 **Removal (removal epics only).** Add this as the first middle step of a removal epic:
@@ -225,6 +323,9 @@ build. When the requirement is already known to be wrong as the plan is written,
 right after plan approval, before any middle step. The helper is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle"` (written `tor-lifecycle`).
 Stop implementation and use `AskUserQuestion`:
 - Question: `"TOR-<NN-XXXXXXX> — <title> looks wrong: <what implementation showed, one line>. Proposed: <new title> / <changed step(s)>. How to proceed?"`
+  The proposed block states the outcome, not the wording or the procedure (capture-requirements
+  3A.2a): a state plus one domain action, a Then that asserts only what the title promises, no
+  click-path, no incidental count, order, timing or internal detail, and one When/Then.
   — before asking, check the proposed literals against the Given (dates, totals, counts) so the
   owner approves text an implementation can meet.
 - Options: `["Amend TOR-<NN-XXXXXXX> (owner approval)", "Implement as written", "Stop — I'll take it from here"]`
@@ -244,10 +345,14 @@ Rules:
      `/peak-workflow:capture-requirements <TOR> <wording>` after the epic. **Meaning change** →
      continue.
   2. Run L4 (`tor-lifecycle search -- <key nouns>`) for the successor. Generate its ID in the same
-     feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its block in place of the old one. Generate the record's
+     feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its block in place of the old one, in the outcome form (capture-requirements 3A.2a: no quoted copy or labels, no procedure, no unpromised assertion, no bundled second When/Then). Generate the record's
      `CR-` suffix the same way. Read the old tracing entry's sources first (they become the
      record's `traced_to`). Write the `supersede` record with `approved_via = "epic-branch"`, `approved_by` =
-     `git config user.name`, `refs` = `["epic <id>"]` plus the open `pending` record's ID when
+     `git config user.name` — except when no person chose "Amend": the answer came from an
+     autopilot provisional run (the answer says so: "No person picked this just now"). Then the
+     record says so too, with `approved_by = "autopilot (provisional run)"` (exactly that text;
+     `approved_via` stays `"epic-branch"`), never a person's name; `/peak-workflow:status` lists the requirement as
+     not approved until the owner keeps or changes it. Either way, `refs` = `["epic <id>"]` plus the open `pending` record's ID when
      the requirement was Disputed (that resolves it), and the old `text` and `fingerprint` from
      `tor-lifecycle text <TOR> --rev <base-branch> --json`. Run `tor-lifecycle validate <record>`
      until it prints `ok`.
@@ -272,11 +377,13 @@ Rules:
 Middle step example:
 ```
 5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
-   - Modify `src/cli.py`: add `-v` / `--version` flag that writes "{name} {version}" to stdout
-   - Modify `src/cli.py`: add `--help` flag that writes the full usage message
-   - Write `tests/test_cli.py::test_version_flag`: Given tool is installed, When `-v` is passed,
-     Then stdout contains "Version:"
-   - Write `tests/test_cli.py::test_help_flag`: Given tool is installed, When `--help` is passed,
+   - Modify `src/myapp/cli.py`: add `-v` / `--version` flag that writes "{name} v{version}" to stdout
+   - Modify `src/myapp/cli.py`: add `--help` flag that writes the full usage message
+   - Create `src/myapp/__main__.py` calling `sys.exit(cli.main())`, so `python -m myapp` runs the installed tool
+   - Write `tests/test_cli.py::test_version_flag` (cites TOR-01-Afs657G; runs the installed CLI
+     as a subprocess, `subprocess.run([sys.executable, "-m", "myapp", "-v"])`): Given tool is installed, When `-v` is passed,
+     Then stdout matches /^myapp v\d+\.\d+\.\d+$/
+   - Write `tests/test_cli.py::test_help_flag` (cites TOR-01-Bcd2345; subprocess): Given tool is installed, When `--help` is passed,
      Then stdout contains the usage synopsis
 ```
 
@@ -298,20 +405,29 @@ Middle step example:
      is already present); a run failing with *Executable doesn't exist* means run it again and
      continue — a missing browser is not CANNOT VERIFY.
 
-  Before reporting, run two mechanical checks against the working tree (nothing is committed
+  Before reporting, run these mechanical checks against the working tree (nothing is committed
   yet, so `git diff <base-branch>` alone would miss new files):
-  - `for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build} "<TOR-ID>" "$d"; done` must hit in at least one
+  - `for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done` must hit in at least one
      directory for every TOR ID. A miss means the test is not traceable — fix the test before
      continuing. A TOR whose scenario carries `# Verification: operator-observed` is traced by a
      checklist `tests/manual/<TOR-ID>.md` (or under `tests/hil/`) that restates its Given / When /
      Then as steps a person performs and what they should see; write it, and report the TOR as
      `PASS (operator-observed pending)` — `/peak-workflow:wrapup-epic` collects the observation.
-     A checklist for anything that switches mains power or heat names a bench setup — the
-     equipment unplugged, the output driving an indicator lamp — never the live equipment.
+     A checklist for anything that moves or heats names a bench setup — the equipment
+     unplugged, motors uncoupled, the output driving an indicator lamp or dummy load — never the live equipment.
   - ```bash
-    grep -inE --exclude-dir={.venv,node_modules,__pycache__,.pytest_cache,dist,build,out} \
-      'todo|stub|placeholder|for now|not implemented|NotImplementedError' \
-      $(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
+    files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
+    # no Test directories line: drop `-- <test-directories>` from both commands and keep only test files
+    [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
+    ```
+     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. A convention check goes to the owner. (This check is per file; wrapup Step 1.4c judges each test.) Any other test file citing
+     no TOR is an orphan: apply the `orphan` kind (Requirements-based tests above). A file whose
+     tests cite through a `${tor}` template built from an imported constant is listed too — read it
+     before acting.
+  - ```bash
+    files=$(git diff --name-only --diff-filter=d <base-branch>; git ls-files --others --exclude-standard)
+    [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -inHE \
+      'todo|stub|placeholder|for now|not implemented|NotImplementedError'
     ```
      Judge each hit: a marker describing incomplete TOR behavior is a deferral-gate trigger for
      that TOR, unless the TOR already has a Deferrals row (a hit inside a `Deferred:` xfail
