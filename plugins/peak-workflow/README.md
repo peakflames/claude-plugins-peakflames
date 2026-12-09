@@ -310,8 +310,9 @@ flowchart TD
 
 All three branch families are cut from `develop` and merge back into it; `main` receives only
 release merges. `setup` creates `develop`, and when you let it publish the project to GitHub it
-makes `develop` the default branch and protects `main` and `develop` (pull request + 1 approval,
-no force-push, no deletion — administrators may bypass).
+makes `develop` the default branch and protects `main` and `develop` (pull request + 1 approval
+that stays when new commits are pushed, every review thread resolved, no force-push, no deletion;
+administrators may bypass). A branch that already has its own rules is left as it is.
 
 **Develop-branch invariant:** anything on `develop` is approved. The merge event (solo merge or team PR) is the approval signature.
 
