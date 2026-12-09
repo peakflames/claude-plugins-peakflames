@@ -553,7 +553,7 @@ rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where 
 | Display formats a person reads as a structure (`Epic / step`, a date or duration format) and the display label of a machine value (`Provisional` for `provisional`) | Human-read log lines — unless `CLAUDE.md`'s Tool Hygiene section declares the format, which makes it a declared format |
 | Command names a person types (`/peak-workflow:status`, a CLI subcommand) | Grammar checks (`not "1 entries"`) — assert the outcome: "uses the singular for one" |
 | | A marker the app derives for display (not a recorded value), and heading text other than the inventory's screen name |
-| State plus one domain action — `When the user opens the Conversation (S-08) and chooses to show all entries` | Procedure — keys, clicks, focus moves, or a control sequence (`moves focus with Tab and activates it with Enter`); the keyboard path is exact only when the title is about the keyboard |
+| State plus one domain action — `When the user opens the Conversation (S-08) for that step and jumps to the end` | Procedure — keys, clicks, focus moves, or a control sequence (`moves focus with Tab and activates it with Enter`); the keyboard path is exact only when the title is about the keyboard |
 | A count, order, or timing the title promises (`shows the last entry`, `within 2 s`) | Over-constrained assertions — a count, order, timing, or internal detail (which request was sent, how many parts) the title does not promise |
 | One When/Then per scenario, unless the title promises the second | Bundled scenarios — a second When/Then, or a Then about behavior the title does not state; split it into its own TOR, or drop it |
 
@@ -847,7 +847,11 @@ After all feature files are written, invoke a Haiku sub-agent using the `Agent` 
 > verbatim into `line` (for Desktop conventions, `Desktop conventions — <bullet>`); never
 > record them as `orphan_requirement`. Scenarios under the `# Safety` banner trace to the ConOps
 > §8 `What Must Never Happen` table — record them under `traces_to.conops` with `scenario: "§8"`,
-> `step: null`, and the hazard row paraphrased; never as `orphan_requirement`. If no credible
+> `step: null`, and the hazard row paraphrased; never as `orphan_requirement`. The requirements
+> listed below as `<TOR ID> — <boundary name>` are real-thing TORs written for faked boundaries:
+> record each under `traces_to.claude_md` with `section: "Faked boundaries"` and `line` the
+> boundary name verbatim, in addition to any vision or ConOps trace; never as
+> `orphan_requirement`. <list the `<TOR ID> — <boundary name>` pairs from Step 1 item 0d, or "none"> If no credible
 > trace can be found for a requirement, record it under `coverage_gaps` with
 > `gap_type: "orphan_requirement"`. Also enumerate ConOps scenario steps and PV goals not
 > covered by any TOR ID and record those under `coverage_gaps` with
@@ -979,7 +983,7 @@ One adjustment round maximum.
 
 Before invoking it, delete the tracing entries of every requirement retired or superseded in
 3B.2 yourself (their sources are already copied into the records). Then brief the sub-agent as
-in 3A.5, but instruct it to **update only the affected `.feature.tracing.json` files**, to record
+in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
 `uncovered_source` gaps only for sources this run's inputs touch (older gaps are listed in the
 summary, not written), and: add
 entries for new and successor TOR IDs at the bottom of the `requirements` array, keep every
@@ -1152,7 +1156,8 @@ internal scratch.
   assumption row marked `— confirmed by the owner` → the Coverage Gaps entry `hardware safeguard — outside the software, confirmed by the owner`)
 - Every MVP goal, in-scope feature, and success criterion from PV Sections 5–6
 - Every boundary Step 1 item 0d says tests will fake. Cite each as `Faked boundary: <name>`
-  (e.g., `Faked boundary: email provider`); it maps to its real-thing TOR
+  (e.g., `Faked boundary: email provider`); it maps to its real-thing TOR, and the sidecar traces it
+  under `claude_md` with `section: "Faked boundaries"` (3A.5 lists the pairs for the sub-agent)
 - Every item under "New Capabilities Identified" in the brownfield changelog (if consumed)
 - User-stated priorities from `$ARGUMENTS` (if non-empty)
 - **Every active (non-`N/A`) line in the `Tool Hygiene & Operability` section of `CLAUDE.md`,
