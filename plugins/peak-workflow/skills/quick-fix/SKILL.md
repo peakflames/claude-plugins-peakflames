@@ -110,15 +110,15 @@ Follow these steps exactly:
        States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
 5c. **Coverage guard** (test batches only — skip otherwise). This guard, not the args, decides
    what keeps each TOR covered. For **each** item the args name, read the test(s) it deletes and
-   list every TOR they cite plus the TOR(s) the entry names, then check the guard in `PLAN_TEMPLATE.md`'s **Requirements-based
-   tests** block: after the deletion, each such live TOR must still have a system-level test, a `tests/manual/<TOR>.md`
-   checklist, a `tests/hil` test, or a `Deferred:` test (`git grep --untracked -n -w <TOR>` over the Test
-   directories, `tests/manual` and `tests/hil`; a checklist is matched by its file name
+   list every TOR they cite plus the TOR(s) the entry names, then check the **Coverage guard** in `PLAN_TEMPLATE.md`'s **Requirements-based
+   tests** block: after the deletion, each such live TOR must keep the cover it counts, and a `# Safety`
+   TOR its last automated `tests/hil` test. Find candidates with `git grep --untracked -n -w <TOR>` over the Test
+   directories, `tests/manual` and `tests/hil` (a checklist is matched by its file name
    `tests/manual/<TOR>.md` and is never run; helpers — setup, support, fixtures, doubles — are not
-   tests). A `# Safety` TOR also keeps its last automated `tests/hil` test, whatever other cover remains (the block's **Coverage guard**). A hit counts only when it is a test that cites the TOR in its name, docstring or a
+   tests). A hit counts only when it is a test that cites the TOR in its name, docstring or a
    comment on that test, an enclosing `describe` or a `${tor}` name template (the block's **Citing**) — not a mention elsewhere in the file — and that test drives the product
-   at a level the block allows (its **Levels** and **No unit tests** bullets) and checks the TOR's Then; a checklist counts only for an operator-observed TOR; read the hit to judge. A test
-   citing the TOR `(in part)`, or a helper check, never counts as cover. The hits that pass are the **kept tests** for that TOR (Test-Batch Mode item 2 runs them; the commit
+   at a level the block allows (its **Levels** and **No unit tests** bullets) and checks the TOR's whole Then — read the hit to judge; what else the guard excludes (a checklist
+   of a TOR that is not operator-observed, an `(in part)` cite, a helper check) never counts. The hits that pass are the **kept tests** for that TOR (Test-Batch Mode item 2 runs them; the commit
    body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
    Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as

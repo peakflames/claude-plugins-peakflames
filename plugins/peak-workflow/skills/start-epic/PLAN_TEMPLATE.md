@@ -417,6 +417,7 @@ Middle step example:
      unplugged, motors uncoupled, the output driving an indicator lamp or dummy load — never the live equipment.
   - ```bash
     files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
+    # no Test directories line: drop `-- <test-directories>` from both commands and keep only test files
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
      Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. A convention check goes to the owner. (This check is per file; wrapup Step 1.4c judges each test.) Any other test file citing

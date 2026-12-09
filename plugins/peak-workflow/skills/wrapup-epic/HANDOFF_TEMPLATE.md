@@ -98,6 +98,11 @@ Retires <CR-ID> — <record title>
 
 - <copied from the report: the choice — path:line — serves TOR-NN-XXXXXXX; or the literal line `None`>
 
+## Seen but not fixed
+
+- <copied from the report's **Seen but not fixed** section — each defect left as is (Step 1.4b
+  "Leave as is") or not this epic's, with where it comes from; or the literal line `None`>
+
 ## Known Issues / Follow-ups
 
 - <non-TOR items only: tech debt, refactors, observations from code review>

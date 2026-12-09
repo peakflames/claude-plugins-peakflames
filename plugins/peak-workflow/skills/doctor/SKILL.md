@@ -167,8 +167,8 @@ Each tests worker returns, for its files:
   check (a `CLAUDE.md` line names it, or it enforces what a `CLAUDE.md` line or section requires
   — changelog style, a release workflow, a test seam, a quality gate).
 - **neither level** — a test that reads static files (workflow YAML, changelog, CSS) drives no
-  running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if another system-level
-  test, an operator-observed TOR's checklist, a `tests/hil` test or a `Deferred:` marker carries it.
+  running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if other cover
+  the block's **Coverage guard** counts carries it.
 
 **Second wave.** For each TOR with more than one test, read the tests and judge, by what each
 checks (a test's name mirrors its Given/When/Then; there is no case-label convention and a
@@ -231,11 +231,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
   check script, or delete it).
-- **convert** — a below-level test whose TOR has no system-level test (and no operator-observed
-  `tests/manual` checklist, `tests/hil` test or `Deferred:` marker). A cite counts only when the cited test
-  checks the TOR's whole Then: then the TOR is not converted and its below-level tests are plain
-  `below-level` deletions. A partial cite leaves the convert in place. A TOR with below-level tests plus other
-  cover the guard counts (a checklist only for an operator-observed TOR) is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
+- **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
+  counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
+  (a partial cite leaves the convert in place); a TOR with such cover is not converted, and its
+  below-level tests are plain `below-level` deletions. Name the system level to write
   (Playwright, API, CLI, library export, HIL, host — the block's **Levels** decide host vs HIL)
   and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
   convert to HIL, whatever other cover it has. A TOR whose
@@ -245,9 +244,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 The rules behind every kind are the **Requirements-based tests** block's; this step only applies
 them.
 
-**Apply the block's Coverage guard** to every proposed deletion, as it stands there — what counts
-as cover (a checklist only for an operator-observed TOR, never an `(in part)` cite or a helper
-check) and the `# Safety` TOR's last `tests/hil` test. Helpers are not tests. A deletion that fails the guard
+**Apply the block's Coverage guard** to every proposed deletion, as it stands there (what counts
+as cover, and the `# Safety` TOR's last `tests/hil` test). Helpers are not tests. A deletion that fails the guard
 becomes a **convert** (the TOR needs a system-level test first) or is dropped to **Not
 batchable** with the reason.
 
@@ -321,15 +319,19 @@ the full Kept by table for the reader). Entries:
 - a helper check going with its helper — `path::name (helper check; <helper>)`.
 
 - **Test-deletion batches.** Whole files first, grouped by directory and then by feature file
-  (the feature whose TORs the file cites), about **30 files** each, largest first; tests that
-  must be deleted from inside a kept file follow, by the same grouping. Cites ride in these
+  (the feature whose TORs the file cites), about **30 files** each, largest first — "largest"
+  counts the test definitions a batch removes. A batch stays inside one top-level test directory;
+  a directory's remainder under about 10 files joins the next directory's batch rather than
+  standing alone. Tests that must be deleted from inside a kept file follow, by the same grouping. Cites ride in these
   batches, grouped with their file's deletions. A deletion whose TOR is kept only by a cited test
   goes in the cite's batch or a later one, and the batches holding cites are numbered first
-  (largest first among them), then the rest, then every convert batch. Each row names the exports and types the batch leaves unused (or `found at apply time`).
+  (largest first among them), then the rest, then every convert batch. Each row names the exports and types the batch leaves unused (or `found at apply time`) —
+  an estimate from imports only; quick-fix's deadcode gate is the authority.
   Each batch gets the hand-off line: `Remove redundant tests — batch k of n: <entry>, <entry>, …`.
 - **Convert batches.** At most **5 TORs** each, after every deletion batch (a convert's
   old tests are deleted by the convert itself, so a deletion batch never needs to wait for one),
-  grouped by feature file, largest first. Each batch gets the hand-off line:
+  grouped by feature file, largest first (most TORs); groups under 5 TORs from different feature
+  files merge into one batch while it stays at 5. Each batch gets the hand-off line:
   `Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`
 
 **The batch that empties a directory also removes its tooling**, whether it is a deletion or a
