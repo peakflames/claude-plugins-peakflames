@@ -16,6 +16,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.7.0] — 2026-12-09
+
+### Added
+
+- **Bundles `peak-workflow` v3.1.0** — autopilot (proof of concept) runs queued epics unattended; requirements-based testing only, with `/doctor` auditing requirements and tests; tighter Gherkin (outcome form, three new kinds); `status` Left for Later. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+- **Bundles `scripts` v0.2.0** — `autopilot-lab`, the seeded projects and oracle tests used to evaluate autopilot runs. See the [scripts changelog](scripts/CHANGELOG.md).
+
 ## [1.6.0] — 2026-11-11
 
 ### Added
