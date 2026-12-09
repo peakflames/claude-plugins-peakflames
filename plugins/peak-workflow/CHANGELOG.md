@@ -280,7 +280,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Autopilot auditor** — citing a test's TOR, or deleting a below-level test whose TOR keeps a system-level test, is not a weakening; deleting a live TOR's only system-level test of a case is a finding, and breaking the coverage guard (Safety HIL included) is high.
 - **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it, though E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
 - **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` ask for the provider.
-- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, never as orphans.
+- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, never as orphans; `tor-lifecycle` shows them as `faked boundary — <name>`.
+- **Host-verified Embedded epics need no board** — `wrapup-epic` asks for the board only for requirements tested in `tests/hil`; an epic that needs one pauses before Implemented without it.
+- **`setup` writes a Check row** — sheet stacks get `bun run check`, so `wrapup-epic`'s quality gates also run typecheck and deadcode.
+- **Static SPA fault mode on its own server** — the fault build serves on a second port for `*.fault.spec.ts` only; ordinary E2E tests run against the normal build.
+- **Desktop skeleton ships no file-dialog code** — the Save dialog channel, its double and a UI-driven export test move to a pattern for the first epic that saves or opens a file.
+- **Autopilot closing screen lists redundant removals and cites** — tests wrapup removed under the testing rule, and tests it cited to a requirement, get their own lines instead of "now check less".
+- **Wrapup handoff lists "Seen but not fixed"** — defects left as is, or not this epic's, are kept in the handoff as well as the report.
 - **Locate-test greps run under zsh and strict `sh`** — repeated `--exclude-dir` flags replace brace expansion; the added-test and TODO checks skip an empty file list.
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
