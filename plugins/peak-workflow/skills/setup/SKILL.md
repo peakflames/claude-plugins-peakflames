@@ -227,7 +227,7 @@ than letting the user infer that deferral keeps the project small.
 
 | Provider answer | What goes in the stack |
 |---|---|
-| Named and approved | The sheet's auth layer with that provider enabled (the web sheet's 6.3 shows Google and Microsoft). Record the provider in the Tech Stack table. Tests still sign in through the email-and-password test helper; the provider round-trip is verified by hand against the real tenant. **Ask who signs in:** only people inside the organization (*org-only* — restrict to the organization's domain), or outsiders too — volunteers, customers (*mixed audience* — no domain restriction; the organization's role, e.g. coordinator, is granted only to accounts the provider verifies as inside the organization's domain; outsiders may use the same provider with a personal account or email and password). Record the mode next to the provider. |
+| Named and approved | The sheet's auth layer with that provider enabled (the web sheet's 6.3 shows Google and Microsoft; for any other provider, such as Okta, the sheet has no recipe — the skeleton configures it from the provider's own documentation, and if that cannot be done there, use Deferred mode and record the provider as the candidate). Record the provider in the Tech Stack table. Tests still sign in through the email-and-password test helper; the provider round-trip is verified by hand against the real tenant. **Ask who signs in:** only people inside the organization (*org-only* — restrict to the organization's domain), or outsiders too — volunteers, customers (*mixed audience* — no domain restriction; the organization's role, e.g. coordinator, is granted only to accounts the provider verifies as inside the organization's domain; outsiders may use the same provider with a personal account or email and password). Record the mode next to the provider. |
 | A vendor is likely but unconfirmed — *"I think we use Microsoft, I'd have to ask IT"* | **Deferred mode** below, and record the candidate and who confirms it. Hand the user the one question to ask: *"Are we on Microsoft Entra ID, and can we register an application?"* A named vendor usually turns the later work into a configuration change, not a rebuild — do not discard the hint. |
 | Still to be worked out, or "I don't know" | **Deferred mode** below. |
 
@@ -401,9 +401,10 @@ Always write this line, for every project type — it is a plugin convention, no
 *"Verification runs against the real, running project with its real local data. Never mock the
 project's own API or database to make a check pass."* Then append: *"Tests are requirements-based
 only: every test drives the running product through an interface a person or another system
-uses, cites the TOR it checks, and there are no unit or component tests. Doubles stand in only
-for boundaries the product does not own (see the 'Requirements-based tests' block in
-`start-epic/PLAN_TEMPLATE.md`)."* Embedded replaces the last sentence's scope with: *"Host-side
+uses (a CLI is tested by running its binary as a subprocess), cites the TOR it checks, and
+there are no unit or component tests. Doubles stand in only for boundaries the product does not
+own, and each faked boundary has a real-thing TOR (see peak-workflow's start-epic plan template,
+'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded replaces the last sentence's scope with: *"Host-side
 tests in `tests/host` drive the firmware's own command interface with the hardware faked
 (sensors, relays); any requirement about the device itself is verified on the connected board
 (`tests/hil`)."*
@@ -431,7 +432,8 @@ every one has a correct answer for the project type.
 2. *Version exposure* — how does an end user observe the running tool's version? The
    mechanism varies by project type; the requirement that *some mechanism exists* is
    universal. Defaults:
-   - CLI: `--version` flag printing `<name> v<semver>` to stdout, exit 0
+   - CLI: `--version` flag printing `<name> v<semver>` to stdout, exit 0 — declare any short alias
+     with it (`-v/--version`) so the requirement names the alias too
    - Web app (with a server): GET `/version` endpoint returning JSON `{name, version}`, plus the
      version in the app footer (web sheet: `apps/api/src/app.ts` and
      `apps/web/src/components/app-footer.tsx`, both reading `packages/core/src/app.ts`)
@@ -834,19 +836,19 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
   there is no E2E suite, and the first half when the sheet has no `bun run test` (static SPA and
   desktop sheets: E2E only).
 
-  `tests/ e2e/` in the template below is a placeholder, not a default — write the directories
+  `tests/api tests/e2e` in the template below is a placeholder, not a default — write the directories
   listed above. A directory named here that does not exist makes every `start-epic` and
   `wrapup-epic` grep silently return nothing:
 
 ```markdown
 ## Verification & Quality Gates
 
-**Test directories:** tests/ e2e/
+**Test directories:** tests/api tests/e2e
 
 Run every applicable check before marking an epic Implemented or Complete:
 
 - **Build:** `[build command]`
-- **Tests:** `[test command]` (tests/); `[e2e command]` (e2e/) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
+- **Tests:** `[test command]` (tests/api); `[e2e command]` (tests/e2e) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
 - **Lint / format:** `[lint command]`
 - **Run the tool:** `[invocation with known input]` → `[expected output]` *(CLI: the walking-skeleton epic uses the `--version` invocation here; Embedded: the boot banner read from the connected board — domain inputs apply once the owning epic ships)*
 - **Visual / console (UI only):** [`playwright-cli` against the running app / the Playwright Electron harness in `tests/e2e/`]

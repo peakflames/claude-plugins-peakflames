@@ -131,9 +131,13 @@ current format.
    tenant, service, dialog, or board — *"The product shall deliver the invitation email through
    the configured mail provider"*. Tag it `# Verification: operator-observed` (0c) when no
    automated check can reach the real boundary (a real tenant, a paid service, a native dialog);
-   hardware boundaries are checked through the HIL harness. This generalizes 0a's provider
-   round-trip and 0c's observed tag to every faked boundary. Skip a boundary that already has such
-   a TOR.
+   hardware boundaries are checked through the HIL harness. This generalizes item 0's provider
+   round-trip and 0c's observed tag to every faked boundary. The real-thing TOR states only the
+   delivery or round-trip through the real boundary; it never restates the functional TOR that
+   says what is delivered (the digest's content, who receives it) — that one is verified with the
+   boundary faked. A time-driven trigger (a digest at 08:00) is exercised through the project's
+   own run-now entry, so the checklist never waits for the clock. Skip a boundary that already
+   has such a TOR.
 
 **TOR-ID mode** (the first word of `$ARGUMENTS` is a TOR ID — Step 2) amends one existing
 requirement and derives nothing new: skip item 1's two missing-section questions (no baseline TORs
@@ -503,6 +507,9 @@ requirement must be:
 - **Observable from the outside** — black-box, testable without reading source code.
 - **Traceable** — maps to at least one of: a ConOps scenario step, a PV section/goal, or a
   legitimate implicit user expectation surfaced by the PM persona.
+- **Faked boundaries and the other Step 1 items** — also write the TORs Step 1 items 0, 0b and 0d
+  require (a sign-in provider's round-trip, a hazard's Safety TOR, each faked boundary's
+  real-thing TOR); derivation from the ConOps alone does not reach them.
 - **Not an idea already decided against** — run the re-litigation check (L4) once per
   functional area before writing its requirements.
 - **At the outcome level** — exact only where the detail is the requirement (3A.2a). UI copy,
@@ -654,7 +661,7 @@ Scenario: [TOR-01-{XXXXXXX}] The tool shall report its name and semantic version
     And the exit code should be 0
 
 Scenario: [TOR-NN-{XXXXXXX}] The tool shall emit a log line at startup containing its name and semantic version at INFO level
-    Given the user passes the commandline args '--verbose --version'
+    Given the declared log-level switch is set (`--verbose`, or `LOG_LEVEL=info`) and the user passes '--version'
     When the Tool is Run
     Then the standard error log should contain an INFO record matching /^\[INFO\] myapp v\d+\.\d+\.\d+ /
     And the log record should be the first record emitted
@@ -918,6 +925,8 @@ Read all existing `.feature.md` files. For each input from 3B.1:
 - **Changes a requirement created on this branch?** → Edit it freely (L1).
 - **Genuinely new?** → Run the re-litigation check (L4), then add it as a new TOR requirement
   per 3A.2 rules.
+- **A boundary the new work fakes in tests?** → Step 1 item 0d: add its real-thing TOR unless one
+  exists (with items 0 and 0b, the same as in 3A.2).
 
 **UX Baseline added after the baseline (UI projects only).** If
 `ux_baseline_section_present = true` and no existing TOR traces to any `UX Baseline` line
@@ -1144,6 +1153,8 @@ internal scratch.
 - Every row of the ConOps §8 `What Must Never Happen` table (a hazard row → its `# Safety` TOR; an
   assumption row marked `— confirmed by the owner` → the Coverage Gaps entry `hardware safeguard — outside the software, confirmed by the owner`)
 - Every MVP goal, in-scope feature, and success criterion from PV Sections 5–6
+- Every boundary Step 1 item 0d says tests will fake. Cite each as `Faked boundary: <name>`
+  (e.g., `Faked boundary: email provider`); it maps to its real-thing TOR
 - Every item under "New Capabilities Identified" in the brownfield changelog (if consumed)
 - User-stated priorities from `$ARGUMENTS` (if non-empty)
 - **Every active (non-`N/A`) line in the `Tool Hygiene & Operability` section of `CLAUDE.md`,

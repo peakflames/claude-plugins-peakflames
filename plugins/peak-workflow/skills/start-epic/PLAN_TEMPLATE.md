@@ -17,7 +17,7 @@ Placeholder reference:
   (CR-…)`, `Drop TOR-old (retired in CR-…)`, `Correct the Feature File cell of TOR-…`), or `none`
 - `<retired-IDs>` — removal epics only: the retired IDs from the spec's `## Removal` section
 - `<test-directories>` — every directory listed under Test directories in CLAUDE.md's
-  Verification & Quality Gates section, space-separated (e.g., `tests/ e2e/`; if the line is
+  Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if the line is
   absent, the single test directory that section names). If no directory can be derived (a
   legacy Tests row like `pytest` names none), `start-epic` Step 1 item 4b already asked the
   user and resolved this value before plan mode; if the user declined to record it, replace
@@ -133,8 +133,11 @@ next to the middle steps.
   - Playwright UI (browser or Electron);
   - the product's API against a running server and a real database (Hono `app.request()`
     counts: the full in-process pipeline against the real database);
-  - the CLI binary, run as a subprocess;
+  - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
+    own process is below-level — the in-process exception covers HTTP apps only);
   - a library's public exports;
+  - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI — never by
+    calling the job function from the test;
   - the HIL harness (`tests/hil`);
   - embedded host-side tests in `tests/host` that drive the firmware's own command interface
     with the hardware faked.
@@ -165,7 +168,8 @@ next to the middle steps.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
   test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
-  orphans.
+  orphans. A helper is a file with no test functions (`conftest.py`, an `__init__.py`,
+  `helpers.py`, `tests/setup/…`).
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.
@@ -333,10 +337,10 @@ Rules:
 Middle step example:
 ```
 5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
-   - Modify `src/cli.py`: add `-v` / `--version` flag that writes "{name} {version}" to stdout
-   - Modify `src/cli.py`: add `--help` flag that writes the full usage message
+   - Modify `src/myapp/cli.py`: add `-v` / `--version` flag that writes "{name} v{version}" to stdout
+   - Modify `src/myapp/cli.py`: add `--help` flag that writes the full usage message
    - Write `tests/test_cli.py::test_version_flag` (cites TOR-01-Afs657G; runs the installed CLI
-     as a subprocess): Given tool is installed, When `-v` is passed,
+     as a subprocess, `subprocess.run([sys.executable, "-m", "myapp", "-v"])`): Given tool is installed, When `-v` is passed,
      Then stdout matches /^myapp v\d+\.\d+\.\d+$/
    - Write `tests/test_cli.py::test_help_flag` (cites TOR-01-Bcd2345; subprocess): Given tool is installed, When `--help` is passed,
      Then stdout contains the usage synopsis
@@ -362,7 +366,7 @@ Middle step example:
 
   Before reporting, run two mechanical checks against the working tree (nothing is committed
   yet, so `git diff <base-branch>` alone would miss new files):
-  - `for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build} "<TOR-ID>" "$d"; done` must hit in at least one
+  - `for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build,__pycache__,.pytest_cache,.venv} "<TOR-ID>" "$d"; done` must hit in at least one
      directory for every TOR ID. A miss means the test is not traceable — fix the test before
      continuing. A TOR whose scenario carries `# Verification: operator-observed` is traced by a
      checklist `tests/manual/<TOR-ID>.md` (or under `tests/hil/`) that restates its Given / When /
@@ -371,9 +375,10 @@ Middle step example:
      A checklist for anything that switches mains power or heat names a bench setup — the
      equipment unplugged, the output driving an indicator lamp — never the live equipment.
   - ```bash
-    grep -L "TOR-" $(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
+    files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
+    [ -n "$files" ] && grep -L "TOR-" $files
     ```
-     Every file this lists must be a helper (setup, support, fixture, double). A test file citing
+     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`). A test file citing
      no TOR is an orphan (Requirements-based tests above): give it a TOR or delete it.
   - ```bash
     grep -inE --exclude-dir={.venv,node_modules,__pycache__,.pytest_cache,dist,build,out} \

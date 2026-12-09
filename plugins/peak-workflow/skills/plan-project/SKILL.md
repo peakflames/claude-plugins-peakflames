@@ -151,7 +151,7 @@ skeleton must:
   sheets, even though the shadcn skill documents `init`; this rule wins over the skill. Its flags have changed (`--base-color` is gone), it leans toward scaffolding a new
   project rather than configuring an existing one, and it does not recognize electron-vite or a
   workspace layout. All three sheets now ship `components.json`, `lib/utils.ts`, and the token
-  stylesheet themselves (static 4.8/4.11, web 4.9/4.10, desktop 4.10/4.11), so write those files
+  stylesheet themselves (static 4.8/4.11, web 4.9/4.10, desktop 4.10), so write those files
   from the sheet and run only `bunx shadcn@latest add <name>`. Two things `add` does that the
   sheet's aliases exist to absorb: it emits `import { cn } from "cn"` (resolve via the `cn` path
   alias — if nothing resolves it, the CLI installs an unrelated npm package by that name), and it
@@ -189,7 +189,7 @@ skeleton must:
   in the audience mode `CLAUDE.md` records (org-only or mixed). The skeleton plan includes a plain
   checklist for the person who administers the provider — create the OAuth client, register the
   local and production callback URLs, set the consent screen's audience and publish it (an
-  unpublished app admits only listed test users), and paste the client ID and secret into `.env`.
+  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; for another provider, such as Okta or Entra ID, the sheet has no recipe — configure it from the provider's own documentation and word the checklist for its console.)
   Substitute the role names `CLAUDE.md` records into the sheet's single roles constant — nowhere
   else.
   When the Tech Stack records `Auth: local accounts now, org SSO deferred`, the organization's

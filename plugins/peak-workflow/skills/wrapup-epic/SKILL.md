@@ -373,10 +373,10 @@ implement this epic. Do not trust the implementer's self-assessment.
 1. **Read the Given/When/Then** (loaded in Step 1.1 item 4a).
 2. **Locate the test(s)** for this TOR ID by grep only:
    ```bash
-   for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build} "<TOR-ID>" "$d"; done
+   for d in <test-directories>; do grep -rl --exclude-dir={bin,obj,node_modules,dist,out,build,__pycache__,.pytest_cache,.venv} "<TOR-ID>" "$d"; done
    ```
    where `<test-directories>` is every directory listed under **Test directories** in
-   CLAUDE.md's Verification & Quality Gates section, space-separated (e.g., `tests/ e2e/`; if
+   CLAUDE.md's Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if
    the line is absent, the single test directory that section names). If no directory can be
    derived (a legacy Tests row like `pytest` names none), ask once via `AskUserQuestion`:
    - Question: `"Which directories hold tests? (space-separated, E2E last)"`
@@ -384,7 +384,10 @@ implement this epic. Do not trust the implementer's self-assessment.
      Quality Gates section. If the user declines, replace the loop with
      `git grep --untracked -l "<TOR-ID>" -- ':!docs'` (`--untracked` so a test file created by a
      Step 1.4b Fix now is found on the re-run).
-   Read the matching files.
+   Also list the other `tests/*` directories that are not on that line (`ls -d tests/*/`) and
+   grep them the same way: a TOR cited only there (a leftover `tests/components`, say) is not
+   "no test names TOR" — it is below-level (item 3 **Level**), so it follows the below-level rules
+   rather than the FAIL below. Read the matching files.
    **Operator-observed TORs.** A TOR whose feature-file scenario carries the comment
    `# Verification: operator-observed` is traced by a checklist instead of an automated test:
    also grep `tests/manual/` (and `tests/hil/` when present) for it, whether or not those are on
@@ -444,6 +447,9 @@ implement this epic. Do not trust the implementer's self-assessment.
    - *Named provider sign-in:* the round-trip needs the real provider's credentials configured
      and the app running where its callback URL points. If they are not set up, ask the user to
      set them up.
+   - *Any other real-boundary TOR* (a scheduled digest sent through the real email provider, a
+     payment or third-party API): it needs the real service configured and the app running
+     against it. If it is not set up, ask the user to set it up.
    - Whatever is missing — board, credentials, a person able to observe — if the user cannot
      provide it now, **end the session with no verdicts recorded** and tell them to re-run
      `/peak-workflow:wrapup-epic <id>` once they can. That is neither CANNOT VERIFY nor FAIL, and
@@ -662,7 +668,8 @@ branch** fixes it as Fix now does. If they pass on the base, or this epic's chan
 is this epic's failure: ask the question above. This applies to an interactive wrapup too.
 
 **Only below-level tests — converted without asking.** A TOR whose verdict is FAIL for this one
-cause (`only below-level tests`, Step 1.2 item 3 **Level**) is not put to the user: the testing
+cause (`only below-level tests`, Step 1.2 item 3 **Level**; a below-level test that itself fails,
+for example a component test run in a directory with no DOM, is the same single cause) is not put to the user: the testing
 rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`,
 "Requirements-based tests"), not a judgment call. Convert it, in this order:
 1. Write the system-level test that mirrors the TOR's Given/When/Then, with the TOR ID in it.
