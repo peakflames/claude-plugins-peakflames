@@ -198,17 +198,17 @@ Supersede, never a quick-fix.
 
 **Requirements-based testing only:** every test drives the running product through an interface
 a person or another system uses (Playwright UI, the API against a running server and real
-database, the CLI binary, a library's public exports, the HIL harness, or embedded host-side
-tests in `tests/host`; a library's public exports only for Project type Library). No unit tests, no component tests. A system-level test citing no TOR is
+database, the CLI binary, a library's public exports (Project type Library only), the HIL
+harness, or embedded host-side tests in `tests/host`). No unit tests, no component tests. A system-level test citing no TOR is
 cited to the live TOR it checks, and deleted only when it matches none. Doubles only at boundaries the product
 doesn't own, each with a TOR verified against the real thing. One definition — the
 "Requirements-based tests" block in `start-epic/PLAN_TEMPLATE.md`; `doctor`, `wrapup-epic`,
-`quick-fix`, `setup` and the stack sheets cite it and never restate it. No deletion may leave a
+`quick-fix`, `capture-requirements`, `setup` and the stack sheets cite it and never restate it. No deletion may leave a
 live TOR without the cover the block's Coverage guard counts (a system-level test, an
 operator-observed TOR's checklist, a `tests/hil` test, or a `Deferred:` test), and a `# Safety`
 TOR always keeps an automated `tests/hil` test.
 
-**quick-fix adds no tests:** a fix is confirmed by the TOR's existing tests, before/after
+**quick-fix adds no tests** (except the system-level tests of a `doctor` convert batch): a fix is confirmed by the TOR's existing tests, before/after
 screenshots saved outside the repo for UI changes (never committed), and an uncommitted probe
 for behavior. It runs the fast gates plus the candidate tests only, then offers the full suite.
 Behavior no TOR states gets a `/capture-requirements` suggestion. `wrapup-epic` still runs the

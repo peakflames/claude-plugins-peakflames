@@ -1387,7 +1387,8 @@ test("Export CSV opens the native Save dialog with a CSV filter and writes the f
       const target = join(outDir, "export.csv");
       await stubSaveDialog(app, target);
       const csv = "id,title\n1,Lab A\n";
-      // A TOR test clicks the screen's Export control; this example invokes the channel directly.
+      // Sketch of the dialog double only. Calling the IPC channel from the page is below level
+      // (start-epic's "Requirements-based tests"): a TOR test clicks the screen's Export control.
       const result = await page.evaluate(
         (body) => window.api.invoke("file:saveCsv", { defaultName: "export.csv", csv: body }),
         csv,

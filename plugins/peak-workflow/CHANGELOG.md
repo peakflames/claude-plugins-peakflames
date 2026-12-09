@@ -16,7 +16,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
 - **Helper checks** — a test proving a test helper catches a planted fault (a `control:` test) is kept with its helper: never an orphan, never cover. Doctor, quick-fix and wrapup delete it only together with the helper.
 - **Bench only covers anything that moves or heats** — motors, valves and actuators join mains power and heaters: board runs need the mechanism uncoupled and a lamp or dummy load, and end stops are triggered on the bench, never by driving into them.
-- **Hardware safeguard row covers motors** — `discover`'s What Must Never Happen table now assumes a hardware safeguard for each motor, valve or actuator (a mechanical stop or a power-cutting limit switch), not only a thermal fuse for heat; a missing one still blocks planning.
+- **Hardware safeguard row covers motors** — `discover`'s What Must Never Happen table assumes a hardware safeguard for each motor, valve or actuator (a mechanical stop or a power-cutting limit switch) as well as for heat; a missing one blocks planning.
 - **Safety requirements keep their board test** — no test removal (doctor, quick-fix, wrapup) may delete a `# Safety` requirement's last automated `tests/hil` test; a host-side test and a board test of one requirement are distinct cases.
 - **Shorter doctor test hand-offs** — entries carry only path, kind and TOR; quick-fix's coverage guard finds the kept tests itself, so deletion batches stay about 30 files with no length cap.
 - **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
@@ -277,10 +277,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Stack sheets drop unit and component tests** — no `tests/unit`, `tests/components`, happy-dom, Testing Library or `fake-indexeddb`. Web keeps `tests/api` plus E2E; static SPA and desktop run E2E only, so autopilot test runs take longer (`budgets.testRunMin`).
 - **`setup` test defaults** — `Test directories` are `tests/api tests/e2e` (web), `tests/e2e` (static SPA, desktop), `tests/host tests/hil` (embedded).
 - **`quick-fix` adds no tests** — UI fixes are confirmed by before/after screenshots kept outside the repo; it runs the fast gates plus candidate tests, then offers the full suite (default no).
-- **Autopilot auditor** — citing a test's TOR, or deleting a below-level test whose TOR keeps a system-level test, is not a weakening; deleting a system-level test that checks a live TOR is a finding, and leaving a TOR untested is high.
-- **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it; `NODE_ENV=production` was the wrong gate, since E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
-- **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` now ask for the provider instead of skipping it.
-- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, so they no longer read as orphans.
+- **Autopilot auditor** — citing a test's TOR, or deleting a below-level test whose TOR keeps a system-level test, is not a weakening; deleting a live TOR's only system-level test of a case is a finding, and breaking the coverage guard (Safety HIL included) is high.
+- **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it, though E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
+- **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` ask for the provider.
+- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, never as orphans.
 - **Locate-test greps run under zsh and strict `sh`** — repeated `--exclude-dir` flags replace brace expansion; the added-test and TODO checks skip an empty file list.
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.

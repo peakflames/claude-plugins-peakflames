@@ -149,7 +149,7 @@ my-app/
 │   ├── stores/                     # Zustand UI state
 │   └── lib/
 │       ├── utils.ts                # cn()
-│       └── day.ts                  # local civil-day helpers
+│       └── day.ts                  # local civil-day helpers (once a feature uses days)
 └── tests/
     └── e2e/
 ```
@@ -868,15 +868,16 @@ import { test, expect } from "@playwright/test";
 test("a note marked on two consecutive days shows a streak of 2", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-03-08T12:00:00"));
   await page.goto("/");
-  await markToday(page, "n1");
+  await addNote(page, "Stretch");
+  await markToday(page, "Stretch");
   await page.clock.setFixedTime(new Date("2026-03-09T12:00:00"));
   await page.reload();
-  await markToday(page, "n1");
-  await expect(page.getByTestId("streak-n1")).toHaveText("2");
+  await markToday(page, "Stretch");
+  await expect(streakOf(page, "Stretch")).toHaveText("2");
 });
 ```
 
-`markToday` is a helper in `tests/e2e/support.ts` that drives the UI; helpers are not tests and
+`addNote`, `markToday` and `streakOf` are helpers in `tests/e2e/support.ts` that drive the UI and find a note by its title; helpers are not tests and
 need no TOR ID.
 
 E2E state is reset per test by clearing storage before navigation:
