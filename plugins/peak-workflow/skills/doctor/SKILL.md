@@ -431,8 +431,8 @@ Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert bat
 Omit a section with no rows. When nothing in scope is over-specified, the requirements part
 prints only the TL;DR line (`No requirement in scope is over-specified.`) and the By Feature
 File table; when no test is over-testing, the tests part prints only its TL;DR line (`No test in
-scope is redundant.`) and the By Directory table. A TOR with no cover at all (no system-level
-test, checklist, HIL test or `Deferred:` marker) is listed under Not Batchable, not as a
+scope is redundant.`) and the By Directory table. A TOR with no cover at all (none the block's
+**Coverage guard** counts) is listed under Not Batchable, not as a
 deletion — the audit never makes coverage worse and says so when it finds a gap.
 
 ## Step 6: Hand-off
