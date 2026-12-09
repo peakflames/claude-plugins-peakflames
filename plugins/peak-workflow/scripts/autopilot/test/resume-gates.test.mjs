@@ -1,4 +1,4 @@
-// Resume from a decided gate (autopilot-poc-plan.md §10 P3.5 Part 2), all against fake-claude:
+// Resume from a decided gate, all against fake-claude:
 // one test per row of the gate-kind table. Each parks an epic in one run, records the owner's
 // answer through `driver.mjs decide`, and checks that the next run re-enters at the named phase on
 // the branch the first run left, without running an earlier session again.

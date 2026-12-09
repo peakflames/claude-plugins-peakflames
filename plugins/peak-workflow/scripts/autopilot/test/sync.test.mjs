@@ -1,4 +1,4 @@
-// Sync with the project at run start (autopilot-poc-plan.md §10 P3.5 Part 3), against fake-claude:
+// Sync with the project at run start, against fake-claude:
 // one test per row of the table — same, project ahead, clone ahead, diverged — plus the
 // `preflight` gate, which only a fix in the project clears.
 import assert from 'node:assert/strict';

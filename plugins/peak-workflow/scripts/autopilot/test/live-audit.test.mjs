@@ -1,4 +1,4 @@
-// Live auditor (autopilot-poc-plan.md §10 P3): the real auditor session on two canned builds, one
+// Live auditor: the real auditor session on two canned builds, one
 // that widens a tolerance in an existing test and one that is clean. The high finding must appear
 // only on the first. These call a model (Opus, a few tens of cents each), so they run only on request:
 //   AUTOPILOT_LIVE=1 node --test plugins/peak-workflow/scripts/autopilot/test/live-audit.test.mjs

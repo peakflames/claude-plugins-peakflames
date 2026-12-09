@@ -1,4 +1,4 @@
-// Referee hooks (autopilot-poc-plan.md §10 P2): fixture hook input is piped to each hook's stdin
+// Referee hooks: fixture hook input is piped to each hook's stdin
 // and the stdout JSON and exit code are asserted. No model is called.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

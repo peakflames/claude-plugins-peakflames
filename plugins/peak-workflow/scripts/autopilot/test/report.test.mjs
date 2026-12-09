@@ -1,4 +1,4 @@
-// Morning report (autopilot-poc-plan.md §6.9, §10 P3): golden-file rendering from a fixture
+// Morning report: golden-file rendering from a fixture
 // workspace (`fixtures/report/state/`: gates/, current, runs/<run>/). Regenerate after an intended change with:
 //   UPDATE_GOLDEN=1 node --test plugins/peak-workflow/scripts/autopilot/test/report.test.mjs
 process.env.TZ = 'UTC'; // the report prints local times; the golden file is written in UTC

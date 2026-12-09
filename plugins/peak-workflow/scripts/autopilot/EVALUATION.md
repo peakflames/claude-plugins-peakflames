@@ -1,7 +1,7 @@
 # Autopilot PoC — evaluation (DRAFT for the owner's go/no-go)
 
-Written 2026-11-12 from Runs A, B and C; updated the same day with scenario D. Source of truth for the details:
-`docs/autopilot-poc-plan.md` §10 (P4 status note) and §11 (metrics and thresholds).
+Written 2026-11-12 from Runs A, B and C; updated the same day with scenario D. The plan it was measured against
+(the autopilot proof-of-concept plan) has been retired from the repository.
 Everything below is a draft; the call is the owner's.
 
 ## Recommendation

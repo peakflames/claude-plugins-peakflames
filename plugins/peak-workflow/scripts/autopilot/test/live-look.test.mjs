@@ -1,4 +1,4 @@
-// Live look (autopilot-poc-plan.md §10 P3.5 "Before P4"): one real verify session — a real
+// Live look: one real verify session — a real
 // `/peak-workflow:wrapup-epic` on Opus — on an epic with an operator-observed requirement whose
 // human-check gate the owner has already answered "Looks right". Plan, build and audit stay on
 // fake-claude; the build it leaves is a real, working one, so the verifier has something to pass.

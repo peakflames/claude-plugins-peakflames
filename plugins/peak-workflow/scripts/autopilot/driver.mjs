@@ -17,8 +17,7 @@
 // clone, every gate and the owner's settings.json live there; each run gets `runs/<timestamp>/`.
 // `--state` is accepted as an alias of `--workspace`.
 //
-// Design: plugins/peak-workflow/docs/autopilot-poc-plan.md §6 and §9; SPIKE.md wins where they
-// differ. The driver is a plain script: it launches one headless Claude Code session per step,
+// Design notes: SPIKE.md. The driver is a plain script: it launches one headless Claude Code session per step,
 // and judges every step from files and git, never from what a session says about itself.
 import { spawn, spawnSync } from 'node:child_process';
 import crypto, { randomUUID } from 'node:crypto';

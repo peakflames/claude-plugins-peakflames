@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Autopilot lab (plugins/peak-workflow/docs/autopilot-poc-plan.md §10 P4 and §10.5).
+// Autopilot lab: seeds and evaluates projects for autopilot runs.
 //
 //   node scripts/autopilot-lab/lab.mjs reset    --run A|B|C|D --dir <dir> [--force]
 //   node scripts/autopilot-lab/lab.mjs evaluate --run A|B|C|D --dir <dir> [--run-name <YYYYMMDD-HHMMSS>] [--out <file>] [--rehearsal]

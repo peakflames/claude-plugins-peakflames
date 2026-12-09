@@ -1,4 +1,4 @@
-// Autopilot morning report (autopilot-poc-plan.md §6.9). `collectReport` reads a run directory
+// Autopilot morning report. `collectReport` reads a run directory
 // and returns the data written as report.json; `renderReport` turns that data into report.md.
 // Both are pure with respect to the run: they read files and never touch the clone.
 import { spawnSync } from 'node:child_process';

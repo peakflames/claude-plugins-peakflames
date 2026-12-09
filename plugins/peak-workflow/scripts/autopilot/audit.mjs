@@ -1,4 +1,4 @@
-// Autopilot auditor mechanics (autopilot-poc-plan.md §6.10): the input bundle, the check of what
+// Autopilot auditor mechanics: the input bundle, the check of what
 // the auditor returned, and the driver's fixed park rule. The auditor session itself is launched
 // by driver.mjs; nothing here calls a model.
 import { spawnSync } from 'node:child_process';

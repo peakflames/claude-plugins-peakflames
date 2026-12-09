@@ -1,4 +1,4 @@
-// Driver behaviour, one test per item in autopilot-poc-plan.md §10 P1, all against fake-claude.
+// Driver behaviour, all against fake-claude.
 // Run: node --test plugins/peak-workflow/scripts/autopilot/test/
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';

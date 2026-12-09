@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Autopilot referee: the PreToolUse hook (autopilot-poc-plan.md §6.7, rules R1–R11).
+// Autopilot referee: the PreToolUse hook (rules R1–R11).
 //
 // Reads the hook input on stdin and prints either nothing (no opinion: the normal permission
 // flow decides) or a decision. It denies, answers a gate from policy/gates.json, or ends the

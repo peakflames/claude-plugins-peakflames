@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Gate policy for hook R8 (autopilot-poc-plan.md §7). A question is matched by fragments of the skill's own wording, never by a model. `park` rows are checked first. An `answer` row applies only when its role runs the session, its extra requirement holds (`epicId`: the question names the queued epic; `anchorTor`: the TOR it names is one of the epic's anchors), and its answer is among the options actually offered. Anything else parks.",
+  "about": "Gate policy for hook R8. A question is matched by fragments of the skill's own wording, never by a model. `park` rows are checked first. An `answer` row applies only when its role runs the session, its extra requirement holds (`epicId`: the question names the queued epic; `anchorTor`: the TOR it names is one of the epic's anchors), and its answer is among the options actually offered. Anything else parks.",
   "answer": [
     { "kind": "start-epic-confirm", "skillStep": "start-epic Step 2.5", "roles": ["planner"], "fragments": ["Start Epic "], "requires": "epicId", "answer": "Start it" },
     { "kind": "start-epic-confirm", "skillStep": "start-epic Step 2.5 (question without the words \"Start Epic\")", "roles": ["planner"], "fragments": ["Start it?"], "requires": "epicId", "answer": "Start it" },
