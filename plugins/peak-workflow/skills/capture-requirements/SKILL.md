@@ -1271,8 +1271,8 @@ unpromised count/order/timing/internal detail, one When/Then) when a successor i
   states whose meaning changed on this branch; list the rest as predating): every data-bearing
   screen's empty and error states are covered by a TOR whose Given/When/Then names the screen by
   `S-NN` and asserts what the state tells the user and the action it offers (3A.2a).
-- [ ] If `screens_present = true` (with no `ux/screens.md` — CLI, Service, Library, Embedded —
-  the tests alone carry the exact text; skip this item): every state, message, or control an
+- [ ] If `screens_present = true` (a project with no `ux/screens.md` — CLI, Service, Library,
+  Embedded — has the tests alone carry the exact text; skip this item): every state, message, or control an
   outcome-form Then this run wrote has its exact text in
   that screen's `ux/screens.md` row or States block (the tests assert it there). If it does not —
   common in brownfield runs that skipped `mockup` — run `/peak-workflow:mockup` for that screen

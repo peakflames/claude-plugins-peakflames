@@ -70,7 +70,7 @@ defaults, so a change to a sheet's `package.json` section means updating the mat
 on the static and desktop sheets `check` is typecheck + lint + deadcode and runs no `bun test`.
 
 `setup` maps shape answers onto named Stack Summary rows (on the web sheet: Auth, Object storage,
-Local S3, Live updates, Per-request streaming, Secrets; on the desktop sheet: Auto-update). Renaming or merging one of those rows means updating that mapping
+Local S3, Live updates, Per-request streaming, Secrets; Email delivery follows Auth and is dropped only when the product sends no mail of its own (2.1); on the desktop sheet: Auto-update). Renaming or merging one of those rows means updating that mapping
 in `skills/setup/SKILL.md` in the same commit — otherwise an `N/A` has nowhere to land.
 
 Each sheet with droppable layers (web, desktop) has a **2.1 Dropping a layer** table directly after its

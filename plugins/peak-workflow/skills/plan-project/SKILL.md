@@ -218,8 +218,8 @@ skeleton must:
   database file the same way; a static SPA has no process environment and no data directory, so it
   deletes and recreates its IndexedDB database in the harness's per-test setup (the static sheet's
   Section 7 shows this). Either way, empty-state, populated-state, and destructive-action Givens
-  start from an empty database instead of the developer's live data. Name both switches in Key
-  Components.
+  start from an empty database instead of the developer's live data. A scheduled job's test-only run-now route is gated the same way as the fault switch (ignored in
+  production, never reachable by a user). Name these switches in Key Components.
 - Make the **E2E harness self-contained**: its `globalSetup` (or the `test:e2e` script) runs the
   production build the entry point needs (reference-sheet desktop stack: `bun run build`, whose
   electron-vite output is the `out/main/index.js` that `package.json#main` points at, and the sheet's Section 7 E2E example launches the app directory (`args: ["."]`) so Electron reads that `package.json`;

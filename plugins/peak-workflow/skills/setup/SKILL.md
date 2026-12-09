@@ -322,7 +322,7 @@ simply absent reads as an oversight, while `N/A — no file uploads (shape Q3)` 
 decision.
 
 On the web sheet the rows each answer drops are: Q2 "no" → Auth; Q3 "no" → Object storage and
-Local S3; Q4 "no" → Live updates; Q5 "no" → Secrets (only reachable when Q2 and Q3 are also "no").
+Local S3; Q4 "no" → Live updates; Q5 "no" → Secrets (only reachable when Q2 and Q3 are also "no"). Email delivery follows Auth (sheet 2.1): it is dropped only when sign-up is not public and the product sends no mail of its own.
 Per-request streaming is marked `N/A — no streamed responses` unless the product streams a long
 generated reply (an AI answer, a report being written). A Service or API marks the frontend rows
 (Frontend build, UI, Styling, Icons, Client state, Routing)

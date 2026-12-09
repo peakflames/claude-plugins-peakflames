@@ -805,7 +805,8 @@ applies them to this epic's own tests. Judge a distinct case by reading the test
 mirrors its Given/When/Then, and an extra test that checks a different case is kept.
 
 1. **Scope.** The tests this branch added or changed, by diff hunk against the base
-   (`git diff <base>...HEAD -- <test-directories>` plus untracked test files). Older tests are
+   (`git diff <base>...HEAD -- <test-directories>` plus untracked test files, and any other `tests/*`
+   directory Step 1.2 item 2 listed). Older tests are
    left alone; below-level ones among them are already Code Review findings (Step 1.2 item 3).
 2. **Classify and delete** each in-scope test that is an `orphan` (cites no TOR — always deleted;
    helpers for setup, support, fixtures and doubles are not tests and are never orphans),
