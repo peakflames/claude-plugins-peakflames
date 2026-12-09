@@ -220,8 +220,9 @@ Check the epic's Dependencies section (from the phase index row loaded in Step 1
 `**Not decided yet:**` line or `TBD` rows) and confirm each with the user in one question, with a
 recommended default (e.g. GitHub Actions for a GitHub repository). Never pick one silently.
 
-**Hardware on the desk (Embedded, or any epic whose TORs are verified through `tests/hil/`).** In
-this order:
+**Hardware on the desk (any epic with a TOR verified through `tests/hil/` — on Embedded, every
+real-thing, `# Safety` and device Tool Hygiene TOR, PLAN_TEMPLATE.md "Requirements-based tests",
+**Levels**; an Embedded epic whose TORs are all host-verified skips this).** In this order:
 1. **Board chosen?** If `CLAUDE.md` still records `Board: candidate … — unconfirmed` or
    `Board: not chosen` (walking skeleton), recommend a board in plain words — name, rough price,
    and any parts the product needs with it (e.g. a thermocouple amplifier, a relay module) — and
@@ -232,7 +233,9 @@ this order:
 2. **Board in hand?** If the user does not have it yet, print a short parts list to keep (board,
    add-on parts, cable, and — for anything that moves or heats — a low-voltage
    indicator lamp or LED module for the bench setup), end the session, and tell them to run `/peak-workflow:start-epic <id>`
-   again when it arrives (nothing is In Progress yet, so there is nothing to pause). Host-side work may start first only if the user asks.
+   again when it arrives (nothing is In Progress yet, so there is nothing to pause). Host-side work may start first only if the user asks; the epic still cannot be marked
+   Implemented until its `tests/hil` tests (a `# Safety` TOR's above all) pass on the board —
+   when the work reaches that point without one, `/peak-workflow:pause` there.
 3. **Board connected?** Check the port named on the `CLAUDE.md` Local Environment `HIL port:` line
    (e.g. `HIL_PORT=/dev/ttyUSB0`, `COM3` on Windows) exists. If not, tell the user how to connect
    it and how to find the port, and wait. On the walking skeleton the line does not exist yet: ask

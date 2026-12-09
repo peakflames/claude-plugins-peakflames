@@ -2023,7 +2023,9 @@ def _traced_to(entry: dict | None) -> list[str]:
     for c in t.get("conops", []):
         if isinstance(c, dict) and c.get("scenario"):
             out.append(f"conops {c['scenario']}" + (f".{c['step']}" if c.get("step") is not None else ""))
-    out += [f"CLAUDE.md {c.get('section')} — {c.get('line')}" for c in t.get("claude_md", [])
+    # "Faked boundaries" is not a CLAUDE.md section: it names capture-requirements Step 1 item 0d's list.
+    out += [f"faked boundary — {c.get('line')}" if c.get("section") == "Faked boundaries"
+            else f"CLAUDE.md {c.get('section')} — {c.get('line')}" for c in t.get("claude_md", [])
             if isinstance(c, dict) and c.get("section")]
     return out
 

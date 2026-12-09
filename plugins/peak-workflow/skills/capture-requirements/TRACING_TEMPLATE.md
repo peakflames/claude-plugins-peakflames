@@ -11,7 +11,10 @@ The tracing sidecar captures the **static linkage** from each TOR ID to its upst
 at the time the requirement was written. It answers: "Why does this requirement exist?" — by
 pointing back to the product vision section and ConOps scenario step it serves, or — for
 baseline TORs — to the `CLAUDE.md` Tool Hygiene & Operability or UX Baseline line it implements, and
-for a real-thing TOR written for a faked boundary — to that boundary (`Faked boundaries`).
+for a real-thing TOR written for a faked boundary — to that boundary (`Faked boundaries`, which
+is not a `CLAUDE.md` section but the list of boundaries tests fake, capture-requirements Step 1
+item 0d; it is recorded under `claude_md` because that list comes from the stack `CLAUDE.md`
+declares, and `tor-lifecycle` prints it as `faked boundary — <name>`).
 
 **The sidecar covers the live set only.** It has one entry per Scenario in its feature file —
 no more, no less. An entry is added when a requirement is added (including a supersede

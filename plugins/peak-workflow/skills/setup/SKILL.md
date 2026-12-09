@@ -660,7 +660,8 @@ line by line only where the user asks.
       visible display.
     - Single instance: launching the app while it is running focuses and restores the existing
       window (and opens any passed file in it) instead of starting a second instance.
-    - Open / Save / Export use the platform's native file dialogs with file-type filters.
+    - Open / Save / Export use the platform's native file dialogs, with file-type filters when
+      a file is picked (a folder picker has none).
 
 Generate the section using this template. Keep the bold labels exactly as written — downstream
 skills cite them. Bracketed `[Web app: … / Desktop app: …]` choices are resolved to the one
@@ -739,8 +740,8 @@ form input survives an accidental reload of the same screen. (WCAG 2.2 SC 3.3.7)
   with a shortcut displays it.
 - Window size, position, and maximized state are restored on relaunch, clamped to a visible display.
 - A second launch focuses and restores the running window instead of starting a new instance.
-- [N/A unless a file operation exists: Open / Save / Import / Export use native file dialogs
-  with file-type filters.]
+- [N/A unless a file operation exists: Open / Save / Import / Export use native file dialogs,
+  with file-type filters when a file is picked (a folder picker has none).]
 ```
 
 **Security Baseline** (if missing):
@@ -818,8 +819,9 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
 
 - *Build, Tests, Lint* — reference-sheet stacks: Build `bun run build`, Tests `bun run test`
   (web sheet only) plus `bun run test:e2e`, Lint `bun run lint`; `bun run check` (web sheet: typecheck + lint + deadcode
-  + tests; static SPA and desktop sheets: typecheck + lint + deadcode) is the single pre-commit gate when the project took the sheet's `package.json` unchanged.
-  Otherwise the toolchain table's columns.
+  + tests; static SPA and desktop sheets: typecheck + lint + deadcode) is the single pre-commit gate when the project took the sheet's `package.json` unchanged,
+  and is written as the **Check** row so `wrapup-epic` Step 1.3 runs typecheck and deadcode too.
+  Otherwise the toolchain table's columns, and no **Check** row unless the toolchain has one.
 - *Visual / console* (UI only) — `playwright-cli` against the running app for a web UI; the
   Playwright Electron harness in `tests/e2e/` for a desktop app.
 - *Brand* — omit unless the user mentioned brand guidelines or a brand skill is installed.
@@ -854,6 +856,7 @@ Run every applicable check before marking an epic Implemented or Complete:
 - **Build:** `[build command]`
 - **Tests:** `[test command]` ([its directory: tests/api, tests/host, or the toolchain table's]); `[e2e command]` (tests/e2e) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
 - **Lint / format:** `[lint command]`
+- **Check (typecheck, lint, deadcode):** `[check command]` *(sheet stacks: `bun run check`; omit when the project has no such command)*
 - **Run the tool:** `[invocation with known input]` → `[expected output]` *(CLI: the walking-skeleton epic uses the `--version` invocation here; Embedded: the boot banner read from the connected board — domain inputs apply once the owning epic ships)*
 - **Visual / console (UI only):** [`playwright-cli` against the running app / the Playwright Electron harness in `tests/e2e/`]
 - **Brand (UI only, if a brand skill is configured):** [skill name]

@@ -667,7 +667,7 @@ Scenario: [TOR-01-{XXXXXXX}] The tool shall report its name and semantic version
     And the exit code should be 0
 
 Scenario: [TOR-NN-{XXXXXXX}] The tool shall emit a log line at startup containing its name and semantic version at INFO level
-    Given the declared log-level switch is set (`--verbose`, or `LOG_LEVEL=info`) and the user passes '--version'
+    Given the log-level switch `CLAUDE.md` declares is set to info and the user passes '--version'
     When the Tool is Run
     Then the standard error log should contain an INFO record matching /^\[INFO\] myapp v\d+\.\d+\.\d+ /
 
@@ -751,7 +751,7 @@ semicolon-separated clauses yield one TOR per clause.
 | **Desktop conventions** — accelerators | N/A | The application shall bind each primary command to the platform's standard `CmdOrCtrl` accelerator and display the accelerator on its menu item |
 | **Desktop conventions** — window state | N/A | The application shall restore the main window's last size, position, and maximized state on relaunch, clamped to a visible display |
 | **Desktop conventions** — single instance | N/A | The application shall focus and restore the running window when launched a second time instead of starting a second instance |
-| **Desktop conventions** — file dialogs | N/A | The application shall use the platform's native file dialog with file-type filters for Open, Save, and Export |
+| **Desktop conventions** — file dialogs | N/A | The application shall use the platform's native file dialog for Open, Save, and Export, with file-type filters when a file is picked |
 
 Error-message wording is covered by the Tool Hygiene **Error message standard** TOR in
 3A.2.1 — do not derive a second TOR for it here.

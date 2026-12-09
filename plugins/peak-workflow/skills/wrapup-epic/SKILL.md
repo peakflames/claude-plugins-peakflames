@@ -442,8 +442,11 @@ implement this epic. Do not trust the implementer's self-assessment.
    Playwright Electron harness (`@playwright/test` with `_electron.launch`, in the last entry
    on the Test directories line — setup lists the E2E directory last); `playwright-cli`
    cannot attach to an Electron window.
-7. **For device TOR IDs (Embedded, or any Then observed on physical hardware) and every
-   operator-observed TOR.**
+7. **For device TOR IDs and every operator-observed TOR.** A device TOR is one tested in
+   `tests/hil/` — on Embedded, every real-thing, `# Safety` and device Tool Hygiene TOR (the
+   **Levels** bullet of the "Requirements-based tests" block), plus any TOR this epic also tests
+   there — or one whose Then is observed on physical hardware. An Embedded epic whose TORs are all
+   verified in `tests/host` has no device TOR and needs no board.
    - *Device:* run the project's hardware-in-the-loop harness under `tests/hil/` against the
      connected board for everything it can capture. If the board is not connected, ask the user
      to connect it. For anything that moves or heats, first ask the user to confirm
@@ -533,6 +536,7 @@ failing with *Executable doesn't exist* means run it again and continue — a mi
 CANNOT VERIFY. If `playwright-cli` reports a missing browser, run the install command its
 own `--help` gives):
 - Build check
+- Check (typecheck, lint, deadcode — e.g. `bun run check`), when the section has a **Check** row
 - Visual verification (if UI was changed) — web: `playwright-cli`; desktop: the Playwright Electron harness
 - Brand compliance via the project's brand guidelines skill (if UI was changed and a brand skill is configured)
 - Console check (if UI was changed) — web: `playwright-cli`; desktop: the renderer console captured by the Playwright Electron harness
