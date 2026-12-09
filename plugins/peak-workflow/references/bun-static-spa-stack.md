@@ -100,9 +100,7 @@ survive that move.
 | Dates | `date-fns` + local civil-day keys | Day-bucketed data is keyed `YYYY-MM-DD` in local time, never by timestamp. |
 | Offline | `vite-plugin-pwa` (`autoUpdate`) | Installable, works with no network. The expected shape for a personal app. |
 | Backup / portability | JSON export + import | The only backup a browser-only app has. Ships in the first epic, not later. |
-| Unit tests | `bun test` | Native, Jest-compatible API. |
-| Component tests | `bun test` + happy-dom + Testing Library | One test runner for everything. |
-| E2E | Playwright against `vite preview` | Tests the real production bundle. No Docker. |
+| Tests | Playwright E2E against `vite preview` | Every test drives the real production bundle through the UI, against real IndexedDB. No unit or component tests (requirements-based testing, `start-epic/PLAN_TEMPLATE.md`). No Docker. |
 | Lint + format | Biome 2 | One tool, one config. |
 | Type-level lint | `tsc --noEmit` with unused checks | Catches what linters miss. |
 | Dead code | Knip | Unused files, exports, types and dependencies. |
@@ -118,7 +116,6 @@ survive that move.
 ```
 my-app/
 ├── package.json
-├── bunfig.toml
 ├── biome.json
 ├── knip.json
 ├── tsconfig.json
@@ -154,10 +151,6 @@ my-app/
 │       ├── utils.ts                # cn()
 │       └── day.ts                  # local civil-day helpers
 └── tests/
-    ├── setup/
-    │   └── happy-dom.ts
-    ├── unit/
-    ├── components/
     └── e2e/
 ```
 
@@ -181,9 +174,8 @@ my-app/
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "deadcode": "knip",
-    "test": "bun test tests/unit tests/components",
     "test:e2e": "playwright test",
-    "check": "bun run typecheck && bun run lint && bun run deadcode && bun run test"
+    "check": "bun run typecheck && bun run lint && bun run deadcode"
   },
   "dependencies": {
     "react": "^19",
@@ -212,11 +204,7 @@ my-app/
     "vite-plugin-pwa": "^0.21",
     "@biomejs/biome": "^2",
     "knip": "^5",
-    "@happy-dom/global-registrator": "latest",
-    "@testing-library/react": "^16",
-    "@testing-library/dom": "^10",
-    "@playwright/test": "^1",
-    "fake-indexeddb": "^6"
+    "@playwright/test": "^1"
   }
 }
 ```
@@ -234,24 +222,9 @@ my-app/
 > line. A static app has no `/version` endpoint, so this is the mechanism to declare under
 > **Version exposure** in `CLAUDE.md`'s Tool Hygiene & Operability section.
 
-### 4.2 `bunfig.toml`
+### 4.2 Test preload
 
-```toml
-[test]
-preload = ["./tests/setup/happy-dom.ts"]
-```
-
-`tests/setup/happy-dom.ts`:
-
-```ts
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import "fake-indexeddb/auto";
-
-GlobalRegistrator.register();
-```
-
-`fake-indexeddb/auto` gives every test file a real IndexedDB implementation in memory, so Dexie
-code is tested against the actual API rather than a mock.
+Not used — there is no `bun test` suite, so no `bunfig.toml` and no preload. Every test is a Playwright E2E test (Section 7).
 
 ### 4.3 `tsconfig.json`
 
@@ -402,8 +375,6 @@ component's own animation. Suppress that block rather than weakening it:
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
     "src/routes/**/*.tsx",
-    "tests/setup/*.ts",
-    "tests/**/*.test.ts?(x)",
     "tests/e2e/**/*.spec.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
@@ -422,9 +393,9 @@ fails `bun run check` even when the code is clean. Three of them bite here:
 - `src/routeTree.gen.ts` is detected as generated on its own; listing it under `ignore` is
   "removable".
 
-Knip is also the reason the first epic should ship `src/db/backup.ts` **with unit tests**: a test
-file counts as an entry point, so `importBackup` and the civil-day helpers register as used
-instead of dead.
+Knip is also the reason the first epic should ship `src/db/backup.ts` **with an E2E test** that
+exports and re-imports a backup through the UI: a spec file counts as an entry point, so
+`importBackup` and the civil-day helpers register as used instead of dead.
 
 ### 4.7 `index.html`
 
@@ -879,34 +850,32 @@ webServer: {
 
 ## 7. Testing
 
+Every test is a Playwright E2E test against the production bundle (`vite preview`) with real
+IndexedDB — there are no unit or component tests. Each test cites its TOR ID and follows the rules
+in the "Requirements-based tests" block of `start-epic/PLAN_TEMPLATE.md`.
+
 | Scope | Runner | Notes |
 |---|---|---|
-| Domain services | `bun test` | Pure functions, clock injected as a `DayKey` parameter. |
-| Dexie queries | `bun test` + `fake-indexeddb` | Real IndexedDB semantics in memory; fresh DB per test file. |
-| React components | `bun test` + happy-dom + Testing Library | Preloaded via `bunfig.toml`. |
-| E2E | Playwright against `vite preview` | Real production bundle, real IndexedDB, no Docker. |
+| Everything the product promises | Playwright against `vite preview` | Real production bundle, real IndexedDB, no Docker. |
+| Time-dependent behaviour | Playwright `page.clock` | Fix the clock in the test; a streak that depends on the real clock passes today and fails at a month boundary. |
 
 ```ts
-import { test, expect, beforeEach } from "bun:test";
-import { db } from "@/db/client";
-import { currentStreak } from "@/services/streak";
+import { test, expect } from "@playwright/test";
 
-beforeEach(async () => {
-  await db.dayMarks.clear();
-});
-
-test("counts consecutive days ending today", async () => {
-  await db.dayMarks.bulkAdd([
-    { id: crypto.randomUUID(), noteId: "n1", day: "2026-03-08" },
-    { id: crypto.randomUUID(), noteId: "n1", day: "2026-03-09" },
-  ]);
-  const marks = await db.dayMarks.where({ noteId: "n1" }).toArray();
-  expect(currentStreak(marks, "2026-03-09")).toBe(2);
+// TOR-04-Xk2Pq9m: a note's streak counts consecutive marked days ending today
+test("a note marked on two consecutive days shows a streak of 2", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-03-08T12:00:00"));
+  await page.goto("/");
+  await markToday(page, "n1");
+  await page.clock.setFixedTime(new Date("2026-03-09T12:00:00"));
+  await page.reload();
+  await markToday(page, "n1");
+  await expect(page.getByTestId("streak-n1")).toHaveText("2");
 });
 ```
 
-Note the injected `"2026-03-09"`. A streak test that depends on the real clock passes today and
-fails at a month boundary.
+`markToday` is a helper in `tests/e2e/support.ts` that drives the UI; helpers are not tests and
+need no TOR ID.
 
 E2E state is reset per test by clearing storage before navigation:
 
@@ -1026,7 +995,7 @@ bun --version                # must be 1.2+; `bun upgrade` if the machine is beh
 bun install
 bunx playwright install chromium   # one time, right after `bun install`
 bun run dev                  # http://localhost:5173
-bun run check                # typecheck + lint + deadcode + tests
+bun run check                # typecheck + lint + deadcode
 bun run test:e2e             # builds, previews, runs Playwright
 bun run preview              # serve the production bundle locally
 bunx shadcn@latest add button dialog   # see 4.11 — `init` is the one to be careful with
@@ -1087,5 +1056,5 @@ layer changes.
 | TanStack Query over Dexie | A cache in front of a local database that is already instant. `useLiveQuery` is fewer moving parts. |
 | A sync service (Firebase, Supabase, PocketBase) | The moment sync matters, the answers in *When This Sheet Applies* have changed — use the web sheet and own the data. |
 | Netlify / Cloudflare Pages / S3 + CloudFront | All work with this bundle unchanged; only Section 8 differs. Pages is the default because the repository already exists. |
-| Vitest | Fine, but a second test runner. `bun test` covers unit and component tests. |
+| Vitest / `bun test` with happy-dom | Unit and component tests run the product's own code in isolation; requirements-based testing verifies only through the running bundle, so no second runner is needed. |
 | Electron wrapper for a desktop feel | If it needs to be a desktop app, use `bun-electron-desktop-stack.md` — an installable PWA covers most of the want. |

@@ -140,8 +140,8 @@ skeleton must:
   files in its **Section 4 Configuration Files** verbatim, substituting the project name — except
   what the sheet's **Section 2.1 Dropping a layer** table removes for every row `CLAUDE.md` marks
   `N/A` (and, on the desktop sheet, the blocks for operating systems not in `Target OS`; for a
-  Service or API on the web sheet, everything under `apps/web/` and its Vite, router, and
-  component-test configuration, which `setup` marks `N/A — no user interface (Service or API)`)
+  Service or API on the web sheet, everything under `apps/web/` and its Vite and router
+  configuration, which `setup` marks `N/A — no user interface (Service or API)`)
   — then `bun install`. On web and static SPA skeletons, the next named plan step is
   `bunx playwright install chromium` (after `bun install`, so the browser matches the lockfile's
   `@playwright/test`; Linux also needs `bunx playwright install-deps chromium`, run by the user as a
@@ -159,7 +159,7 @@ skeleton must:
   on the router (a static host has no rewrite rules), `base` taken from `BASE_PATH` so the
   GitHub Pages project path resolves, `__APP_VERSION__` injected from `package.json#version`
   (this is the Version exposure mechanism — the footer and the first console line both read it),
-  the Dexie `version().stores()` block, `fake-indexeddb` preloaded for tests, the JSON
+  the Dexie `version().stores()` block, the JSON
   export/import pair, and the deploy workflow in `.github/workflows/`. Web-sheet specifics the
   skeleton must not drop: `packages/core/src/app.ts` as the one reader of `package.json#version`,
   feeding `GET /version`, the footer, and the first log line from `apps/api/src/logger.ts`; the root

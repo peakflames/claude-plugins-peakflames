@@ -325,7 +325,7 @@ On the web sheet the rows each answer drops are: Q2 "no" → Auth; Q3 "no" → O
 Local S3; Q4 "no" → Live updates; Q5 "no" → Secrets (only reachable when Q2 and Q3 are also "no").
 Per-request streaming is marked `N/A — no streamed responses` unless the product streams a long
 generated reply (an AI answer, a report being written). A Service or API marks the frontend rows
-(Frontend build, UI, Styling, Icons, Client state, Routing, Component tests)
+(Frontend build, UI, Styling, Icons, Client state, Routing)
 `N/A — no user interface (Service or API)`.
 On the desktop sheet: Q6 "no" → Auto-update. Each sheet with a **Section 2.1 Dropping a
 layer** lists what else leaves with the row — `plan-project` applies it. Not every "no" maps onto
@@ -356,12 +356,12 @@ confirmation; where no clear standard exists, write `TBD — set by the walking-
 | Rust | `cargo run --` | `cargo test` (`tests/`) | `cargo clippy -- -D warnings` / `cargo fmt` | `cargo build --release` | `Cargo.toml [package.version]` | `tracing` to stderr (`src/main.rs`) |
 | Go | `go run .` | `go test ./...` (`.`) | `go vet ./...` / `gofmt -w .` | `go build ./...` | `const Version` in `version.go` | `log/slog` to stderr (`main.go`) |
 | C# / .NET | `dotnet run --project src/<Name>` | `dotnet test` (`tests/`) | `dotnet format --verify-no-changes` / `dotnet format` | `dotnet build` | `<Version>` in the app's `.csproj` (or `Directory.Build.props`) | `Microsoft.Extensions.Logging` JSON console (`Program.cs`) |
-| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side unit tests in `tests/unit`, hardware-in-the-loop in `tests/hil`) (`tests/unit tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
+| Embedded C / C++ | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (host-side tests in `tests/host` that drive the firmware's own command interface with the hardware faked, hardware-in-the-loop in `tests/hil`) (`tests/host tests/hil`) | `TBD — set by the walking-skeleton epic` | `TBD — set by the walking-skeleton epic` (the board's own tools usually decide it — ESP-IDF, PlatformIO, Zephyr, vendor IDE) | `TBD — set by the walking-skeleton epic` | debug / serial console, plain text (`TBD — set by the walking-skeleton epic`) |
 
 The toolchain table is the *language* default and exists only for projects no sheet covers; it
 never overrides a sheet or existing code. Embedded values that depend on the board are all `TBD`
 until the skeleton confirms the board — a bare CMake guess would be wrong for most boards.
-`tests/hil` holds the hardware-in-the-loop checks that need the board connected.
+`tests/host` holds the host-side tests that drive the firmware's command interface with the hardware faked; `tests/hil` holds the hardware-in-the-loop checks that need the board connected.
 
 Every project type that stores data: start with SQLite unless the user names another database,
 the product has no persistence, or it is Embedded (record storage as `TBD — set by the
@@ -392,16 +392,21 @@ that has them:
 | Stack | Start | Tests | Notes to write |
 |---|---|---|---|
 | Existing code | The manifest's scripts / the README; where they are silent, the toolchain-table row for the detected language | The manifest's test script, else the toolchain row | Whatever the code already does |
-| Toolchain table row (named language, or CLI tool / Library / Embedded) | Its *Run / start* column | Its *Tests* column | Embedded: host-side tests run on the computer; `tests/hil` and on-device runs need the board connected and are `TBD — set by the walking-skeleton epic` until it is chosen |
-| Web sheet | `bun run dev` (API on `:3000`, web on `:5173` with proxy); `docker compose up -d s3 s3-init` first when object storage is in the stack | `bun run test`; `bun run test:e2e` (needs Docker running and `.env` copied from `.env.example`) | The sheet's Section 10 Daily Commands. Name Docker as a prerequisite |
-| Static SPA sheet | `bun run dev` (Vite on `:5173`) | `bun run test`; `bun run test:e2e` (builds and previews the production bundle first) | No server — nothing to mock; verification uses the real app and its real IndexedDB |
-| Desktop sheet | `bun run dev` (electron-vite, live main process, renderer HMR) | `bun run test`; `bun run test:e2e` (builds, then Playwright Electron against the build) | Needs Bun and Node.js 22.12+ (LTS) installed — Playwright and electron-vite run on Node. Add the web sheet's rows only if the app also runs a service of its own |
+| Toolchain table row (named language, or CLI tool / Library / Embedded) | Its *Run / start* column | Its *Tests* column | Embedded: host-side tests (`tests/host`) run on the computer; `tests/hil` and on-device runs need the board connected and are `TBD — set by the walking-skeleton epic` until it is chosen |
+| Web sheet | `bun run dev` (API on `:3000`, web on `:5173` with proxy); `docker compose up -d s3 s3-init` first when object storage is in the stack | `bun run test` (API tests in `tests/api`, against the real database); `bun run test:e2e` (needs Docker running and `.env` copied from `.env.example`) | The sheet's Section 10 Daily Commands. Name Docker as a prerequisite |
+| Static SPA sheet | `bun run dev` (Vite on `:5173`) | `bun run test:e2e` (builds and previews the production bundle first) | No server — nothing to mock; verification uses the real app and its real IndexedDB |
+| Desktop sheet | `bun run dev` (electron-vite, live main process, renderer HMR) | `bun run test:e2e` (builds, then Playwright Electron against the build) | Needs Bun and Node.js 22.12+ (LTS) installed — Playwright and electron-vite run on Node. Add the web sheet's rows only if the app also runs a service of its own |
 
 Always write this line, for every project type — it is a plugin convention, not a question:
 *"Verification runs against the real, running project with its real local data. Never mock the
-project's own API or database to make a check pass."* Embedded adds: *"Host-side unit tests may
-fake the hardware (sensors, relays); any requirement about the device itself is verified on the
-connected board."*
+project's own API or database to make a check pass."* Then append: *"Tests are requirements-based
+only: every test drives the running product through an interface a person or another system
+uses, cites the TOR it checks, and there are no unit or component tests. Doubles stand in only
+for boundaries the product does not own (see the 'Requirements-based tests' block in
+`start-epic/PLAN_TEMPLATE.md`)."* Embedded replaces the last sentence's scope with: *"Host-side
+tests in `tests/host` drive the firmware's own command interface with the hardware faked
+(sensors, relays); any requirement about the device itself is verified on the connected board
+(`tests/hil`)."*
 
 **Playwright browsers (web and static SPA sheets, UI project types only)** — also written into Local Environment.
 `bun run test:e2e` needs the Chromium build that matches the project's pinned `@playwright/test`.
@@ -805,9 +810,9 @@ touches user data.
 **Verification & Quality Gates** (if missing) — **default, no questions.** Fill every row from
 the same source as Local Environment (existing code → sheet → toolchain table):
 
-- *Build, Tests, Lint* — reference-sheet stacks: Build `bun run build`, Tests `bun run test` plus
-  `bun run test:e2e`, Lint `bun run lint`; `bun run check` (typecheck + lint + deadcode + tests)
-  is the single pre-commit gate when the project took the sheet's `package.json` unchanged.
+- *Build, Tests, Lint* — reference-sheet stacks: Build `bun run build`, Tests `bun run test`
+  (web sheet only) plus `bun run test:e2e`, Lint `bun run lint`; `bun run check` (web sheet: typecheck + lint + deadcode
+  + tests; static SPA and desktop sheets: typecheck + lint + deadcode) is the single pre-commit gate when the project took the sheet's `package.json` unchanged.
   Otherwise the toolchain table's columns.
 - *Visual / console* (UI only) — `playwright-cli` against the running app for a web UI; the
   Playwright Electron harness in `tests/e2e/` for a desktop app.
@@ -816,9 +821,8 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
   debug console after flashing, or `TBD — set by the walking-skeleton epic` until the board is
   known.
 - *Test directories* — the directories the project will actually have, space-separated, E2E
-  last: web sheet `tests/unit tests/api tests/components tests/e2e`; static SPA
-  `tests/unit tests/components tests/e2e`; desktop sheet `tests/unit tests/components tests/e2e`;
-  otherwise the toolchain table's *Tests* column.
+  last: web sheet `tests/api tests/e2e`; static SPA `tests/e2e`; desktop sheet `tests/e2e`;
+  Embedded `tests/host tests/hil`; otherwise the toolchain table's *Tests* column.
 - *E2E browsers* (web and static SPA sheets, UI only) — keep the Tests row's `[web / static SPA
   only]` note; drop it for every other project.
 
@@ -827,7 +831,8 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
   `Test directories` line, which is **space-separated**, no commas, E2E directory last). Omit
   the `(UI only)` rows for CLI / Service / Library / Embedded projects; include the `Run the
   tool` row for CLI and Embedded projects only; drop the second half of the `Tests` row when
-  there is no E2E suite.
+  there is no E2E suite, and the first half when the sheet has no `bun run test` (static SPA and
+  desktop sheets: E2E only).
 
   `tests/ e2e/` in the template below is a placeholder, not a default — write the directories
   listed above. A directory named here that does not exist makes every `start-epic` and
@@ -841,7 +846,7 @@ the same source as Local Environment (existing code → sheet → toolchain tabl
 Run every applicable check before marking an epic Implemented or Complete:
 
 - **Build:** `[build command]`
-- **Tests:** `[unit command]` (tests/); `[e2e command]` (e2e/) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
+- **Tests:** `[test command]` (tests/); `[e2e command]` (e2e/) *[web / static SPA only] (needs the Playwright Chromium browser — on "Executable doesn't exist", run `bunx playwright install chromium`)*
 - **Lint / format:** `[lint command]`
 - **Run the tool:** `[invocation with known input]` → `[expected output]` *(CLI: the walking-skeleton epic uses the `--version` invocation here; Embedded: the boot banner read from the connected board — domain inputs apply once the owning epic ships)*
 - **Visual / console (UI only):** [`playwright-cli` against the running app / the Playwright Electron harness in `tests/e2e/`]

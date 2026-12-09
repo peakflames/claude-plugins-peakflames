@@ -107,18 +107,65 @@ Components. Each middle step must:
   to satisfy **TOR-01-Afs657G** ('the system shall report its part number and version to
   standard output when invoked with `-v`')."
 - **Name the specific files to create or modify** — use actual paths from Key Components.
-- **Include a test for each TOR ID** — the test must mirror the Gherkin structure: arrange the
-  Given preconditions, act on the When, assert the Then outcome. Name the test file and test
-  method/function. **The TOR ID must appear literally in the test** (name, docstring, or a
-  comment on the test) — wrapup locates tests by grepping every directory in
-  `<test-directories>` for the TOR ID and nothing else. If the Then names a quantity or
-  boundary (e.g., 10,000 rows), the test's Given must construct it; a test that only checks a
-  flag is accepted does not mirror the Then. When the Then asserts what a screen's state or
-  control says (an outcome-form TOR — capture-requirements 3A.2a), the test asserts the exact
-  text from that screen's `ux/screens.md` States block and wireframe, and finds controls by role
-  plus that exact name; placeholders in that copy (`<folder>`) are filled with the Given's test
-  data. A paraphrase, a loose regex, or a visibility-only check does not mirror it. Where a TOR
-  itself quotes text, the TOR wins over `ux/screens.md` — note the difference in the handoff.
+- **Include a requirements-based test for each TOR ID** — see **Requirements-based tests**
+  below. The test must mirror the Gherkin structure: arrange the Given preconditions, act on
+  the When, assert the Then outcome. Name the test file and test method/function. **The TOR ID
+  must appear literally in the test** (name, docstring, or a comment on the test) — wrapup
+  locates tests by grepping every directory in `<test-directories>` for the TOR ID and nothing
+  else. If the Then names a quantity or boundary (e.g., 10,000 rows), the test's Given must
+  construct it; a test that only checks a flag is accepted does not mirror the Then. When the
+  Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
+  3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
+  wireframe, and finds controls by role plus that exact name; placeholders in that copy
+  (`<folder>`) are filled with the Given's test data. A paraphrase, a loose regex, or a
+  visibility-only check does not mirror it. Where a TOR itself quotes text, the TOR wins over
+  `ux/screens.md` — note the difference in the handoff.
+
+**Requirements-based tests.** This block is the one definition of the project's testing rule;
+`quick-fix`, `doctor`, `wrapup-epic`, `capture-requirements`, `setup` and the stack sheets cite
+it by this name. A TOR is verified against the running product, black-box, and nothing else is
+tested. Copy the rule's short form ("every test traces to a TOR and drives the running product
+through an interface a person or another system uses; no unit or component tests") into the plan
+next to the middle steps.
+
+- **Levels.** Every test drives the running product through an interface a person or another
+  system uses:
+  - Playwright UI (browser or Electron);
+  - the product's API against a running server and a real database (Hono `app.request()`
+    counts: the full in-process pipeline against the real database);
+  - the CLI binary, run as a subprocess;
+  - a library's public exports;
+  - the HIL harness (`tests/hil`);
+  - embedded host-side tests in `tests/host` that drive the firmware's own command interface
+    with the hardware faked.
+- **No unit tests and no component tests** — nothing that renders a component in isolation
+  (`render(`, Testing Library, a DOM shim) or imports `src` internals to call one function. The
+  directory name is only a hint; what the test drives decides its level.
+- **Doubles** are allowed only at boundaries the product does not own: the identity provider,
+  payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
+  the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
+  against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
+  only evidence (capture-requirements Step 1 item 0d).
+- **Several tests per TOR are allowed** — a normal case plus robustness cases (DO-178C §6.4.2,
+  §6.4.4.1). Each extra test must check a distinct case. There is no case-label convention: the
+  test's name mirrors its Given/When/Then, and doctor and wrapup judge by reading the tests
+  whether an extra test checks a distinct case. A level tag in a name, such as `(component)`,
+  means nothing.
+- **Citing.** The TOR ID appears literally in the test, as above. A test that cites no TOR
+  is an orphan.
+- **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
+  - `orphan` — cites no TOR. Always deleted.
+  - `below-level` — a unit or component test.
+  - `duplicate-case` — the same TOR, the same case, as another test.
+  - `same-level` — the same TOR at two system levels checking the same thing.
+  - `overlap` — TOR A's test fully exercises TOR B, so B's own test adds nothing.
+- **Convert, then delete.** When a TOR's only tests are below level, write the system-level test
+  first, run it, and delete the old tests only once it passes. When an epic changes an anchor
+  whose existing test is below level, it replaces that test with a system-level one.
+- **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
+  test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test.
+  Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
+  orphans.
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.
@@ -232,6 +279,9 @@ build. When the requirement is already known to be wrong as the plan is written,
 right after plan approval, before any middle step. The helper is `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle"` (written `tor-lifecycle`).
 Stop implementation and use `AskUserQuestion`:
 - Question: `"TOR-<NN-XXXXXXX> — <title> looks wrong: <what implementation showed, one line>. Proposed: <new title> / <changed step(s)>. How to proceed?"`
+  The proposed block states the outcome, not the wording or the procedure (capture-requirements
+  3A.2a): a state plus one domain action, a Then that asserts only what the title promises, no
+  click-path, no incidental count, order, timing or internal detail, and one When/Then.
   — before asking, check the proposed literals against the Given (dates, totals, counts) so the
   owner approves text an implementation can meet.
 - Options: `["Amend TOR-<NN-XXXXXXX> (owner approval)", "Implement as written", "Stop — I'll take it from here"]`
@@ -251,7 +301,7 @@ Rules:
      `/peak-workflow:capture-requirements <TOR> <wording>` after the epic. **Meaning change** →
      continue.
   2. Run L4 (`tor-lifecycle search -- <key nouns>`) for the successor. Generate its ID in the same
-     feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its block in place of the old one. Generate the record's
+     feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its block in place of the old one, in the outcome form (capture-requirements 3A.2a: no quoted copy or labels, no procedure, no unpromised assertion, no bundled second When/Then). Generate the record's
      `CR-` suffix the same way. Read the old tracing entry's sources first (they become the
      record's `traced_to`). Write the `supersede` record with `approved_via = "epic-branch"`, `approved_by` =
      `git config user.name` — except when no person chose "Amend": the answer came from an
@@ -285,9 +335,10 @@ Middle step example:
 5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
    - Modify `src/cli.py`: add `-v` / `--version` flag that writes "{name} {version}" to stdout
    - Modify `src/cli.py`: add `--help` flag that writes the full usage message
-   - Write `tests/test_cli.py::test_version_flag`: Given tool is installed, When `-v` is passed,
+   - Write `tests/test_cli.py::test_version_flag` (cites TOR-01-Afs657G; runs the installed CLI
+     as a subprocess): Given tool is installed, When `-v` is passed,
      Then stdout matches /^myapp v\d+\.\d+\.\d+$/
-   - Write `tests/test_cli.py::test_help_flag`: Given tool is installed, When `--help` is passed,
+   - Write `tests/test_cli.py::test_help_flag` (cites TOR-01-Bcd2345; subprocess): Given tool is installed, When `--help` is passed,
      Then stdout contains the usage synopsis
 ```
 
@@ -319,6 +370,11 @@ Middle step example:
      `PASS (operator-observed pending)` — `/peak-workflow:wrapup-epic` collects the observation.
      A checklist for anything that switches mains power or heat names a bench setup — the
      equipment unplugged, the output driving an indicator lamp — never the live equipment.
+  - ```bash
+    grep -L "TOR-" $(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
+    ```
+     Every file this lists must be a helper (setup, support, fixture, double). A test file citing
+     no TOR is an orphan (Requirements-based tests above): give it a TOR or delete it.
   - ```bash
     grep -inE --exclude-dir={.venv,node_modules,__pycache__,.pytest_cache,dist,build,out} \
       'todo|stub|placeholder|for now|not implemented|NotImplementedError' \

@@ -35,7 +35,7 @@ sheet's Auto-update row; a Service or API gets questions 2–4 phrased for calle
 
 2. **A layer checklist for any project, greenfield or existing.** Each sheet's *Stack Summary*
    table names the layers an application of that shape has to handle — runtime, build, UI, styling,
-   client state, routing, data access, migrations, unit/component/E2E tests, lint, type checking,
+   client state, routing, data access, migrations, requirements-based tests (API and E2E, no unit or component tests), lint, type checking,
    dead code, and whatever else that shape implies (packaging on the desktop sheet; hosting, config
    and secrets on the static sheet; streaming, config, secrets, and versioning on the web sheet). Use it to notice a layer a project has not decided on yet. The
    gap is the finding, not the library — and where a sheet has no row for a layer the project does
@@ -59,13 +59,15 @@ them. Specifically:
 ## Editing these sheets
 
 The sheets are the single source of truth for the picks, the repository layout, and the script
-names (`dev`, `build`, `typecheck`, `lint`, `deadcode`, `test`, `test:e2e`, `check`; plus
+names (`dev`, `build`, `typecheck`, `lint`, `deadcode`, `test:e2e`, `check`; plus `test` on the web
+sheet only, where it runs `tests/api`; plus
 `package` on the desktop sheet, `preview` on the static and desktop sheets, and `lint:fix` on
 all three).
 `setup` and `plan-project` quote those script names in their quality-gate and verification
 defaults, so a change to a sheet's `package.json` section means updating the matching lines in
-`skills/setup/SKILL.md` and `skills/plan-project/SKILL.md` in the same commit. `check` always calls
-`bun run test`, never bare `bun test`, which would also collect the Playwright specs.
+`skills/setup/SKILL.md` and `skills/plan-project/SKILL.md` in the same commit. On the web sheet
+`check` calls `bun run test`, never bare `bun test`, which would also collect the Playwright specs;
+on the static and desktop sheets `check` is typecheck + lint + deadcode and runs no `bun test`.
 
 `setup` maps shape answers onto named Stack Summary rows (on the web sheet: Auth, Object storage,
 Local S3, Live updates, Per-request streaming, Secrets; on the desktop sheet: Auto-update). Renaming or merging one of those rows means updating that mapping

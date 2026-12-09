@@ -66,7 +66,7 @@ unless you add a Bun sidecar process (Section 9).
 | Layer           | Pick                                                                | Why                                                                                              |
 | --------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Shell           | Electron (current stable)                                           | Uniform Chromium on every OS, mature signing and auto-update. Same choice as Claude Desktop.     |
-| Toolchain       | Bun 1.2+                                                            | Package manager, script runner, unit test runner. One fast binary.                               |
+| Toolchain       | Bun 1.2+                                                            | Package manager, script runner. One fast binary.                                                 |
 | Build           | electron-vite                                                       | One config bundles main, preload and renderer. HMR in the renderer.                              |
 | UI              | React 19 + TypeScript 5 (strict)                                    | Boring and correct.                                                                              |
 | Styling         | Tailwind CSS v4 + shadcn/ui                                         | shadcn supports Tailwind v4 and React 19. Components are copied into your repo, no version lock. |
@@ -76,9 +76,7 @@ unless you add a Bun sidecar process (Section 9).
 | IPC             | electron-trpc, or hand-rolled channels validated with Zod           | End-to-end types from main to renderer. Boundary validation is mandatory.                        |
 | Database        | Drizzle ORM + drizzle-kit, driver `better-sqlite3`                  | Synchronous and fast. Drizzle's `bun-sqlite` driver is API-identical if you move to a sidecar.   |
 | Migrations      | drizzle-kit `generate`, applied with Drizzle `migrate()` at startup | SQL folder shipped as an extra resource. Never `push` in production.                             |
-| Unit tests      | `bun test`                                                          | Native, Jest-compatible API.                                                                     |
-| Component tests | `bun test` + happy-dom + Testing Library                            | Officially documented by Bun. One runner for everything.                                         |
-| E2E             | Playwright with the Electron launcher                               | Builds, then tests the production build (`out/`) in a real Electron window.                      |
+| Tests           | Playwright with the Electron launcher                               | Builds, then drives the production build (`out/`) in a real Electron window. No unit or component tests (requirements-based testing, `start-epic/PLAN_TEMPLATE.md`). |
 | Lint + format   | Biome 2                                                             | One tool, one config. Covers React hooks rules and Tailwind class sorting.                       |
 | Type-level lint | `tsc --noEmit` with `noUnusedLocals` and `noUnusedParameters`       | Catches what linters miss.                                                                       |
 | Dead code       | Knip                                                                | Unused files, exports, types and dependencies. Has Vite and Electron plugins.                    |
@@ -113,7 +111,6 @@ scripts or stylesheets, no web fonts fetched at launch (system font stack or a b
 ```
 my-app/
 ├── package.json                 # workspaces, scripts, trustedDependencies
-├── bunfig.toml                  # test preload for happy-dom
 ├── biome.json
 ├── knip.json
 ├── tsconfig.base.json           # compiler options shared with packages/core
@@ -161,9 +158,6 @@ my-app/
 │           ├── stores/          # Zustand
 │           └── queries/         # TanStack Query hooks
 ├── tests/
-│   ├── setup/happy-dom.ts       # bun test preload (4.2)
-│   ├── unit/                    # bun test
-│   ├── components/              # bun test + happy-dom
 │   └── e2e/                     # Playwright (testDir in playwright.config.ts)
 │       ├── app.spec.ts          # (7)
 │       └── doubles.ts           # test doubles for native dialogs (7)
@@ -194,10 +188,9 @@ my-app/
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "deadcode": "knip",
-    "test": "bun test tests/unit tests/components",
     "test:e2e": "bun run build && playwright test",
     "db:generate": "drizzle-kit generate",
-    "check": "bun run typecheck && bun run lint && bun run deadcode && bun run test"
+    "check": "bun run typecheck && bun run lint && bun run deadcode"
   },
   "dependencies": {
     "better-sqlite3": "^13",
@@ -233,9 +226,6 @@ my-app/
     "drizzle-kit": "^0.31",
     "@biomejs/biome": "^2.2",
     "knip": "^5",
-    "@happy-dom/global-registrator": "latest",
-    "@testing-library/react": "^16",
-    "@testing-library/dom": "^10",
     "@playwright/test": "^1"
   }
 }
@@ -256,19 +246,9 @@ show. No `"type": "module"`: with it electron-vite emits an ESM `preload/index.m
 sandboxed window (6.4) cannot load. `cn`, `radix-ui`, `shadcn` and `tw-animate-css` are what
 shadcn's style index installs; `index.css` (4.10) imports the last two.
 
-### 4.2 `bunfig.toml`
+### 4.2 Test preload
 
-```toml
-[test]
-preload = ["./tests/setup/happy-dom.ts"]
-```
-
-`tests/setup/happy-dom.ts`:
-
-```ts
-import { GlobalRegistrator } from "@happy-dom/global-registrator";
-GlobalRegistrator.register();
-```
+Not used — there is no `bun test` suite, so no `bunfig.toml` and no preload. Every test is a Playwright E2E test (Section 7).
 
 ### 4.3 `tsconfig.base.json` and `tsconfig.json`
 
@@ -293,7 +273,7 @@ GlobalRegistrator.register();
 }
 ```
 
-`tsconfig.json` (root — `typecheck`, `bun test` and the shadcn CLI all read this file):
+`tsconfig.json` (root — `typecheck` and the shadcn CLI read this file):
 
 ```json
 {
@@ -399,7 +379,6 @@ Two things this config gets right that the defaults do not:
   "entry": [
     "src/main/index.ts",
     "src/preload/index.ts",
-    "tests/**/*.test.ts?(x)",
     "tests/e2e/**/*.spec.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "packages/**/*.ts"],
@@ -482,7 +461,7 @@ export default defineConfig({
 });
 ```
 
-`testDir` keeps Playwright from collecting the `bun test` files. `test:e2e` runs `bun run build`
+`testDir` points Playwright at the E2E specs only. `test:e2e` runs `bun run build`
 first, so a cold session never launches a missing or stale `out/`.
 
 ### 4.10 shadcn/ui files — instead of `shadcn init`
@@ -1206,24 +1185,15 @@ Playwright cannot assert it.
 
 ## 7. Testing
 
-| Scope                                                        | Runner                                   | Notes                                                       |
-| ------------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------- |
-| `packages/core`, pure main logic                             | `bun test`                               | No Electron imports allowed in `core`, so it runs anywhere. |
-| React components                                             | `bun test` + happy-dom + Testing Library | Preloaded via `bunfig.toml`.                                |
-| Anything touching `ipcMain`, `BrowserWindow`, native modules | Playwright Electron                      | `bun test` does not run inside Electron. Runs the built `out/`. |
+Every test is a Playwright test that launches the built app (`out/`) in a real Electron window —
+there are no unit or component tests. Each test cites its TOR ID and follows the rules in the
+"Requirements-based tests" block of `start-epic/PLAN_TEMPLATE.md`. `packages/core` is exercised
+through the app, not imported by a test.
 
-### Component test example
-
-```tsx
-import { test, expect } from "bun:test";
-import { render, screen } from "@testing-library/react";
-import { Button } from "@/components/ui/button";
-
-test("renders label", () => {
-  render(<Button>Save</Button>);
-  expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
-});
-```
+| Scope                                                        | Runner              | Notes                                                                 |
+| ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------- |
+| Everything the product promises, including `packages/core` logic | Playwright Electron | Runs the built `out/` with a fresh data directory per test. |
+| Native OS dialogs                                            | Playwright Electron + `tests/e2e/doubles.ts` | The OS is a boundary the product does not own, so it is the one thing doubled. Give each doubled dialog a TOR verified by hand on a real OS. |
 
 ### Test-only fault switch and data directory (`src/main/test-env.ts`)
 
@@ -1491,7 +1461,7 @@ bun --version                # must be 1.2+; `bun upgrade` if the machine is beh
 bun install                  # runs only trustedDependencies scripts (Electron binary download)
 bun run dev                  # electron-vite with HMR
 bun run db:generate          # after editing schema.ts; commit the SQL
-bun run check                # typecheck + lint + deadcode + unit/component tests
+bun run check                # typecheck + lint + deadcode
 bun run test:e2e             # builds, then Playwright against out/
 bun run package              # installers for this OS in dist/
 bunx shadcn@latest add button dialog   # add UI components (never `init` here, 4.10)
@@ -1570,7 +1540,7 @@ says it is not configured here.
 | Bun blocks lifecycle scripts        | Electron's postinstall does not run, so its binary is missing and the app fails to launch.                          | `trustedDependencies: ["electron"]` in `package.json` (4.1).                                                  |
 | Native module ABI mismatch          | A V8-ABI native module built for system Node crashes under Electron's Node.                                         | better-sqlite3 13 is N-API with bundled prebuilds: no `postinstall` rebuild, `npmRebuild: false`, so packaging needs no C++ toolchain (4.1, 4.8). |
 | Native module inside asar           | Node cannot `dlopen` from inside an asar archive.                                                                   | `asarUnpack` for `better-sqlite3` (4.8).                                                                      |
-| `bun test` cannot load Electron     | Tests importing `electron` fail outside the Electron binary.                                                        | `core` has no Electron imports; Electron-touching code is tested via Playwright (7).                          |
+| Tests that bypass the running app   | A test importing `electron` or product code directly runs outside the real app and verifies a different thing.      | Every test launches the built app through Playwright (7); `core` stays free of Electron imports.             |
 | Migrations path differs dev vs prod | `migrate()` cannot find the SQL folder in the packaged app.                                                         | Resolved from `process.resourcesPath` when packaged, shipped via `extraResources` (5.3, 4.8).                 |
 | Renderer security defaults          | Exposing Node to the renderer turns any XSS into RCE.                                                               | `contextIsolation`, `sandbox`, `nodeIntegration: false`, preload exposes typed functions only (6.3, 6.4).     |
 | Unvalidated IPC input               | Renderer can send arbitrary payloads to main.                                                                       | Every handler parses input and output with Zod (6.2).                                                         |
@@ -1582,7 +1552,7 @@ says it is not configured here.
 | Routing in `file://` renderer       | Browser history APIs misbehave without a server.                                                                    | TanStack Router with memory history (2).                                                                      |
 | Tailwind v4 + shadcn                | Older shadcn templates assume Tailwind v3 config files.                                                             | `@tailwindcss/vite` plugin, CSS-first config, `"config": ""` in `components.json` (4.4, 4.10).                |
 | `shadcn init` on electron-vite      | `init` detects Vite only by `vite.config.*`, reports no supported framework and exits.                               | The sheet ships `components.json`, `index.css` and `lib/utils.ts`; run only `shadcn add` (4.10).              |
-| shadcn import alias                 | Without a root `tsconfig.json` whose first path is `@/*`, the shadcn CLI and `bun test` cannot resolve `@/…`.       | Root `tsconfig.json` paths, mirrored in the renderer's Vite aliases (4.3, 4.4).                               |
+| shadcn import alias                 | Without a root `tsconfig.json` whose first path is `@/*`, the shadcn CLI cannot resolve `@/…`.       | Root `tsconfig.json` paths, mirrored in the renderer's Vite aliases (4.3, 4.4).                               |
 | ESM-only Vite plugins               | A config bundled as CommonJS cannot load `@tailwindcss/vite`, which ships only ESM.                                 | `electron.vite.config.mts`: ESM regardless of `package.json` (4.4).                                           |
 | Biome and Tailwind CSS              | Biome's CSS parser rejects `@theme`, `@custom-variant` and `@apply` by default.                                     | `index.css` excluded in `biome.json` (4.5).                                                                   |
 | Default application menu            | Without `Menu.setApplicationMenu`, Electron ships Reload, DevTools and electronjs.org links — no standard-menu TORs. | `src/main/menu.ts`: platform template, standard roles, dev items only when unpackaged (6.8).                  |
@@ -1595,7 +1565,7 @@ says it is not configured here.
 | Main → renderer events              | The sandboxed preload cannot load zod, and a leaked `IpcRendererEvent` exposes `sender`.                            | `send()` validates in main; preload `on()` allowlists events, forwards the payload only, returns unsubscribe (6.2, 6.3). |
 | Launch flash                        | A window shown before first paint flashes blank, then jumps to its restored maximized state.                        | `show: false`; maximize and show on `ready-to-show` (6.4).                                                    |
 | Sidecar lifecycle (if used)         | Orphaned Bun process after app quit or crash loop.                                                                  | Supervisor with backoff and kill on `before-quit` (9.3).                                                      |
-| Stale E2E build                     | Playwright launches a missing or outdated `out/`, or collects `bun test` files.                                     | `test:e2e` builds first; `testDir: "./tests/e2e"` (4.1, 4.9).                                                 |
+| Stale E2E build                     | Playwright launches a missing or outdated `out/`, or collects the wrong files.                                     | `test:e2e` builds first; `testDir: "./tests/e2e"` (4.1, 4.9).                                                 |
 | E2E launched on a file              | `args: ["out/main/index.js"]` skips `package.json`: Electron's version and name, app path `out/main`, no migrations. | `args: ["."]`; the About test asserts the `package.json` version (7).                                         |
 | Startup order                       | Lock and logs bind to the real `userData`, so parallel E2E workers or a run beside `bun run dev` quit on launch.     | `applyTestDataDir()` is the first statement in main (6.4, 7).                                                 |
 | Sandboxed ESM preload               | With `"type": "module"`, electron-vite emits `preload/index.mjs`; a sandboxed window cannot load it.                | No `"type"` field in `package.json` (4.1).                                                                    |
@@ -1616,6 +1586,6 @@ says it is not configured here.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tauri 2 + Bun sidecar      | Cleanest "Bun is the backend" design, but requires a Rust toolchain and per-OS webviews (WKWebView, WebView2). Not recommended for a Chromium-heavy UI. |
 | Electrobun                 | Bun-native Electron alternative. Promising, but packaging, signing and Windows support are far less proven. Not recommended for shipping.               |
-| Vitest for component tests | Works, but adds a second runner alongside `bun test`. Only adopt if a specific Vitest feature is required.                                              |
+| Vitest / `bun test` for unit and component tests | Run the product's own code in isolation; requirements-based testing verifies only through the running app, so no second runner is needed.        |
 | ESLint as primary linter   | Fine, slower, more config. Biome covers the needed rules; add ESLint only for missing plugins.                                                          |
 | Node `node:sqlite`         | Available in recent Electron Node versions but still maturing and Drizzle driver support is not as established as `better-sqlite3`. Revisit later.      |

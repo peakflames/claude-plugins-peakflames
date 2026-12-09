@@ -358,6 +358,7 @@ Build the plan from:
 - Step 1 item 6: the anchor decisions (applied in opening step 2), the retarget steps, and — for
   a removal epic — the code and tests to delete
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
+- The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this
 session created the feature branch in Step 3 item 5, it has no commits beyond the base
