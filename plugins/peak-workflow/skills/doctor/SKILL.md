@@ -5,7 +5,7 @@ description: |
   copy, name controls by their label, fix layout, quote human-read diagnostic wording, script a
   click-path, pin an unpromised count, order or timing, or bundle a second When/Then — each costs
   a Change Record on the next change. Tests: tests that are not requirements-based — orphans (cite
-  no TOR), unit and component tests, duplicate cases, the same case at two system levels, and
+  no TOR; a system-level one that checks a live TOR is cited instead), unit and component tests, duplicate cases, the same case at two system levels, and
   overlap. Classifies against capture-requirements Step 3A.2a and start-epic's "Requirements-based
   tests" block, prices each fix, and groups them into batches for /peak-workflow:quick-fix and
   /peak-workflow:capture-requirements, largest saving first. Writes no files and runs no tests;
@@ -148,13 +148,17 @@ is only a hint):
 Each tests worker returns, for its files:
 - **one summary row** for a file whose every test is below level: `path | N tests | TORs cited |
   below-level`;
-- **otherwise one row per test**: `path:line | name | TORs | level | what it asserts` (a few
-  words — the case, not the code);
+- **otherwise one row per test**: `path::<full test name> | line | TORs | level | what it
+  asserts` (a few words — the case, not the code; never truncate the name — the hand-off names
+  tests by it);
 - **helpers flagged as helpers** — setup, support, fixtures, doubles are not tests and never
   appear as deletions or as coverage;
 - **orphans** — a test citing no TOR. Judge per test, not per file: a test inherits a TOR from
   its name, a `${tor}` template string, or an enclosing `describe`. A test of a helper (a
-  `control:` test, for instance) that cites no TOR is an orphan.
+  `control:` test, for instance) that cites no TOR is an orphan. For a **system-level** orphan,
+  also return what it checks and the live TOR whose promise it checks, if any (a `# UX Baseline`
+  TOR applied to one screen, a behavior a TOR states), and whether a `CLAUDE.md` line names the
+  test or it enforces a `CLAUDE.md` convention (changelog style, release workflow).
 - **neither level** — a test that reads static files (workflow YAML, changelog, CSS) drives no
   running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if another system-level
   test, checklist, `tests/hil` test or `Deferred:` marker carries it.
@@ -201,13 +205,27 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 - **keep** — system level, cites a TOR, and checks a case no other test of that TOR checks.
   Legacy extras that check a distinct case are **kept**: the owner did not ask to cut cases,
   only tests that add nothing.
-- **delete** — with its kind: `orphan` (cites no TOR — always deleted), `below-level`,
-  `duplicate-case`, `same-level`, or `overlap`. Name the kept test that carries the TOR
-  (`<TOR> kept by <path:line>`).
+- **cite** — a system-level orphan that checks a live TOR's promise (a `# UX Baseline` TOR on
+  one screen, a behavior a TOR states): the fix adds that TOR's ID to the test and keeps it — a
+  distinct case of that TOR. Name the TOR (`cite <TOR>`).
+- **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
+  `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
+  matches no live TOR; when the latter checks behavior the product should keep, add
+  `/peak-workflow:capture-requirements <behavior>` to its row. Name the kept test that carries
+  the TOR (`<TOR> kept by <path::name>`).
+- **convention check** — an orphan that a `CLAUDE.md` line names, or that enforces a `CLAUDE.md`
+  convention (changelog style, release workflow), at any level: never batched. It goes to Not
+  batchable as `convention check — owner decides` (keep it, move it to a lint or check script,
+  or delete it).
 - **convert** — a below-level test whose TOR has no system-level test (and no `tests/manual`
   checklist, `tests/hil` test or `Deferred:` marker). A TOR with below-level tests plus a
   checklist is already covered: its below-level tests are plain `below-level` deletions. Name the system level to write
-  (Playwright, API, CLI, library export, HIL, host) and the directory it belongs in.
+  (Playwright, API, CLI, library export, HIL, host) and the directory it belongs in. A TOR whose
+  only tests read static files (workflow YAML, changelog, CSS) has no system level to convert
+  to: it goes to Not batchable with `/peak-workflow:capture-requirements <TOR>`.
+
+The rules behind every kind are the **Requirements-based tests** block's; this step only applies
+them.
 
 **Apply the coverage guard** to every proposed deletion, as the block defines it: no deletion
 may leave a live TOR without a system-level test, a `tests/manual/<TOR>.md` checklist, a
@@ -218,8 +236,10 @@ batchable** with the reason.
 **Route by owning epic**, with the same table as Step 3 — Not Started, In Progress or Paused
 → that epic (its wrapup will remove them, or edit its plan); Implemented → after
 `/peak-workflow:wrapup-epic <id>`; Complete, or no owner → **batchable**. An orphan has no
-owner and is batchable. Price each batchable item: files deleted, tests deleted, helpers only
-those tests use, and for a convert the system-level test to write.
+owner and is batchable; so is a cite. Price each batchable item: files deleted, tests deleted,
+helpers only those tests use, the exports and types only the deleted tests import (every batch —
+a `deadcode` gate fails on them once the tests go, not only when a directory empties), tests
+cited, and for a convert the system-level test to write.
 
 ## Step 4: Plan Batches
 
@@ -264,17 +284,26 @@ Order batches by size, largest first. Each batch gets its hand-off line:
 
 Skipped when the run is `requirements`. Two kinds, both advisory in the same sense:
 
+Every hand-off names a test by `path::<full test name>` — never truncated; `@L<line>` may follow
+as a hint only, since an earlier batch can move lines — or a whole file by its bare `path`. A
+hand-off longer than about **3,000 characters** is split into more batches.
+
 - **Test-deletion batches.** Whole files first, grouped by directory and then by feature file
   (the feature whose TORs the file cites), about **30 files** each, largest first; tests that
-  must be deleted from inside a kept file follow, by the same grouping. **The batch that empties
-  a directory also removes its tooling** — the preload, the devDependencies only those tests
-  used, the `test` script path, and exports that only those tests used — and says so in its row.
-  Each batch gets the hand-off line:
-  `Remove redundant tests — batch k of n: <path[:line name]> (<kind>; <TOR> kept by <path:line>), …`
+  must be deleted from inside a kept file follow, by the same grouping. Cites ride in these
+  batches, grouped with their file's deletions. Each row names the exports and types the batch
+  leaves unused. Each batch gets the hand-off line:
+  `Remove redundant tests — batch k of n: <entry> (<kind>; <TOR> kept by <path::name>), …` —
+  an orphan entry ends `(orphan; no TOR)` instead, and a cite entry is `<entry> (cite <TOR>)`.
 - **Convert batches.** At most **5 TORs** each, after every deletion batch (a convert's
-  old tests are deleted by the convert itself, so a deletion batch never needs to wait for one).
-  Each batch gets the hand-off line:
-  `Convert tests to system level — <TOR> (<level> test in <dir>; then remove <path[:line name]>, …), …`
+  old tests are deleted by the convert itself, so a deletion batch never needs to wait for one),
+  grouped by feature file, largest first. Each batch gets the hand-off line:
+  `Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`
+
+**The batch that empties a directory also removes its tooling**, whether it is a deletion or a
+convert batch — the preload, the devDependencies only those tests used, the `test` script path,
+and exports that only those tests used — unless a kept test still needs a piece of it (name the
+piece and the test), and says so in its row.
 
 Both are run by `/peak-workflow:quick-fix` in its test-batch mode; its amendment path never
 applies to them. Neither batch edits `CLAUDE.md` — the `Test directories` and `Tests` lines it
@@ -313,30 +342,36 @@ Advisory plan: any grouping within 15 requirements / 4 epics is valid; a re-run 
 
 ## Doctor — Tests
 
-TL;DR: <F> test files, <T> tests; <K> to keep, <X> to delete (<o> orphan, <b> below-level,
-<d> duplicate-case, <s> same-level, <v> overlap), <C> TORs to convert; <n> deletion batches and
-<m> convert batches. <A> TORs are covered by a system-level test already, <L> by a checklist, <H> by
-HIL, <G> have no cover at all.
+TL;DR: <F> test files, <T> test definitions; <K> to keep, <I> to cite, <X> to delete (<o> orphan,
+<b> below-level, <d> duplicate-case, <s> same-level, <v> overlap), <C> TORs to convert, <W>
+convention checks for the owner; <n> deletion batches and <m> convert batches. <A> TORs are
+covered by a system-level test already, <L> by a checklist, <H> by HIL, <B> by below-level tests
+only, <G> have no cover at all.
+[When sampled:] Sampled audit — run inside a sub-agent; <directories> were sampled, not read in full.
 
 ### By Directory
 | Directory | Files | Tests | Keep | Delete | Convert | Helpers |
 |---|---|---|---|---|---|---|
 
 ### Batches (run with /peak-workflow:quick-fix, one per session)
-| # | Kind | Scope | Files | Tests | Tooling removed | Hand-off |
-|---|---|---|---|---|---|---|
-Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert batch; a re-run may draw boundaries differently.
+| # | Kind | Scope | Files | Tests | Cites | Exports left unused | Tooling removed | Hand-off |
+|---|---|---|---|---|---|---|---|---|
+Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert batch, each hand-off under about 3,000 characters; a re-run may draw boundaries differently.
 
 ### Delete
-| Path[:line name] | Kind | TOR | Kept by |
+| Test (path::name) | Kind | TOR | Kept by |
 |---|---|---|---|
+
+### Cite
+| Test (path::name) | What it checks | TOR to cite |
+|---|---|---|
 
 ### Convert
 | TOR | Below-level tests today | System-level test to write | Then remove |
 |---|---|---|---|
 
 ### What each TOR keeps
-| TOR | Kept tests (path:line — case) |
+| TOR | Kept tests (path::name — case) |
 |---|---|
 (only TORs that lose at least one test)
 
