@@ -248,12 +248,12 @@ switch and data reset described for UI products apply to a Service or API, a CLI
 desktop app alike (an environment variable read at startup, ignored in anything a user runs), so
 an error-path TOR such as "database unavailable" has a Given to cite.
 
-**Bench only, for anything that switches mains power or heat.** Every `tests/hil/` run — automated or
-operator-observed — happens on the bench: the equipment unplugged from mains, the output wired to an
-indicator lamp or LED instead of the load. `start-epic` and `wrapup-epic` ask the user before each run to confirm that setup in one
-plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*); if they cannot
+**Bench only, for anything that moves or heats (mains power, a heater, a motor, a valve, an actuator).** Every `tests/hil/` run — automated or
+operator-observed — happens on the bench: the equipment unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load (an LED or lamp module).
+End stops and limit switches are triggered by hand or a fixture on the bench, never by driving into the real ones. `start-epic` and `wrapup-epic` ask the user before each run to confirm that setup in one
+plain question (*"Is the kiln unplugged, with the relay driving the test lamp?"*, *"Is the vent motor uncoupled from the vent?"*); if they cannot
 confirm, do not run it. The same rule covers flashing or running the board. The harness
-itself refuses to run a mains or heat output check unless `HIL_BENCH=1` is on that command line —
+itself refuses to run a check that drives such an output unless `HIL_BENCH=1` is on that command line —
 added by the agent only right after the user confirms the bench setup for that run, never exported
 or written into `CLAUDE.md` or a script — so no command line can drive live equipment by accident. Every epic that drives such an output names this refusal in its Key
 Components, and its spec carries the PLAN_TEMPLATE **Bench only** standing rule.

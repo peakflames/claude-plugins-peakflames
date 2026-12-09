@@ -236,14 +236,15 @@ Drop the clauses for tools 11b did not find. If it found nothing, the step reads
 `N. Design pass [UI]: none installed — UX Baseline and tokens only` plus 11b's install hint; if
 11b reported shadcn tooling missing, add its restart or install line to the step.
 
-**Bench only (products that switch mains power or heat).** Before any command that flashes the
+**Bench only (products that drive anything that moves or heats — mains power, a heater, a motor, a valve, an actuator).** Before any command that flashes the
 board, runs it, or runs anything under `tests/hil/` — in a middle step, the self-assessment, or a
 quality gate — ask the user in one plain question to confirm the bench setup: the equipment
-unplugged from mains, the output wired to an indicator lamp instead of the load. If they do not
+unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load; end stops and limit switches are
+triggered by hand or a bench fixture, never by driving into the real ones. If they do not
 confirm, do not run it. `HIL_BENCH=1` goes on that one command line only, right after the user
 confirms for this run (e.g. `HIL_BENCH=1 <harness command>`) — never exported, never written into
 `CLAUDE.md`, a script, or a config file, and never set without the confirmation. For a product that
-switches mains power or heat, copy this paragraph verbatim into the plan as a standing rule ahead
+drives anything that moves or heats, copy this paragraph verbatim into the plan as a standing rule ahead
 of the first middle step, next to the Deferral gate; omit it for every other product.
 
 **Removal (removal epics only).** Add this as the first middle step of a removal epic:
@@ -411,8 +412,8 @@ Middle step example:
      checklist `tests/manual/<TOR-ID>.md` (or under `tests/hil/`) that restates its Given / When /
      Then as steps a person performs and what they should see; write it, and report the TOR as
      `PASS (operator-observed pending)` — `/peak-workflow:wrapup-epic` collects the observation.
-     A checklist for anything that switches mains power or heat names a bench setup — the
-     equipment unplugged, the output driving an indicator lamp — never the live equipment.
+     A checklist for anything that moves or heats names a bench setup — the equipment
+     unplugged, motors uncoupled, the output driving an indicator lamp or dummy load — never the live equipment.
   - ```bash
     files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"

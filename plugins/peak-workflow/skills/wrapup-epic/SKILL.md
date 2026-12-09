@@ -356,9 +356,10 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 
 ### Step 1.2: Verify Requirements (TOR IDs)
 
-**Bench only (products that switch mains power or heat).** Before any command that flashes the
+**Bench only (products that drive anything that moves or heats — mains power, a heater, a motor, a valve, an actuator).** Before any command that flashes the
 board, runs it, or runs anything under `tests/hil/` — in this step's item 4, item 7, or the Step 1.3 Tests gate — ask the user in one plain question to confirm the bench setup: the equipment
-unplugged from mains, the output wired to an indicator lamp instead of the load. If they do not
+unplugged from mains and any motor or actuator uncoupled from its mechanism, the output wired to an indicator lamp or dummy load instead of the real load; end stops and limit switches are
+triggered by hand or a bench fixture, never by driving into the real ones. If they do not
 confirm, do not run it. `HIL_BENCH=1` goes on that one command line only, right after the user
 confirms for this run (e.g. `HIL_BENCH=1 <harness command>`) — never exported, never written into
 `CLAUDE.md`, a script, or a config file, and never set without the confirmation. Ask it once at the start of this step when
@@ -445,8 +446,9 @@ implement this epic. Do not trust the implementer's self-assessment.
    operator-observed TOR.**
    - *Device:* run the project's hardware-in-the-loop harness under `tests/hil/` against the
      connected board for everything it can capture. If the board is not connected, ask the user
-     to connect it. For anything that switches mains power or heat, first ask the user to confirm
-     the bench setup — equipment unplugged, output driving an indicator lamp — and do not run
+     to connect it. For anything that moves or heats, first ask the user to confirm
+     the bench setup — equipment unplugged, motors uncoupled, output driving an indicator lamp or
+     dummy load — and do not run
      until they do.
    - *Named provider sign-in:* the round-trip needs the real provider's credentials configured
      and the app running where its callback URL points. If they are not set up, ask the user to
