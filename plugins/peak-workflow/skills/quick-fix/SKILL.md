@@ -116,7 +116,7 @@ Follow these steps exactly:
    directories, `tests/manual` and `tests/hil`; a checklist is matched by its file name
    `tests/manual/<TOR>.md` and is never run; helpers — setup, support, fixtures, doubles — are not
    tests). A hit counts only when it is a test that cites the TOR in its name, docstring or a
-   comment on that test — not a mention elsewhere in the file — and that test drives the product
+   comment on that test or in an enclosing `describe` — not a mention elsewhere in the file — and that test drives the product
    at a level the **Levels** list names and checks the TOR's Then; read the hit to judge. A test
    citing the TOR `(in part)`, or a helper check, never counts as cover. The hits that pass are the **kept tests** for that TOR (item 2 runs them; the commit
    body names them). A test skipped on some platforms
@@ -423,7 +423,7 @@ Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Ste
 1. **Re-check the coverage guard** (Step 1 item 5c) and print what was dropped.
 2. **Delete batch** (`Remove redundant tests — batch k of n: <entry> (<kind>; N tests | <TOR>[, <TOR>…]), …`):
    - Apply each `(cite …)` entry first, as Step 1 item 3 says, then the deletions.
-   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it.
+   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it.
    - On **every** batch — including one that deletes tests from inside a kept file — run the project's deadcode gate after the deletions and remove each export or type that only the deleted tests imported (drop the `export` keyword when the symbol is still used in its own file); fix code comments that name a deleted test.
    - When the batch empties a Test directory, also remove its tooling: preload, devDependencies and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing).
    - Run the **kept tests** Step 1 item 5c found plus the fast gates (Step 4 item 3), then offer the full suite there (default No). A kept or new test in `tests/hil` follows the **Bench only** rule (Step 4 item 3) and needs the board: with no board connected, stop before committing and say the batch waits for the board.

@@ -210,7 +210,9 @@ skeleton must:
   environment), honored only when the E2E run sets it (a dedicated variable such as
   `E2E_HOOKS=1` that no deployment sets) and ignored in anything a user runs — a packaged desktop
   app, a production server, a deployed static build. The harness runs the production build, so
-  `NODE_ENV=production`, `app.isPackaged` and `ASPNETCORE_ENVIRONMENT=Production` are the wrong gate. The error-state and
+  `NODE_ENV=production` and `ASPNETCORE_ENVIRONMENT=Production` are the wrong gate; a desktop
+  app, whose harness runs the unpackaged build, may also require `!app.isPackaged` (the desktop
+  sheet's Section 7) — never in place of the variable. The error-state and
   Progress feedback TORs cite it in their Givens — an app with a local database has nothing else
   to throttle or fail. Ship a **test-only data reset** beside it, in the form the stack actually
   has: a desktop app redirects the database location (normally `app.getPath('userData')`) to a

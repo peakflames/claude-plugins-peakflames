@@ -21,7 +21,7 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `add` | Add new epic(s) referencing existing TOR IDs |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
 | `start-epic` | Implement an epic — TOR-driven plan + tasks + verification; its plan template defines the single "Requirements-based tests" rule; settles superseded or retired anchors; owner-approved in-epic amendment (supersede) |
-| `wrapup-epic` | Independent TOR verification, complete, ship; converts below-level-only coverage to system tests and removes redundant tests (Step 1.4c); owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements |
+| `wrapup-epic` | Independent TOR verification, complete, ship; converts below-level-only coverage to system tests (Step 1.4b) and removes redundant tests (Step 1.4c); owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements |
 | `pause` | Save progress mid-epic |
 | `doctor` | Read-only audit in two parallel sections: requirements over-specified against capture-requirements 3A.2a (UI copy, labels, layout, message wording, click-by-click procedure, unpromised assertions, bundled scenarios — routes and prices each, plans copy-lift batches for `quick-fix`), and tests that over-test against start-epic's "Requirements-based tests" block (orphan, below-level, duplicate-case, same-level, overlap — plans deletion and convert batches for `quick-fix`); on request hands batch 1 to `quick-fix` |
 | `status` | Read-only dashboard — phase progress, Requirements Coverage over live requirements, Changed Since Verified, Left for Later (what was knowingly left undone, each with its one next step), Requirements Health (findings A–F, Disputed) |
@@ -109,7 +109,7 @@ is recorded as a `**Remote:**` line in the project's Git Workflow section.
 the implementer handoff until verdicts are recorded. `context: fork` is never used for
 verification. A fix the verifier applies at wrapup is always recorded as `FIXED DURING WRAPUP`
 in the Deferrals table so the human sees the one place self-review occurs. That includes the
-conversions and redundant-test removals of Step 1.4c (`FIXED DURING WRAPUP — converted: …` /
+conversions and redundant-test removals of Steps 1.4b–1.4c (`FIXED DURING WRAPUP — converted: …` /
 `— redundant: …`).
 
 **Deferral gate:** one contract in `start-epic` and `wrapup-epic` — Fix now / Defer / Stop with a

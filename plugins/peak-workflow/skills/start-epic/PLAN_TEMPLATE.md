@@ -149,8 +149,11 @@ next to the middle steps.
     device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil`; every other TOR in
     `tests/host`, plus `tests/hil` where the epic also wants it on the board.
 - **No unit tests and no component tests** — nothing that renders a component in isolation
-  (`render(`, Testing Library, a DOM shim) or imports `src` internals to call one function. The
-  directory name is only a hint; what the test drives decides its level.
+  (`render(`, Testing Library, a DOM shim) or imports the product's own modules (by any path or
+  alias, `src/…` or `@core/…`) to call one function. A UI test performs its When through the
+  screen: one that does it by calling the app's IPC from the page (`window.api.invoke`) or
+  main-process code through `app.evaluate` is below level (setting up a double through
+  `app.evaluate` is fine). The directory name is only a hint; what the test drives decides its level.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
@@ -190,7 +193,8 @@ next to the middle steps.
   whose existing test is below level, it replaces that test with a system-level one.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
   test that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
-  `Deferred:` test. A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
+  `Deferred:` test. A checklist counts only for a TOR tagged `# Verification: operator-observed`.
+  A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
   keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
   never made, whatever other cover remains.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
@@ -410,7 +414,7 @@ Middle step example:
     files=$(git diff --name-only --diff-filter=A <base-branch> -- <test-directories>; git ls-files --others --exclude-standard -- <test-directories>)
     [ -n "$files" ] && printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 grep -L "TOR-"
     ```
-     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. Any other test file citing
+     Every file this lists must be a helper (a file with no test functions: setup, support, fixture, double, `conftest.py`, `__init__.py`) or a helper check (**Helper checks** above), kept with its helper. A convention check goes to the owner. (This check is per file; wrapup Step 1.4c judges each test.) Any other test file citing
      no TOR is an orphan (Requirements-based tests above): cite the live TOR it checks, or, if it
      matches none, delete it.
   - ```bash

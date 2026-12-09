@@ -1186,14 +1186,15 @@ Playwright cannot assert it.
 ## 7. Testing
 
 Every test is a Playwright test that launches the built app (`out/`) in a real Electron window —
-there are no unit or component tests. Each test cites its TOR ID and follows the rules in the
+there are no unit or component tests. Each test cites its TOR ID — the examples below show
+the shape only; in a project each title starts `TOR-NN-XXXXXXX:` — and follows the rules in the
 "Requirements-based tests" block of `start-epic/PLAN_TEMPLATE.md`. `packages/core` is exercised
 through the app, not imported by a test.
 
 | Scope                                                        | Runner              | Notes                                                                 |
 | ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------- |
 | Everything the product promises, including `packages/core` logic | Playwright Electron | Runs the built `out/` with a fresh data directory per test. |
-| Native OS dialogs                                            | Playwright Electron + `tests/e2e/doubles.ts` | The OS is a boundary the product does not own, so it is the one thing doubled. Give each doubled dialog a TOR verified by hand on a real OS. |
+| Native OS dialogs                                            | Playwright Electron + `tests/e2e/doubles.ts` | The OS is a boundary the product does not own, so it is the one thing doubled (an OS setting such as reduced motion is emulated with `page.emulateMedia`, the same kind of boundary). Give each doubled dialog a TOR verified by hand on a real OS. |
 
 ### Test-only fault switch and data directory (`src/main/test-env.ts`)
 

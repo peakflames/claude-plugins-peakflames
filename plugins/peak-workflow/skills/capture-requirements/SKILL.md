@@ -136,8 +136,10 @@ current format.
    delivery or round-trip through the real boundary; it never restates the functional TOR that
    says what is delivered (the digest's content, who receives it) — that one is verified with the
    boundary faked. A time-driven trigger (a digest at 08:00) is exercised through the project's
-   own run-now entry, so the checklist never waits for the clock. Skip a boundary that already
-   has such a TOR.
+   own run-now entry, so the operator's checklist (`tests/manual/<TOR>.md`, 0c) never waits for
+   the clock. Skip a boundary that already has such a TOR — a TOR verified with the double (the
+   Desktop conventions file-dialog baseline TOR, say) is the functional one, not the real-thing
+   one. Each OS-native dialog the tests double (Open Folder, Save) gets its own real-thing TOR.
 
 **TOR-ID mode** (the first word of `$ARGUMENTS` is a TOR ID — Step 2) amends one existing
 requirement and derives nothing new: skip item 1's two missing-section questions (no baseline TORs
