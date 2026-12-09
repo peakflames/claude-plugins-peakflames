@@ -267,6 +267,10 @@ physical fault fixture on the bench (e.g. a switch that disconnects the sensor).
 `CLAUDE.md` Local Environment a `HIL port:` line naming the variable and how to find the port on
 the user's OS, label the harness command `(tests/hil)` on the `Verification & Quality Gates` Tests
 line, and name the harness, the `HIL_BENCH` refusal, and the fault mechanism in Key Components.
+The skeleton owns the **host-side harness** too: a host build of the whole firmware with a fake
+hardware layer (sensors it can set, outputs it can read) and a driver for the command interface,
+under `tests/host/`, with one host test proving the loop end to end — the level the
+PLAN_TEMPLATE **Requirements-based tests** block names for `tests/host`.
 
 **Reference stacks (greenfield only).** The sheet named in `CLAUDE.md`'s Tech Stack — under the
 installed plugin's `references/` directory (`${CLAUDE_PLUGIN_ROOT}/references/`, not a path

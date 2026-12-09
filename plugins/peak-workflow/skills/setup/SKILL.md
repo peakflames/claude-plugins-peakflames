@@ -410,10 +410,10 @@ only: every test drives the running product through an interface a person or ano
 uses (a CLI is tested by running its binary as a subprocess), cites the TOR it checks, and
 there are no unit or component tests. Doubles stand in only for boundaries the product does not
 own, and each faked boundary has a real-thing TOR (see peak-workflow's start-epic plan template,
-'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded replaces the last sentence's scope with: *"Host-side
-tests in `tests/host` drive the firmware's own command interface with the hardware faked
-(sensors, relays); any requirement about the device itself is verified on the connected board
-(`tests/hil`)."*
+'Requirements-based tests' block — plugin file `start-epic/PLAN_TEMPLATE.md`)."* Embedded also appends: *"Host-side
+tests in `tests/host` run the whole firmware on the computer with the hardware faked (sensors,
+motors, relays); real-hardware, Safety and device-identity requirements are verified on the
+connected board (`tests/hil`) — the same plan template block says which."*
 
 **Playwright browsers (web and static SPA sheets, UI project types only)** — also written into Local Environment.
 `bun run test:e2e` needs the Chromium build that matches the project's pinned `@playwright/test`.

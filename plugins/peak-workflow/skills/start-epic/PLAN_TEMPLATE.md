@@ -141,8 +141,13 @@ next to the middle steps.
   - a scheduled job (a digest, a cleanup), through its test-only run-now route or CLI (gated like the fault switch: honored only when the E2E run enables it, ignored in
     production) — never by calling the job function from the test;
   - the HIL harness (`tests/hil`);
-  - embedded host-side tests in `tests/host` that drive the firmware's own command interface
-    with the hardware faked.
+  - embedded host-side tests in `tests/host`: the whole firmware built for the host and run
+    through its own entry point, fed through faked hardware (a sensor reading) or its command
+    interface, and observed at faked hardware (a motor output) or the command interface. Calling
+    one firmware function from the test is below level.
+  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
+    device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil`; every other TOR in
+    `tests/host`, plus `tests/hil` where the epic also wants it on the board.
 - **No unit tests and no component tests** — nothing that renders a component in isolation
   (`render(`, Testing Library, a DOM shim) or imports `src` internals to call one function. The
   directory name is only a hint; what the test drives decides its level.
@@ -177,14 +182,17 @@ next to the middle steps.
     never deleted silently, it is listed for the owner — even when it also checks a TOR.
   - `below-level` — a unit or component test.
   - `duplicate-case` — the same TOR, the same case, as another test.
-  - `same-level` — the same TOR at two system levels checking the same thing.
+  - `same-level` — the same TOR at two system levels checking the same thing. A `tests/host` test
+    and a `tests/hil` test of one TOR are never same-level: faked and real hardware are distinct cases.
   - `overlap` — TOR A's test fully exercises TOR B, so B's own test adds nothing.
 - **Convert, then delete.** When a TOR's only tests are below level, write the system-level test
   first, run it, and delete the old tests only once it passes. When an epic changes an anchor
   whose existing test is below level, it replaces that test with a system-level one.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
   test that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
-  `Deferred:` test. A test citing the TOR `(in part)` is not that system-level test.
+  `Deferred:` test. A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
+  keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
+  never made, whatever other cover remains.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
   orphans. A helper is a file with no test functions (`conftest.py`, an `__init__.py`,
   `helpers.py`, `tests/setup/…`).
