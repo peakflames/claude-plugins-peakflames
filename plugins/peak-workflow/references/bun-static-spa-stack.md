@@ -170,6 +170,8 @@ my-app/
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173",
+    "build:fault": "VITE_FAULT_MODE=fail vite build --outDir dist-fault",
+    "preview:fault": "vite preview --outDir dist-fault --port 4174",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -318,6 +320,7 @@ declare const __APP_VERSION__: string;
     "includes": [
       "**",
       "!dist",
+      "!dist-fault",
       "!dev-dist",
       "!src/components/ui",
       "!src/routeTree.gen.ts",
@@ -518,22 +521,43 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  webServer: {
-    command: "bun run build && bun run preview",
-    url: "http://localhost:4173",
-    timeout: 120_000,
-    reuseExistingServer: !process.env.CI,
-  },
-  use: { baseURL: "http://localhost:4173" },
+  webServer: [
+    {
+      command: "bun run build && bun run preview",
+      url: "http://localhost:4173",
+      timeout: 120_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // The fault build (6.5): its own outDir and port, never reused.
+      command: "bun run build:fault && bun run preview:fault",
+      url: "http://localhost:4174",
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+  ],
+  projects: [
+    {
+      name: "default",
+      testIgnore: /\.fault\.spec\.ts$/,
+      use: { baseURL: "http://localhost:4173" },
+    },
+    {
+      name: "fault",
+      testMatch: /\.fault\.spec\.ts$/,
+      use: { baseURL: "http://localhost:4174" },
+    },
+  ],
 });
 ```
 
-The E2E suite builds the production bundle itself, so `bun run test:e2e` works cold in a fresh
-session with nothing already running.
+The E2E suite builds both bundles itself, so `bun run test:e2e` works cold in a fresh session with
+nothing already running. Ordinary specs run against the normal bundle on 4173; only
+`*.fault.spec.ts` runs against the fault bundle on 4174.
 
-> If the E2E bundle is built with a flag the normal build does not set (a test-hook or
-> fault-injection flag, 6.5), set `reuseExistingServer: false`. Otherwise a preview server left
-> running from an ordinary `bun run preview` gets reused and the hooks are silently absent.
+> A server whose bundle is built with a flag the normal build does not set (a test-hook or
+> fault-injection flag, 6.5) keeps `reuseExistingServer: false`. Otherwise a preview server left
+> running on that port gets reused and the hooks are silently absent.
 
 ### 4.11 shadcn/ui: what the CLI actually does today
 
@@ -839,14 +863,12 @@ export const faultThrow = () => {
 ```
 
 Call both at the top of each data access function in `services/`. The flag is unset in a normal
-build, so the production bundle tree-shakes to nothing. Playwright sets it per project:
-
-```ts
-webServer: {
-  command: "VITE_FAULT_MODE=fail bun run build && bun run preview",
-  url: "http://localhost:4173",
-}
-```
+build, so the production bundle tree-shakes to nothing. The flag is baked in at build time, so a
+fault mode gets its own bundle and server: `build:fault` writes `dist-fault/` (4.1; add it to
+`.gitignore` beside `dist`), `preview:fault` serves it on port 4174, and the `fault` Playwright
+project (4.10) runs only `*.fault.spec.ts` against it, so every other test still sees a healthy
+data source. A `slow` mode is one more script pair, server and project the same way (`dist-slow`,
+port 4175, `*.slow.spec.ts`, also added to the default project's `testIgnore`).
 
 ---
 
@@ -893,8 +915,6 @@ test.beforeEach(async ({ page }) => {
 ---
 
 ## 8. Deployment: GitHub Pages
-
-`.github/workflows/deploy.yml`:
 
 A second workflow runs the gates on pull requests — `deploy.yml` below only guards `main`, so
 without it nothing checks a branch before merge. `.github/workflows/test.yml`:
@@ -999,7 +1019,7 @@ bun install
 bunx playwright install chromium   # one time, right after `bun install`
 bun run dev                  # http://localhost:5173
 bun run check                # typecheck + lint + deadcode
-bun run test:e2e             # builds, previews, runs Playwright
+bun run test:e2e             # builds and previews the normal and fault bundles, runs Playwright
 bun run preview              # serve the production bundle locally
 bunx shadcn@latest add button dialog   # see 4.11 — `init` is the one to be careful with
 git push                     # main → Actions → Pages

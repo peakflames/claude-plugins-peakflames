@@ -159,8 +159,7 @@ my-app/
 │           └── queries/         # TanStack Query hooks
 ├── tests/
 │   └── e2e/                     # Playwright (testDir in playwright.config.ts)
-│       ├── app.spec.ts          # (7)
-│       └── doubles.ts           # test doubles for native dialogs (7)
+│       └── app.spec.ts          # (7); doubles.ts joins it with the first file-dialog epic
 └── sidecar/                     # optional, Section 9
 ```
 
@@ -758,13 +757,6 @@ export const ipc = {
     input: z.object({ title: z.string().min(1).max(200) }),
     output: z.object({ id: z.string() }),
   },
-  "file:saveCsv": {
-    input: z.object({
-      defaultName: z.string().min(1).max(200).regex(/^[^\\/]+\.csv$/), // file name only, no path
-      csv: z.string().max(50_000_000),
-    }),
-    output: z.object({ saved: z.boolean() }),
-  },
 } as const;
 
 export type IpcChannel = keyof typeof ipc;
@@ -871,8 +863,7 @@ worker or an E2E run beside `bun run dev` finds the lock taken and quits. No imp
 read `userData` or log at load time.
 
 ```ts
-import { app, BrowserWindow, dialog } from "electron";
-import { writeFile } from "node:fs/promises";
+import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import log from "electron-log/main";
 import { conversations } from "@core/db/schema";
@@ -910,21 +901,6 @@ if (!app.requestSingleInstanceLock()) {
         .all()
         .map((c) => ({ id: c.id, title: c.title, createdAt: c.createdAt.getTime() })),
     );
-    // Native Save dialog with a file-type filter (Export). Called as `dialog.showSaveDialog`,
-    // never destructured, so the E2E double (7) replaces it.
-    handle("file:saveCsv", async ({ defaultName, csv }) => {
-      const options = {
-        defaultPath: join(app.getPath("documents"), defaultName),
-        filters: [{ name: "CSV", extensions: ["csv"] }],
-      };
-      const { canceled, filePath } = win
-        ? await dialog.showSaveDialog(win, options) // modal to the main window
-        : await dialog.showSaveDialog(options);
-      if (canceled || !filePath) return { saved: false };
-      await writeFile(filePath, csv, "utf8");
-      return { saved: true };
-    });
-
     setAppMenu(() => win); // 4. native menu before the window (6.8)
 
     const { bounds, maximized } = restoreWindowState(); // 5. window, minimum size, restored state
@@ -1244,7 +1220,6 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lastSaveDialogOptions, stubSaveDialog } from "./doubles";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
   productName: string;
@@ -1379,31 +1354,6 @@ test("shows an error state when the data source fails", () =>
     await expect(page.getByRole("alert")).toBeVisible();
   }));
 
-test("Export CSV opens the native Save dialog with a CSV filter and writes the file", async () => {
-  const outDir = tempDir();
-  try {
-    await withApp({}, async (page, app) => {
-      await shellReady(page);
-      const target = join(outDir, "export.csv");
-      await stubSaveDialog(app, target);
-      const csv = "id,title\n1,Lab A\n";
-      // Sketch of the dialog double only. Calling the IPC channel from the page is below level
-      // (start-epic's "Requirements-based tests"): a TOR test clicks the screen's Export control.
-      const result = await page.evaluate(
-        (body) => window.api.invoke("file:saveCsv", { defaultName: "export.csv", csv: body }),
-        csv,
-      );
-      expect(result).toEqual({ saved: true });
-      expect((await lastSaveDialogOptions(app))?.filters).toEqual([
-        { name: "CSV", extensions: ["csv"] },
-      ]);
-      expect(readFileSync(target, "utf8")).toBe(csv);
-    });
-  } finally {
-    removeDir(outDir);
-  }
-});
-
 test("reduced motion: with the OS preference set, dialog animation is disabled", () =>
   withApp({}, async (page, app) => {
     await page.emulateMedia({ reducedMotion: "reduce" }); // stands in for the OS setting
@@ -1422,6 +1372,42 @@ make "focused" unassertable, so the single-instance test asserts restore from mi
 the `quit` role renders "Exit"; the test asserts roles, not labels. `electron.launch` has no
 `reducedMotion` option; `page.emulateMedia` sets the media feature through the Chromium DevTools
 protocol, as in a browser page.
+
+### Pattern: the first epic whose screen saves or opens a file
+
+The skeleton ships no file channel and no `doubles.ts`: add both with the first epic whose TOR has a
+screen export or import a file, shaped for what that TOR says (CSV is only the example). The test
+clicks the screen's control; it never calls the channel from the page, which is below level
+("Requirements-based tests", `start-epic/PLAN_TEMPLATE.md`). The doubled dialog still needs its
+real-thing TOR (table above).
+
+Contract entry (6.1) and handler (6.4, beside the other `handle` calls; import `dialog` from
+`electron` and `writeFile` from `node:fs/promises`):
+
+```ts
+// packages/core/src/ipc-contract.ts
+"file:saveCsv": {
+  input: z.object({
+    defaultName: z.string().min(1).max(200).regex(/^[^\\/]+\.csv$/), // file name only, no path
+    csv: z.string().max(50_000_000),
+  }),
+  output: z.object({ saved: z.boolean() }),
+},
+
+// src/main/index.ts — called as `dialog.showSaveDialog`, never destructured, so the double replaces it
+handle("file:saveCsv", async ({ defaultName, csv }) => {
+  const options = {
+    defaultPath: join(app.getPath("documents"), defaultName),
+    filters: [{ name: "CSV", extensions: ["csv"] }],
+  };
+  const { canceled, filePath } = win
+    ? await dialog.showSaveDialog(win, options) // modal to the main window
+    : await dialog.showSaveDialog(options);
+  if (canceled || !filePath) return { saved: false };
+  await writeFile(filePath, csv, "utf8");
+  return { saved: true };
+});
+```
 
 `tests/e2e/doubles.ts` (test doubles; product code never branches on tests):
 
@@ -1450,6 +1436,32 @@ export function lastSaveDialogOptions(app: ElectronApplication) {
 ```
 
 Stub `showOpenDialog` the same way (`{ canceled: false, filePaths: [target] }`) for Open and Import.
+
+The test goes in the file that holds `withApp` (move the helpers to a shared module once a second
+spec needs them); add `existsSync` to the `node:fs` import and import the two doubles:
+
+```ts
+// TOR-NN-XXXXXXX — the screen's export TOR; control role and name from ux/screens.md
+test("Export saves the rows to the file chosen in the native Save dialog", async () => {
+  const outDir = tempDir();
+  try {
+    await withApp({}, async (page, app) => {
+      await shellReady(page);
+      // Given: create a row titled "Lab A" through the screen, as the TOR's Given states.
+      const target = join(outDir, "export.csv");
+      await stubSaveDialog(app, target);
+      await page.getByRole("button", { name: "Export" }).click(); // When: through the screen
+      await expect.poll(() => existsSync(target)).toBe(true);
+      expect((await lastSaveDialogOptions(app))?.filters).toEqual([
+        { name: "CSV", extensions: ["csv"] },
+      ]);
+      expect(readFileSync(target, "utf8")).toContain("Lab A"); // Then: the rows the Given made
+    });
+  } finally {
+    removeDir(outDir);
+  }
+});
+```
 
 ---
 
@@ -1559,7 +1571,7 @@ says it is not configured here.
 | Biome and Tailwind CSS              | Biome's CSS parser rejects `@theme`, `@custom-variant` and `@apply` by default.                                     | `index.css` excluded in `biome.json` (4.5).                                                                   |
 | Default application menu            | Without `Menu.setApplicationMenu`, Electron ships Reload, DevTools and electronjs.org links — no standard-menu TORs. | `src/main/menu.ts`: platform template, standard roles, dev items only when unpackaged (6.8).                  |
 | Menu event before the listener      | A menu click right after launch sends `app:showAbout` before the renderer subscribes; the event is dropped.         | E2E waits for the app shell, then retries the click until the dialog shows (7).                                |
-| Native file dialogs in E2E          | A real Open/Save dialog blocks the test and sits outside the DOM.                                                   | `tests/e2e/doubles.ts` replaces `dialog.showSaveDialog` in main and records the filters it got (6.4, 7).       |
+| Native file dialogs in E2E          | A real Open/Save dialog blocks the test and sits outside the DOM.                                                   | `tests/e2e/doubles.ts` replaces `dialog.showSaveDialog` in main and records the filters it got (7, file-dialog pattern). |
 | Scaffold configs that fail their own gate | `bun run check` is red on a fresh, empty repo. | Biome `preset` (4.5) and knip configuration hints (4.6) are both exit-code-bearing. |
 | Design-system defaults below the contrast floor | Focus rings, muted text and control edges fail WCAG out of the box. | Retuned `--ring`, `--muted-foreground` and `--input` (4.10); measure with a test. |
 | Reduced motion                      | shadcn and `tw-animate-css` animate regardless of the OS reduce-motion setting.                                    | `prefers-reduced-motion` block in `index.css` (4.10); E2E emulates it with `page.emulateMedia` (7).            |
