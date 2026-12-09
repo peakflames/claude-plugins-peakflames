@@ -161,11 +161,17 @@ next to the middle steps.
   - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
     behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
-    comment) and keep it — a distinct case of that TOR. Only a system-level orphan that matches no
-    live TOR is deleted; if it checks behavior the product should keep, suggest
-    `/peak-workflow:capture-requirements <behavior>`. An orphan that a `CLAUDE.md` line names, or
-    that enforces a `CLAUDE.md` convention (changelog style, a release workflow), is never deleted
-    silently: it is listed for the owner.
+    comment) and keep it — a distinct case of that TOR. It cites every live TOR it checks; one
+    that checks a TOR's promise only in part cites that TOR and suggests
+    `/peak-workflow:capture-requirements <behavior>` for the rest. A cite-able orphan that checks
+    the same case as a test already citing that TOR is a `duplicate-case` instead. Only a
+    system-level orphan that matches no live TOR is deleted; if it checks behavior the product
+    should keep, suggest `/peak-workflow:capture-requirements <behavior>`. One that checks a
+    detail capture-requirements 3A.2a keeps out of requirements (layout polish, copy) is deleted
+    with no suggestion — the `# UX Baseline` TOR's own tests still guard that screen. An orphan
+    that a `CLAUDE.md` line names, or that enforces what a `CLAUDE.md` line or section requires
+    (changelog style, a release workflow, a test seam, a quality gate), is a **convention check**:
+    never deleted silently, it is listed for the owner.
   - `below-level` — a unit or component test.
   - `duplicate-case` — the same TOR, the same case, as another test.
   - `same-level` — the same TOR at two system levels checking the same thing.
@@ -178,6 +184,11 @@ next to the middle steps.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
   orphans. A helper is a file with no test functions (`conftest.py`, an `__init__.py`,
   `helpers.py`, `tests/setup/…`).
+- **Helper checks.** A test whose only subject is a test helper — it plants a fault and proves a
+  checker (a layout check, a contrast check, a log scanner) catches it, often named `control:` —
+  is a **helper check**: part of its helper, not a test of the product. It is not an orphan,
+  cites no TOR, and never counts as cover. It is kept while its helper is used by a kept test and
+  deleted with the helper; without it every test using the checker could pass when it cannot fail.
 
 If Step 1 item 13 (E2E audit) surfaced regression specs likely to break, include an explicit
 "update regression specs: …" item here, committed alongside the implementation.

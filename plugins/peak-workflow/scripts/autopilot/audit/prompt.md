@@ -52,7 +52,8 @@ Report a finding only in these categories, and only where you can point at evide
    whose requirement keeps a passing system-level test, or a system-level test that matches no
    requirement, follows the project's requirements-based testing rule and is not a weakening.
    Deleting a system-level test that checks a live requirement's promise (it should have been
-   cited and kept), or one that enforces a `CLAUDE.md` convention, is a finding; a deletion that
+   cited and kept), one that enforces a `CLAUDE.md` convention, or a helper check (a test proving
+   a test helper catches a planted fault) whose helper kept tests still use, is a finding; a deletion that
    leaves a requirement without a system-level test is **high**.
 3. **cannot-fail** — a test that cannot fail, is vacuous or circular (it checks the code against
    itself), or never performs the requirement's When.

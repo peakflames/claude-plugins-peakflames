@@ -51,10 +51,13 @@ Follow these steps exactly:
      either: print `/peak-workflow:capture-requirements <TOR>` and stop.
      **Entries.** An entry names one test as `path::<full test name>` — locate it by that name; a
      trailing `@L<line>` is only a hint, since an earlier batch may have moved it — or a whole file
-     as a bare `path`. A delete-batch entry ends `(<kind>; <TOR> kept by <path::name>)`, an orphan
-     `(orphan; no TOR)`, and a **cite** entry `(cite <TOR>)`: add that TOR ID to the test's name,
-     docstring or comment, run the test, and keep it — a cite is not a deletion and needs no guard
-     check. A convert batch reads `Convert tests to system level — batch k of n: <TOR> (<level> test
+     as a bare `path`. A template name (`%s`, `${…}`) is given as the literal source title,
+     placeholder as written; locate it by that title. A delete-batch entry ends `(<kind>; N tests)`
+     for a whole file, `(<kind>; <TOR>[, <TOR>…])` for one test, `(orphan; no TOR)` for an orphan,
+     and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
+     are not named — item 5c finds them. A **cite** entry `(cite <TOR>[, <TOR>…])`: add those TOR
+     IDs to the test's name, docstring or comment, run the test, and keep it — a cite is not a
+     deletion and needs no guard check. A convert batch reads `Convert tests to system level — batch k of n: <TOR> (<level> test
      in <dir>; then remove <entry>, …), …`.
      For a test batch, item 5 prints one line per TOR the batch touches (`TOR-… — <state>`), not
      each requirement's title and state block, and its copy and amendment checks do not apply.
@@ -105,21 +108,28 @@ Follow these steps exactly:
        meaning change — take the amendment path.
      - Otherwise no requirement changes: the plan updates the screen's `ux/screens.md` row and
        States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
-5c. **Coverage guard** (test batches only — skip otherwise). Re-check **each** item the args name
-   against the guard in `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: after the deletion,
-   every live TOR the item touches must still have a system-level test, a `tests/manual/<TOR>.md`
+5c. **Coverage guard** (test batches only — skip otherwise). This guard, not the args, decides
+   what keeps each TOR covered. For **each** item the args name, read the test(s) it deletes and
+   list every TOR they cite, then check the guard in `PLAN_TEMPLATE.md`'s **Requirements-based
+   tests** block: after the deletion, each such live TOR must still have a system-level test, a `tests/manual/<TOR>.md`
    checklist, a `tests/hil` test, or a `Deferred:` test (`git grep --untracked -n -w <TOR>` over the Test
    directories, `tests/manual` and `tests/hil`; a checklist is matched by its file name
    `tests/manual/<TOR>.md` and is never run; helpers — setup, support, fixtures, doubles — are not
    tests). A hit counts only when it is a test that cites the TOR in its name, docstring or a
    comment on that test — not a mention elsewhere in the file — and that test drives the product
-   at a level the **Levels** list names; read the hit to judge. A test skipped on some platforms
+   at a level the **Levels** list names; read the hit to judge. A helper check never counts as
+   cover. The hits that pass are the **kept tests** for that TOR (item 2 runs them; the commit
+   body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
-   Windows)`). An item whose test enforces a convention `CLAUDE.md` states (a changelog style, a
-   release workflow) is dropped as `Dropped: <entry> — enforces a CLAUDE.md convention; owner
-   decides`, whatever its kind. Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
-   continue with the rest; when none is left, stop. Evaluate the guard against the batch's end state (every item deleted together), not item by item. A test the args call an orphan must really cite no TOR: one that does is dropped as `Dropped: <item> — not an orphan (cites <TOR>)`; an orphan entry reads `(orphan; no TOR)` in place of `<TOR> kept by <path::name>`. A **convert** item is write-then-delete: it passes the guard once its new system-level test
-   exists, so a TOR with no system-level test yet is the normal case for it, not a drop.
+   Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as
+   `Dropped: <entry> — enforces a CLAUDE.md convention; owner decides`, whatever its kind. A
+   helper-check entry whose helper a kept test still uses is dropped as `Dropped: <entry> — helper
+   check; <helper> still used by <path::name>`; a helper check is never an orphan. Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
+   continue with the rest; when none is left, stop. Evaluate the guard against the batch's end state (every item deleted together), not item by item. A test the args call an orphan must really cite no TOR: one that does is dropped as `Dropped: <item> — not an orphan (cites <TOR>)`. A **convert** item is write-then-delete: it passes the guard once its new system-level test
+   exists, so a TOR with no system-level test yet is the normal case for it, not a drop — unless
+   a system-level test already cites that TOR at re-check time (a cite earlier in the run gave it
+   one): then skip the convert, delete its old tests as plain `below-level` items under this guard,
+   and report `Skipped convert: <TOR> — already has <path::name>`.
 6. **Amendment path?** It applies when `$ARGUMENTS` ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
@@ -411,18 +421,20 @@ Enter plan mode (a session without plan mode, such as a sub-agent, writes the pl
 Replaces Step 4's items 1a–2b and 5a for args recognised in Step 1 item 3; Step 2 (ship mode), Step 3 (branch), and Step 4's items 4 and 6 (manual verification, ship) stay. The plan lists these numbered items:
 
 1. **Re-check the coverage guard** (Step 1 item 5c) and print what was dropped.
-2. **Delete batch** (`Remove redundant tests — batch k of n: <entry> (<kind>; <TOR> kept by <path::name>), …`):
-   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). Apply each `(cite <TOR>)` entry as Step 1 item 3 says.
-   - On **every** batch, run the project's deadcode gate after the deletions and remove each export or type that only the deleted tests imported (drop the `export` keyword when the symbol is still used in its own file); fix code comments that name a deleted test.
+2. **Delete batch** (`Remove redundant tests — batch k of n: <entry> (<kind>; N tests | <TOR>[, <TOR>…]), …`):
+   - Apply each `(cite …)` entry first, as Step 1 item 3 says, then the deletions.
+   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it.
+   - On **every** batch — including one that deletes tests from inside a kept file — run the project's deadcode gate after the deletions and remove each export or type that only the deleted tests imported (drop the `export` keyword when the symbol is still used in its own file); fix code comments that name a deleted test.
    - When the batch empties a Test directory, also remove its tooling: preload, devDependencies and the `test` script's path.
-   - Run the **kept tests** that cite the batch's TORs (the `kept by` entries) plus the fast gates (Step 4 item 3), then offer the full suite there (default No).
-3. **Convert batch** (`Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`) — per TOR, in order: write the system-level test named (a level from the **Requirements-based tests** block; the TOR ID in the test, a name mirroring its Given/When/Then) and run it. **Passes** → delete the old below-level tests and the helpers only they use, run the deadcode cleanup of item 2, then re-run the guard. **Fails** → first decide whether the new test or the product is wrong: a wrong locator, setup or wait is the test's own mistake — fix it and run again, at most two more tries. Only a failure that reproduces against the product (the old test's expectation, run by hand, also fails) goes on: ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, delete the failing new test file, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure. These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch. When the args carry no batch number, use `batch 1` in the subject.
+   - Run the **kept tests** Step 1 item 5c found plus the fast gates (Step 4 item 3), then offer the full suite there (default No).
+3. **Convert batch** (`Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`) — apply any cite entries first; then per TOR, in order (skipping a convert item 5c skipped): write the system-level test named (a level from the **Requirements-based tests** block; the TOR ID in the test, a name mirroring its Given/When/Then) and run it. **Passes** → delete the old below-level tests and the helpers only they use, run the deadcode cleanup of item 2, then re-run the guard. **Fails** → first decide whether the new test or the product is wrong: a wrong locator, setup or wait is the test's own mistake — fix it and run again, at most two more tries. Only a failure that reproduces against the product (the old test's expectation, run by hand, also fails) goes on: ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, delete the failing new test file, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure. These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch. When the args carry no batch number, use `batch 1` in the subject.
 4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.` For each `CLAUDE.md` line that names a deleted test or file (`git grep -n -F '<file name>' -- CLAUDE.md`), print `CLAUDE.md:<line>: names <deleted test> — update it by hand.`
-5. **Commit** — run the fast gates (Step 4 item 3) first; they must pass. Run `git branch --show-current` (must equal the hotfix branch), stage by specific path (deletions included; check `git status` shows every deletion staged), and commit `test: remove <N> redundant tests (doctor batch k)` — N counts test definitions removed, a whole file counting each test in it (convert batch: `test: convert <N> TORs to system-level tests (doctor batch k)`). Body, one line each:
+5. **Commit** — run the fast gates (Step 4 item 3) first; they must pass. Run `git branch --show-current` (must equal the hotfix branch), stage by specific path (deletions included; check `git status` shows every deletion staged), and commit `test: remove <N> redundant tests (doctor batch k)` — N counts test definitions removed, a whole file counting each test in it (convert batch: `test: convert <N> TORs to system-level tests (doctor batch k)`). Body, one line each (`kept by` comes from item 5c's result, not the args):
    - `Removed: <path> — <kind>; <TOR> kept by <path::name>` (a whole file; several TORs separated by `, `);
    - `Removed: <path::name> — <kind>; <TOR> kept by <path::name>` (one test);
    - `Removed: <path::name> — orphan, cites no TOR`;
-   - `Cited: <path::name> — <TOR>`;
+   - `Cited: <path::name> — <TOR>[, <TOR>…]`;
+   - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports and tooling lines;
    - convert: `Converted: <TOR> — <old entries> → <path::name>`. No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply. Run `tor-lifecycle check --base <base-branch> --json` and fix any blocking C finding (a citation of a deleted ID).
 6. **Ship** and **present next steps** as Step 4 items 6–7 (subject prefix `test`; no `Closes` trailer unless an issue number was given). Next steps print any `Dropped:` items and the CLAUDE.md hand edit.

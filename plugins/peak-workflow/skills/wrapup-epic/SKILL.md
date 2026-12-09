@@ -813,19 +813,20 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    left alone; below-level ones among them are already Code Review findings (Step 1.2 item 3).
 2. **Classify and delete** each in-scope test that is `below-level`, `duplicate-case`,
    `same-level` or `overlap`, and apply the `orphan` rule cite-first (helpers for setup, support,
-   fixtures and doubles are not tests and are never orphans): a below-level orphan is deleted; a
-   system-level orphan that checks a live TOR's promise gets that TOR cited in it and is kept;
+   fixtures and doubles are not tests and are never orphans; nor is a helper check, which goes
+   only with its helper): a below-level orphan is deleted; a system-level orphan that checks a
+   live TOR's promise gets every live TOR it checks cited in it and is kept;
    only a system-level orphan matching no live TOR is deleted (with a
    `/peak-workflow:capture-requirements <behavior>` suggestion in the report when it checks
-   behavior worth keeping). An orphan a `CLAUDE.md` line names, or that enforces a `CLAUDE.md`
-   convention, is not deleted here: list it under Code Review notes for the owner. Delete the test
+   behavior worth keeping). A **convention check** (as the block's `orphan` kind defines it) is
+   not deleted here: list it under Code Review notes for the owner. Delete the test
    (or the whole file when every test in it goes).
 3. **Coverage guard.** A deletion may not leave any live TOR the deleted test cites without a system-level
    test, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a `Deferred:` test. A
    deletion that would is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports.** Remove an export, or a helper, that no remaining test or code imports once
    the deleted tests are gone, if it is in this epic's diff; leave anything older. (A helper is
-   never an orphan; it is removed only as dead.)
+   never an orphan; it is removed only as dead, and its helper checks go with it.)
 5. **Re-check.** Re-run the **Tests** gate (Step 1.3) and the per-TOR grep (Step 1.2 item 2) for
    every TOR that kept or lost a test. Restore any deletion that breaks either (`git checkout
    -- <path>`) and leave that test in place.
@@ -839,8 +840,9 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
      keeps that one row, with `; redundant: … removed …` added to its Verifier finding;
    - one row per orphan test deleted: TOR ID `—`, Unmet `—`, Disclosed `n/a (redundant)`,
      Verifier finding `FIXED DURING WRAPUP — redundant: orphan (cites no TOR); removed <path[:name]>`;
-   - one row per orphan test cited: TOR ID the cited TOR, Unmet `—`, Disclosed `n/a (cited)`,
-     Verifier finding `FIXED DURING WRAPUP — cited: <path:name> now cites <TOR>`.
+   - one row per orphan test cited: TOR ID the cited TOR (several separated by `, `), Unmet `—`,
+     Disclosed `n/a (cited)`, Verifier finding `FIXED DURING WRAPUP — cited: <path:name> now
+     cites <TOR>[, <TOR>…]`.
 
    These rows are counted in the Step 1.5 `Count:` and in `fixed at wrapup` **only** — never add
    a new key to that line: autopilot's merge check (`driver.mjs`, "no-waivers") requires `Count:`
@@ -849,7 +851,7 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    Under autopilot (`AUTOPILOT_SCRATCH` is set), also append one line per deleted file —
    including files this epic added — to `.autopilot/test-changes.jsonl`:
    `{"path":"<file>","reason":"redundant: <kind>; <TOR> kept by <path:line>"}` (an orphan:
-   `redundant: orphan, cites no TOR`; a cited test, though not deleted: `cited: <TOR>`), and
+   `redundant: orphan, cites no TOR`; a cited test, though not deleted: `cited: <TOR>[, <TOR>…]`), and
    commit that file with the deletions; the closing screen
    lists each deleted test with this reason. Step 1.4b conversions append their deletions with
    `"reason":"converted: below-level; <TOR> now covered by <path:line>"`.

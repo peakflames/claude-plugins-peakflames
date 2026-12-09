@@ -14,6 +14,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Requirements-based testing rule** — one definition in `start-epic`'s plan template: every test drives the running product at a system level, cites a TOR, and checks a distinct case. A coverage guard stops any deletion that leaves a TOR without a system-level test.
 - **`wrapup-epic` removes redundant tests** — new Step 1.4c deletes below-level and duplicate tests this epic added, and cites or deletes its orphans; a TOR covered only below level gets a system-level test first. Each is a `FIXED DURING WRAPUP` row.
 - **`quick-fix` test batches** — runs doctor's `Remove redundant tests …` and `Convert tests to system level …` hand-offs, re-checking each item against the coverage guard.
+- **Helper checks** — a test proving a test helper catches a planted fault (a `control:` test) is kept with its helper: never an orphan, never cover. Doctor, quick-fix and wrapup delete it only together with the helper.
+- **Shorter doctor test hand-offs** — entries carry only path, kind and TOR; quick-fix's coverage guard finds the kept tests itself, so deletion batches stay about 30 files with no length cap.
 - **Faked-boundary requirements** — `capture-requirements` Step 1 item 0d gives each boundary tests fake (IdP, payment, email, hardware) a TOR verified against the real thing.
 - **`tests/host`** — embedded projects get host-side tests that drive the firmware's command interface with hardware faked.
 
