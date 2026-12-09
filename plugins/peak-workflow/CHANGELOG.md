@@ -272,6 +272,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`setup` test defaults** — `Test directories` are `tests/api tests/e2e` (web), `tests/e2e` (static SPA, desktop), `tests/host tests/hil` (embedded).
 - **`quick-fix` adds no tests** — UI fixes are confirmed by before/after screenshots kept outside the repo; it runs the fast gates plus candidate tests, then offers the full suite (default no).
 - **Autopilot auditor** — deleting an orphan or below-level test whose TOR keeps a system-level test is not a weakening; a deletion that leaves a TOR untested is high.
+- **Web sheet test hooks gate on `E2E_HOOKS=1`** — the fault switch, data reset and a scheduled job's run-now route are honored only when the E2E run sets it; `NODE_ENV=production` was the wrong gate, since E2E runs the production image. `signInE2E` joins the sheet; E2E people hold the default role.
+- **`setup` marks paid Hosting and Email rows `TBD`** — `start-epic` and `plan-project` now ask for the provider instead of skipping it.
+- **Faked-boundary requirements trace to `CLAUDE.md`** — the sidecar records them under `claude_md` section `Faked boundaries`, so they no longer read as orphans.
+- **Locate-test greps run under zsh and strict `sh`** — repeated `--exclude-dir` flags replace brace expansion; the added-test and TODO checks skip an empty file list.
 
 - **Autopilot trusts the final check** — its own recommendation (Fix now, Leave as is, Stop) is taken with no count or size limit, and any file it changes merges. Each is listed with what it was asked and any test it made check less. Replaces the small-fix limits, `smallFixes` and `--allow-fix`.
 - **A thin independent review is a line in the report** — it no longer runs the review again or asks "Verify as built"; the report says how little it read, and the final check goes on.
