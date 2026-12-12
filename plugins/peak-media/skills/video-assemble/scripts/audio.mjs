@@ -60,7 +60,9 @@ export function speechWindows(file, durMs, { minSilenceMs = 200 } = {}) {
 
 /**
  * Write `src` (first audio stream) as a 48 kHz stereo float WAV exactly durationMs long,
- * shifted by offsetMs, with gain so its integrated loudness is `lufs` (null = no gain).
+ * shifted by offsetMs, with gain so its integrated loudness is `lufs` (null = no gain). The
+ * loudness is measured on the part of `src` that is used, not the whole file: a long track whose
+ * used opening is quieter than its average would otherwise land under the target (#32).
  * A limiter holds true peak under TP_LIMIT_DB only if the gain would push it over.
  * Returns {gainDb, lufs, truePeakDb} measured on the written file.
  */
@@ -68,7 +70,8 @@ export function levelStem(src, out, { durationMs, lufs = null, gainDb = 0, offse
   let gain = gainDb;
   let limit = false;
   if (lufs !== null) {
-    const m = loudness(src);
+    const from = Math.max(0, -offsetMs);
+    const m = loudness(src, { startMs: from, endMs: from + durationMs - Math.max(0, offsetMs) });
     if (Number.isFinite(m.lufs)) {
       gain = lufs - m.lufs;
       limit = m.truePeakDb + gain > TP_LIMIT_DB;

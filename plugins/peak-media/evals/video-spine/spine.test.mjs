@@ -11,7 +11,7 @@ import { checkCuts } from '../../lib/verify/check-cuts.mjs';
 import { parseScript, parseBrief, layoutBeatgrid, layoutNarration } from '../../skills/video-spine/scripts/spine.mjs';
 
 const SPINE = 'skills/video-spine/scripts/spine.mjs';
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
+const F1 = fx('F1');
 const NO_KEY = { PEAK_MEDIA_OPENROUTER_API_KEY: '', TTS_OPENROUTER_API_KEY: '' }; // DEC-30: both unset = no key
 const within = (ms, target, tol = 0.1) => Math.abs(ms - target) <= target * tol;
 

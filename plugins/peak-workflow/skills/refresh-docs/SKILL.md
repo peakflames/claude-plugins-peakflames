@@ -19,7 +19,7 @@ You are refreshing the project's architecture and design documentation to reflec
 - Any time someone notices the docs describe intended rather than actual behavior
 
 **Important:** `docs/architecture.md` and `docs/design-notes.md` describe the system's
-architecture and design decisions. They do **not** contain TOR requirements. The requirements
+architecture and design decisions. They do **not** contain TOR (Tool Operational Requirement, a term from RTCA DO-330) requirements. The requirements
 baseline lives in `docs/requirements/*.feature.md` — that is maintained by
 `/peak-workflow:capture-requirements`, not by this skill. Do not move, copy, or summarize
 TOR requirements into `architecture.md` or `design-notes.md`.

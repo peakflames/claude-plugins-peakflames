@@ -18,7 +18,7 @@ argument-hint: "[TOR-ID description | brownfield-description | blank for auto-de
 
 You are deriving a formal requirements baseline from the project's product vision and concept of
 operations documents, producing Gherkin-style `.feature.md` files with `TOR-NN-XXXXXXX`
-requirement IDs. This skill operates **autonomously** — no interview occurs during
+requirement IDs (TOR: Tool Operational Requirement, a term from RTCA DO-330). This skill operates **autonomously** — no interview occurs during
 derivation. The only questions are the named decisions below: the grouping gates (3A.1b,
 3B.3b), the per-requirement choice for a change to a merged requirement (3B.2, 3C), the
 re-litigation check (L4), and the follow-up offers in Step 7. The user reviews the output via

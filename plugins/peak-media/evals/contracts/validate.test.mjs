@@ -5,7 +5,7 @@ import path from 'node:path';
 import { run, fx, ROOT, baseline, tmpDir } from '../helpers/run.mjs';
 
 const V = 'scripts/validate.mjs';
-const B = path.join(ROOT, 'docs', 'build', 'fixtures');
+const B = fx();
 
 test('AC-CON-01: F0, F1 and neutral fixtures validate against all three v1 schemas', () => {
   const files = [

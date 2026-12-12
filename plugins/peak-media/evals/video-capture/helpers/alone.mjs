@@ -2,7 +2,7 @@
 // `node --test "<evals>/**/*.test.mjs"` runs each test file in its own child process, in parallel. A file that
 // calls waitUntilAlone() waits until it is the only test process left under the same runner, so
 // its real-time captures don't share the CPU with HyperFrames renders or other captures. Run
-// directly (`node --test <this file>` or ac-run), there are no siblings and it returns at once.
+// directly (`node --test <this file>`), there are no siblings and it returns at once.
 // Only ONE eval file may use this gate, or two waiting files would wait for each other.
 import { execFileSync } from 'node:child_process';
 

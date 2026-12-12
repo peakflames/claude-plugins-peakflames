@@ -47,7 +47,8 @@ export function hf(args, { cwd, env, timeoutMs = HF_TIMEOUT_MS, wrap } = {}) {
   const cmd = [process.execPath, hfBin(), ...args];
   const [bin, ...rest] = wrap ? [...wrap, ...cmd] : cmd;
   const ms = stepTimeoutMs(timeoutMs);
-  const r = runWatched(bin, rest, { cwd, env: hfEnv(env), timeoutMs: ms });
+  // ownTmp: an interrupted or timed-out render leaves no hf-render-* or Chrome profile behind (#29)
+  const r = runWatched(bin, rest, { cwd, env: hfEnv(env), timeoutMs: ms, ownTmp: true });
   if (r.timedOut) {
     throw new CliError(`hyperframes ${args[0]} timed out after ${fmtDuration(ms)} with no exit — stopped it; the render browser may have crashed: run ${SETUP} --check, or raise PEAK_MEDIA_STEP_TIMEOUT_S`);
   }

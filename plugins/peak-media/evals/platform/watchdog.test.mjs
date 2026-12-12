@@ -90,6 +90,53 @@ test('AC-XP-02: when the parent node process dies mid-step, the step\'s tree is 
   await until(() => readdirSync(tmp).filter((x) => x.startsWith('pm-run-')).length === 0, 10_000, 'no pm-run-* temp folder left');
 });
 
+// #29: a step that leaves files in its temp folder (HyperFrames' hf-render-*, a Chrome profile)
+const litterer = (readyFile) => `import { mkdirSync, writeFileSync } from 'node:fs';\nimport os from 'node:os';\nimport path from 'node:path';\n`
+  + `mkdirSync(path.join(os.tmpdir(), 'hf-render-pm-test', 'profile'), { recursive: true });\n`
+  + `writeFileSync(path.join(os.tmpdir(), 'hf-render-pm-test', 'frame.png'), 'x');\n`
+  + `writeFileSync(${JSON.stringify(readyFile)}, os.tmpdir());\nsetInterval(() => {}, 1000);\n`;
+const leftovers = (tmp) => readdirSync(tmp).filter((x) => x.startsWith('pm-run-') || x.startsWith('hf-render-'));
+
+test('watchdog (#29): a timed-out ownTmp step leaves nothing in the temp folder', () => {
+  const dir = tmpDir('pm-wd-owntmp-');
+  const tmp = path.join(dir, 'tmp');
+  mkdirSync(tmp);
+  const ready = path.join(dir, 'ready');
+  const step = fake(dir, 'litter', litterer(ready));
+  const runner = fake(dir, 'runner', `import { runWatched } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'lib', 'watchdog.mjs')).href)};\n`
+    + `const r = runWatched(process.execPath, [${JSON.stringify(step)}], { timeoutMs: 3000, ownTmp: true });\nprocess.stdout.write(String(r.timedOut));\n`);
+  const r = runWatched(node, [runner], { env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, timeoutMs: 60_000 });
+  assert.equal(r.stdout, 'true', r.stderr);
+  assert.match(readFileSync(ready, 'utf8'), /pm-run-/, "the step wrote into the watchdog's own temp folder");
+  assert.deepEqual(leftovers(tmp), [], 'no pm-run-* or hf-render-* left');
+});
+
+test('watchdog (#29): a stopped step gets SIGTERM before SIGKILL, so it can clean up', { skip: process.platform === 'win32' && 'console steps on Windows only stop by force' }, () => {
+  const dir = tmpDir('pm-wd-gentle-');
+  const marker = path.join(dir, 'got-sigterm');
+  const step = fake(dir, 'gentle', `import { writeFileSync } from 'node:fs';\n`
+    + `process.on('SIGTERM', () => { writeFileSync(${JSON.stringify(marker)}, 'yes'); process.exit(0); });\nsetInterval(() => {}, 1000);\n`);
+  const r = runWatched(node, [step], { timeoutMs: 1500 });
+  assert.equal(r.timedOut, true);
+  assert.equal(existsSync(marker) && readFileSync(marker, 'utf8'), 'yes', 'the step saw SIGTERM first');
+});
+
+test('AC-XP-02 (#29): when the parent dies mid-render, an ownTmp step leaves no hf-render-* behind', async () => {
+  const dir = tmpDir('pm-wd-parent-owntmp-');
+  const tmp = path.join(dir, 'tmp');
+  mkdirSync(tmp);
+  const ready = path.join(dir, 'ready');
+  const step = fake(dir, 'litter', litterer(ready));
+  const parent = fake(dir, 'parent', `import { runWatched } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'lib', 'watchdog.mjs')).href)};\n`
+    + `runWatched(process.execPath, [${JSON.stringify(step)}], { timeoutMs: 600000, ownTmp: true });\n`);
+  const child = spawn(node, [parent], { env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, stdio: 'ignore', windowsHide: true });
+  const exited = new Promise((res) => child.on('exit', res));
+  await until(() => existsSync(ready), 15_000, 'the step started and wrote its files');
+  child.kill('SIGKILL');
+  await exited;
+  await until(() => leftovers(tmp).length === 0, 15_000, `nothing left in the temp folder: ${leftovers(tmp)}`);
+});
+
 test('AC-XP-03: resolveBin splits PATH on the OS delimiter and tries each PATHEXT extension on win32', () => {
   const files = new Set(['C:\\ff\\ffmpeg.EXE', 'C:\\tools\\npx.CMD', 'C:\\abs\\tool.exe', '/usr/local/bin/ffmpeg']);
   const exists = (p) => files.has(p);

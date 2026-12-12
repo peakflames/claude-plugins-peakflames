@@ -3,7 +3,7 @@
 ## What This Plugin Is
 
 Requirements-driven development lifecycle in the spirit of DO-330 TQL-5. Formal
-Gherkin-style TOR requirements (`TOR-NN-XXXXXXX`) are the single source of truth —
+Gherkin-style TOR (Tool Operational Requirement, from DO-330) requirements (`TOR-NN-XXXXXXX`) are the single source of truth —
 epics implement them, tests derive from Given/When/Then, wrapup verifies against them.
 
 Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflow projects.
@@ -295,7 +295,7 @@ Both `plugin.json` and `CHANGELOG.md` must be updated in the same commit.
   project artifacts ships a new upgrade step and bumps `PLUGIN_FORMAT` in `tor_lifecycle.py`
   (the `format` that `setup` writes to a project's `docs/.peak-workflow.toml`). It may then delete
   compatibility clauses for formats the `upgrade` runner can bring forward
-- **Changelog entries:** one bullet per change, each ≤ 50 words, no rationale essays —
+- **Changelog entries:** one bullet per change, each ≤ 25 words, no rationale essays —
   see "Changelog entry style" in the repo-level CLAUDE.md.
 
 Current version: see `.claude-plugin/plugin.json`.

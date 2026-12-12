@@ -111,6 +111,26 @@ test('default levels: music sits 9–15 dB under the voice, rises between lines,
   assert.ok(Math.abs(lv.sfx.lufs - -20) <= 1, `sfx hits ${lv.sfx.lufs} LUFS`);
 });
 
+// #32: the music under the voice lands on the target (default −28 LUFS) ±1 LU, also for a track that is
+// longer than the video and quieter in the part that is used (F4 draft 1 landed at −30.5)
+test('music level: the music under the voice is at the target ±1 LU, for a uniform and an uneven track', () => {
+  const review = path.join(proj, 'review', 'review.mp4');
+  const uneven = path.join(tmp, 'levels', 'music-uneven.wav');
+  mkdirSync(path.dirname(uneven), { recursive: true });
+  // 60 s: the first 25 s (all the video uses) 8 dB quieter than the rest
+  const mk = spawnSync('ffmpeg', ['-v', 'error', '-y', '-stream_loop', '-1', '-i', music, '-t', '60',
+    '-af', "volume=volume='if(lt(t,25),0.398,1)':eval=frame", '-c:a', 'pcm_s16le', uneven], { encoding: 'utf8' });
+  assert.equal(mk.status, 0, mk.stderr);
+  for (const [name, track] of [['uniform', music], ['uneven', uneven]]) {
+    for (const target of [-28, -24]) {
+      const r = run(REMUX, [review, '--music', track, '--music-lufs', String(target), '-o', path.join(tmp, 'levels', `${name}${target}.mp4`), '--json']);
+      assert.equal(r.code, 0, r.stderr);
+      const lv = JSON.parse(r.stdout).music;
+      assert.ok(Math.abs(lv.underVoiceLufs - target) <= 1, `${name} track, target ${target}: music under the voice at ${lv.underVoiceLufs} LUFS`);
+    }
+  }
+});
+
 test('AC-ASM-03: out/final.mp4 passes probe-spec and lasts spine + outro ±1 frame', () => {
   const final = path.join(proj, 'out', 'final.mp4');
   const r = run('lib/verify/probe-spec.mjs', [final, '--size', '1280x720', '--fps', '30', '--duration-ms', String(SPINE_MS + OUTRO_MS)]);

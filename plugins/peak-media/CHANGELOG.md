@@ -6,7 +6,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [0.4.0] — UNDER DEVELOPMENT
+## [0.4.0] — 2026-12-11
+
+### Added
+
+- **Brand-styled captions** — captions use the brand pack's font, colours and radius, from `plates.json` or the new `capture --brand`; `--caption-css` still wins. Refs #32.
+
+### Removed
+
+- **Build-orchestration records** — `docs/build/` (about 29 MB) removed in feb6dd9; fixtures, skeleton and decisions moved under `evals/` and `docs/`. Refs #34.
+
+### Fixed
+
+- **Music lands on its loudness target** — levelled on the part that plays, so a quiet opening no longer leaves it under target. Refs #32.
+- **`capture signin --save` resolves symlinks** — a symlinked path into `web2video/` or a git work tree is refused too. Refs #29.
+- **Headed-browser launch failures are one line** — `capture signin` and `--headed` print one actionable line and exit 3, not 70. Refs #29.
+- **Interrupted renders leave no temp files** — steps get SIGTERM 1.5 s before a kill; renders keep temp files in the watchdog's folder. Refs #29.
+- **`video-plates` description has no angle brackets** — claude.ai installs peak-media without warnings; an eval guards every description's length and brackets.
 
 ## [0.3.0] — 2026-11-11
 

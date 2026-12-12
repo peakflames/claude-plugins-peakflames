@@ -218,7 +218,7 @@ Project folders (plates/, renders/plates/, review/) live next to plates.json unl
     'render-plate plates.json p2-table --lint',
     'render-plate plates.json --all --storyboard',
     'render-plate plates.json p1-hook --pipeline-test',
-    'render-plate docs/build/fixtures/F1/plates.json --all --brand brand-packs/default --out /tmp/f1',
+    'render-plate evals/fixtures/F1/plates.json --all --brand brand-packs/default --out /tmp/f1',
   ],
 };
 

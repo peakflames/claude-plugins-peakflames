@@ -2,6 +2,11 @@
 
 > All slash commands belong to the `peak-workflow` plugin. This README uses the short form (`/discover`, `/start-epic`, etc.) for readability; invoke them with the full form (`/peak-workflow:discover`, `/peak-workflow:start-epic`, etc.) or use the short form if no other plugin uses the same skill name.
 
+**TOR** stands for **Tool Operational Requirement**, a term from RTCA DO-330 (*Software Tool
+Qualification Considerations*). In peak-workflow a TOR is one Gherkin-style requirement in
+`docs/requirements/*.feature.md`, with an ID such as `TOR-03-aB3xK9q`; its Given/When/Then is also
+its verification procedure.
+
 ## Prerequisites
 
 - **Claude Code** with this marketplace added.
@@ -109,7 +114,7 @@ Epics still in flight can be skipped; a later `/upgrade` run catches them up onc
 
 ## Philosophy
 
-Peak Workflow is a requirements-driven development lifecycle in the spirit of DO-330 TQL-5. The core principle: **requirements are the ground truth**. Tests are derived from requirements — not from implementation. You cannot verify "a bad implementation is correctly bad" when the verification baseline is independent of the code.
+Peak Workflow is a requirements-driven development lifecycle in the spirit of DO-330 TQL-5: the product is treated as a tool, verified black-box against its Tool Operational Requirements (TORs). The core principle: **requirements are the ground truth**. Tests are derived from requirements — not from implementation. You cannot verify "a bad implementation is correctly bad" when the verification baseline is independent of the code.
 
 The formal requirements baseline lives in Gherkin-style `.feature.md` files with TOR requirement IDs (`TOR-NN-XXXXXXX`). Each TOR ID is:
 - The **acceptance criterion** for an epic (an epic's spec lists the TOR IDs it implements)
@@ -457,9 +462,10 @@ only when it matches none; a TOR whose only tests are below that level gets a
 system-level test first. Doubles stand in only for boundaries the product doesn't own, each
 verified against the real thing by its own requirement. The rule is defined once, in the
 "Requirements-based tests" block of `start-epic`'s plan template. `/quick-fix` adds no tests, except the system-level tests of a doctor convert batch.
-An existing project finds its extra tests with `/doctor tests`. On static-SPA and desktop
-projects the `**Tests:**` command is now E2E, so autopilot's test runs take longer; raise
-`budgets.testRunMin` if a run times out.
+An existing project finds its extra tests with `/doctor tests`. Static web app and desktop
+projects now test real requirements through the running app with Playwright, instead of unit
+and component tests that covered little. The test run may take longer as a result: if an
+autopilot run times out on its tests, raise `budgets.testRunMin` (default 10 minutes).
 
 ## Requirements lifecycle
 

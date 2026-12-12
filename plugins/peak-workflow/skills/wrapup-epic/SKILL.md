@@ -15,7 +15,7 @@ model: opus
 
 You are performing an independent verification and completion of an epic. `<id>` is the first word
 of `$ARGUMENTS`. When the second word is `reverify`, run **Reverify Mode** (after the guards below)
-instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check.
+instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330).
 
 You are acting as an independent reviewer — you did NOT implement this epic. Your job is to verify the implementation against the spec, close out the epic if it passes, and orient the team toward what's next.
 

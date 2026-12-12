@@ -1,8 +1,8 @@
 // WP10 real video: the private brand pack validates and its outro reproduces the reference outro
 // scene it was built from (AC-REAL-03). Both live outside this repo (DEC-16); their paths are in
-// docs/build/wp/WP10/real-pack.json (env PEAK_MEDIA_REAL_PACK / PEAK_MEDIA_REAL_REF override), so the
+// docs/real-pack.json (env PEAK_MEDIA_REAL_PACK / PEAK_MEDIA_REAL_REF override), so the
 // runtime tree names no house brand (D17). No pack: skipped; no reference: the comparison is skipped.
-// Nothing from the pack is written to the repo: only logs, JSON and a contact-sheet JPEG in evidence/WP10.
+// Nothing from the pack is written to the repo: only logs, JSON and a contact-sheet JPEG in a temp folder (kept under $TMPDIR/peak-media-evidence/WP10 with PEAK_MEDIA_EVIDENCE=1).
 import { test } from '../helpers/suite.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,12 +11,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { run, ROOT, tmpDir } from '../helpers/run.mjs';
 
-const CFG_FILE = path.join(ROOT, 'docs', 'build', 'wp', 'WP10', 'real-pack.json');
+const CFG_FILE = path.join(ROOT, 'docs', 'real-pack.json');
 const CFG = existsSync(CFG_FILE) ? JSON.parse(readFileSync(CFG_FILE, 'utf8')) : { reference: {} };
 const home = (p) => (p ? p.replace(/^~(?=$|\/)/, os.homedir()) : '');
 const PACK = home(process.env.PEAK_MEDIA_REAL_PACK ?? CFG.pack);
 const TEASER = home(process.env.PEAK_MEDIA_REAL_REF ?? CFG.reference.composition);
-const EVIDENCE = path.join(ROOT, 'docs', 'build', 'evidence', 'WP10');
+const EVIDENCE = process.env.PEAK_MEDIA_EVIDENCE ? path.join(os.tmpdir(), 'peak-media-evidence', 'WP10') : tmpDir('pm-real-evidence-');
 // the reference scene's window in its composition; it cross-fades over the scene before it for CROSSFADE s
 const { startS: S6_START = 22, durationS: S6_DUR = 4, crossfadeS: CROSSFADE = 0.8 } = CFG.reference;
 const durationMs = (mp4) => Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp4], { encoding: 'utf8' }).stdout) * 1000;
