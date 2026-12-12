@@ -2,7 +2,7 @@
 // --preset web|youtube|hifi; plates refuse --preset; probe-spec --preset checks the encode;
 // check-take scores scene changes above the caption band, so captions and the cursor are not cuts.
 // Pages are served on 127.0.0.1 — no internet; spines use fake/tone with no key.
-// Captures are real time: run this file alone (`node --test <this file>` or ac-run --wp WP13).
+// Captures are real time: run this file alone (`node --test <this file>`).
 //
 // Set PEAK_MEDIA_EVIDENCE_DIR to keep the measurements and contact sheet (JPEG/JSON only);
 // otherwise they are written to the temp dir and deleted.

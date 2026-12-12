@@ -7,13 +7,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { run, ROOT, tmpDir } from '../helpers/run.mjs';
+import { run, ROOT, fx, tmpDir } from '../helpers/run.mjs';
 import { browserPath } from '../../lib/hf.mjs';
 
 const SCRIPT = 'skills/video-plates/scripts/render-plate.mjs';
 const BRAND = path.join(ROOT, 'brand-packs', 'default');
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1', 'plates.json');
-const F2 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F2', 'plates.json');
+const F1 = fx('F1', 'plates.json');
+const F2 = fx('F2', 'plates.json');
 const W = 1280, H = 720;
 
 // Runs inside the page. `window.__probe(D)` is called once the template has registered its timeline.

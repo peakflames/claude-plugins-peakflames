@@ -5,7 +5,7 @@
 // `node --test "plugins/peak-media/evals/**/*.test.mjs"` the files run in parallel child processes, so before()
 // waits (helpers/alone.mjs) until every other eval file has finished; the tests in this file then
 // run one after another (node:test runs a file's top-level tests serially; concurrency: false is
-// set explicitly below). ac-run --wp WP7b gets the same isolation. This must stay the only file
+// set explicitly below). This must stay the only file
 // that uses the run-alone gate.
 //
 // Set PEAK_MEDIA_EVIDENCE_DIR to keep the stills, measurements and manifests (JPEG/JSON only).

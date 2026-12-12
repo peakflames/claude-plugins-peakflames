@@ -8,8 +8,8 @@ import path from 'node:path';
 import { run, baseline, ROOT, fx, tmpDir } from '../helpers/run.mjs';
 
 const SCRIPT = 'skills/video-plates/scripts/render-plate.mjs';
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
-const F2 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F2');
+const F1 = fx('F1');
+const F2 = fx('F2');
 const BRAND = path.join(ROOT, 'brand-packs', 'default'); // WP5's pack (merged)
 const tmp = (p) => tmpDir(`pm-plt-${p}-`);
 

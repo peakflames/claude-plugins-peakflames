@@ -135,7 +135,8 @@ the spine's lead-in (`spine --lead-ms`, default 250 ms, minimum 200) so no clip 
 | `--url <url\|file>` | The page (else the plate's `live.url`, the storyboard's `url` export, or `index.html` beside it) |
 | `--no-captions` | No captions: silent mode with `--script`, voice-only with a narration spine |
 | `--no-cursor` | No cursor: the pointer helpers act without it |
-| `--caption-css <file.css>` | Replace the caption style (`.pm-caption-wrap`, `.pm-caption`) |
+| `--brand <pack>` | Brand pack folder (or its `brand.json`): captions take its font and colours (a plate uses the pack `plates.json` names) |
+| `--caption-css <file.css>` | Replace the caption style (`.pm-caption-wrap`, `.pm-caption`); wins over `--brand` |
 | `--caption-engine overlay\|dom` | Draw captions into the frames only (`overlay`, default) or into the page DOM (`dom`) |
 | `--audio-offset-ms <ms>` | Spine-timed: a beat starts at its clip start minus this (default: the spine's `audioOffsetMs`); otherwise only recorded (default −100) |
 | `--storage-state <file.json>` | Start the take signed in, from a session saved by `capture signin` |
@@ -184,8 +185,11 @@ Playwright calls never move the cursor.
 - `--caption-engine dom` injects the caption into the page instead. Choose it for sync-critical
   takes (a picture change on the same beat as a caption), when the page doesn't react to extra DOM
   (no MutationObserver-driven layout, no full-page screenshots of its own).
-- `--caption-css` restyles it for a brand; `examples/ui-demo/captions-alt.css` shows the classes.
-  A brand pack's `captionCss` is the file to pass.
+- `--brand <pack>` draws it in the pack's body font, `--color-fg` text on a `--color-surface` bar
+  with `--radius` corners (a pack's own `captionCss` sheet, when `brand.json` names one); a plate
+  uses the pack `plates.json` names. Position and safe area stay the same.
+- `--caption-css` replaces the style outright, over `--brand`; `examples/ui-demo/captions-alt.css`
+  shows the classes.
 - A caption shows for its whole beat: at least its reading time (about 3 words/s, at least 1.5 s)
   in captions and silent modes, to its clip's end in a narrated take, longer if `fn` runs longer.
   Keep captions to one line of 6–12 words.

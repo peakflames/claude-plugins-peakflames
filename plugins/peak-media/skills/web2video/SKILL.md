@@ -169,7 +169,8 @@ steps 9–10.
    # narrated
    node "${CLAUDE_PLUGIN_ROOT}/skills/video-capture/scripts/capture.mjs" --storyboard storyboard.mjs --spine spine/manifest.json --out out/<slug>.mp4 --preset <p>
    ```
-   Add `--storage-state <session file>` for a signed-in page. Read the report: page errors and
+   Add `--storage-state <session file>` for a signed-in page, and `--brand <pack folder>` when the
+   user names a brand pack (captions then take its font and colours). Read the report: page errors and
    late beats are findings. A beat error names its fix; fix the storyboard and rerun.
 
 9. **Check.** All five, every take:

@@ -3,7 +3,7 @@
 // Run alone: captures are real time and timing-sensitive.
 import { test, before, after } from '../helpers/suite.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs';
+import { rmSync, writeFileSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -228,7 +228,7 @@ test('AC-REC-04: F3 live plates on a 3-clip spine capture to their planned durat
 });
 
 test('AC-REC-04: the frame grid places frames by their own timestamps (t0 = first onFrame) and fills to an exact count', () => {
-  const dir = mkdtempSync(path.join(tmp, 'grid-'));
+  const dir = tmpDir('pm-grid-');
   const g = new FrameGrid(dir, 30);
   const t0 = 1_700_000_000_000.25;
   g.onFrame({ data: Buffer.from('a'), timestamp: t0 });

@@ -118,6 +118,9 @@ with the same classes and style.
 - **Text:** the beat's `On screen:` line in `script.md`, else its paragraph's first sentence; a
   spine beat's `onScreenText`.
 - **Default style:** a bottom-centre, semi-opaque dark bar with white system sans text.
+- **`--brand <pack>`** (or the pack a plate's `plates.json` names) keeps that position and takes
+  the pack's body font, `--color-fg`, `--color-surface` and `--radius`, or the pack's own
+  `captionCss` sheet.
 - **`--caption-css <file>`** replaces it. Style `.pm-caption-wrap` (positioning, full width) and
   `.pm-caption` (the text box). `examples/ui-demo/captions-alt.css` is a worked example.
 - **`--no-captions`** draws none; the reading time still paces `--script` beats.

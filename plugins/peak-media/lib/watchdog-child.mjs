@@ -3,8 +3,8 @@
 // to files, waits for it, and writes its exit status to the status file atomically (.tmp, rename).
 // Every second it checks that the node process that started it is still alive: that process is
 // blocked in a synchronous wait (Atomics.wait), so its own signal handlers can't run. When it is
-// gone (Ctrl-C, SIGTERM, a crash), this wrapper kills the step's process tree and removes the
-// step's temp folder, so nothing is left running or on disk.
+// gone (Ctrl-C, SIGTERM, a crash), this wrapper stops the step's process tree (gently, then by
+// force) and removes the step's temp folder, so nothing is left running or on disk.
 //
 // argv: <status file> <stdin file|''> <stdout file> <stderr file> <temp folder> <parent pid> <bin> [args...]
 import { spawn } from 'node:child_process';
@@ -52,9 +52,10 @@ const watch = setInterval(async () => {
     }
     removeDir(dir, 10_000);
   } else {
-    // this wrapper leads the step's process group: clean up, then take the group down, itself included
-    removeDir(dir);
-    killTree(process.pid);
+    // this wrapper leads the step's process group: ask the group to stop (outliving that itself),
+    // give the step time to exit, clean up, then take the group down, itself included
+    process.on('SIGTERM', () => {});
+    killTree(process.pid, process.platform, { beforeForce: () => removeDir(dir) });
   }
   process.exit(1);
 }, 1000);

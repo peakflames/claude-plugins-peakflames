@@ -1,13 +1,13 @@
 // Generated media for the video-assemble evals: an F1 project (plates.json + spine manifest
-// from docs/build/fixtures/F1, a tone narration.wav that matches the manifest's clip windows,
+// from evals/fixtures/F1, a tone narration.wav that matches the manifest's clip windows,
 // and three synthetic plate renders), plus synthetic music and SFX stems. Everything is made
 // with ffmpeg lavfi sources in a temp dir — no media is committed or downloaded.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../../helpers/run.mjs';
+import { ROOT, fx } from '../../helpers/run.mjs';
 
-export const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
+export const F1 = fx('F1');
 export const BRAND_DEFAULT = path.join(ROOT, 'brand-packs', 'default'); // the shipping pack F1 names
 
 export function ff(args) {

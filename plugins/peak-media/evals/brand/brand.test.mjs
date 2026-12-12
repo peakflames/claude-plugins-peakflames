@@ -8,13 +8,16 @@ import { mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, existsSy
 import os from 'node:os';
 import path from 'node:path';
 import { run, ROOT, fx, tmpDir } from '../helpers/run.mjs';
+import { browserPath } from '../../lib/hf.mjs';
+import { brandCaptionCss, planTake, DEFAULT_CAPTION_CSS } from '../../skills/video-capture/scripts/capture.mjs';
 
-const SKEL = 'docs/build/tools/skeleton.mjs';
+const SKEL = 'evals/helpers/skeleton.mjs';
 const DEFAULT = path.join(ROOT, 'brand-packs', 'default');
 const ALT = fx('brand-alt');
-const F0 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F0');
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
-const EVIDENCE = path.join(ROOT, 'docs', 'build', 'evidence', 'WP5');
+const F0 = fx('F0');
+const F1 = fx('F1');
+// evidence (contact sheets, re-check JSON) goes to a temp folder; PEAK_MEDIA_EVIDENCE=1 keeps it under $TMPDIR/peak-media-evidence/WP5
+const EVIDENCE = process.env.PEAK_MEDIA_EVIDENCE ? path.join(os.tmpdir(), 'peak-media-evidence', 'WP5') : tmpDir('pm-brd-evidence-');
 const NO_KEY = { TTS_OPENROUTER_API_KEY: '' };
 
 const framemd5 = (mp4) => spawnSync('ffmpeg', ['-v', 'error', '-i', mp4, '-map', '0:v', '-f', 'framemd5', '-'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l && !l.startsWith('#')).join('\n');
@@ -113,11 +116,11 @@ function plateOneFixture() {
   return { dir, plate };
 }
 
-test('AC-BRD-02: F1 plate 1 rendered with the default and a synthetic pack differs in colours and fonts only (contact sheets in evidence/WP5)', () => {
+test('AC-BRD-02: F1 plate 1 rendered with the default and a synthetic pack differs in colours and fonts only (contact sheets in the evidence folder)', () => {
   const { dir, plate } = plateOneFixture();
   const outs = {};
   // evidence files are written only when asked (PEAK_MEDIA_EVIDENCE=1), so a normal test run leaves the tree clean
-  const sheetDir = process.env.PEAK_MEDIA_EVIDENCE ? EVIDENCE : tmpDir('pm-brd02-sheets-');
+  const sheetDir = EVIDENCE;
   for (const [name, pack] of [['default', DEFAULT], ['alt', ALT]]) {
     const out = tmpDir(`pm-brd02-${name}-`);
     const r = run(SKEL, ['--fixture', dir, '--brand', pack, '--out', out], { env: NO_KEY });
@@ -223,9 +226,58 @@ test('re-check WP2 F-9: F0 renders offline with brand-packs/default, identical t
   assert.equal(r3.status, 0, r3.stderr);
   assert.notEqual(framemd5(path.join(out3, 'renders', 'plates', 'p1.mp4')), md5On, 'removing the woff2 files changes the render');
   writeFileSync(path.join(EVIDENCE, 'recheck-SKL-06-default.json'), JSON.stringify({
-    fixture: 'docs/build/fixtures/F0', brand: 'brand-packs/default', isolation: wrap[0],
+    fixture: 'evals/fixtures/F0', brand: 'brand-packs/default', isolation: wrap[0],
     offlineEqualsOnline: true, fontsRemovedDiffers: true, frames: md5On.split('\n').length,
   }, null, 2) + '\n');
 });
 
 before(() => { mkdirSync(EVIDENCE, { recursive: true }); });
+
+// #32: captions take the pack's font, colour and bar style; position and safe area stay the default's.
+// Measured in HyperFrames' headless browser (file://, no network): a page with its own custom
+// properties, the caption sheet as capture injects it, and a probe that dumps computed styles.
+const CAPTION_PROBE = `<script>
+document.fonts.ready.then(() => setTimeout(() => {
+  const cs = (sel) => getComputedStyle(document.querySelector(sel));
+  const c = cs('.pm-caption'), w = cs('.pm-caption-wrap');
+  const out = { family: c.fontFamily, color: c.color, background: c.backgroundColor, radius: c.borderTopLeftRadius,
+    position: w.position, bottom: w.bottom, pageColor: cs('#page').color,
+    loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')) };
+  const pre = document.createElement('pre'); pre.id = 'OUT'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+}, 50));
+</script>`;
+function captionStyle(css) {
+  const dir = tmpDir('pm-brd04-');
+  const file = path.join(dir, 'page.html');
+  writeFileSync(file, `<!doctype html><html><head><style>:root { --color-fg: rgb(1, 2, 3); } #page { color: var(--color-fg); }</style></head>`
+    + `<body><p id="page">page text</p><style>${css}</style><div class="pm-caption-wrap"><div class="pm-caption">Caption text</div></div>${CAPTION_PROBE}</body></html>`);
+  const r = spawnSync(browserPath(), ['--headless', '--disable-gpu', '--no-sandbox', '--allow-file-access-from-files', '--window-size=1280,720',
+    '--virtual-time-budget=10000', '--dump-dom', 'file://' + file], { encoding: 'utf8', timeout: 60_000 });
+  const m = /<pre id="OUT">([\s\S]*?)<\/pre>/.exec(r.stdout ?? '');
+  assert.ok(m, `caption probe produced output (${(r.stderr ?? '').slice(0, 200)})`);
+  return JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+}
+const rgb = (h) => `rgb(${hex(h).join(', ')})`;
+
+test('AC-BRD-04: captions take the brand pack\'s font and colours; position, --caption-css and the no-pack default are unchanged', async () => {
+  const neutral = captionStyle(DEFAULT_CAPTION_CSS);
+  for (const pack of [DEFAULT, ALT]) {
+    const s = captionStyle(brandCaptionCss(pack));
+    const family = /--font-body\s*:\s*['"]?([^'",;]+)/.exec(readFileSync(path.join(pack, 'tokens.css'), 'utf8'))[1].trim();
+    assert.match(s.family, new RegExp(`^["']?${family}`), `${path.basename(pack)}: caption font is the pack's body font`);
+    assert.ok(s.loaded.includes(family), `${path.basename(pack)}: ${family} loaded from the pack (${s.loaded})`);
+    assert.equal(s.color, rgb(token(pack, '--color-fg')), `${path.basename(pack)}: caption colour is --color-fg`);
+    assert.equal(s.radius, token(pack, '--radius'), `${path.basename(pack)}: bar radius is --radius`);
+    assert.deepEqual([s.position, s.bottom], [neutral.position, neutral.bottom], `${path.basename(pack)}: same position as the neutral bar`);
+    assert.equal(s.pageColor, 'rgb(1, 2, 3)', `${path.basename(pack)}: the page's own --color-fg is untouched`);
+  }
+  // which style a take gets: --caption-css > --brand (or the plates' pack) > neutral
+  const X = path.join(ROOT, 'skills', 'video-capture', 'examples', 'deck');
+  const base = { storyboard: path.join(X, 'storyboard.mjs'), script: path.join(X, 'script.md'), out: path.join(tmpDir('pm-brd04-plan-'), 'o.mp4'), url: 'https://example.com' };
+  const own = path.join(tmpDir('pm-brd04-css-'), 'own.css');
+  writeFileSync(own, '.pm-caption { color: red; }');
+  assert.equal((await planTake(base)).captionCss, DEFAULT_CAPTION_CSS, 'no pack: neutral');
+  assert.equal((await planTake({ ...base, brand: ALT })).captionCss, brandCaptionCss(ALT), '--brand: the pack style');
+  assert.equal((await planTake({ ...base, brand: ALT, 'caption-css': own })).captionCss, '.pm-caption { color: red; }', '--caption-css wins');
+  await assert.rejects(planTake({ ...base, brand: path.join(ROOT, 'no-such-pack') }), /--brand .*no such folder/);
+});

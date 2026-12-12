@@ -2,7 +2,7 @@
 // the beat rules, beat timing, the visible cursor, navigation, animated scrolling, and the grep
 // that none of the pre-beat() storyboard calls is left in code. Pages are served on 127.0.0.1 — no internet; the
 // narrated deck uses a fake/tone spine with no key.
-// Captures are real time: run this file alone (`node --test <this file>` or ac-run --wp WP12).
+// Captures are real time: run this file alone (`node --test <this file>`).
 //
 // Set PEAK_MEDIA_EVIDENCE_DIR to keep the contact sheets and measurements (JPEG/JSON only);
 // otherwise they are written to the temp dir and deleted.
@@ -249,7 +249,7 @@ test('AC-W2V-07: scrollBy(container, {y: 1500, ms: 600}) at 30 fps shows at leas
   assert.ok(diffs.reduce((a, b) => a + b, 0) > 5, 'the list moved');
 });
 
-test('AC-W2V-08: none of the pre-beat() storyboard calls is left in code files under skills/, evals/ and docs/build/fixtures/', () => {
+test('AC-W2V-08: none of the pre-beat() storyboard calls is left in code files under skills/ and evals/', () => {
   const re = new RegExp(['\\bsa', 'y\\(|wait', 'ForVoice'].join(''));
   const hits = [];
   const walk = (dir) => {
@@ -262,7 +262,7 @@ test('AC-W2V-08: none of the pre-beat() storyboard calls is left in code files u
       }
     }
   };
-  const dirs = ['skills', 'evals', path.join('docs', 'build', 'fixtures')].map((d) => path.join(ROOT, d));
+  const dirs = ['skills', 'evals'].map((d) => path.join(ROOT, d));
   for (const d of dirs) { assert.ok(existsSync(d), d); walk(d); }
   assert.deepEqual(hits, [], `pre-beat() calls left in code:\n${hits.join('\n')}`);
   // control: the pattern does catch both spellings
