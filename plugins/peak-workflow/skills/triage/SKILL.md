@@ -4,7 +4,7 @@ description: |
   Advisory routing for an incoming GitHub issue or ad-hoc request — sizes the request against
   the TOR requirements baseline, product vision, and ConOps, then recommends one of
   HEAVY / AMEND / EPIC / TRIVIAL. On user confirm, dispatches `/add`, `/quick-fix`, or (for a
-  change to one existing requirement) `/capture-requirements <TOR-ID>` in-session via the Skill
+  change to one existing requirement) `/capture-requirements` with a TOR ID in-session via the Skill
   tool; for HEAVY outcomes, prints the commands to run in a fresh session.
   Writes no state files.
   Use when a new request arrives (GitHub issue or free text) and you need to decide which
@@ -43,7 +43,7 @@ Read the following to build a picture of the project's current direction:
 2. `docs/product-vision-planning/product-vision.md` — the vision statement and in-scope/out-of-scope boundaries.
 3. `docs/product-vision-planning/concept-of-operations.md` — operational scenarios the product supports.
 4. The phase indexes under `docs/implementation-plan/phase-*/index.md` — read them to see what phases and epics exist in the plan. Supplement with spot-checks of `docs/implementation-plan/status/epic-*.md` sidecars if you need status counts.
-5. **TOR requirements baseline.** Glob `docs/requirements/*.feature.md` and read the Scenarios
+5. **TOR requirements baseline** (TOR: Tool Operational Requirement, a term from RTCA DO-330). Glob `docs/requirements/*.feature.md` and read the Scenarios
    (IDs, titles, steps). Also check which TOR IDs are already in epic sidecars'
    `requirements:` fields to identify "already planned" vs. "unplanned" TOR IDs. A requirement
    under a `# Safety` banner is a **Safety requirement**. Whenever this skill prints a title, it

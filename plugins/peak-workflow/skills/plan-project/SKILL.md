@@ -12,7 +12,7 @@ description: |
 ---
 
 You are deriving a full implementation plan — phases, epics, and epic specs — from the project's
-TOR requirements baseline (`docs/requirements/*.feature.md`), informed by the product vision and
+TOR (Tool Operational Requirement, a term from RTCA DO-330) requirements baseline (`docs/requirements/*.feature.md`), informed by the product vision and
 concept of operations documents.
 
 The user's request: $ARGUMENTS

@@ -17,7 +17,7 @@ description: |
 argument-hint: "<issue-number | free-text description>"
 ---
 
-You are implementing a small fix via the lightweight quick-fix path. Unlike `/peak-workflow:start-epic`, this path does **not** create an epic spec, does **not** touch `docs/implementation-plan/index.md`, and does **not** write a handoff file. The commit message (and optional PR) is the permanent record.
+You are implementing a small fix via the lightweight quick-fix path. Requirements are TORs (Tool Operational Requirements, a term from RTCA DO-330). Unlike `/peak-workflow:start-epic`, this path does **not** create an epic spec, does **not** touch `docs/implementation-plan/index.md`, and does **not** write a handoff file. The commit message (and optional PR) is the permanent record.
 
 A quick-fix **adds no tests** and commits no screenshots. Requirements-based testing — levels, doubles, citing, and the coverage guard — is defined once, in the **Requirements-based tests** block of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`; this file cites it. The only tests a quick-fix writes are the system-level tests of a doctor *convert* batch (Test-Batch Mode below).
 
