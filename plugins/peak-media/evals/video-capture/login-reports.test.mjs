@@ -6,7 +6,7 @@
 // Set PEAK_MEDIA_EVIDENCE_DIR to keep the contact sheet and measurements (JPEG/JSON only).
 import { test, before, after } from '../helpers/suite.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, chmodSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, chmodSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
@@ -131,7 +131,17 @@ test('WP14 signin: the target file, refusals, durations (no browser)', () => {
     mkdirSync(path.join(proj, 'web2video'), { recursive: true });
     assert.throws(() => signinTarget('https://app.example.test/login', 'web2video/s.json', proj), (e) => e.code === 2 && /inside .*web2video.*auth\/app\.example\.test\.json/.test(e.message));
     assert.throws(() => signinTarget('https://app.example.test', path.join(ROOT, 's.json')), (e) => e.code === 2 && /git work tree .*leave out --save to use .*auth\/app\.example\.test\.json/.test(e.message));
-    assert.equal(signinTarget('https://app.example.test', path.join(proj, 's.json'), proj).file, path.join(proj, 's.json'), 'outside both: allowed');
+    assert.equal(signinTarget('https://app.example.test', path.join(proj, 's.json'), proj).file, path.join(realpathSync.native(proj), 's.json'), 'outside both: allowed');
+    // #29: a symlinked spelling of either path is still refused (/var -> /private/var on macOS)
+    if (process.platform !== 'win32') {
+      const alias = path.join(tmp, 'proj-alias');
+      symlinkSync(proj, alias);
+      assert.throws(() => signinTarget('https://app.example.test', path.join(realpathSync.native(proj), 'web2video', 's.json'), alias), (e) => e.code === 2 && /inside .*web2video/.test(e.message), 'cwd through a symlink, --save by its real path');
+      assert.throws(() => signinTarget('https://app.example.test', path.join(alias, 'web2video', 'new', 's.json'), proj), (e) => e.code === 2 && /inside .*web2video/.test(e.message), '--save through a symlink, folder not created yet');
+      const repoAlias = path.join(tmp, 'repo-alias');
+      symlinkSync(ROOT, repoAlias);
+      assert.throws(() => signinTarget('https://app.example.test', path.join(repoAlias, 's.json'), tmp), (e) => e.code === 2 && /git work tree/.test(e.message), '--save into a git work tree through a symlink');
+    }
     assert.throws(() => signinTarget('ftp://x', undefined), /http\(s\) URL/);
   } finally {
     if (prev === undefined) delete process.env.CLAUDE_PLUGIN_DATA; else process.env.CLAUDE_PLUGIN_DATA = prev;
@@ -166,6 +176,14 @@ test('WP14 signin: --help/--version, bad input and a missing headed browser are 
   assert.equal(spy.launched(), false, 'no browser for bad input');
   const r = one(['http://127.0.0.1:1'], /capture signin needs Playwright's Chromium .* — run .*setup\.mjs/, { PEAK_MEDIA_HEADED_BROWSER_PATH: path.join(tmp, 'no-chromium') });
   assert.equal(r.code, 3);
+  // #29: a headed browser that is on disk but will not start is one actionable line, exit 3 (not 70)
+  if (process.platform !== 'win32') {
+    const broken = path.join(tmp, 'broken-chromium.sh');
+    writeFileSync(broken, '#!/bin/sh\necho "cannot open display" >&2\nexit 1\n');
+    chmodSync(broken, 0o755);
+    const b = one(['http://127.0.0.1:1'], /^capture signin: the headed browser did not start \(.+\) — run .*setup\.mjs/, { PEAK_MEDIA_HEADED_BROWSER_PATH: broken });
+    assert.equal(b.code, 3);
+  }
 });
 
 test('WP14 signin: the session is saved 0600 when the last tab closes; only the path is printed', async () => {

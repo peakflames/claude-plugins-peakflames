@@ -8,6 +8,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] — UNDER DEVELOPMENT
 
+### Fixed
+
+- **`capture signin --save` resolves symlinks** — a `web2video/` folder or git work tree reached through a symlinked path (e.g. `/var` → `/private/var`) is now refused like the direct path.
+- **A headed browser that won't start is one line** — `capture signin` and `capture --headed` print one actionable line and exit 3, not Playwright's log and exit 70.
+- **Interrupted renders leave no temp files** — a stopped step gets SIGTERM (Windows: `taskkill` without `/F`) and 1.5 s before it is killed, and HyperFrames renders keep `hf-render-*` and Chrome profiles in the watchdog's own temp folder.
+
 ### Removed
 
 - **Build-orchestration records** — `docs/build/` (plans, briefs, verify reports, evidence, `ac-run`; about 29 MB) is gone, in commit feb6dd9. Fixtures moved to `evals/fixtures/`, the skeleton to `evals/helpers/`, decisions to `docs/decisions.md`. Evals no longer write evidence into the repo.

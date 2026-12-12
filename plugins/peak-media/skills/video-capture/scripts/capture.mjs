@@ -12,7 +12,7 @@
 // manifest (D11) and prints a report (size, beats, page errors).
 // `capture signin <url>` (DEC-47/49) opens Playwright's own Chromium headed, lets the user sign in
 // by hand, and saves the session when the last tab closes (U4); --storage-state replays it.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, rmSync, mkdtempSync, linkSync, copyFileSync, createReadStream, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync, rmSync, mkdtempSync, linkSync, copyFileSync, createReadStream, chmodSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
@@ -359,6 +359,16 @@ function requirePlaywright() {
   const pwVersion = JSON.parse(readFileSync(path.join(pwRoot, 'package.json'), 'utf8')).version;
   if (pwVersion !== pins().playwright) throw new CliError(`Playwright ${pwVersion} found but ${pins().playwright} is pinned — run ${SETUP}`, EXIT.MISSING_PREREQ);
   return pwEntry;
+}
+
+/** chromium.launch(), with a launch failure as one actionable line (exit 3) instead of Playwright's log. */
+async function launchBrowser(chromium, opts) {
+  try {
+    return await chromium.launch(opts);
+  } catch (e) {
+    const first = String(e?.message ?? e).split('\n')[0].replace(/^browserType\.launch:\s*/, '');
+    throw new CliError(`the ${opts.headless ? '' : 'headed '}browser did not start (${first}) — run ${SETUP} to reinstall it${opts.headless ? '' : '; a headed browser also needs a desktop session'}`, EXIT.MISSING_PREREQ);
+  }
 }
 
 /** Playwright's own Chromium (DEC-49), which `signin` and `--headed` launch; one line if it is missing. */
@@ -790,7 +800,7 @@ export async function capture(plan) {
     const url = plan.page.kind === 'local' ? server.url + encodeURIComponent(plan.page.file) : plan.page.url;
     log(`launching ${plan.headed ? 'headed ' : ''}browser (${viewport.width}x${viewport.height}, ${fps} fps, mode ${mode}${plan.storageState ? ', signed in' : ''})`);
     // --headed (DEC-49, U5): Playwright's own Chromium in a visible window; same screencast, same grid
-    browser = await chromium.launch({ executablePath: plan.headed ?? plan.chrome, headless: !plan.headed });
+    browser = await launchBrowser(chromium, { executablePath: plan.headed ?? plan.chrome, headless: !plan.headed });
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, ...(plan.storageState && { storageState: plan.storageState }) });
     // storyboard `hide` (privacy): in place before the first navigation, so it holds from frame 0
     // and across every goto()
@@ -1202,6 +1212,16 @@ export function parseDuration(v, flag = '--timeout') {
 /** Where sessions live by default: <data dir>/auth (created 0700). */
 export const authDir = () => path.join(dataDir(), 'auth');
 
+/** `p` with symlinks resolved: the real path of its nearest existing ancestor, plus the rest. */
+function realish(p) {
+  const rest = [];
+  for (let d = path.resolve(p); ; d = path.dirname(d)) {
+    try { return path.join(realpathSync.native(d), ...rest.reverse()); } catch { /* not there yet: go up */ }
+    if (path.dirname(d) === d) return path.resolve(p);
+    rest.push(path.basename(d));
+  }
+}
+
 /** The git work tree containing `p` (walking up from it), or null. */
 function gitWorkTree(p) {
   for (let d = path.resolve(p); ; d = path.dirname(d)) {
@@ -1220,9 +1240,10 @@ export function signinTarget(url, save, cwd = process.cwd()) {
   if (!u || !/^https?:$/.test(u.protocol)) throw usageError(`signin needs the http(s) URL of the sign-in page, got '${url}'`);
   const def = path.join(authDir(), `${u.hostname}.json`);
   if (!save) return { url: u.href, host: u.hostname, file: def, isDefault: true };
-  const file = path.resolve(cwd, save);
+  // compare real paths, so a symlinked spelling (/var -> /private/var) cannot slip past either check
+  const file = realish(path.resolve(cwd, save));
   if (path.extname(file).toLowerCase() !== '.json') throw usageError(`--save must end in .json, got '${path.basename(file)}'`);
-  const project = path.resolve(cwd, 'web2video');
+  const project = realish(path.resolve(cwd, 'web2video'));
   const rel = path.relative(project, file);
   if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) throw usageError(`--save ${file} is inside ${project} — a session is a credential and never goes in a project; leave out --save to use ${def}`);
   const tree = gitWorkTree(path.dirname(file));
@@ -1252,7 +1273,7 @@ export async function signin(url, values) {
   const pw = await import(pathToFileURL(requirePlaywright()).href);
   const exe = requireHeadedBrowser('capture signin');
   const chromium = (pw.default ?? pw).chromium;
-  const browser = await chromium.launch({ executablePath: exe, headless: false });
+  const browser = await launchBrowser(chromium, { executablePath: exe, headless: false });
   let timer;
   try {
     const context = await browser.newContext({ viewport: null });
