@@ -2,7 +2,7 @@
 
 **Status:** Draft for review · 2026-11-10
 **Ships in:** peak-media 0.2.0 (its entry is already open as UNDER DEVELOPMENT in `CHANGELOG.md`)
-**Build records:** the `docs/build/` files this plan names (`acceptance.md`, `wp/`) were removed in commit REMOVAL_SHA; read them with `git show REMOVAL_SHA^:plugins/peak-media/docs/build/<path>`.
+**Build records:** the `docs/build/` files this plan names (`acceptance.md`, `wp/`) were removed in commit feb6dd9; read them with `git show feb6dd9^:plugins/peak-media/docs/build/<path>`.
 
 ## TL;DR
 
