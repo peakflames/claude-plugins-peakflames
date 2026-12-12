@@ -1,3 +1,0 @@
-$ ac-run --trace
-PASS  trace: 79 ACs, 12 briefs, 0 problem(s)
-exit=0

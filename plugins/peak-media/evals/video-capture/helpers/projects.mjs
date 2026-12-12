@@ -5,12 +5,12 @@
 //                             o.url overrides every plate's live.url (the evals pass a local page)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ROOT, run } from '../../helpers/run.mjs';
+import { ROOT, fx, run } from '../../helpers/run.mjs';
 
 export const CAPTURE = 'skills/video-capture/scripts/capture.mjs';
 export const SPINE = 'skills/video-spine/scripts/spine.mjs';
 export const DECK = path.join(ROOT, 'skills', 'video-capture', 'examples', 'deck');
-export const F3 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F3');
+export const F3 = fx('F3');
 export const LOCAL_PAGE = path.join(ROOT, 'evals', 'video-capture', 'fixtures', 'live-page', 'index.html');
 export const NO_KEY = { PEAK_MEDIA_OPENROUTER_API_KEY: '', TTS_OPENROUTER_API_KEY: '' };
 

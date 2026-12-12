@@ -9,12 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { run, ROOT, fx, tmpDir } from '../helpers/run.mjs';
 
-const SKEL = 'docs/build/tools/skeleton.mjs';
+const SKEL = 'evals/helpers/skeleton.mjs';
 const DEFAULT = path.join(ROOT, 'brand-packs', 'default');
 const ALT = fx('brand-alt');
-const F0 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F0');
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
-const EVIDENCE = path.join(ROOT, 'docs', 'build', 'evidence', 'WP5');
+const F0 = fx('F0');
+const F1 = fx('F1');
+// evidence (contact sheets, re-check JSON) goes to a temp folder; PEAK_MEDIA_EVIDENCE=1 keeps it under $TMPDIR/peak-media-evidence/WP5
+const EVIDENCE = process.env.PEAK_MEDIA_EVIDENCE ? path.join(os.tmpdir(), 'peak-media-evidence', 'WP5') : tmpDir('pm-brd-evidence-');
 const NO_KEY = { TTS_OPENROUTER_API_KEY: '' };
 
 const framemd5 = (mp4) => spawnSync('ffmpeg', ['-v', 'error', '-i', mp4, '-map', '0:v', '-f', 'framemd5', '-'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l && !l.startsWith('#')).join('\n');
@@ -113,11 +114,11 @@ function plateOneFixture() {
   return { dir, plate };
 }
 
-test('AC-BRD-02: F1 plate 1 rendered with the default and a synthetic pack differs in colours and fonts only (contact sheets in evidence/WP5)', () => {
+test('AC-BRD-02: F1 plate 1 rendered with the default and a synthetic pack differs in colours and fonts only (contact sheets in the evidence folder)', () => {
   const { dir, plate } = plateOneFixture();
   const outs = {};
   // evidence files are written only when asked (PEAK_MEDIA_EVIDENCE=1), so a normal test run leaves the tree clean
-  const sheetDir = process.env.PEAK_MEDIA_EVIDENCE ? EVIDENCE : tmpDir('pm-brd02-sheets-');
+  const sheetDir = EVIDENCE;
   for (const [name, pack] of [['default', DEFAULT], ['alt', ALT]]) {
     const out = tmpDir(`pm-brd02-${name}-`);
     const r = run(SKEL, ['--fixture', dir, '--brand', pack, '--out', out], { env: NO_KEY });
@@ -223,7 +224,7 @@ test('re-check WP2 F-9: F0 renders offline with brand-packs/default, identical t
   assert.equal(r3.status, 0, r3.stderr);
   assert.notEqual(framemd5(path.join(out3, 'renders', 'plates', 'p1.mp4')), md5On, 'removing the woff2 files changes the render');
   writeFileSync(path.join(EVIDENCE, 'recheck-SKL-06-default.json'), JSON.stringify({
-    fixture: 'docs/build/fixtures/F0', brand: 'brand-packs/default', isolation: wrap[0],
+    fixture: 'evals/fixtures/F0', brand: 'brand-packs/default', isolation: wrap[0],
     offlineEqualsOnline: true, fontsRemovedDiffers: true, frames: md5On.split('\n').length,
   }, null, 2) + '\n');
 });

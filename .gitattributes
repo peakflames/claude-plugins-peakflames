@@ -1,8 +1,6 @@
 # peak-media's evals and skill files parse text with \n (frontmatter, tables, fixtures compared byte
 # for byte): keep LF on every OS, Windows checkouts included (DEC-53).
 plugins/peak-media/** text=auto eol=lf
-# build evidence is a record: leave its bytes exactly as captured
-plugins/peak-media/docs/build/evidence/** -text
 # peak-workflow's driver, referee, skills and their tests compare text with \n (skill text, golden reports,
 # seed projects): keep LF on every OS, so a Windows install (core.autocrlf=true) reads what macOS does.
 plugins/peak-workflow/** text=auto eol=lf

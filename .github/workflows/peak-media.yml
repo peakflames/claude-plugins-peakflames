@@ -83,7 +83,6 @@ jobs:
             "$PM/evals/platform/*.test.mjs" \
             "$PM/evals/verify/verify-tools.test.mjs" \
             "$PM/evals/contracts/*.test.mjs" \
-            "$PM/evals/trace/*.test.mjs" \
             "$PM/evals/packaging/packaging.test.mjs" \
             "$PM/evals/smoke/smoke.test.mjs"
 

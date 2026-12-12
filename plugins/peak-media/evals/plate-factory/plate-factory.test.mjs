@@ -4,7 +4,7 @@ import { test, before, after } from '../helpers/suite.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync, writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, cpSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { run, baseline, ROOT, tmpDir } from '../helpers/run.mjs';
+import { run, baseline, ROOT, fx, tmpDir } from '../helpers/run.mjs';
 import { validateFile } from '../../lib/schemas.mjs';
 import { loadTranscript, checkAll, checkGates, checkStoryboardFirst, checkSelfReview, checkRuntimesFirst, plateWrites, expandLoops, gateLines, GATES } from './transcript.mjs';
 import { fixtureFiles } from './fixtures/generate.mjs';
@@ -13,7 +13,7 @@ const HERE = path.join(ROOT, 'evals', 'plate-factory');
 const CHECKER = 'evals/plate-factory/check-transcript.mjs';
 const RETIME = 'skills/plate-factory/scripts/retime-plates.mjs';
 const SPINE = 'skills/video-spine/scripts/spine.mjs';
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
+const F1 = fx('F1');
 const NO_KEY = { PEAK_MEDIA_OPENROUTER_API_KEY: '', TTS_OPENROUTER_API_KEY: '' };
 const session = (name) => path.join(HERE, 'fixtures', name, 'session.jsonl');
 const load = (name) => loadTranscript(session(name));
@@ -98,7 +98,7 @@ test('skill docs + checker: gates 2, 5, 6, 7 are printed by their scripts; an ec
 
 test('scripts print gates 5 and 6: render-plate --pipeline-test and gate build, PASS and FAIL forms (WP9 round 5)', () => {
   const proj = scratch('pm-gates-');
-  cpSync(path.join(ROOT, 'docs', 'build', 'fixtures', 'F0'), proj, { recursive: true });
+  cpSync(fx('F0'), proj, { recursive: true });
   const plan = JSON.parse(readFileSync(path.join(proj, 'plates.json'), 'utf8'));
   plan.brand = path.join(ROOT, 'brand-packs', 'default');
   writeFileSync(path.join(proj, 'plates.json'), JSON.stringify(plan, null, 2));
@@ -456,7 +456,7 @@ test('round 7: a defect status is an explicit trailing token; gate build prints 
   const usage = run(GATE, ['nope', ROOT]);
   assert.equal(usage.code, 2);
   assert.match(usage.stdout, /^GATE 6 build: FAIL — unknown gate 'nope'/m);
-  const noFf = run(GATE, ['build', path.join(ROOT, 'docs', 'build', 'fixtures', 'F1')], { env: { PEAK_MEDIA_FFMPEG: '/nonexistent/ffmpeg' } });
+  const noFf = run(GATE, ['build', fx('F1')], { env: { PEAK_MEDIA_FFMPEG: '/nonexistent/ffmpeg' } });
   assert.equal(noFf.code, 3);
   assert.match(noFf.stdout, /^GATE 6 build: FAIL — ffmpeg not found/m);
 });

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync, copyFileSync, writeFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
-import { run, ROOT, pluginVersion, tmpDir } from '../helpers/run.mjs';
+import { run, ROOT, fx, pluginVersion, tmpDir } from '../helpers/run.mjs';
 import { depsDir as depsRoot } from '../../lib/deps.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -16,8 +16,8 @@ const REPO = path.resolve(ROOT, '..', '..');
 // DEC-45 (supersedes DEC-21's five in part): the five engine skills plus the web2video front door
 const SKILLS = ['plate-factory', 'video-spine', 'video-plates', 'video-capture', 'video-assemble', 'web2video'];
 const NO_KEY = { PEAK_MEDIA_OPENROUTER_API_KEY: '', TTS_OPENROUTER_API_KEY: '' };
-const F0 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F0');
-const F1 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F1');
+const F0 = fx('F0');
+const F1 = fx('F1');
 const DEFAULT_PACK = path.join(ROOT, 'brand-packs', 'default');
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const lines = (s) => s.trim().split('\n').filter(Boolean);
@@ -281,7 +281,7 @@ test('AC-PKG-08: setup + F0 with a prerequisite missing (ffmpeg, browser, key) p
     assert.doesNotMatch(r.stderr, /\n\s+at /, `${what}: no stack trace`);
   };
   const empty = tmpDir('pm-pkg08-data-');
-  const f0 = (env) => run('docs/build/tools/skeleton.mjs', ['--fixture', F0, '--brand', DEFAULT_PACK, '--out', tmpDir('pm-pkg08-')], { env: { ...NO_KEY, ...env } });
+  const f0 = (env) => run('evals/helpers/skeleton.mjs', ['--fixture', F0, '--brand', DEFAULT_PACK, '--out', tmpDir('pm-pkg08-')], { env: { ...NO_KEY, ...env } });
 
   // ffmpeg
   const noFf = { PEAK_MEDIA_FFMPEG: path.join(empty, 'no-ffmpeg') };
@@ -306,7 +306,7 @@ test('AC-PKG-08: setup + F0 with a prerequisite missing (ffmpeg, browser, key) p
   assert.ok(Date.now() - t0 < 5000, 'the key check fails fast, before any synthesis');
 
   // and with nothing missing, F0 passes
-  const ok = run('docs/build/tools/skeleton.mjs', ['--fixture', F0, '--brand', DEFAULT_PACK, '--out', tmpDir('pm-pkg08-ok-')], { env: NO_KEY });
+  const ok = run('evals/helpers/skeleton.mjs', ['--fixture', F0, '--brand', DEFAULT_PACK, '--out', tmpDir('pm-pkg08-ok-')], { env: NO_KEY });
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
   assert.equal(run('scripts/setup.mjs', ['--version']).stdout.trim(), pluginVersion());
 });

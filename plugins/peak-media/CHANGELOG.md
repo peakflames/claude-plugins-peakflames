@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] — UNDER DEVELOPMENT
 
+### Removed
+
+- **Build-orchestration records** — `docs/build/` (plans, briefs, verify reports, evidence, `ac-run`; about 29 MB) is gone, in commit REMOVAL_SHA. Fixtures moved to `evals/fixtures/`, the skeleton to `evals/helpers/`, decisions to `docs/decisions.md`. Evals no longer write evidence into the repo.
+
 ## [0.3.0] — 2026-11-11
 
 ### Added

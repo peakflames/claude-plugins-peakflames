@@ -6,8 +6,8 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { run, ROOT, fx, tmpDir } from '../helpers/run.mjs';
 
-const SKEL = 'docs/build/tools/skeleton.mjs';
-const F0 = path.join(ROOT, 'docs', 'build', 'fixtures', 'F0');
+const SKEL = 'evals/helpers/skeleton.mjs';
+const F0 = fx('F0');
 const BRAND = fx('brand-min'); // default pack lands in WP5
 const NO_KEY = { TTS_OPENROUTER_API_KEY: '' };
 let out;

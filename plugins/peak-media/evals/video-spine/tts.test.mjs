@@ -18,7 +18,7 @@ import { pcmToWav, wavInfo } from '../../lib/tts/wav.mjs';
 import { probe } from '../../lib/ffmpeg.mjs';
 
 const SV = 'skills/video-spine/scripts/sample-voice.mjs';
-const F1 = JSON.parse(readFileSync(path.join(ROOT, 'docs', 'build', 'fixtures', 'F1', 'spine', 'manifest.json'), 'utf8'));
+const F1 = JSON.parse(readFileSync(fx('F1', 'spine', 'manifest.json'), 'utf8'));
 const tmp = (p) => tmpDir(`pm-tts-${p}-`);
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
 const KEY = 'sk-or-v1-TESTSECRET0123456789';

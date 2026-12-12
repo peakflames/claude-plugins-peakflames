@@ -2,6 +2,7 @@
 
 **Status:** Draft for review · 2026-11-10
 **Ships in:** peak-media 0.2.0 (its entry is already open as UNDER DEVELOPMENT in `CHANGELOG.md`)
+**Build records:** the `docs/build/` files this plan names (`acceptance.md`, `wp/`) were removed in commit REMOVAL_SHA; read them with `git show REMOVAL_SHA^:plugins/peak-media/docs/build/<path>`.
 
 ## TL;DR
 
@@ -40,7 +41,7 @@ and receives, after one approval:
 
 ## 2. Decisions (settled 2026-11-10)
 
-Recorded in `docs/build/decisions.md` as DEC-44 to DEC-48.
+Recorded in `docs/decisions.md` as DEC-44 to DEC-48.
 
 | # | Decision | Choice |
 |---|---|---|
@@ -346,7 +347,7 @@ Methods: `script` (automated eval under `evals/`), `still` (a reviewer reads a c
 `UAT` (a §8 case), `manual` (the user). Each `AC-W2V-*` and `AC-UAT-*` ID becomes a row in
 `docs/build/acceptance.md` (`UAT` rows use method `manual`), added in the same commit as the
 `wp/WP1x/brief.md` that owns it: `ac-run --trace` fails on a row no brief lists. The decisions
-behind this plan are DEC-44 to DEC-48 in `docs/build/decisions.md`.
+behind this plan are DEC-44 to DEC-48 in `docs/decisions.md`.
 
 **Storyboard API**
 
@@ -475,7 +476,7 @@ numbering (WP1 to WP10 are taken). Each one starts by writing `docs/build/wp/WP1
 adding the register rows it owns in the same commit.
 
 1. **WP11 Unknowns.** Settle U1 to U5; report before writing capture code. Record the answers as
-   run-time findings in `docs/build/decisions.md`.
+   run-time findings in `docs/decisions.md`.
 2. **WP12 `beat()` API.** Script and spine lookup, beat rules, helpers, and cursor in `capture.mjs`;
    remove `say()` and `waitForVoice()`; rewrite both examples and `evals/video-capture/*`.
    Verify AC-W2V-01 to 08.
