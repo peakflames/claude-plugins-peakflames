@@ -98,6 +98,19 @@ test('AC-W2V-40: exactly six skills (web2video included), each named for its fol
   assert.match(desc.slice(at), /^Triggers on:(?:\s*"[^"]+",?)+\.?$/, 'the description ends with the Triggers on: line (quoted phrases only)');
 });
 
+// claude.ai stores a skill description cut to 1024 characters and with angle brackets removed, and
+// warns on install: keep every description within both limits.
+test('every skill description fits claude.ai: at most 1024 characters and no <...>', () => {
+  for (const s of skillDirs()) {
+    const front = frontmatter(s);
+    const block = /^description: \|[-+]?\n((?: {2}.*\n?|\n)+)/m.exec(front);
+    const desc = block ? block[1].split('\n').map((l) => l.replace(/^ {2}/, '')).join('\n').trim() : /^description:\s*(.*)$/m.exec(front)?.[1].trim();
+    assert.ok(desc, `skills/${s}/SKILL.md has a description`);
+    assert.ok(desc.length <= 1024, `skills/${s}: description is ${desc.length} characters (max 1024)`);
+    assert.deepEqual(desc.match(/<[^>]*>/g) ?? [], [], `skills/${s}: description has no angle brackets`);
+  }
+});
+
 test('AC-PKG-07: VENDORED.md gives source, commit, date, licence and local changes for every vendor folder; GSAP and fonts are listed', () => {
   const doc = readFileSync(path.join(ROOT, 'VENDORED.md'), 'utf8');
   const sections = doc.split(/^## /m).slice(1).map((s) => ({ head: s.split('\n')[0], body: s }));
