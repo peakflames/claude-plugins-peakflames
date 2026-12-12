@@ -10,11 +10,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **Skill descriptions fit claude.ai limits** — `doctor`'s description is under 1,024 characters and `triage`'s has no angle brackets, so claude.ai installs the plugin without warnings or truncation.
+- **Skill descriptions fit claude.ai limits** — `doctor` is under 1,024 characters and `triage` has no angle brackets, so claude.ai installs without warnings.
 
 ### Documentation
 
-- **TOR is defined** — README, plugin CLAUDE.md, each skill and the feature template expand TOR on first use as Tool Operational Requirement, a term from RTCA DO-330; `setup` carries the definition into projects' CLAUDE.md and requirements README. Refs #53.
+- **TOR is defined** — skills, READMEs, CLAUDE.md and the feature template spell out Tool Operational Requirement (RTCA DO-330) on first use. Refs #53.
+- **README on E2E-only testing** — static web and desktop projects test through the running app; raise `budgets.testRunMin` if autopilot test runs time out.
 
 ## [3.2.0] — 2026-12-09
 

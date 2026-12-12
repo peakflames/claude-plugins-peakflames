@@ -53,7 +53,7 @@ entries. It lives in the same two-files-in-sync relationship as a plugin version
 
 Changelog entries are a scannable record, not a design doc. Keep them tight:
 
-- **One bullet per change; each bullet ≤ 50 words.** State what changed and its
+- **One bullet per change; each bullet ≤ 25 words.** State what changed and its
   user-visible effect. If a bullet needs more, it's two changes — split it.
 - Lead with a bolded noun phrase (the what), then a short clause (the effect).
 - No rationale essays, no step-by-step internals, no "previously… now…" narration.

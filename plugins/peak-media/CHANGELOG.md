@@ -10,19 +10,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Brand-styled captions** — captions take the brand pack's body font, `--color-fg` text, `--color-surface` bar and `--radius` (or the pack's own `captionCss`); position is unchanged. A plate uses its `plates.json` pack; standalone takes pass the new `capture --brand <pack>`. `--caption-css` still wins.
+- **Brand-styled captions** — captions use the brand pack's font, colours and radius, from `plates.json` or the new `capture --brand`; `--caption-css` still wins. Refs #32.
 
 ### Removed
 
-- **Build-orchestration records** — `docs/build/` (plans, briefs, verify reports, evidence, `ac-run`; about 29 MB) is gone, in commit feb6dd9. Fixtures moved to `evals/fixtures/`, the skeleton to `evals/helpers/`, decisions to `docs/decisions.md`. Evals no longer write evidence into the repo.
+- **Build-orchestration records** — `docs/build/` (about 29 MB) removed in feb6dd9; fixtures, skeleton and decisions moved under `evals/` and `docs/`. Refs #34.
 
 ### Fixed
 
-- **Music lands on its loudness target** — the music is levelled on the part of the track that plays, not the whole file, so a long track with a quieter opening no longer sits under the target (F4: −30.5 vs −28 LUFS).
-- **`capture signin --save` resolves symlinks** — a `web2video/` folder or git work tree reached through a symlinked path (e.g. `/var` → `/private/var`) is now refused like the direct path.
-- **A headed browser that won't start is one line** — `capture signin` and `capture --headed` print one actionable line and exit 3, not Playwright's log and exit 70.
-- **Interrupted renders leave no temp files** — a stopped step gets SIGTERM (Windows: `taskkill` without `/F`) and 1.5 s before it is killed, and HyperFrames renders keep `hf-render-*` and Chrome profiles in the watchdog's own temp folder.
-- **`video-plates` description has no angle brackets** — claude.ai installs peak-media without the "cannot contain XML tags" warning; a packaging eval keeps every description within claude.ai's limits.
+- **Music lands on its loudness target** — levelled on the part that plays, so a quiet opening no longer leaves it under target. Refs #32.
+- **`capture signin --save` resolves symlinks** — a symlinked path into `web2video/` or a git work tree is refused too. Refs #29.
+- **Headed-browser launch failures are one line** — `capture signin` and `--headed` print one actionable line and exit 3, not 70. Refs #29.
+- **Interrupted renders leave no temp files** — steps get SIGTERM 1.5 s before a kill; renders keep temp files in the watchdog's folder. Refs #29.
+- **`video-plates` description has no angle brackets** — claude.ai installs peak-media without warnings; an eval guards every description's length and brackets.
 
 ## [0.3.0] — 2026-11-11
 
