@@ -58,8 +58,8 @@ Changelog entries are a scannable record, not a design doc. Keep them tight:
 - Lead with a bolded noun phrase (the what), then a short clause (the effect).
 - No rationale essays, no step-by-step internals, no "previously… now…" narration.
   That detail belongs in the commit body and PR description.
-- Group bullets under Keep-a-Changelog headings (Added / Changed / Fixed /
-  Documentation).
+- Group bullets under Keep-a-Changelog headings, in this order: Added / Changed / Removed /
+  Fixed / Documentation.
 
 ### Version semantics
 
@@ -97,8 +97,9 @@ its default (see the table).
 | `hotfix/<slug>` | Urgent fix, branched from `main`, merged into **both** `main` and `develop` |
 
 - Merges use `--no-ff` so each piece of work stays visible as a merge commit.
-- Pull requests target `develop`, not the default branch: `gh pr create --base develop`. Only a
-  release merge targets `main`.
+- No pull requests: the owner merges finished branches into `develop` locally
+  (`git merge --no-ff`) and pushes. Only a release merge targets `main`. Both branches are
+  protected for outside contributors; the owner's pushes bypass that as an admin.
 - Claude asks before every push to a remote.
 - Never commit: real credentials, `.env`, or anything under `tmp/`.
 
