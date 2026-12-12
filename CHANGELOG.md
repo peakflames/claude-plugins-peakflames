@@ -16,6 +16,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.9.0] — 2026-12-11
+
+### Added
+
+- **Bundles `peak-media` v0.4.0** — brand-styled captions and `capture --brand`; build records removed. See the [peak-media changelog](plugins/peak-media/CHANGELOG.md).
+
+### Fixed
+
+- **Bundles `peak-media` v0.4.0** — music hits its loudness target; capture and render robustness fixes; no claude.ai install warnings.
+- **Bundles `peak-workflow` v3.3.0** — TOR is defined on first use; skill descriptions fit claude.ai limits. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+
 ## [1.8.0] — 2026-12-09
 
 ### Fixed
