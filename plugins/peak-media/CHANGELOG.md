@@ -8,7 +8,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] — UNDER DEVELOPMENT
 
+### Added
+
+- **Brand-styled captions** — captions take the brand pack's body font, `--color-fg` text, `--color-surface` bar and `--radius` (or the pack's own `captionCss`); position is unchanged. A plate uses its `plates.json` pack; standalone takes pass the new `capture --brand <pack>`. `--caption-css` still wins.
+
 ### Fixed
+
+- **Music lands on its loudness target** — the music is levelled on the part of the track that plays, not the whole file, so a long track with a quieter opening no longer sits under the target (F4: −30.5 vs −28 LUFS).
 
 - **`capture signin --save` resolves symlinks** — a `web2video/` folder or git work tree reached through a symlinked path (e.g. `/var` → `/private/var`) is now refused like the direct path.
 - **A headed browser that won't start is one line** — `capture signin` and `capture --headed` print one actionable line and exit 3, not Playwright's log and exit 70.

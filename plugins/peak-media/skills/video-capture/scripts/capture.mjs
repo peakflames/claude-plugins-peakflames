@@ -38,11 +38,61 @@ export const DEFAULT_MAX_MS = 600_000;
 /** Warm-up before t0: evaluate/paint round trips so the first beat() isn't late (WP7a nit). */
 export const WARMUP_ROUNDS = 6;
 
+const CAPTION_WRAP_CSS = `.pm-caption-wrap { position: fixed; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; pointer-events: none; z-index: 2147483647; }`;
+
 export const DEFAULT_CAPTION_CSS = `
-.pm-caption-wrap { position: fixed; left: 0; right: 0; bottom: 6%; display: flex; justify-content: center; pointer-events: none; z-index: 2147483647; }
+${CAPTION_WRAP_CSS}
 .pm-caption { max-width: 80%; padding: 0.45em 0.9em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.72); color: #fff;
   font: 600 28px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; }
 `;
+
+const FONT_MIME = { '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf' };
+
+/** css with every relative url(...) inlined as a data: URI (the caption overlay can't resolve relative URLs). */
+function inlineUrls(css, baseDir) {
+  return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, q, ref) => {
+    if (/^(data:|[a-z]+:\/\/)/i.test(ref)) return m;
+    const f = path.resolve(baseDir, ref);
+    if (!existsSync(f)) throw new CliError(`brand pack ${baseDir}: ${ref} (named in its CSS) not found`);
+    const mime = FONT_MIME[path.extname(f).toLowerCase()] ?? 'application/octet-stream';
+    return `url('data:${mime};base64,${readFileSync(f).toString('base64')}')`;
+  });
+}
+
+/**
+ * Caption CSS in a brand pack's style (#32): font, colour and the bar's look come from the pack;
+ * position and safe area stay as in DEFAULT_CAPTION_CSS. A pack whose brand.json names captionCss
+ * supplies its own sheet; otherwise the pack's tokens.css drives .pm-caption. The tokens are scoped
+ * to .pm-caption-wrap (never :root, so the recorded page's own custom properties are untouched),
+ * and only the body font's @font-face rules are kept, inlined.
+ */
+export function brandCaptionCss(pack) {
+  const dir = existsSync(pack) && statSync(pack).isDirectory() ? pack : path.dirname(pack);
+  const jsonFile = path.join(dir, 'brand.json');
+  if (!existsSync(jsonFile)) throw new CliError(`--brand ${pack}: no brand.json there — point it at a brand pack folder`);
+  let brand;
+  try { brand = JSON.parse(readFileSync(jsonFile, 'utf8')); } catch (e) { throw new CliError(`--brand ${jsonFile}: not valid JSON (${e.message})`); }
+  if (brand.captionCss) {
+    const f = path.resolve(dir, brand.captionCss);
+    if (!existsSync(f)) throw new CliError(`brand pack ${dir}: captionCss ${brand.captionCss} not found`);
+    return inlineUrls(readFileSync(f, 'utf8'), path.dirname(f));
+  }
+  const tokensFile = path.resolve(dir, brand.tokens ?? 'tokens.css');
+  if (!existsSync(tokensFile)) throw new CliError(`brand pack ${dir}: ${brand.tokens ?? 'tokens.css'} not found`);
+  const tokens = readFileSync(tokensFile, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const bodyFamily = /--font-body\s*:\s*(['"]?)([^'",;]+)\1/.exec(tokens)?.[2].trim().toLowerCase();
+  const faces = (tokens.match(/@font-face\s*{[^}]*}/g) ?? [])
+    .filter((f) => /font-family\s*:\s*(['"]?)([^'";]+)\1/.exec(f)?.[2].trim().toLowerCase() === bodyFamily);
+  const vars = (tokens.match(/:root\s*{([^}]*)}/g) ?? []).map((b) => b.replace(/^:root/, '.pm-caption-wrap')).join('\n');
+  return `
+${inlineUrls(faces.join('\n'), path.dirname(tokensFile))}
+${vars}
+${CAPTION_WRAP_CSS}
+.pm-caption { max-width: 80%; padding: 0.45em 0.9em; border-radius: var(--radius, 0.4em);
+  background: color-mix(in srgb, var(--color-surface, #000) 88%, transparent); color: var(--color-fg, #fff);
+  font-family: var(--font-body, system-ui, sans-serif); font-weight: 600; font-size: var(--size-caption, 28px); line-height: 1.3; text-align: center; }
+`;
+}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const words = (t) => String(t ?? '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
@@ -290,11 +340,16 @@ export async function planTake(values) {
   if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw usageError(`--fps must be a whole number from 1 to 60, got ${fps}`);
   const size = plates ? { width: plates.doc.width, height: plates.doc.height } : viewport;
 
+  // caption style: --caption-css, else the brand pack (--brand, else the plates' pack), else neutral
   let captionCss = DEFAULT_CAPTION_CSS;
+  const brandPack = values.brand ? path.resolve(values.brand) : plates?.doc.brand && path.resolve(platesDir, plates.doc.brand);
   if (values['caption-css']) {
     const f = path.resolve(values['caption-css']);
     if (!existsSync(f)) throw new CliError(`--caption-css ${f}: no such file`);
     captionCss = readFileSync(f, 'utf8');
+  } else if (brandPack) {
+    if (!existsSync(brandPack)) throw new CliError(`${values.brand ? '--brand' : 'plates.json brand'} ${brandPack}: no such folder`);
+    captionCss = brandCaptionCss(brandPack);
   }
 
   const spineFile = values.spine ? path.resolve(values.spine) : plates && path.resolve(platesDir, plates.doc.spine);
@@ -446,7 +501,7 @@ export function mixNarration(placed, { durationMs, dir }) {
   return { file: out, lufs: Number.isFinite(lv.lufs) ? Number(lv.lufs.toFixed(1)) : -Infinity, truePeakDb: lv.truePeakDb, gainDb: lv.gainDb, clips: placed.length };
 }
 
-const PATH_FLAGS = new Set(['storyboard', 'script', 'out', 'caption-css', 'spine', 'plates', 'manifest', 'storage-state']);
+const PATH_FLAGS = new Set(['storyboard', 'script', 'out', 'caption-css', 'brand', 'spine', 'plates', 'manifest', 'storage-state']);
 
 /** argv that reproduces the take: paths made absolute, so it runs from any directory. */
 export function commandFor(values, script = fileURLToPath(import.meta.url)) {
@@ -1144,7 +1199,8 @@ index.html next to the storyboard; local files are served on 127.0.0.1. Privacy:
 every goto(); \`export async function setup({ page, context })\` runs on the loaded page before t0
 (nothing it does is captured). Pre-flight (Chromium,
 ffmpeg, the pinned Playwright, a valid --script/--spine, the spine clips' audio) runs before any
-browser opens. Captions are a neutral bottom-centre bar; --caption-css restyles them.
+browser opens. Captions are a bottom-centre bar in the brand pack's font and colours (--brand, or
+the pack plates.json names), neutral without one; --caption-css replaces the style outright.
 --out is the MP4 deliverable with audio, encoded to --preset (default web): a narrated take gets
 the spine's clips at their spine times (a late beat moves the picture, not the voice), levelled
 to -16 LUFS; other takes get a silent AAC track. Every preset is H.264 High, yuv420p, faststart,
@@ -1170,7 +1226,8 @@ with check-take.mjs. Storyboard API: references/storyboard-api.md.`,
     viewport: { type: 'string', arg: 'WxH', desc: 'Browser viewport (default: the plate\'s live.viewport, else the preset\'s size)' },
     'no-captions': { type: 'boolean', desc: 'Draw no captions (silent mode with --script; a voice-only video with a narration spine)' },
     'no-cursor': { type: 'boolean', desc: 'Draw no cursor: the pointer helpers act without it' },
-    'caption-css': { type: 'string', arg: 'file.css', desc: 'Caption style sheet (classes .pm-caption-wrap, .pm-caption) replacing the neutral default' },
+    'caption-css': { type: 'string', arg: 'file.css', desc: 'Caption style sheet (classes .pm-caption-wrap, .pm-caption) replacing the brand or neutral style' },
+    brand: { type: 'string', arg: 'pack', desc: 'Brand pack folder (or its brand.json) for the caption font and colours; a plate uses the pack plates.json names' },
     'caption-engine': { type: 'string', arg: 'overlay|dom', choices: ['overlay', 'dom'], desc: 'How captions are drawn: overlay = screencast.showOverlay, in the captured frames only (default); dom = injected into the page (visible to page scripts; no overlay frame delays)' },
     url: { type: 'string', arg: 'url|file', desc: 'Page to load: http(s) URL or local .html file/folder (overrides the plate and storyboard)' },
     'debug-requests': { type: 'boolean', desc: 'Log every page request, failure and HTTP error to stderr' },
