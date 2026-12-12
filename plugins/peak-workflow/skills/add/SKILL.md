@@ -12,7 +12,7 @@ argument-hint: "<description of what the epic should accomplish> | removal epic 
 ---
 
 You are adding one or more new epics to the implementation plan based on the user's description.
-Each epic's acceptance criteria are expressed as TOR requirement IDs from the requirements
+Each epic's acceptance criteria are expressed as TOR (Tool Operational Requirement, a term from RTCA DO-330) requirement IDs from the requirements
 baseline — not prose checkboxes.
 
 The user's request: $ARGUMENTS

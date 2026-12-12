@@ -10,7 +10,7 @@ description: |
 argument-hint: "<epic-id>"
 ---
 
-You are starting an implementation session for an epic. `<id>` is the first word of `$ARGUMENTS`, used verbatim (an opaque string) wherever `<id>` appears below; any further words (e.g. `resume`) are not part of it.
+You are starting an implementation session for an epic, which implements TOR requirements (TOR: Tool Operational Requirement, a term from RTCA DO-330). `<id>` is the first word of `$ARGUMENTS`, used verbatim (an opaque string) wherever `<id>` appears below; any further words (e.g. `resume`) are not part of it.
 
 ## Format Guard
 

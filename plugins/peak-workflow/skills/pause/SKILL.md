@@ -37,7 +37,7 @@ Open the epic spec file (`docs/implementation-plan/phase-*/epic-<id>-*.md`) and 
 
 Before proceeding with the pause, read the epic spec file and check its **Requirements Anchors**
 table. Check the implementation handoff file (`session-handoffs/epic-<id>-implemented.md`) if
-it exists — look at its "TOR Coverage" section. If ALL TOR IDs in the Requirements Anchors
+it exists — look at its "TOR Coverage" section. If ALL TOR IDs (TOR: Tool Operational Requirement, a term from RTCA DO-330) in the Requirements Anchors
 table show PASS or CANNOT VERIFY in the TOR Coverage section, the epic may be ready for wrapup:
 
 > All TOR requirements for Epic <id> appear to be implemented (all show PASS or CANNOT VERIFY

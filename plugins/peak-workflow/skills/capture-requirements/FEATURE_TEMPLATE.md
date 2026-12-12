@@ -15,7 +15,7 @@ Examples:
 ## Core Principle: One Artifact, Two Roles
 
 Each `Scenario:` block is a **TOR requirement and its verification procedure in a single
-artifact**:
+artifact** (TOR: Tool Operational Requirement, a term from RTCA DO-330):
 
 - **The Scenario title is the formal "shall" statement** — the requirement itself, in
   normative language. This is what the team is bound to deliver.

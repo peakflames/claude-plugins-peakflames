@@ -214,7 +214,7 @@ Rules:
   is an action on its parent screen and appears in the wireframe's populated state.
 - Scenario 1's thinnest list screen carries the entity's row-level `"Delete…"` action, with its
   confirmation dialog in the populated state (as `WIREFRAME_TEMPLATE.md` shows) — this is what
-  the **Destructive actions** baseline TOR in `/peak-workflow:capture-requirements` anchors on.
+  the **Destructive actions** baseline TOR (Tool Operational Requirement, a term from RTCA DO-330) in `/peak-workflow:capture-requirements` anchors on.
 - Keep to the design-system primitives the UX Baseline declares (default shadcn/ui). Name nothing
   the walking skeleton cannot compose from them.
 - **Pick the app shell and record it.** Low fidelity governs color, type, and brand — not layout.

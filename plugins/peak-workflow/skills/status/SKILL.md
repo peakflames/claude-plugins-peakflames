@@ -10,7 +10,7 @@ description: |
 ---
 
 You are generating a read-only project status dashboard from the implementation plan and the
-requirements baseline.
+requirements baseline of TORs (Tool Operational Requirements, a term from RTCA DO-330).
 
 **This command is strictly read-only — do NOT modify any files.** The one git command that
 writes anything is `git fetch` (Step 0.5), which updates remote-tracking refs only — never a

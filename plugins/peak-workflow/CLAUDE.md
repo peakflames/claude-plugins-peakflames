@@ -3,7 +3,7 @@
 ## What This Plugin Is
 
 Requirements-driven development lifecycle in the spirit of DO-330 TQL-5. Formal
-Gherkin-style TOR requirements (`TOR-NN-XXXXXXX`) are the single source of truth —
+Gherkin-style TOR (Tool Operational Requirement, from DO-330) requirements (`TOR-NN-XXXXXXX`) are the single source of truth —
 epics implement them, tests derive from Given/When/Then, wrapup verifies against them.
 
 Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflow projects.

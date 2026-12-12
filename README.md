@@ -5,7 +5,7 @@ A plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude
 ## Plugins
 
 > **Recommended:** `peak-workflow` is the preferred plugin for new projects. It introduces a
-> formal requirements baseline (Gherkin-style TOR requirements) that makes acceptance criteria
+> formal requirements baseline (Gherkin-style TOR requirements — TOR: Tool Operational Requirement, a term from RTCA DO-330) that makes acceptance criteria
 > explicit, traceable, and independently verifiable — eliminating the ambiguity of prose
 > checklists. From peak-workflow 3.0.0 there is no migration path from `epic-workflow` projects.
 

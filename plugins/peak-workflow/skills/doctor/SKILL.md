@@ -1,22 +1,20 @@
 ---
 name: doctor
 description: |
-  Read-only audit of a project in two parts, run together. Requirements: TORs that quote UI
-  copy, name controls by their label, fix layout, quote human-read diagnostic wording, script a
-  click-path, pin an unpromised count, order or timing, or bundle a second When/Then — each costs
-  a Change Record on the next change. Tests: tests that are not requirements-based — orphans (cite
-  no TOR; a system-level one that checks a live TOR is cited instead), unit and component tests, duplicate cases, the same case at two system levels, and
-  overlap. Classifies against capture-requirements Step 3A.2a and start-epic's "Requirements-based
-  tests" block, prices each fix, and groups them into batches for /peak-workflow:quick-fix and
-  /peak-workflow:capture-requirements, largest saving first. Writes no files and runs no tests;
-  on request it hands one batch to quick-fix.
+  Read-only audit of a project in two parts, run together. Requirements: TORs that fix UI copy,
+  control labels, layout, message wording, click-paths, unpromised counts, order or timing, or
+  bundle a second When/Then — each costs a Change Record on the next change. Tests: tests that
+  are not requirements-based — orphans, unit and component tests, duplicate cases, the same case
+  at two system levels, and overlap. Prices each fix and groups them into batches for
+  /peak-workflow:quick-fix and /peak-workflow:capture-requirements, largest saving first. Writes
+  no files and runs no tests; on request it hands one batch to quick-fix.
   Triggers on: "doctor", "audit requirements", "over-specified requirements", "requirements
   health audit", "which requirements quote copy", "make copy changes cheaper", "audit tests",
   "over-testing", "redundant tests".
 argument-hint: "[requirements | tests] [feature number(s) | S-NN]"
 ---
 
-You are auditing a project in two parts. **Requirements:** details fixed in a TOR that
+You are auditing a project in two parts. **Requirements:** details fixed in a TOR (Tool Operational Requirement, a term from RTCA DO-330) that
 `capture-requirements` Step 3A.2a keeps out of requirements — UI copy, control labels, layout,
 the wording of human-read messages, a click-by-click procedure, a count, order or timing the
 title never promises, a second When/Then bundled into one scenario. Each makes a later change

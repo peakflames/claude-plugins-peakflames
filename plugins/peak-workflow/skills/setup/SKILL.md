@@ -47,7 +47,7 @@ Check for the presence and completeness of each section below. Report a status f
 | **Project Overview** | Two to four plain sentences: what the product is, who uses it, and what it replaces or improves. `docs/architecture.md` §1 and the README stub (Step 7.1) are derived from it |
 | **Tech Stack** | Lists the languages, frameworks, package manager, and key libraries used |
 | **Local Environment** | Documents how to start the project locally (every process it has) and run its tests, and that verification uses the real running project rather than mocked responses |
-| **Tool Hygiene & Operability** | Declares project type (CLI / Web app / Desktop app / Service / Library / Embedded / Hybrid) and the project's chosen mechanisms for: version exposure to the user, version stamped at log startup, version single source of truth, logging convention (levels and format), exit code convention, stdout/stderr discipline, and error-message standard. These mechanisms become baseline TOR requirements via `/peak-workflow:capture-requirements`. |
+| **Tool Hygiene & Operability** | Declares project type (CLI / Web app / Desktop app / Service / Library / Embedded / Hybrid) and the project's chosen mechanisms for: version exposure to the user, version stamped at log startup, version single source of truth, logging convention (levels and format), exit code convention, stdout/stderr discipline, and error-message standard. These mechanisms become baseline TOR (Tool Operational Requirement, a term from RTCA DO-330) requirements via `/peak-workflow:capture-requirements`. |
 | **UX Baseline** | Project type Web app, Desktop app, or Hybrid with a UI only. Declares the design system (default shadcn/ui on Tailwind, themed only through CSS-variable tokens) and the interaction conventions every screen must meet: screen states, keyboard & focus, forms, destructive actions, progress feedback, layout floor, contrast, reduced motion, navigation, and (desktop) application-menu conventions. Each TOR line becomes a baseline UX TOR via `/peak-workflow:capture-requirements` (Step 3A.2.2); the walking skeleton in `/peak-workflow:plan-project` installs the design system; `/peak-workflow:wrapup-epic` runs the UX Baseline check on every UI epic. For CLI / Service / Library / Embedded projects report `[N/A] UX Baseline — no user interface`. If Tool Hygiene & Operability is also missing, the Project type is not yet known — report `[MISS] UX Baseline — resolved after Project type is captured in Step 3` and let Step 3 turn it into `[N/A]` or a populated section. |
 | **Security Baseline** | Lists the load-bearing coding-standard reminders that are NOT testable as positive observable shall-statements: no `shell=True` / `eval` on user input, no logging of secrets or PII, no secrets committed to the repo. Reviewed by `/peak-workflow:wrapup-epic`, not derived as TORs. |
 | **Peak Workflow** | References the peak commands (`/peak-workflow:discover`, `/peak-workflow:mockup`, `/peak-workflow:capture-requirements`, `/peak-workflow:plan-project`, `/peak-workflow:add`, `/peak-workflow:triage`, `/peak-workflow:start-epic`, `/peak-workflow:wrapup-epic`, `/peak-workflow:pause`, `/peak-workflow:quick-fix`, `/peak-workflow:refresh-docs`, `/peak-workflow:status`, `/peak-workflow:doctor`, `/peak-workflow:setup`, `/peak-workflow:upgrade`, `/peak-workflow:new-project`) and points to the requirements directory (`docs/requirements/`) and implementation plan |
@@ -518,7 +518,7 @@ Generate the section using this template, filling in the project-specific answer
 ## Tool Hygiene & Operability
 
 This section declares the project's conventions for the load-bearing tool-hygiene practices.
-Each line is a baseline TOR requirement source — `/peak-workflow:capture-requirements` will
+Each line is a baseline TOR (Tool Operational Requirement, a term from RTCA DO-330) requirement source — `/peak-workflow:capture-requirements` will
 ensure at least one TOR exists per active line, written in the form appropriate to the
 declared mechanism. Lines marked `N/A` are skipped. Project type and Version single source
 of truth are declarations, not TOR sources.
@@ -1121,7 +1121,7 @@ explain each change to a merged requirement. `/peak-workflow:capture-requirement
 ## Conventions
 
 - Feature numbers (`NN`) are stable once assigned and never reused.
-- TOR IDs (`TOR-NN-XXXXXXX`) are **immutable** once merged to develop — they are foreign keys
+- TOR IDs (`TOR-NN-XXXXXXX`; TOR: Tool Operational Requirement, a term from RTCA DO-330) are **immutable** once merged to develop — they are foreign keys
   referenced by epic specs, tests, and handoffs — and are never reused.
 - A change in meaning gets a **new ID**: a `supersede` Change Record names the successor. A
   requirement nobody needs any more is retired with a `retire` record. Only a same-meaning
