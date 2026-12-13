@@ -53,6 +53,13 @@ Follow these steps exactly:
    `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` throughout this run):
    - If it parses as an integer or starts with `#`, treat it as a GitHub issue number. Run `gh issue view <N> --json title,body,labels,state` to fetch the title and body. Extract a **kebab-case slug** from the title: lowercase, alphanumerics and hyphens only, ≤ 40 characters, trailing punctuation stripped.
    - Otherwise, treat the request as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
+   - **Clearing retired citations.** Args starting `Clear the citations of` (printed by
+     `capture-requirements` for a `removal = "tests"` retire, or a doctor plan step) — a
+     test-and-comment-only fix: remove each retired ID from the cites `tor-lifecycle sweep <ID>`
+     lists. A test left citing no live TOR is not deleted here: label it `// Convention check:
+     CLAUDE.md <section>` when it checks the rule the retired requirement stated and the owner
+     keeps it (ask once for all, naming each), else list it as `orphan` for a doctor delete step.
+     Commit `test: clear the citations of <N> retired requirements (<CR-ID>)`; no reverify.
    - **Test batch.** Args starting `Remove redundant tests — batch` (a **delete batch**),
      `Convert tests to system level —` (a **convert batch**) or `Tighten partly testing tests` (a
      **tighten batch**) come from `/peak-workflow:doctor`. Follow **Test-Batch Mode** (below)
@@ -274,7 +281,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - **UI change** (copy, layout, styling, a visible bug) — take the **before** screenshot here, with the project's Playwright harness or `playwright-cli`, saved in a temp folder **outside the repo** (`mktemp -d`; never staged, never committed); item 3 takes the **after** one and shows both to the owner for visual confirmation before item 4. Name the folder in the plan.
    - **Behavior bug** — reproduce it with an uncommitted probe (a throwaway script or command) or by running the product. If it does not reproduce on the base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to proceed?"` — `["Fix it anyway", "Stop"]`.
    - **Behavior no requirement states** (item 5 found no TOR for it; a purely cosmetic or layout change is not a behavior and does not print the suggestion) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
-2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors. Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
+2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors (none, for a narrowing reword — it keeps the IDs). Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
    its successor or deleted as part of the fix — a test-and-comment-only change.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as

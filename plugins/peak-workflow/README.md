@@ -261,7 +261,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 
 | Command | Purpose |
 |---|---|
-| `/doctor [continue \| requirements \| tests] [NN \| S-NN] [#issue]` | Audit in two sections, written as a cleanup plan in `docs/doctor/` (the only file it changes); `/doctor continue` runs the plan's next step, the same prompt every session. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with copy-lift batches for `/quick-fix`. Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion and convert batches for `/quick-fix`, with a guard that no requirement loses its system-level test |
+| `/doctor [continue \| requirements \| tests] [NN \| S-NN] [#issue]` | Audit in two sections, written as a cleanup plan in `docs/doctor/` (the only file it changes); `/doctor continue` runs the plan's next step, the same prompt every session. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with reword batches for `/capture-requirements` (one review list; same IDs when the new text only removes detail). Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion and convert batches for `/quick-fix`, with a guard that no requirement loses its system-level test |
 | `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
 
 ### Maintain
