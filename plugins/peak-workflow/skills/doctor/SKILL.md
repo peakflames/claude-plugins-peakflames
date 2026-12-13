@@ -48,11 +48,13 @@ from `tor-lifecycle`; never derive them.
 
 **Epic references.** Name every epic as `<id> (<slug>) — <Name>`, never by ID alone.
 
-**Plain words.** The report, the plan, the chat output and every question follow **Plain Words
-in Output** in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`: each step, route
-and decision says what changes in which file and what it costs ("reword the requirement so it no
-longer names the button — same ID, no test changes"), never a bare term ("lift when touched").
-The plan's "Words used" section defines every plugin term it uses.
+**Plain words.** The report, the plan, the chat output and every question follow
+`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: each step, route and decision says what
+changes in which file and what it costs ("reword the requirement so it no longer names the
+button — same ID, no test changes"), never a bare term ("lift when touched"). Verdict words,
+table headings and hand-off names count as output. The plan's "Words used" section is required
+and defines every plugin term the plan uses, inside its fenced blocks too; the report opens with a
+link to it; each decision also defines its own terms, since it may be read alone.
 
 The scope: $ARGUMENTS
 
@@ -609,7 +611,8 @@ workers returned, one numbered step per batch in run order (tests first: a later
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
 convention check not yet labelled and every Borderline item, and the Hand edits step last. When it replaces an open plan (Step 1
-item 0), its header says `Replaces plan-<old stamp>.md`.
+item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this
+plan covers what is still to do`.
 
 **The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and
 Step 3b's verdicts, with one `cover` row per live TOR the run read.

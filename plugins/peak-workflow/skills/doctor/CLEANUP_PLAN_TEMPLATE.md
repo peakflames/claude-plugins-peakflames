@@ -44,15 +44,18 @@ own skill ticks its box in the same commit as its work, then prints where the pl
 Friction with the skills goes to <where the owner logs it, or "the session's closing report">.
 
 **Changing batch sizes.** The batches below are suggestions. Combine or split unticked steps by
-the grouping rule (below) to take on more or less per session — up to 15 requirements or
-converts per step, any number of whole-file deletions in one test directory. Rewrite only
+the grouping rule (below) to take on more or less per session — within the limits on the
+**Batch size** line above (at most 15 converts per step at any size; a reword batch's limit is the
+number of requirements in one review list). Rewrite only
 unticked steps, in a `docs:` commit of this file.
 
 ## Words used in this plan
 
-<One line for each plugin term the plan uses — requirement, cite, convert, below level, reword,
-supersede, retire, reverify, … — in the words of capture-requirements' "Plain Words in Output".
-Omit the ones it does not use.>
+<Required whenever the plan uses any plugin term. One line for each term it uses anywhere —
+in its steps, its fenced commands and entries, its decisions and its table headings: requirement,
+cite, recite, move, convert, tighten, below level, cover, in part, reword, supersede, retire,
+reverify, … — every term, listed in `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` or not, in
+that file's words. List only the terms the plan uses.>
 
 ## What this plan rests on
 
@@ -90,7 +93,9 @@ limits above>.
 ## Decisions for the owner
 
 - [ ] <Decision> — <the question in plain words, what each answer changes in which file, and
-  what it costs — never a bare term such as "lift when touched">. Blocks: <step N | nothing now>.
+  what it costs — never a bare term such as "lift when touched"; it defines its own terms, since it
+  may be read alone, and says what does not happen where a word could be misread>. Blocks: <step N
+  | nothing now>. (Not bold: only steps are bold-numbered.)
 ````
 
 **Rules for steps:**

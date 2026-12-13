@@ -19,8 +19,8 @@ argument-hint: "<issue-number | free-text description>"
 
 You are implementing a small fix via the lightweight quick-fix path. Requirements are TORs (Tool Operational Requirements, a term from RTCA DO-330). Unlike `/peak-workflow:start-epic`, this path does **not** create an epic spec, does **not** touch `docs/implementation-plan/index.md`, and does **not** write a handoff file. The commit message (and optional PR) is the permanent record.
 
-Everything this skill prints to the owner follows **Plain Words in Output** in
-`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`: say what changes in which file and
+Everything this skill prints to the owner follows
+`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: say what changes in which file and
 what it costs, and define a plugin term (lift, supersede, reword, convert, cite) where it is
 first used.
 

@@ -30,7 +30,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Retire `removal = "tests"`** — for requirements only tests cite; a quick-fix clears the citations, and several retirements for one reason share a record.
 - **Requirements must be about the product** — 3A.2's subject test keeps test, build and repository conventions out; they go to `CLAUDE.md` instead.
 
-- **Plain words in output** — owner-facing text says what changes in which file and what it costs; plugin terms are defined at first use.
+- **Plain words in output** — `references/plain-words.md`: owner-facing text says what changes, in which file, at what cost; every plugin term defined at first use.
 
 ### Changed
 
