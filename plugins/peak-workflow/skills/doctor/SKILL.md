@@ -133,6 +133,18 @@ high); this is a recommendation, not enforced.
    question once and write the answer, with the owner's standard (the default text in
    `CLEANUP_PLAN_TEMPLATE.md`, or theirs), into the plan header in a `docs(doctor): delegation for
    plan <stamp>` commit. Note `git rev-parse origin/<base>` (when it exists) for item 5.
+1b. **Open decisions**, with a Delegation line (with none, they stay the owner's, as in item 3).
+   The coordinator answers every open decision under `## Decisions for the owner` itself, as the
+   owner's delegate — a judgment call: the decision's recommended answer, else what the Standard
+   favors. It records each as the template's "Recording an answer" says (the tick, `Answer
+   (delegate <model> for <owner>, <date>): <label> — <why>`, in-place edits or a letter-ID step,
+   placeholders) with a line under `## Choices made for you`, all in one `docs(doctor): decisions
+   answered for <owner>` commit of the plan, and only then picks steps. A decision that is owner
+   only by Delegated mode's rules (a `# Safety` change, no recommended answer the Standard
+   settles, anything needing a person's hands or eyes) is not answered: it becomes a parked gate,
+   asked at item 6 with the others. A decision a step adds during the run is answered the same
+   way before the next pick. Answering decisions is the coordinator's one write besides the
+   Delegation line: it still does no step's work.
 2. **Leftovers**, at the start and after every step. Look for uncommitted changes (`git status
    --porcelain`) and for branches not merged into `<base>` that a step made (`git branch
    --no-merged <base>` — `hotfix/*` or `docs/*` whose commits name this plan's step). A branch whose

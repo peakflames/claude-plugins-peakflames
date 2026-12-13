@@ -248,7 +248,10 @@ Delegation line and its Standard for the agents. The skill runs as items 1–3 s
    tick, and every mark that is not a plain approve gets a line under `## Choices made for you`.
    An entry that needs an observation is marked like any other: its checklist is performed by the
    owner at the Apply, which parks there.
-5. **Reports** instead of printing the orientation block: its commits, the gates it ran and their
+5. **Never answers a plan decision.** A decision under `## Decisions for the owner` is the
+   coordinator's to answer (doctor Continue Mode `--all`, item 1b); a step that finds a new one
+   adds it there, unanswered, in its own commit, and says so in its report.
+6. **Reports** instead of printing the orientation block: its commits, the gates it ran and their
    results, the choices it made, and one last line — `DONE`, `PARKED: …`, `NEEDS AGENT: …` or
    `FAILED: <why, with the gate's output>`. A merge conflict or a failing gate is `FAILED`: it
    repairs nothing outside its step's own work.
