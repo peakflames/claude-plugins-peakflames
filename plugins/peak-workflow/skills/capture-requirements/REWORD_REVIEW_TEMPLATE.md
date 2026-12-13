@@ -64,7 +64,7 @@ which files change, how many tests change, whether a re-check follows, and what 
 ### 1. Count a replaced procedure as "only removing detail"? (<affected IDs>)
 <g> entries replace a spelled-out procedure with the action it performs (<one example: "presses
 Escape" → "closes the palette">). The tests still do it the one way they do now.
-- **A — yes** (recommended): they are reworded with this list, same IDs, no test changes. This
+- **A — yes** (recommended): they are reworded with this list, same IDs, no test's checks change. This
   project's setting stays (or becomes) `generalised_when = "narrowing"`.
 - **B — no**: add `generalised_when = "supersede"` under `[lifecycle]` in
   `docs/.peak-workflow.toml`, then answer for each affected entry on its own owner line:

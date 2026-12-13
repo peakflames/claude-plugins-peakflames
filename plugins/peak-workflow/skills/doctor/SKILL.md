@@ -51,7 +51,7 @@ from `tor-lifecycle`; never derive them.
 **Plain words.** The report, the plan, the chat output and every question follow
 `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: each step, route and decision says what
 changes in which file and what it costs ("reword the requirement so it no longer names the
-button — same ID, no test changes"), never a bare term ("lift when touched"). Verdict words,
+button — same ID, no test's checks change"), never a bare term ("lift when touched"). Verdict words,
 table headings and hand-off names count as output. The plan's "Words used" section is required
 and defines every plugin term the plan uses, inside its fenced blocks too; the report opens with a
 link to it; each decision also defines its own terms, since it may be read alone.
@@ -300,7 +300,7 @@ the tooling stays), in a fresh session — then a quick-fix step, `Clear the cit
 | Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
 **What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
-reword* (capture-requirements L3 step 4): same ID, no test edited, no reverify — one review
+reword* (capture-requirements L3 step 4): same ID, no test's checks change, no reverify — one review
 list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
 block whose second promise is behavior of its own costs more: a new requirement for that part,
 the tests of that part cited to it, and one check of it per owning epic. Price each batchable
@@ -534,8 +534,9 @@ items — the file holds every table.
 
 TL;DR: <N> of <M> live requirements in scope are over-specified (<c> copy, <l> label, <y> layout,
 <d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); <B> can be reworded keeping
-their IDs, in <K> reword batches (one review list each, no test edited, <T> test files run once),
-<s> of them splitting off a second promise. <X> are not about the product (retire).
+their IDs, in <K> reword batches (one review list each; no test's checks change, only a split
+part's tests change the ID they name; <T> test files run once), <s> of them splitting off a
+second promise. <X> are not about the product (retire).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |
@@ -666,8 +667,13 @@ line):
 - **Retire** names the step that removes its ID from its tests, and how many tests.
 - **The report** lists only kinds with a count above zero, and defines its terms or uses only
   those in the plan's "Words used".
+- **A wording-only choice says so**: when both answers keep the same behavior — `Both answers
+  keep the same behavior; this only decides whether the requirement names <the detail>` — rather
+  than a made-up question about the product.
 - **Self-check before the commit.** Re-read the plan and the report once: no answer contradicts
-  itself; every count matches the rows (and says so where batches share files); a test that two
+  itself or "Words used"; each decision's answer names the behavior it leads to (or says it is
+  wording-only); a word defined in "Words used" is never used with another meaning (`move` for a
+  check script); no decision hides inside a step; a deferral says where it is recorded; every count matches the rows (and says so where batches share files); a test that two
   steps or decisions touch says so in both; every term used is defined; no prompt has marker
   lines. When it replaces an open plan (Step 1
 item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this

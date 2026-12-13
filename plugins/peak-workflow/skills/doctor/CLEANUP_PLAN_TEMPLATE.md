@@ -30,7 +30,8 @@ not applied — the file stays as history; its requirements are in this plan's s
 (`owner/repo#N` for an issue of another repository; or: **Source issue:** none)
 **Batch size:** <Small | Medium | Large> — <the limits, from doctor Step 4's table>
 **Answers for every step:** ship mode <Solo | Team>; full suite after a batch: <No | Yes>;
-manual verification: asked only when a step changes product behavior. A step's skill reads these
+trying it yourself: you are asked to try a change in the app only when a step changes what the
+app does. A step's skill reads these
 instead of asking again.
 
 ## How to continue
@@ -159,7 +160,7 @@ A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or w
 `/peak-workflow:doctor continue` hands it one. It then:
 
 1. **Reads the step** — its entries, `Needs:` line and the plan's answers (ship mode, full suite,
-   manual verification) — from the plan file on the base branch. It asks none of those questions
+   trying it yourself, which is manual verification) — from the plan file on the base branch. It asks none of those questions
    again; it prints each answer it used (`Ship mode: Solo (from the plan)`).
 2. **Ticks the box in the same commit as its work**: `- [ ] **<id>.` becomes `- [x] **<id>.`, with
    one `Done: <what changed, what was dropped, what was deferred and to which step>` line under

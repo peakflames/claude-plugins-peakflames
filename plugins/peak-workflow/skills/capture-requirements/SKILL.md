@@ -507,7 +507,7 @@ requirement the removal does not actually touch; name it in the summary with the
 outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
 text, and every procedure, over-constrained, or bundled detail in it too. Run L3 on it: a lift
 usually only removes or generalises, so when it is **narrowing-eligible** recommend **Reword
-(narrowing, same ID)** and say *"same ID, no test changes, no reverify; later changes to this
+(narrowing, same ID)** and say *"same ID, no test's checks change, no reverify; later changes to this
 text need no record."* Otherwise recommend **Supersede** and say *"one new ID now; later changes
 to this text need none."* A supersede that removes a `procedure`, `over-constrained`, or
 `bundled` detail is never handed to quick-fix (it changes what the verification asks, not only

@@ -42,7 +42,9 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
      to its plan's "Words used" section and uses only the terms defined there.
    - A **decision** may be read on its own (copied into an issue, read on a phone): it defines the
      terms it uses inline, even when "Words used" defines them too. In a plan its title is plain
-     text, never bold: only steps are bold-numbered.
+     text, never bold: only steps are bold-numbered. Each answer names the behavior it leads to;
+     when both answers keep the same behavior, the decision says so ("Both answers keep the same
+     behavior; this only decides …") instead of inventing a question about the product.
    - A **table** whose cells hold verdict words carries a one-line key under it, or every word in
      it is in "Words used".
 
