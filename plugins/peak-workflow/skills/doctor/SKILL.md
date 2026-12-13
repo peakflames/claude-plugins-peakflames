@@ -605,11 +605,12 @@ Otherwise:
 2. **Commit** only the three files, staged by path (other uncommitted changes are left as they
    are): `docs(doctor): cleanup plan <stamp> — <n> steps`, with a body line per part's TL;DR
    and `Refs #N` when there is a source issue.
-3. **Ship** by the Step 4 ship-mode answer. Solo → `git checkout <base>`, `git merge --no-ff
-   docs/doctor-<stamp> -m "docs: merge docs/doctor-<stamp> — doctor cleanup plan <stamp>"`,
-   `git branch -d docs/doctor-<stamp>`; never push. Team → `git push -u origin
-   docs/doctor-<stamp>` and `gh pr create --base <base>`; step 1 waits until it merges, and the
-   orientation says so.
+3. **Ship** the branch the plan was committed on (`<plan branch>`: `docs/doctor-<stamp>`, or the
+   `docs/` branch it was written on) by the Step 4 ship-mode answer. Solo → `git checkout
+   <base>`, `git merge --no-ff <plan branch> -m "docs: merge <plan branch> — doctor cleanup plan
+   <stamp>"`, and `git branch -d <plan branch>` only when this run created it; never push. Team →
+   `git push -u origin <plan branch>` and `gh pr create --base <base>`; step 1 waits until it
+   merges, and the orientation says so.
 
 Omit a section with no rows. When nothing in scope is over-specified, the requirements part
 prints only the TL;DR line (`No requirement in scope is over-specified.`) and the By Feature
