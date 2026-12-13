@@ -325,6 +325,11 @@ class Stamp:
 
 
 GENERALISED_WHEN = ("narrowing", "supersede")  # the default first
+# [agents]: which model and effort doctor's agents use (doctor Step 2; Continue Mode --all).
+AGENT_MODELS = ("inherit", "opus", "sonnet", "haiku", "fable")
+AGENT_EFFORTS = ("default", "low", "medium", "high", "xhigh", "max")
+AGENT_KEYS = {"audit_model": AGENT_MODELS, "step_model": AGENT_MODELS,
+              "audit_effort": AGENT_EFFORTS, "step_effort": AGENT_EFFORTS}
 
 
 def load_stamp(root: Path) -> Stamp:
@@ -349,6 +354,15 @@ def load_stamp(root: Path) -> Stamp:
     elif lifecycle.get("generalised_when", "narrowing") not in GENERALISED_WHEN:
         # capture-requirements L3 step 4: may a procedure become the action it performs, keeping the ID?
         problems.append(f"{STAMP_PATH}: `[lifecycle] generalised_when` must be one of: {', '.join(GENERALISED_WHEN)}")
+    agents = data.get("agents", {})
+    if not isinstance(agents, dict):
+        problems.append(f"{STAMP_PATH}: `[agents]` must be a table")
+    else:
+        for key, value in agents.items():
+            if key not in AGENT_KEYS:
+                problems.append(f"{STAMP_PATH}: `[agents] {key}` is not a setting ({', '.join(AGENT_KEYS)})")
+            elif value not in AGENT_KEYS[key]:
+                problems.append(f"{STAMP_PATH}: `[agents] {key}` must be one of: {', '.join(AGENT_KEYS[key])}")
     if problems:
         raise DataError(problems)
     return Stamp(format=fmt, disputed_threshold_days=days, present=True)

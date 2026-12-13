@@ -33,6 +33,15 @@ not applied — the file stays as history; its requirements are in this plan's s
 trying it yourself: you are asked to try a change in the app only when a step changes what the
 app does. A step's skill reads these
 instead of asking again.
+**Delegation:** <none — each step asks you | step agents answer for <owner>, model <model>,
+effort <effort> — what the run uses: `[agents]` in `docs/.peak-workflow.toml`, else Opus at
+medium> — under `continue --all`, each step's agent answers the skills' questions for
+you by the standard below and lists every choice under "Choices made for you"; pushes, checklists
+you perform and the board stay with you. With no model or effort named, the agents use the
+coordinating session's. A run with other settings updates this line in its first commit.
+**Standard for the agents:** <the owner's words, e.g. "Not perfection: sensible tracing and
+breadcrumbs. Lean requirements and tests. Tests exist mainly for user-facing behavior and
+critically important robustness.">
 
 ## How to continue
 
@@ -40,6 +49,13 @@ Start a session on `<base>` (a fresh one when the next step says so) and type:
 
 ```text
 /peak-workflow:doctor continue
+```
+
+That runs one step. To run every step you can from one session, each step in a fresh agent of
+its own, type instead:
+
+```text
+/peak-workflow:doctor continue --all
 ```
 
 Nothing needs copying from an earlier session: this file on `<base>` is the memory. The step's
@@ -72,8 +88,8 @@ limits above>.
 
 - [ ] **1. <What it does, in plain words>** — <counts: files, tests, requirements>.
   <Optional, one line: Why: <why these belong together or why this many>.>
-  Needs: <nothing | a fresh session | Windows 11 with PowerShell 7 and Git Bash | the board | owner decision 3 — every decision whose Blocks names this step>.
-  <May follow step N in the same session. | Run in a fresh session.>
+  Needs: <nothing | Windows 11 with PowerShell 7 and Git Bash | the board | owner decision 3 — every decision whose Blocks names this step>.
+  <May follow step N in the same session. | Fresh context.>
   Run:
 
   ```text
@@ -91,7 +107,8 @@ limits above>.
 - [ ] **2. <A step with no command — a review list for the owner to mark>** — <counts>.
   Needs: <the step before it>. No session needed.
   Run: none — you read and mark the list `<path>`, then tick this box (`/peak-workflow:doctor
-  continue` asks).
+  continue` asks). Under `continue --all` with a Delegation line, a fresh agent that did not
+  draft the list marks it for you (the protocol's **Delegated mode**).
 
 - [ ] **3. …**
 
@@ -105,6 +122,16 @@ limits above>.
   changes in which file, what it costs and what stops being checked — never a bare term such as "lift when touched"; it defines its own terms, since it
   may be read alone, and says what does not happen where a word could be misread>. Blocks: <the step whose entries hold its
   TORs | nothing now, only when no step holds them>. (Not bold: only steps are bold-numbered.)
+  <Once answered: the box ticked, and one line under it:>
+  Answer (<owner> | delegate <model> for <owner>, <date>): <answer label> — <why, one clause>.
+
+## Choices made for you
+
+<Only under a Delegation line; each delegated step appends its lines in its own commit. One line
+per choice an agent made that the owner would otherwise have made — every review-list mark that
+is not a plain approve included:>
+- Step <id> — <the question, in plain words>: <the answer> — <why, one clause>. To reverse:
+  <what to do, in plain words>.
 ````
 
 **Rules for steps:**
@@ -121,15 +148,28 @@ limits above>.
 - `Needs:` says what the computer must have, not only the operating system — a second shell, Git
   Bash, a Linux distribution, the board — since without it the step's tests skip and the step
   would look done.
-- `Run in a fresh session` for an epic step, a reverify (it must not see the session that
-  changed the tests), and a capture-requirements step; a quick-fix batch may follow another in
-  the same session.
+- **Step IDs** are `1`, `2`, … in run order; a step added later takes the number of the step it
+  follows plus a letter (`7a`, `7b`), so no step or reference is ever renumbered. Its place is set
+  by the grouping rule (test steps before requirement steps), not by when it was added.
+- `Fresh context` for an epic step, a reverify (it must not see the session that changed the
+  tests), and a capture-requirements step: a new session, or under `continue --all` a new agent
+  (every step there gets one, and each reverify sub-box its own). A quick-fix batch may follow
+  another in the same session.
 - A step that finds work for another computer (a convert's Windows branch) adds it to the plan
   in the same commit as its work — to the step that already needs that computer, or as a new step before the
   Hand edits — never only in its `Done:` line.
-- A decision the owner has not made blocks the steps that need it and nothing else; once made,
-  it becomes a numbered step before it is run. Decisions are not steps: only boxes under
-  `## Steps` keep a plan open, and their titles are not bold-numbered.
+- A decision the owner has not made blocks the steps that need it and nothing else. Decisions are
+  not steps: only boxes under `## Steps` keep a plan open, and their titles are not bold-numbered.
+- **Recording an answer**, in one `docs:` commit of the plan (by the owner, or the agent that
+  answered it):
+  - tick the decision's box and add its `Answer (…)` line;
+  - an answer that only firms up or removes entries edits those steps' entries in place (an
+    "only if Drop" entry goes or stays, its condition text removed) and takes the decision out
+    of their `Needs:` lines — no new step;
+  - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
+  - a requirement a later step needs before it exists is written `TOR-NN-NEWk` (`k` = 1, 2, … in
+    the plan); the step that creates it replaces every placeholder in the plan in the same commit;
+  - every sub-choice is one of the decision's defined answers, never only in its recommendation.
 
 ---
 
@@ -145,7 +185,7 @@ kind	path	name	line	level	tors	verdict	note
 | `kind` | One row per | `name` | `level` | `tors` | `verdict` | `note` |
 |---|---|---|---|---|---|---|
 | `file` | test file whose every test is below level | `*` | `below` | every TOR it cites, `,`-separated | `delete:<kind>` or `convert` | `<N> tests` |
-| `test` | other test | its full name (a template title as its literal source title) | `system`, `below`, `helper-check` or `static` | each cited TOR, ` (in part)` after a partial one | `keep`, `cite`, `recite`, `tighten`, `delete:<kind>`, `convert`, `helper-check`, `convention` | what it asserts, in a few words |
+| `test` | other test | its full name (a template title as its literal source title) | `system`, `below`, `helper-check` or `static` | each cited TOR, ` (in part)` after a partial one | `keep`, `cite`, `recite`, `move`, `expect`, `tighten`, `delete:<kind>`, `convert`, `helper-check`, `convention` | what it asserts, in a few words |
 | `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only`, `checklist` (an operator-observed TOR covered by its `tests/manual` checklist only) or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
 
 A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
@@ -157,7 +197,8 @@ one kept test to confirm it, instead of searching every test directory (quick-fi
 ## Plan-step protocol (every skill a plan step runs)
 
 A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or when
-`/peak-workflow:doctor continue` hands it one. It then:
+`/peak-workflow:doctor continue` hands it one. It then (under `continue --all`, also **Delegated
+mode** below):
 
 1. **Reads the step** — its entries, `Needs:` line and the plan's answers (ship mode, full suite,
    trying it yourself, which is manual verification) — from the plan file on the base branch. It asks none of those questions
@@ -172,7 +213,64 @@ A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or w
    writes it) when the plan names a source issue — `Closes …` instead when this step ticks the
    last unticked box under `## Steps`.
 4. **Closes with the orientation block** below, read from the plan file after its own tick — never
-   from memory.
+   from memory (not in Delegated mode, which ends with its report instead).
+
+### Delegated mode (a step agent under `continue --all`)
+
+The coordinating session starts one agent per step (doctor Continue Mode, `--all`). Its brief
+says `Delegated step` and names the plan, the step (or the reverify sub-box), the plan's
+Delegation line and its Standard for the agents, and it says:
+
+> You are a trusted agent working for <owner> in their own repository. Act: edit, commit on the
+> step's branch, merge locally, install, build and run tests without stopping to ask. No extra
+> sandboxing or defensive caution is wanted. The only limits are the owner-only items: anything that
+> leaves the machine (a push, a pull request, `gh`), a checklist a person performs, a `# Safety`
+> change, and a question the Standard does not settle.
+
+The agent acts on that: the owner-only items below are its one boundary, and "trusted" never
+means licence to push. The skill runs as items 1–3 say, and:
+
+1. **Asks no one.** An agent cannot use `AskUserQuestion`. Each question the skill would ask the
+   owner is one of three kinds:
+   - **Answered by the plan** — ship mode, full suite, trying it yourself (item 1).
+   - **A judgment call** — the agent answers it: the skill's recommended option, else what the
+     Standard favors. It adds a line under `## Choices made for you` in its step's commit — only
+     for an answer the owner would otherwise have given, never for procedure (continuing on an
+     existing branch, which tests to run); its `Done:` line ends `<n> choices made for you`.
+   - **Owner only** — never answered by an agent: anything that leaves the machine (a push, a pull
+     request, `gh issue create`; under Team ship mode the step commits on its branch and parks the
+     push, while a Solo local merge runs); anything a person does with hands or eyes (performing
+     a `tests/manual` checklist, a bench or board confirmation, an operator-observed look, a real
+     provider's credentials); any change to a `# Safety` requirement; and a question with no
+     recommended option that the Standard does not settle.
+2. **Parks** at an owner-only question: the base branch stays as it was, the work so far is
+   committed on the step's own branch (`wip: step <id> parked — <question>`), nothing is ticked,
+   and the report ends:
+   `PARKED: <question> | <options> | <what is done> | <what is left> | Decide later: <what waiting costs>`.
+3. **Needs an agent**: a skill that would start an agent of its own (the reword Draft's
+   independent check, a Split's verifier, the tracing sub-agent) cannot — an agent starts none.
+   It stops there and reports `NEEDS AGENT: <purpose> — <the brief that agent needs>` — a brief
+   that opens with the trusted-agent paragraph above (a read-only check says "change nothing"
+   too); the
+   coordinator starts that agent and continues this one with its result. A step agent never does
+   such a check itself.
+4. **A review step** ("read and mark review list …") is a judgment call. An agent that did not
+   draft the list reads every entry against the Standard, marks it approve, change (writing the
+   wording) or skip, and answers the list's decisions; it commits the marked list with the step's
+   tick, and every mark that is not a plain approve gets a line under `## Choices made for you`.
+   An entry that needs an observation is marked like any other: its checklist is performed by the
+   owner at the Apply, which parks there — the whole step, since a reword batch is one record and
+   one commit; the owner's answer reruns it in a new agent on its `wip:` branch. A step that
+   applies what an earlier step's Choices line could still reverse rewrites that line's "To
+   reverse" for the new state (after an Apply: `reword it again, or supersede it, with
+   /peak-workflow:capture-requirements <TOR>`).
+5. **Never answers a plan decision.** A decision under `## Decisions for the owner` is the
+   coordinator's to answer (doctor Continue Mode `--all`, item 1b); a step that finds a new one
+   adds it there, unanswered, in its own commit, and says so in its report.
+6. **Reports** instead of printing the orientation block: its commits, the gates it ran and their
+   results, the choices it made, and one last line — `DONE`, `PARKED: …`, `NEEDS AGENT: …` or
+   `FAILED: <why, with the gate's output>`. A merge conflict or a failing gate is `FAILED`: it
+   repairs nothing outside its step's own work.
 
 ### Orientation block
 
@@ -189,7 +287,7 @@ Plan: docs/doctor/doctor-cleanup/plan-<stamp>.md — <done> of <total> steps don
 | 3 | <what> | waiting on decision 1 |
 
 Next: step <id> — <what it does, in one sentence: what it deletes, converts or rewords; how many files and tests>.
-<Fresh session needed | Can run now in this session>. <Also: step <id> belongs in the same sitting.>
+<Fresh context needed | Can run now in this session>. <Also: step <id> belongs in the same sitting.>
 Open decisions: <each, in plain words, and what it blocks | none>
 ```
 
@@ -209,6 +307,15 @@ the prompt, with one plain label line above it — never separator or marker lin
   ```
 
   Nothing needs copying from this session: the plan file on `<base>` is the memory.
+
+- **To run every remaining step from one session**, each in a fresh agent:
+
+  ```text
+  /peak-workflow:doctor continue --all
+  ```
+
+Under `continue --all` a step agent prints no orientation block: the coordinating session prints
+the run report instead (doctor Continue Mode).
 
 When every box is ticked, say the plan is done instead, and name what is left outside it (the
 hand edits, a push).
