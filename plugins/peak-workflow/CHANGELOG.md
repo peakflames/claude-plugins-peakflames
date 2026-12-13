@@ -8,6 +8,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.4.0] — UNDER DEVELOPMENT
 
+### Added
+
+- **Doctor cleanup plan in the repo** — each run writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch. Refs #56.
+- **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
+- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; prompts between start and end markers.
+- **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
+- **Recite, move and tighten steps** — doctor names the TOR a wrongly cited test checks, where a test belongs, and what a partial test lacks.
+
+### Changed
+
+- **Convert steps grouped by the file they empty** — each ends with that deletion; platform-bound converts get their own step naming the computer they need.
+- **No convert epic for Complete-owned requirements** — `/add` is planned only for unassigned ones; the plan says whether each step needs the epic machinery.
+- **Copy-lift batches exclude procedure, over-constrained and bundled details** — even Borderline ones; a title promising several behaviors is not bundled.
+- **Hand-off entries live in the plan** — commands are one short fenced line naming the plan and step; template titles stand for every generated case.
+- **Source issue carried** — `/doctor #N` puts `Refs #N` on every step's commit and `Closes #N` on the last.
+
 ## [3.3.0] — 2026-12-11
 
 ### Fixed

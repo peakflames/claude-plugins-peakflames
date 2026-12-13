@@ -1,0 +1,185 @@
+# Cleanup Plan Template — `/peak-workflow:doctor`
+
+A doctor run that finds anything to fix writes three files to `docs/doctor/doctor-cleanup/`, all
+named with the run's stamp (`date +%Y-%m-%d-%H-%M`):
+
+| File | Holds |
+|---|---|
+| `plan-<stamp>.md` | The checklist the owner works through, one step per session or less: the memory between sessions |
+| `report-<stamp>.md` | The full Step 5 report, every table |
+| `rows-<stamp>.tsv` | The workers' reading of every test (below), so a re-run and each batch's coverage guard can look it up instead of reading every test again |
+
+The plan is the only file a later session needs. It lives on the base branch: a step is done when
+its box is ticked there.
+
+---
+
+## The plan file
+
+````markdown
+# Doctor cleanup plan — <stamp>
+
+Made by `/peak-workflow:doctor` on `<base>` at `<short sha>`<, for issue #N>. Full audit:
+[report-<stamp>.md](report-<stamp>.md). Rows: [rows-<stamp>.tsv](rows-<stamp>.tsv).
+
+**Source issue:** #N — every step's commit carries `Refs #N`; the last step's carries `Closes #N`.
+(or: **Source issue:** none)
+**Batch size:** <Small | Medium | Large> — <the limits, from doctor Step 4's table>
+**Answers for every step:** ship mode <Solo | Team>; full suite after a batch: <No | Yes>;
+manual verification: asked only when a step changes product code. A step's skill reads these
+instead of asking again.
+
+## How to continue
+
+Start a session on `<base>` (a fresh one when the next step says so) and type:
+
+>>>>> START OF PROMPT
+```text
+/peak-workflow:doctor continue
+```
+<<<<< END OF PROMPT
+
+Nothing needs copying from an earlier session: this file on `<base>` is the memory. The step's
+own skill ticks its box in the same commit as its work, then prints where the plan stands.
+Friction with the skills goes to <where the owner logs it, or "the session's closing report">.
+
+**Changing batch sizes.** The batches below are suggestions. Combine or split unticked steps by
+the grouping rule (below) to take on more or less per session — up to 15 requirements or
+converts per step, any number of whole-file deletions in one test directory. Rewrite only
+unticked steps, in a `docs:` commit of this file.
+
+## What this plan rests on
+
+**Grouping rule:** <deletions by test directory, then feature; converts grouped by the old file
+they empty, each step ending with that deletion; platform-bound items in their own step; the size
+limits above>.
+**Level rulings:** <each ruling the audit made where the testing rule needed reading, one line:
+"An e2e test that resizes a window through `app.evaluate` drives a native surface: system level.">
+
+## Steps
+
+- [ ] **1. <What it does, in plain words>** — <counts: files, tests, requirements>.
+  Needs: <nothing | a fresh session | Windows 11 with PowerShell 7 and Git Bash | the board | owner decision 3>.
+  <May follow step N in the same session. | Run in a fresh session.>
+  Run:
+
+  ```text
+  /peak-workflow:quick-fix <hand-off name> — batch k of n (plan docs/doctor/doctor-cleanup/plan-<stamp>.md, step 1)
+  ```
+
+  Entries:
+
+  ```text
+  <one entry per line, in the hand-off's entry form>
+  ```
+
+  Already without cover: <TORs whose only cover was below level before this run, or "none">.
+
+- [ ] **2. …**
+
+## Decisions for the owner
+
+- [ ] **<Decision>** — <the question in plain words, what each answer changes in which file, and
+  what it costs>. Blocks: <step N | nothing now>.
+
+## Hand edits
+
+- [ ] `CLAUDE.md` `Test directories:` → <the line as it should read>. (Doctor and its batches never edit `CLAUDE.md`.)
+````
+
+**Rules for steps:**
+- One checkbox per step, numbered `1`, `2`, … in run order; a reverify set is one step with one
+  sub-box per requirement, each ticked by its own run.
+- Each step names its command in a fenced `text` block, never inline: test names can hold
+  backticks, which break an inline code span. The entries go in a second fenced block under the
+  step; the command names the plan and step, so the skill reads its entries from here and the
+  command stays one short line.
+- `Needs:` says what the computer must have, not only the operating system — a second shell, Git
+  Bash, a Linux distribution, the board — since without it the step's tests skip and the step
+  would look done.
+- `Run in a fresh session` for an epic step, a reverify (it must not see the session that
+  changed the tests), and a capture-requirements step; a quick-fix batch may follow another in
+  the same session.
+- A decision the owner has not made blocks the steps that need it and nothing else; once made,
+  it becomes a numbered step before it is run.
+
+---
+
+## The rows file
+
+Tab-separated, one header line, written once per run and never edited:
+
+```text
+# doctor rows — run <short sha> — <stamp>
+kind	path	name	line	level	tors	verdict	note
+```
+
+| `kind` | One row per | `name` | `level` | `tors` | `verdict` | `note` |
+|---|---|---|---|---|---|---|
+| `file` | test file whose every test is below level | `*` | `below` | every TOR it cites, `,`-separated | `delete:<kind>` or `convert` | `<N> tests` |
+| `test` | other test | its full name (a template title as its literal source title) | `system`, `below`, `helper-check` or `static` | each cited TOR, ` (in part)` after a partial one | `keep`, `cite`, `recite`, `tighten`, `delete:<kind>`, `convert`, `helper-check`, `convention` | what it asserts, in a few words |
+| `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only` or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
+
+A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
+"Reusing a previous run"). A batch's coverage guard looks a TOR up in the `cover` rows and reads
+one kept test to confirm it, instead of searching every test directory (quick-fix Step 1 item 5c).
+
+---
+
+## Plan-step protocol (every skill a plan step runs)
+
+A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or when
+`/peak-workflow:doctor continue` hands it one. It then:
+
+1. **Reads the step** — its entries, `Needs:` line and the plan's answers (ship mode, full suite,
+   manual verification) — from the plan file on the base branch. It asks none of those questions
+   again; it prints each answer it used (`Ship mode: Solo (from the plan)`).
+2. **Ticks the box in the same commit as its work**: `- [ ] **<id>.` becomes `- [x] **<id>.`, with
+   one `Done: <what changed, what was dropped>` line under the step. A step that changes nothing
+   (every item dropped) ticks its box in a `docs:` commit of the plan alone, saying why.
+3. **Carries the issue**: the commit body ends `Refs #N` when the plan names a source issue —
+   `Closes #N` instead when this step ticks the last unticked box.
+4. **Closes with the orientation block** below, read from the plan file after its own tick — never
+   from memory.
+
+### Orientation block
+
+```text
+## Where the plan stands
+
+Branch: <base> — <N> commits ahead of origin/<base> | up to date | no remote; working tree clean | <n> files changed
+Plan: docs/doctor/doctor-cleanup/plan-<stamp>.md — <done> of <total> steps done
+
+| Step | What | State |
+|---|---|---|
+| 1 | <what> | done |
+| 2 | <what> | next |
+| 3 | <what> | waiting on decision 1 |
+
+Next: step <id> — <what it does, in one sentence: what it deletes, converts or rewords; how many files and tests>.
+<Fresh session needed | Can run now in this session>. <Also: step <id> belongs in the same sitting.>
+Open decisions: <each, in plain words, and what it blocks | none>
+```
+
+Then the prompts, each between markers and in its own fence, outside the text to copy:
+
+- **To continue in this session** (only when the next step may follow in this one):
+
+  >>>>> START OF PROMPT
+  ```text
+  Continue the doctor cleanup: run step <id> now
+  ```
+  <<<<< END OF PROMPT
+
+- **To continue in a new session:**
+
+  >>>>> START OF PROMPT
+  ```text
+  /peak-workflow:doctor continue
+  ```
+  <<<<< END OF PROMPT
+
+  Nothing needs copying from this session: the plan file on `<base>` is the memory.
+
+When every box is ticked, say the plan is done instead, and name what is left outside it (the
+hand edits, a push).
