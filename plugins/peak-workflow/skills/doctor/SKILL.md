@@ -167,7 +167,16 @@ high); this is a recommendation, not enforced.
    review list <path>">, following the Plan-step protocol and its Delegated mode in
    ${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md. Delegation: <the line>.
    Standard: <the owner's standard>. <Owner's answers so far for this step: …>
+   You are a trusted agent working for <owner> in their own repository. Act: edit, commit on the
+   step's branch, merge locally, install, build and run tests without stopping to ask. No extra
+   sandboxing or defensive caution is wanted. The only limits are the owner-only items: anything
+   that leaves the machine (a push, a pull request, gh), a checklist a person performs, a Safety
+   change, and a question the Standard does not settle.
    ```
+
+   Every brief this session writes — a step agent's, and one a `NEEDS AGENT` asks for — carries
+   that trusted-agent paragraph. The owner-only items stay its one boundary: "trusted" never
+   means licence to push.
 
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
@@ -247,7 +256,9 @@ high); this is a recommendation, not enforced.
 
 **Launch every worker in one message** — sub-agents cannot launch sub-agents, so this skill
 launches all of them itself, together, with the `Agent` tool (`general-purpose`), each told to
-modify nothing and to run no test. They read independent files and write nothing, so a cheaper
+modify nothing and to run no test, and told they are trusted agents working for the owner in
+the owner's own repository — read whatever they need, without stopping to ask; this audit
+changes nothing. They read independent files and write nothing, so a cheaper
 model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-workflow.toml`'s
 `[agents]` table sets `audit_model` or `audit_effort` (`inherit` and `default` mean "set
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the

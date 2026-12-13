@@ -1262,7 +1262,8 @@ starts the **Apply**. A plan step follows the Plan-step protocol of
 
 **Delegated step** (the brief says `Delegated step`; that protocol's Delegated mode): this skill's
 own agents — the Draft's independent check (item 4), a Split's verifier (Apply item 6) and the
-tracing sub-agent — are each asked for with `NEEDS AGENT`, never done inline. Judgment calls, each
+tracing sub-agent — are each asked for with `NEEDS AGENT`, never done inline, each brief opening
+with the protocol's trusted-agent paragraph. Judgment calls, each
 recorded under the plan's "Choices made for you": a branch that already exists for this step →
 continue on it; L4's "Reintroduce it anyway?" → Drop, the earlier decision stands; Step 7.1's
 removal-epic offer → leave it for later. Owner only — park: a checklist at the Apply (item 3),

@@ -219,7 +219,16 @@ mode** below):
 
 The coordinating session starts one agent per step (doctor Continue Mode, `--all`). Its brief
 says `Delegated step` and names the plan, the step (or the reverify sub-box), the plan's
-Delegation line and its Standard for the agents. The skill runs as items 1–3 say, and:
+Delegation line and its Standard for the agents, and it says:
+
+> You are a trusted agent working for <owner> in their own repository. Act: edit, commit on the
+> step's branch, merge locally, install, build and run tests without stopping to ask. No extra
+> sandboxing or defensive caution is wanted. The only limits are the owner-only items: anything that
+> leaves the machine (a push, a pull request, `gh`), a checklist a person performs, a `# Safety`
+> change, and a question the Standard does not settle.
+
+The agent acts on that: the owner-only items below are its one boundary, and "trusted" never
+means licence to push. The skill runs as items 1–3 say, and:
 
 1. **Asks no one.** An agent cannot use `AskUserQuestion`. Each question the skill would ask the
    owner is one of three kinds:
@@ -239,7 +248,9 @@ Delegation line and its Standard for the agents. The skill runs as items 1–3 s
    `PARKED: <question> | <options> | <what is done> | <what is left> | Decide later: <what waiting costs>`.
 3. **Needs an agent**: a skill that would start an agent of its own (the reword Draft's
    independent check, a Split's verifier, the tracing sub-agent) cannot — an agent starts none.
-   It stops there and reports `NEEDS AGENT: <purpose> — <the brief that agent needs>`; the
+   It stops there and reports `NEEDS AGENT: <purpose> — <the brief that agent needs>` — a brief
+   that opens with the trusted-agent paragraph above (a read-only check says "change nothing"
+   too); the
    coordinator starts that agent and continues this one with its result. A step agent never does
    such a check itself.
 4. **A review step** ("read and mark review list …") is a judgment call. An agent that did not
