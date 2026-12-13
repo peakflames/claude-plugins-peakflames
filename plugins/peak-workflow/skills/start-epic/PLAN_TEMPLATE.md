@@ -132,8 +132,8 @@ next to the middle steps.
 - **Levels.** Every test drives the running product through an interface a person or another
   system uses:
   - Playwright UI (browser or Electron);
-  - the product's API against a running server and a real database (Hono `app.request()`
-    counts: the full in-process pipeline against the real database);
+  - the product's API against a running server and its real data store, if it has one (Hono
+    `app.request()` counts: the full in-process pipeline against the real data store);
   - the CLI binary, run as a subprocess (a CLI's `main()` or a `CliRunner`-style call in the test's
     own process is below-level — the in-process exception covers HTTP apps only);
   - a library's public exports (Project type Library only — elsewhere an exported `src` module
@@ -159,10 +159,10 @@ next to the middle steps.
   quitting, resizing, (un)maximizing, focusing or blurring a window). The directory name is only a hint; what the test drives decides its level.
 - **Requirements about a boundary.** When a TOR's subject is the boundary itself — the app
   refuses IPC from a window it did not open, an API refuses a caller without a token — the
-  caller it guards against *is* the interface: a test that opens that foreign window (or makes
-  that call) against the running app and checks the refusal is system level and covers the TOR.
-  It covers only the refusal; the actions the boundary lets through are tested through the
-  screen as usual.
+  caller it guards against *is* the interface: a test that opens that foreign window (however it
+  opens it, `app.evaluate` included) or makes that call against the running app, and checks the
+  refusal, is system level. When the TOR's Then is the refusal, that test is its cover; the
+  actions the boundary lets through belong to other TORs, tested through the screen as usual.
 - **Requirements with no system level.** A TOR whose subject is the project's own tooling — how
   the test suite runs, test doubles and fixtures, lint or build output, repository layout, a
   release workflow that only static files describe — drives no running product, so no test of it
@@ -184,15 +184,18 @@ next to the middle steps.
   whether an extra test checks a distinct case. A level tag in a name, such as `(component)`,
   means nothing.
 - **Citing.** The TOR ID appears literally in the test, as above, on its enclosing `describe`,
-  or in a `${tor}` template the test's name is built from. A test that cites no TOR is an orphan.
-  To cite an existing test, prefer a comment on the line directly above it (`// Cites TOR-…`):
+  or in a `${tor}` template the test's name is built from. A test that cites no live TOR (none,
+  or only retired or superseded ones) is an orphan.
+  To cite an existing test, write a comment on the line directly above it that says so
+  (`// Cites TOR-…`):
   renaming it breaks anything that finds it by its full name. For a parametrised test
   (`test.each`, `it.each`, a loop) the comment goes above the call that defines it, and cites
   for every case it generates. A TOR named anywhere else in a test file — in a test's body, or in
-  a comment about another test or about context — is a **mention**, not a cite: it makes the test
+  a comment that does not say `Cites` (a file header, a note about context, even one that sits
+  just above a test) — is a **mention**, not a cite: it makes the test
   neither cover for that TOR nor part of that TOR's coverage guard.
 - **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
-  - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
+  - `orphan` — cites no live TOR. A below-level orphan is deleted. A system-level orphan is read
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
     behavior a TOR states), the fix is to **cite** that TOR in the test (name, docstring or
     comment) and keep it — a distinct case of that TOR. It cites every live TOR it checks; one
@@ -207,8 +210,10 @@ next to the middle steps.
     with no suggestion — the `# UX Baseline` TOR's own tests still guard that screen. An orphan
     that a `CLAUDE.md` line names, or that enforces what a `CLAUDE.md` line or section requires
     (changelog style, a release workflow, a test seam, a quality gate), is a **convention check**:
-    never deleted silently, it is listed for the owner — even when it also checks a TOR.
-  - `below-level` — a unit or component test.
+    never deleted silently, it is listed for the owner — even when it also checks a TOR: the
+    convention-check rule wins over citing it.
+  - `below-level` — a unit or component test, or a **static-file test** (one that reads files —
+    workflow YAML, a changelog, CSS — and drives no running product).
   - `duplicate-case` — the same TOR, the same case, as another test.
   - `same-level` — the same TOR at two system levels checking the same thing. A `tests/host` test
     and a `tests/hil` test of one TOR are never same-level: faked and real hardware are distinct cases.
@@ -219,10 +224,12 @@ next to the middle steps.
   whose existing test is below level, it replaces that test with a system-level one.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
   test citing it that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
-  `Deferred:` test. A checklist counts only for a TOR tagged `# Verification: operator-observed`.
+  `Deferred:` test (a system-level test marked skipped with `Deferred: <TOR-ID> — <why>`, the
+  Deferral gate's form). A checklist counts only for a TOR tagged `# Verification: operator-observed`.
   A test citing the TOR `(in part)` is not cover — except for a **cross-cutting** TOR, a `# UX
   Baseline` or Tool Hygiene TOR whose Then holds on every screen or command (every control
-  reachable by keyboard, no console error): each test checks it on one screen, and those tests
+  reachable by keyboard, no console error): each test checks it on one screen — any view a person
+  sees, dialogs and multi-step flows included — and checks its whole Then there; those tests
   together are its cover. A deletion fails the guard for it only when it removes the last test
   checking it on some screen, or its last test of all. A `# Safety` TOR must also
   keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
