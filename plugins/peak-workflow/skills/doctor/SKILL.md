@@ -272,7 +272,8 @@ checks (a test's name mirrors its Given/When/Then; there is no case-label conven
 - `duplicate-case` — same TOR, same case;
 - `same-level` — same TOR at two system levels asserting the same observable outcome at the
   same granularity. A UI test that checks what a person sees and an API test that checks the
-  payload or status are distinct cases: keep both; so are a `tests/host` and a `tests/hil` test
+  payload or status are distinct cases: keep both. A test with checks the other lacks that fall
+  inside the Then is not `same-level` either: those checks are part of the requirement; so are a `tests/host` and a `tests/hil` test
   of one TOR (faked and real hardware);
 - `overlap` — TOR A's test fully exercises TOR B.
 
@@ -550,8 +551,11 @@ Advisory plan: any grouping within the batch size (<size>: about <n> requirement
 | TOR | Why | Route |
 |---|---|---|
 
-### Borderline — decide before converting
-- <TOR> — "<text>": <why 3A.2a does not settle it>; recommended: <exact | outcome>, because <one clause>
+### Borderline — decide before rewording
+- <TOR> — <title>: <a plain question about the product, e.g. "Keep the 5-second limit?">
+  Keep it: <the text stays as it is; changing it later needs a new ID>. Drop it: <the proposed
+  wording; same ID; it joins step <N>>. Recommended: <keep | drop>, because <one clause about
+  the product>.
 
 ### Examples
 <three over-specified rows with their proposed outcome wording, covering different kinds, and two Exact rows, each naming the 3A.2a left-column category that keeps it exact (its short name, such as `machine-read interface` or `declared format`, not the table cell)>
@@ -623,7 +627,28 @@ source issue, the batch size and answers (Step 4), the grouping rule, every leve
 workers returned, one numbered step per batch in run order (tests first: a later lift then has
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
-convention check not yet labelled and every Borderline item, and the Hand edits step last. When it replaces an open plan (Step 1
+convention check not yet labelled and every Borderline item, and the Hand edits step last.
+
+**Writing the plan and report** (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` governs every
+line):
+- **A decision is a plain question about the product** — `Keep the 5-second limit in
+  TOR-05-… — <title>?` — with each answer's label defined inside the decision: what it does to
+  which files, what it costs, and what stops being checked (a convention check's keep / move /
+  delete included). The recommendation picks one of those answers and never contradicts it; an
+  answer with sub-choices lists each with its cost. **Blocks:** the step whose entries hold the
+  decision's TORs (a Borderline TOR blocks its reword batch's Draft step) — `nothing now` only
+  when no step holds them.
+- **Each step's title says what happens to which files**: `Settle the disputed requirement
+  <TOR>` names each outcome (reword it, supersede it, or uphold it as written) and its cost;
+  "exports left unused" says they are deleted; work handed to a later step names that step's
+  number.
+- **Counts** in the plan and the report are computed from the rows file and agree with each
+  other; a table keeps one column order throughout.
+- **Only the template's sections**: a rule that is no step goes into the Hand edits step (as a
+  `CLAUDE.md` line) or a decision. Each step has its session line, and a step with sub-steps has a
+  `Run:` line for each.
+- **`CLAUDE.md` sections are named by their exact heading** as it reads in `CLAUDE.md`, one
+  section per pointer, the same in the plan and the report. When it replaces an open plan (Step 1
 item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this
 plan covers what is still to do`, and names each review list of that plan it closes unapplied
 (`Closes <rewording-review-…md>, not applied`).

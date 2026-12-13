@@ -59,7 +59,7 @@ that file's words. List only the terms the plan uses.>
 
 ## What this plan rests on
 
-**Grouping rule:** <deletions by test directory, then feature; converts grouped by the old file
+**Grouping rule:** <only the kinds of step this plan has — deletions by test directory, then feature; converts grouped by the old file
 they empty, each step ending with that deletion; platform-bound items in their own step; the size
 limits above>.
 **Level rulings:** <each ruling the audit made where the testing rule needed reading, one line:
@@ -92,10 +92,10 @@ limits above>.
 
 ## Decisions for the owner
 
-- [ ] <Decision> — <the question in plain words, what each answer changes in which file, and
-  what it costs — never a bare term such as "lift when touched"; it defines its own terms, since it
-  may be read alone, and says what does not happen where a word could be misread>. Blocks: <step N
-  | nothing now>. (Not bold: only steps are bold-numbered.)
+- [ ] <Decision: a plain question about the product> — <each answer's label defined here: what it
+  changes in which file, what it costs and what stops being checked — never a bare term such as "lift when touched"; it defines its own terms, since it
+  may be read alone, and says what does not happen where a word could be misread>. Blocks: <the step whose entries hold its
+  TORs | nothing now, only when no step holds them>. (Not bold: only steps are bold-numbered.)
 ````
 
 **Rules for steps:**

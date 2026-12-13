@@ -83,9 +83,10 @@ Follow these steps exactly:
        test); a TOR the entry marks `(in part)` keeps that mark. Run the test and keep it — a cite
        is not a deletion and needs no guard check.
      - **recite** `(recite <old> → <new>[ (in part)])`: replace the old ID with the new one the
-       same way. The old TOR goes through the item 5c guard, since the wrong cite may have been
+       same way — where the old ID is in the test's name, swap it inside the name (the one case a
+       name changes). The old TOR goes through the item 5c guard, since the wrong cite may have been
        counted as its cover.
-     - **move** `move <path> → <dir> (<oracle>)` — the entry starts with `move`, never a bare path, so it cannot be read as a whole-file deletion: `git mv` the file to that test directory, make it assert
+     - **move** `move <path> → <dir> (<oracle>)` — the entry starts with `move`, never a bare path, so it cannot be read as a whole-file deletion: `git mv` the file to that test directory (when `<dir>` is its own directory nothing moves), make it assert
        the literal value the entry names instead of importing it from the product, run it there,
        and run the deadcode cleanup (Test-Batch Mode item 2) for the export it no longer imports.
      - **tighten** `(tighten <TOR>: <what it must also assert>)`: add the named assertions to that
@@ -390,7 +391,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
      Re-run the check after each fix. Other findings are warnings: name their count in one line
      and list this branch's own D and E (if any) in the PR body.
    - Stage by specific file path (not `git add -A`) — on the amendment path, also the Change Record,
-     the feature file, its tracing sidecar, and the epic's status sidecar.
+     the feature file, its tracing sidecar, and the epic's status sidecar. Stage a deleted file with
+     `git rm <path>`, and chain staging and the commit with `&&`, never `;`, so a failed stage
+     stops the commit.
    - Never stage a screenshot or any image from item 1a, nor a new test file — except the new
      system-level tests of a doctor convert batch (Test-Batch Mode item 3), and the test helpers
      they need, which are its point.
@@ -502,7 +505,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
 1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)` and `(move …)` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite or move the guard then drops is undone.
 2. **Delete batch** (`Remove redundant tests — batch k of n …`):
    - The `(cite …)`, `(recite …)` and `(move …)` entries were applied in item 1, as Step 1 item 3 says; now the deletions. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
-   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
+   - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file; a test a loop or `test.each` generates inside a `describe` of its own goes with that whole block — delete by the block's braces, not the rows' line numbers, and let the type check confirm no stray `});` is left) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
    - **Cleanup, on every batch** — delete and convert alike, including one that deletes tests from inside a kept file — in this order:
      0. **An emptied Test directory's tooling**, when the batch empties one: its preload, devDependencies, the build system's registration of it (a CMake `add_subdirectory`, a test target) and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing). **Before removing each piece, `git grep` the kept tests and their fixtures for it**: a piece they still use (a fixture of a live requirement's test loading the same preload or testing library) stays, and the report names it, the test and its requirement. After removing a devDependency, run the install and the type check again: a type the removed package brought in by accident (Node's type definitions, say) is now declared directly.
      1. **Lint** (the project's lint gate): remove the unused imports and locals the deletions left. Delete unused code by hand — never accept a lint auto-fix that renames it (`_name`) instead of removing it.

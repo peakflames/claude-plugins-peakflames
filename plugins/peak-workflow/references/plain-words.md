@@ -22,10 +22,16 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
    writes a Change Record, whether a re-check or a fresh session follows, and what is lost (a
    test, a check, a requirement). Give counts you have from the audit or the plan; when you have
    none, say what the cost depends on instead of guessing a figure.
-3. **Say what does not happen** when a word could be misread: "reword them — no requirement is
-   deleted and no test is removed"; "retire — the requirement is withdrawn; its tests are removed
-   by a later quick-fix". Never write a sentence that sounds like the opposite of what happens.
-4. **Define every plugin term the first time an output uses it** — every term, listed below or
+3. **Say what does not happen** when a word could be misread — and exactly what does: "reword
+   them — no requirement is deleted; repeated clauses are removed from its text; only a split
+   part's tests change the ID they name"; "retire — the requirement is withdrawn; its tests are
+   removed by a later quick-fix". Never write a sentence that sounds like the opposite of what
+   happens, nor one that a later line contradicts ("nothing is deleted", then clauses removed).
+4. **No skill internals.** Never name a skill's section number or file (3A.2a, L3, "Step 3b",
+   "start-epic PLAN_TEMPLATE.md") in owner-facing text: say the rule itself in a clause. Never
+   write an example ID in the real ID's shape (`TOR-` + two digits + seven letters or digits) —
+   the health check reads it as a citation; write `TOR-NN-…` instead.
+5. **Define every plugin term the first time an output uses it** — every term, listed below or
    not — in a short clause. A term is one a reader new to peak-workflow would not know; the
    project's own names (screens, files, what `CLAUDE.md` defines) and quoted test titles stay as
    they are, unexplained. A plan's ticked steps are never rewritten.
@@ -43,7 +49,11 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
 
 Requirements and their records:
 - *requirement* (TOR) — one "shall" statement in `docs/requirements/<NN>-<name>.feature.md`,
-  with an ID such as `TOR-01-AbC1234` that the tests name.
+  with an ID (`TOR-NN-…`) that the tests name.
+- *operator-observed* — a requirement no automated test can see (a relay clicking, a real
+  sign-in); a person checks it with its checklist.
+- *pending* / *disputed* — a requirement recorded as known to be wrong but not yet changed; it
+  is settled by rewording it, superseding it, or upholding it as written.
 - *Change Record* — a small file in `docs/requirements/changes/` saying what changed in a
   requirement, why, and who approved it.
 - *reword* — change a requirement's text and keep its ID; the tests that name it must pass
@@ -71,7 +81,14 @@ Tests and doctor's verdicts:
 - *cover* — the kept tests that check all of a requirement's Then; *in part* — a test that checks
   only some of it.
 - *convert* — write the system-level test, then delete the below-level ones; *tighten* — add the
-  missing checks to a test that covers a requirement only in part.
+  missing checks to a test that covers a requirement only in part; a file a step *empties* —
+  every test in it was deleted, so the file goes too.
+- *coverage guard* — the check before any deletion that each requirement keeps at least one test
+  covering it (one test per branch counts, when its outcome differs per platform, window or
+  table); *clear the citations* — remove a retired requirement's ID from the tests that name it.
+- *independent check* — a separate agent that did not write the work reads it against the rule;
+  *second wave* — the audit's second pass, comparing the tests of each requirement that has
+  several, to find repeats.
 - *orphan* — a test that names no live requirement; *duplicate case* — two tests of one
   requirement checking the same case; *same-level* — one requirement checked the same way by two
   kinds of system-level test (an end-to-end and an API test both asserting what the user gets);
@@ -81,3 +98,5 @@ Tests and doctor's verdicts:
 - *checklist* — a `tests/manual/<TOR>.md` list a person works through; *HIL* — hardware in the
   loop: a test that drives the real board.
 - *batch* — the items one plan step takes in one session.
+- *CI* — the checks that run on every push; *open question* / *borderline* — a detail the audit
+  could not judge alone, so the owner decides.
