@@ -23,6 +23,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Copy-lift batches exclude procedure, over-constrained and bundled details** — even Borderline ones; a title promising several behaviors is not bundled.
 - **Hand-off entries live in the plan** — commands are one short fenced line naming the plan and step; template titles stand for every generated case.
 - **Source issue carried** — `/doctor #N` puts `Refs #N` on every step's commit and `Closes #N` on the last.
+- **Testing rule: window actions** — closing, quitting, resizing, maximizing or blurring a window through Electron's own API counts as system level.
+- **Testing rule: boundary requirements** — a test acting as the foreign caller a boundary refuses (IPC from a foreign window) is system-level cover.
+- **Testing rule: no system level** — requirements about the project's own tooling are routed to `capture-requirements` to retire or restate, never converted.
+- **Testing rule: cross-cutting cover** — per-screen tests of a UX Baseline or Tool Hygiene requirement together count; the guard protects each screen's last test.
+- **Testing rule: citing** — cite with a comment above the test (above `test.each` for parametrised ones); a mention elsewhere neither covers nor joins the guard.
+- **Testing rule: host defaults** — a seam drawing another platform's chrome keeps the host's framework defaults; tests exclude them explicitly with a comment.
 
 ## [3.3.0] — 2026-12-11
 

@@ -187,8 +187,9 @@ The **level** of a test is judged by what it drives, never by its directory name
 is only a hint):
 - **Below level** — what the block's **No unit tests** bullet names: it renders a component,
   imports the product's own modules (any path or alias) and calls them, or performs its When
-  through the app's IPC or `app.evaluate` (not setting up a double or opening the application
-  menu or tray — the block's exceptions).
+  through the app's IPC or `app.evaluate` — except where the block allows it: setting up a
+  double, a native surface (the application menu, the tray, a window action through Electron's
+  window API), and the foreign caller of a boundary TOR (**Requirements about a boundary**).
 - **System level** — it drives the product at a level the block's **Levels** list names
   (`page.`, `_electron`, HTTP or `app.request`, a CLI subprocess, …).
 
@@ -308,9 +309,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   below-level tests are plain `below-level` deletions. Name the system level to write
   (Playwright, API, CLI, library export, HIL, host — the block's **Levels** decide host vs HIL)
   and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
-  convert to HIL, whatever other cover it has. A TOR whose
-  only tests read static files (workflow YAML, changelog, CSS) has no system level to convert
-  to: it goes to Not batchable with `/peak-workflow:capture-requirements <TOR>`.
+  convert to HIL, whatever other cover it has. A TOR with no system level (the block's
+  **Requirements with no system level**: its subject is the project's tooling, or its only tests
+  read static files) is never converted: it goes to Not batchable with
+  `/peak-workflow:capture-requirements <TOR>` (retire it, or restate it as product behavior).
 - **recite** — a test that cites a TOR whose promise it does not check, but checks another live
   TOR's: the fix swaps the old ID for the new one (`recite <old> → <new>`, `(in part)` after the
   new one when it checks part). Name exactly one new TOR, from Step 2's wrong-cite row. One that

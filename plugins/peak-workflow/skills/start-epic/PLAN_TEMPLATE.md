@@ -155,13 +155,29 @@ next to the middle steps.
   screen: one that does it by calling the app's IPC from the page (`window.api.invoke`) or
   main-process code through `app.evaluate` is below level (setting up a double through
   `app.evaluate` is fine, and so is activating a native surface Playwright cannot reach — the
-  application menu, the tray). The directory name is only a hint; what the test drives decides its level.
+  application menu, the tray, and a window action through Electron's own window API: closing,
+  quitting, resizing, (un)maximizing, focusing or blurring a window). The directory name is only a hint; what the test drives decides its level.
+- **Requirements about a boundary.** When a TOR's subject is the boundary itself — the app
+  refuses IPC from a window it did not open, an API refuses a caller without a token — the
+  caller it guards against *is* the interface: a test that opens that foreign window (or makes
+  that call) against the running app and checks the refusal is system level and covers the TOR.
+  It covers only the refusal; the actions the boundary lets through are tested through the
+  screen as usual.
+- **Requirements with no system level.** A TOR whose subject is the project's own tooling — how
+  the test suite runs, test doubles and fixtures, lint or build output, repository layout, a
+  release workflow that only static files describe — drives no running product, so no test of it
+  is system level and none can be converted to one. It is not a requirement of the product
+  (capture-requirements 3A.2): route it to `/peak-workflow:capture-requirements <TOR>` to retire
+  it (the rule moves to `CLAUDE.md`) or to restate it as something the product does.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
   against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
   only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
-  media query (`page.emulateMedia` for reduced motion) is not a double.
+  media query (`page.emulateMedia` for reduced motion) is not a double. A seam that draws
+  another platform's chrome (Windows menus on a Mac run) still runs on the host's framework, which
+  keeps the host's defaults (a role's accelerator, a menu bar that is always visible): a test
+  that reads such a default excludes it explicitly, with a comment saying it is the host's.
 - **Several tests per TOR are allowed** — a normal case plus robustness cases (DO-178C §6.4.2,
   §6.4.4.1). Each extra test must check a distinct case. There is no case-label convention: the
   test's name mirrors its Given/When/Then, and doctor and wrapup judge by reading the tests
@@ -169,6 +185,12 @@ next to the middle steps.
   means nothing.
 - **Citing.** The TOR ID appears literally in the test, as above, on its enclosing `describe`,
   or in a `${tor}` template the test's name is built from. A test that cites no TOR is an orphan.
+  To cite an existing test, prefer a comment on the line directly above it (`// Cites TOR-…`):
+  renaming it breaks anything that finds it by its full name. For a parametrised test
+  (`test.each`, `it.each`, a loop) the comment goes above the call that defines it, and cites
+  for every case it generates. A TOR named anywhere else in a test file — in a test's body, or in
+  a comment about another test or about context — is a **mention**, not a cite: it makes the test
+  neither cover for that TOR nor part of that TOR's coverage guard.
 - **Over-testing kinds** (used by `doctor`, `wrapup-epic` Step 1.4c and `quick-fix` test batches):
   - `orphan` — cites no TOR. A below-level orphan is deleted. A system-level orphan is read
     first: if it checks a live TOR's promise (a `# UX Baseline` TOR applied to one screen, or a
@@ -198,7 +220,11 @@ next to the middle steps.
 - **Coverage guard.** No deletion may leave a live TOR without at least one of: a system-level
   test citing it that checks its Then, a `tests/manual/<TOR-ID>.md` checklist, a `tests/hil` test, or a
   `Deferred:` test. A checklist counts only for a TOR tagged `# Verification: operator-observed`.
-  A test citing the TOR `(in part)` is not cover. A `# Safety` TOR must also
+  A test citing the TOR `(in part)` is not cover — except for a **cross-cutting** TOR, a `# UX
+  Baseline` or Tool Hygiene TOR whose Then holds on every screen or command (every control
+  reachable by keyboard, no console error): each test checks it on one screen, and those tests
+  together are its cover. A deletion fails the guard for it only when it removes the last test
+  checking it on some screen, or its last test of all. A `# Safety` TOR must also
   keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
   never made, whatever other cover remains.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never

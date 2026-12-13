@@ -118,7 +118,7 @@ Follow these steps exactly:
    tests). A hit counts only when it is a test that cites the TOR in its name, docstring or a
    comment on that test, an enclosing `describe` or a `${tor}` name template (the block's **Citing**) — not a mention elsewhere in the file — and that test drives the product
    at a level the block allows (its **Levels** and **No unit tests** bullets) and checks the TOR's whole Then — read the hit to judge; what else the guard excludes (a checklist
-   of a TOR that is not operator-observed, an `(in part)` cite, a helper check) never counts. The hits that pass are the **kept tests** for that TOR (Test-Batch Mode item 2 runs them; the commit
+   of a TOR that is not operator-observed, an `(in part)` cite outside the block's cross-cutting rule, a helper check) never counts. A cross-cutting TOR (the block's **Coverage guard**) keeps cover while each screen it was checked on keeps a test; a TOR only *mentioned* in a deleted test (the block's **Citing**) is not part of the batch's guard. The hits that pass are the **kept tests** for that TOR (Test-Batch Mode item 2 runs them; the commit
    body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
    Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as
