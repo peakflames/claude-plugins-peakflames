@@ -26,6 +26,8 @@ the `docs/` branch and the merge event is the approval gate.
 
 The user's request / brownfield description: $ARGUMENTS
 
+Everything below refers to it as **the request above**; it is never repeated.
+
 ---
 
 ## Format Guard
@@ -41,10 +43,14 @@ current format.
 **Right after the Format Guard:**
 
 1. Run `git branch --show-current`. Capture the result as `<current-branch>`.
-2. **TOR-ID mode** (the first word of `$ARGUMENTS` is a `TOR-NN-XXXXXXX` ID — Step 2) on
+2. **TOR-ID mode** (the request starts with a `TOR-NN-XXXXXXX` ID — Step 2), or **Reword Batch
+   mode** (Step 3D, branch `docs/reword-<stamp>`), on
    `develop`, `main`, or `master`: this is a one-requirement change, so create its branch
-   instead of stopping. If `git status --porcelain` is not empty, stop and ask the user to commit
-   or stash first. Otherwise, if `git rev-parse --abbrev-ref @{u} 2>/dev/null` succeeds (the branch tracks a
+   instead of stopping. If `git status --porcelain` lists a change under `docs/requirements/`,
+   `docs/product-vision-planning/`, `docs/implementation-plan/`, or in a test this run would
+   re-cite, stop and ask the user to commit or stash it first; other uncommitted changes stay as
+   they are (the new branch carries them, and this skill stages only its own files, by path).
+   Otherwise, if `git rev-parse --abbrev-ref @{u} 2>/dev/null` succeeds (the branch tracks a
    remote), run `git pull --ff-only`; then run `git checkout -b docs/amend-<tor-id-lowercased>`
    and continue at Step 1. If that branch already exists: merged into the base (`git merge-base
    --is-ancestor`) → `git branch -D` it and create it again; unmerged → ask via `AskUserQuestion`
@@ -145,7 +151,7 @@ current format.
    restore every saved record from a backup file it exported"* — unless one exists, so the
    skeleton's backup E2E test has a TOR to cite.
 
-**TOR-ID mode** (the first word of `$ARGUMENTS` is a TOR ID — Step 2) amends one existing
+**TOR-ID mode** (the request above starts with a TOR ID — Step 2) amends one existing
 requirement and derives nothing new: skip item 1's two missing-section questions (no baseline TORs
 are derived), and read the vision and ConOps in items 2–3 only as context for L3 and the
 vision/ConOps rewrite in 3C — a missing or thin one is not a stop. If any stop ends this mode
@@ -237,9 +243,13 @@ Requirements baseline state:
 
 ## Step 2: Detect Greenfield vs Brownfield
 
-**TOR-ID mode** = the first word of `$ARGUMENTS` matches `TOR-\d{2}-[A-Za-z0-9]{7}`. The rest
-of `$ARGUMENTS` is the change description (may be empty). Proceed to Step 3C; skip the
-changelog lookup below.
+**Reword Batch mode** = the request starts `reword-batch` (or `Reword over-specified
+requirements`, a doctor plan step). Proceed to Step 3D; skip the changelog lookup below.
+
+**TOR-ID mode** = the request above starts with one or more IDs matching
+`TOR-\d{2}-[A-Za-z0-9]{7}`. The rest is the change description (may be empty). Several IDs are
+allowed only for one decision applied to all of them — retiring them for one reason — and make
+one record with one `[[changes]]` entry each. Proceed to Step 3C; skip the changelog lookup below.
 
 **Greenfield** = zero existing `.feature.md` files. Proceed to Step 3A.
 
@@ -252,7 +262,7 @@ find docs/product-vision-planning/changelogs -name 'discovery-changelog-*.md' 2>
 
 Report detection:
 ```
-Mode: [Greenfield / Brownfield / TOR-ID (<TOR-ID>)]
+Mode: [Greenfield / Brownfield / TOR-ID (<TOR-ID(s)>) / Reword Batch (<N> requirements)]
 Unprocessed discovery changelog: [filename or "none found"]
 ```
 
@@ -299,6 +309,32 @@ hand.
 Only when 2 and 3 are both no is the edit **reword-eligible**. When unsure, it is a meaning
 change: a wrong "meaning change" costs one ID swap, a wrong "reword" is a false Verified.
 
+4. **Narrowing?** (only when step 2 said yes) The edit is **narrowing-eligible** — a reword that
+   keeps the ID — when all of these hold:
+   - **Nothing added.** Every Given, When and Then clause of the new block is in the old block,
+     the same or more general: a clause removed (a procedure, an unpromised count, order or
+     timing, a second promise another TOR owns, quoted copy), or a literal replaced by what it
+     means (`contains "No projects yet"` → `says the user has no projects`). No outcome added or
+     changed, no scope word made stricter, no number tightened, and the title promises no more
+     than before.
+   - **A generalised When — one switch.** A Given or When whose key-by-key procedure is replaced
+     by the domain action it performs (`presses Escape` → `closes the palette`; `with Tab and
+     Shift+Tab only` → `with the keyboard alone`) widens what the requirement covers: any way of
+     doing it now counts, while the test still does it one way. The project decides this once, in
+     `docs/.peak-workflow.toml` `[lifecycle] generalised_when`: `"narrowing"` (the default when
+     absent) — it counts as narrowing while each citing test still performs that action one
+     concrete way, the representative case, as one screen's test stands for "every screen";
+     `"supersede"` — it is a meaning change (keep the procedure, or supersede). Name the case in
+     every review list and record (`generalised When: <old> → <new>`), whichever the setting.
+   - **The tests still check it.** Every citing test passes **unchanged** at the commit the record
+     names (L5 choice 2). No citing tests → not eligible.
+   - **Not `# Safety`.** A Safety requirement that says less is decided as a supersede.
+
+   Why the ID can stay: the tests that verified the old text check a superset of the new text,
+   so Verified stays true. Adding or changing an outcome is never narrowing. A `bundled` block
+   whose second promise is real behavior of its own is narrowed only together with moving that
+   promise to a new requirement (L5 choice 2, **Split**).
+
 ### L4: Re-litigation check (before adding any requirement)
 
 Before writing a new requirement — greenfield, brownfield, add-alongside, or a supersede
@@ -328,13 +364,25 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
 
 1. **Add alongside** — the existing requirement stays true as written; write the new behavior as a
    new requirement (L4, then 3A.2 rules and a fresh ID per 3A.3). No record.
-2. **Reword** — only when L3 found the edit reword-eligible. Edit the block in place, keeping its
-   ID. First confirm `git status --porcelain` shows no change outside `docs/` (so `HEAD` is the
+2. **Reword** — only when L3 found the edit reword-eligible or narrowing-eligible. Edit the
+   block in place, keeping its ID. First confirm `git status --porcelain` shows no change outside `docs/` (so `HEAD` is the
    code the tests run on), then run the citing tests with the test command `CLAUDE.md` lists,
    narrowed to the citing files where the runner allows. All pass → write a `reword` record:
    `from` = the old fingerprint, `to` = the new one, `[evidence]` `commit` =
    `git rev-parse --short HEAD`, `result = "pass"`, `tests` = the citing test files, and an
-   `equivalence` sentence. Any failure, or no citing tests → it is not a reword: offer choice 3.
+   `equivalence` sentence. A **narrowing** reword also puts in its `[[changes]]` entry `removed`
+   (each clause it removed or generalised, verbatim from the old block) and `text` (the old block,
+   from `tor-lifecycle text <TOR> --rev <base>`), and its `equivalence` says why the citing tests
+   check a superset of the new text. Any failure, or no citing tests → it is not a reword: offer choice 3.
+   No test is edited, and no reverify is needed: the requirement stays Verified (reworded).
+   **Split** (a `bundled` block whose second promise is behavior of its own): narrow the block as
+   above, and write the second promise as a new requirement (choice 1, Add alongside: L4, a fresh
+   ID). Only the tests of that part get the new ID — a `// Cites <new TOR>` comment above each,
+   leaving their old cite — and the new requirement joins the old one's owning epic as
+   `quick-fix` Step 4 item 2b adds a successor: a fresh sub-agent verifies it, then
+   `tor-lifecycle mark <epic> --append <new> --pass <new>` (or `--fail`). With no owning epic it
+   stays unassigned (Step 7.1). A second promise that repeats another TOR is simply removed: that
+   is narrowing alone.
 3. **Supersede** — a meaning change. Generate a new ID in the **same feature number** (3A.3) and
    write the new block **in place of** the old one, at the same position (a split writes several
    blocks there). Write a `supersede` record with the old block's `text` and `fingerprint` and the
@@ -346,10 +394,22 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    successor (3B.4). A successor no open epic took is **unassigned**: Step 7 offers `/add` for it.
    Tests and source citing the old ID (`tor-lifecycle sweep <old ID>`) stay as they are on this
    branch — the successor's epic retargets them; list each in the summary as a follow-up.
+   **The mechanics in one call:** write the record's header, the successor's block to a scratch
+   file, then `tor-lifecycle supersede <old> <block file> --record <record> --rev <base>`: it puts
+   the block in place, appends the `[[changes]]` entry (old text, fingerprint, `traced_to`) and
+   swaps the tracing entry (same `traces_to`, a `Supersedes …` rationale). `--retarget` also swaps
+   the ID in tests and source and renames a `tests/manual/<old>.md` checklist — for `quick-fix`,
+   whose branch retargets them; this skill leaves them to the successor's epic.
 4. **Retire** — the behavior is withdrawn with no successor. Delete the block and its tracing
    entry, copying the entry's sources into the record's `traced_to`. Write a `retire` record:
-   `removal = "code"` when an Implemented or Complete epic lists the ID, or when tests or source
-   cite it (`git grep -l -w <TOR> -- . ':!docs/'`); otherwise `removal = "none"`. Remove the ID
+   `removal = "code"` when product code still does what it states (an Implemented or Complete
+   epic built it, or source cites it — `git grep -l -w <TOR> -- . ':!docs/'`); `removal =
+   "tests"` when only tests and test tooling cite it and nothing in the product changes (a
+   requirement about the project's tooling, 3A.2): no removal epic, and `/peak-workflow:quick-fix
+   Clear the citations of <TOR(s)> retired by <CR-ID>` removes the cites (a test left citing no
+   live TOR is then an orphan, or a convention check the owner keeps); otherwise `removal =
+   "none"`. Several requirements withdrawn by one decision are one record with one `[[changes]]`
+   entry each. Remove the ID
    from every Not Started, In Progress, or Paused epic's anchors table and `requirements:` line
    (never a Complete or Implemented epic's). Retiring every Scenario in a file is one record
    listing them all; delete the feature file and its tracing sidecar — the feature number stays
@@ -386,6 +446,7 @@ recommended choice first. Which choices appear depends on what the input says an
 | Input | L3 result | Options (recommended first) |
 |---|---|---|
 | The requirement's text should change | reword-eligible | Reword, Supersede, Add alongside, Record as pending |
+| The requirement's text should change | narrowing-eligible | Reword (narrowing, same ID), Supersede, Split (bundled only), Record as pending |
 | The requirement's text should change | meaning change | Supersede, Add alongside, Retire, Record as pending |
 | The capability is withdrawn (`Removed` row) | — | Retire, Supersede, Record as pending, Keep unchanged |
 | A new capability extends the requirement's scope | — | Add alongside, Supersede, Record as pending |
@@ -399,17 +460,21 @@ recorded as pending — decide it on this branch, or keep it unchanged."* `Keep 
 created, and end (skip Step 7). On a Removed row it is for a
 requirement the removal does not actually touch; name it in the summary with the reason.
 
-**A requirement that quotes UI copy, or carries another over-specified detail** (procedure, over-constrained, bundled — written before 3A.2a, or by hand): when the change is only
-to that copy, a control label, or layout, recommend **Supersede** with the successor written in
-the outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
-text, and every procedure, over-constrained, or bundled detail in it too — and say *"one new ID
-now; later changes to this text need none."* A lift that removes a `procedure`,
-`over-constrained`, or `bundled` detail is always a Supersede and is never handed to quick-fix
-(it changes what the verification asks, not only its wording). A `bundled` block is split into
-separate TORs only on the owner's answer; without one, the successor keeps the title's promise
-and drops the rest, and the summary names what was dropped. Then name what still
+**A requirement that quotes UI copy, or carries another over-specified detail** (procedure, over-constrained, bundled — written before 3A.2a, or by hand): write the new block in the
+outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
+text, and every procedure, over-constrained, or bundled detail in it too. Run L3 on it: a lift
+usually only removes or generalises, so when it is **narrowing-eligible** recommend **Reword
+(narrowing, same ID)** and say *"same ID, no test changes, no reverify; later changes to this
+text need no record."* Otherwise recommend **Supersede** and say *"one new ID now; later changes
+to this text need none."* A supersede that removes a `procedure`, `over-constrained`, or
+`bundled` detail is never handed to quick-fix (it changes what the verification asks, not only
+its wording). A `bundled` block's second promise is removed when it repeats another TOR, and
+moved to a requirement of its own (**Split**) or dropped only on the owner's answer; without one,
+the new block keeps the title's promise and drops the rest, and the summary names what was
+dropped. Many such requirements at once (a doctor plan) go through **Step 3D: Reword Batch**,
+not one run each. Then name what still
 quotes copy on the same screen: `Other requirements on <S-NN> that quote copy: <IDs>` (or
-`none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the
+`none`). The new text goes into `ux/screens.md` and the wireframe in the same change. When the lift is a supersede, the
 owning epic is **Complete**, the requirement is not under `# Safety` (quick-fix never amends
 one), the lift removes only copy, a label or layout (never a `procedure`, `over-constrained` or
 `bundled` detail), and the code already does what the outcome form says, put
@@ -510,6 +575,12 @@ requirement must be:
   that demonstrates it. There is no separate "Requirement:" or "Verification:" field — one
   Scenario, two roles. See `FEATURE_TEMPLATE.md` "Core Principle" for the full rationale.
 - **Independently verifiable** — one Given/When/Then per requirement, testable in isolation.
+- **About the product** — the subject of the shall statement is the product, and someone who
+  uses, operates or installs it would notice if it stopped being true. Not requirements: how the
+  tests run, test doubles and fixtures, lint and build output, repository layout, the developer
+  workflow — those are conventions and go in `CLAUDE.md` (its Verification & Quality Gates or
+  Important Reminders). The boundary: "the installed app ignores test-only settings" is about the
+  product and stays; "the tests use an isolated home folder" is not.
 - **Observable from the outside** — black-box, testable without reading source code.
 - **Traceable** — maps to at least one of: a ConOps scenario step, a PV section/goal, or a
   legitimate implicit user expectation surfaced by the PM persona.
@@ -540,8 +611,10 @@ the reference screen(s), whose empty and error states are already the 3A.2.2 Scr
 ### 3A.2a: Specify the Outcome, Not the Wording or the Procedure
 
 A TOR is both the requirement and its acceptance test, so every detail written into it is fixed
-until a Change Record replaces it — L3 counts a changed literal string as a meaning change. Put a
-detail in the TOR only when changing it would change what the product does for its user. Put the
+until a Change Record replaces it — L3 counts a changed literal string as a meaning change. Ask
+first of the whole requirement: would changing or dropping it change what the product does for
+its user? When not, it is no requirement at all (3A.2, **About the product**). Then ask it of
+each detail: put a detail in the TOR only when changing it would change what the product does for its user. Put the
 rest in the design artifacts (`ux/screens.md`, wireframes) and the tests, where a
 `/peak-workflow:quick-fix` can change it without a new ID.
 
@@ -909,10 +982,10 @@ Adopt the same seasoned-PM persona as 3A. Differences from greenfield:
    > Please reconcile — delete superseded ones or merge their "New Capabilities" sections into a
    > single file, then re-run.
 
-3. **Zero unprocessed changelogs and `$ARGUMENTS` is non-empty:** Treat `$ARGUMENTS` as the
+3. **Zero unprocessed changelogs and the request above is non-empty:** Treat it as the
    change description (the brownfield delta).
 
-4. **Zero unprocessed changelogs and `$ARGUMENTS` is empty:** Fall back to git-diff analysis
+4. **Zero unprocessed changelogs and the request above is empty:** Fall back to git-diff analysis
    on the vision/ConOps docs since the last commit touching `docs/requirements/`:
    ```bash
    git log --oneline -1 -- docs/requirements/ 2>/dev/null
@@ -1002,7 +1075,8 @@ when this run added no new or successor ID (only rewords, retires, or pending re
 
 ## Step 3C: TOR-ID Mode — Amend One Requirement
 
-`$ARGUMENTS` = `<TOR-ID> [description]`. This mode changes one requirement: one that changed
+The request = `<TOR-ID> [<TOR-ID> …] [description]`. This mode changes one requirement (or
+retires several for one reason, each step below applied to every ID, one record for all): one that changed
 since it was verified (Re-verification path 1), one edited without a record, one recorded as
 pending, or one the description asks to change. It reads no changelog and writes no
 greenfield files.
@@ -1122,6 +1196,80 @@ greenfield files.
    the owner's decision and record, e.g. `Owner decision: uphold (CR-…)`), then Steps 5
    and 7. Step 6 does not apply.
 
+## Step 3D: Reword Batch — Many Over-Specified Requirements, One Review
+
+For a set of merged requirements that say more than they need to (a doctor plan, or a list the
+owner gives), so the owner reviews every new wording in one list and one branch applies them —
+not one session per requirement. Two phases; each is a doctor plan step of its own (draft, the
+owner's review, apply), in fresh sessions.
+
+The request: `reword-batch <TOR> <TOR> …` or a doctor plan step `Reword over-specified
+requirements — draft (plan <path>, step <id>)` (its entries list the requirements and their
+kinds) starts the **Draft**; `reword-batch <review file>` or `… — apply (plan <path>, step <id>)`
+starts the **Apply**. A plan step follows the Plan-step protocol of
+`${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`.
+
+### Draft
+
+1. **Who belongs.** Run `tor-lifecycle states --json` and `tor-lifecycle check --json`. Leave out,
+   each with its route for the list's "Not in this list" line: a `# Safety` requirement, one that
+   is Disputed, Changed since verified, Edited without a record or has `historical_records`
+   (`/peak-workflow:capture-requirements <TOR>` first), one whose owning epic is Implemented
+   (after `/peak-workflow:wrapup-epic <id>`), and one no test names (no evidence possible: a
+   supersede, `/peak-workflow:capture-requirements <TOR>`).
+2. **Draft each entry** — with more than about 20 requirements, one `general-purpose` sub-agent
+   per feature file (or group), launched together, told to change nothing, given 3A.2a, L3 and
+   `REWORD_REVIEW_TEMPLATE.md`. Per requirement: the proposed block in the outcome form, same ID;
+   every clause removed or generalised; L3 step 4's narrowing verdict under the project's
+   `generalised_when` setting; for a `bundled` one, whether the second promise repeats another
+   live TOR (name it), is worth dropping, or is behavior of its own (a new requirement block with
+   a placeholder ID `TOR-NN-NEWk`, and the tests of that part); the tests naming it
+   (`git grep -n -w <TOR> -- . ':!docs/'`) and whether each still checks every clause of the new
+   block.
+3. **Decisions.** Collect, for the list's Decisions section, every question only the owner can
+   answer: each second promise that could be a requirement of its own, each entry the drafts did
+   not settle, and — when any entry generalises a When — the project's `generalised_when`
+   setting, said in plain words with what each answer costs.
+4. **Independent check.** A fresh sub-agent (never a fork) reads every entry against L3 step 4
+   and says where a "narrowing: yes" adds, tightens or generalises anything, naming each
+   generalised When. Correct the entries; record what it found in the list's notes.
+5. **Write the list** from `REWORD_REVIEW_TEMPLATE.md` on a `docs/` branch (Step 0), commit it
+   alone (`docs(requirements): rewording review list <stamp> — <N> requirements`), and ship it as
+   the plan's answers say (Solo: merge into the base) — the owner reviews it there. A plan step
+   ticks its box in that commit. Then print where the list is, how to review it, and that the
+   Apply step runs once it is reviewed. Write nothing else.
+
+### Apply
+
+1. **Read the reviewed list.** Every Decision must be answered: an unanswered one leaves its
+   entries out, listed. Per entry: *skip* → left out; *change: …* → the owner's wording, run
+   through L3 step 4 again (no longer narrowing → left out with
+   `/peak-workflow:capture-requirements <TOR> <their wording>`); otherwise the proposed block.
+   Re-read each requirement's current text: one that changed since the list was drafted is left
+   out (draft it again).
+2. **Branch** (Step 0: `docs/reword-<stamp>` from the base) and confirm `git status --porcelain`
+   shows no change outside `docs/`, so `HEAD` is the code the tests run on.
+3. **Run the citing tests once**, at `HEAD`: every test file naming any entry's TOR, in as few
+   runs of the test command `CLAUDE.md` lists as it allows (one name filter over the TOR IDs). A
+   requirement with a failing test is not narrowing-eligible: leave it out, listed. A test
+   skipped on this platform is reported, not counted as passing; a requirement whose only tests
+   skip here is left out until a run where they execute.
+4. **Edit each block in place**, same ID. For a **Split**, write the new requirement after the
+   original with a fresh ID (3A.3; L4 first), add a `// Cites <new TOR>` comment above each test
+   of that part (the only test change this mode makes), and trace it (3B.4).
+5. **One record.** Write one `reword` record (L5 choice 2) with one `[[changes]]` entry per
+   reworded requirement — `from`, `to`, `removed`, `text` — `[evidence]` `commit` = the `HEAD`
+   of item 3, `result = "pass"`, `tests` = every citing file, and an `equivalence` sentence that
+   names any generalised When. `tor-lifecycle validate` until `ok`.
+6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
+   verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
+   epic.
+7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
+   over-specified requirements, keeping their IDs (<CR-ID>)` (a plan step ticks its box in it),
+   and ship it as the plan's answers say (otherwise the owner reviews and merges the branch).
+8. **Summary:** reworded (count and IDs), split (old → new ID), left out (each with its reason and
+   route), and the record. No reverify follows: a narrowing reword stays Verified (reworded).
+
 ## Step 4: Self-Check — Trace Inputs to Outputs
 
 Build an explicit trace table. Print it verbatim — it is part of the Step 7 summary, not
@@ -1166,7 +1314,7 @@ internal scratch.
   (e.g., `Faked boundary: email provider`); it maps to its real-thing TOR, and the sidecar traces it
   under `claude_md` with `section: "Faked boundaries"` (3A.5 lists the pairs for the sub-agent)
 - Every item under "New Capabilities Identified" in the brownfield changelog (if consumed)
-- User-stated priorities from `$ARGUMENTS` (if non-empty)
+- User-stated priorities from the request above (if non-empty)
 - **Every active (non-`N/A`) line in the `Tool Hygiene & Operability` section of `CLAUDE.md`,
   if `tool_hygiene_section_present = true`.** Cite each as `CLAUDE.md Tool Hygiene: {line label}`
   (e.g., `CLAUDE.md Tool Hygiene: Version exposure`). Each must map to at least one
@@ -1190,6 +1338,12 @@ internal scratch.
 - An input may map to multiple TOR IDs — list all.
 - `Explicit? N` → gap. `Ambiguous? Y` → gap. `Over-specified? Y` → gap.
 - Out-of-scope items: mark `N/A — deferred: {rationale}` in the Ambiguous column.
+- **Not about the product.** An input whose subject is how the project is built or tested (a
+  planning line such as "verified by tests against recorded samples", a test double, lint, the
+  repository, the developer workflow) fails 3A.2's **About the product**: capture it as `not a
+  requirement: <test convention | build | repository | workflow> → CLAUDE.md <section>` and carry
+  the line into that `CLAUDE.md` section (Verification & Quality Gates or Important Reminders) as
+  a hand edit printed in Step 7 — this skill never edits `CLAUDE.md`. Such a row is not a gap.
 - **Tighten at the outcome level.** Resolve an Ambiguous gap by stating the missing rule,
   number, actor, or outcome — never by quoting copy or naming a control. If the open question is
   only which words or which control, the row is not ambiguous: the answer belongs in
@@ -1299,6 +1453,8 @@ unpromised count/order/timing/internal detail, one When/Then) when a successor i
 - [ ] Every TOR this run wrote has one When/Then, unless its title promises the second; a Then
   about behavior the title does not state is split into its own TOR or dropped.
 - [ ] Each boundary that automated tests will fake (Step 1 item 0d) has a TOR for the real thing.
+- [ ] No requirement this run wrote has the test suite, the build, the repository or the
+  development process as its subject (3A.2, **About the product**).
 - [ ] Static SPA: a backup round-trip TOR exists (Step 1 item 0e).
 
 - [ ] No feature file holds a `# Note:` block (other than the `# Note: reference screen(s)`
@@ -1351,6 +1507,7 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 - UX Baseline lines covered: {V} of {W} [omit row if not applicable; each non-`N/A` Desktop conventions bullet counts as its own line]
 - Tracing gaps resolved: {M}
 - Change Records: {R} ({n} reword, {n} supersede, {n} retire, {n} pending, {n} uphold) [omit when 0]
+- Not requirements (moved to `CLAUDE.md` as hand edits): {k} [omit when 0]
 - Health check (`check --base <base>`): 0 own-branch findings; {k} expected from this run's records (pending, removal epic, citations to retarget); {P} predate this branch
 
 [Brownfield, when any:] Outcome-form candidates (predating): <IDs in feature files this run edited
@@ -1413,6 +1570,10 @@ summary):
 - **Each `removal = "code"` retire record**:
   - Question: `"<CR-ID> retires <TOR-ID(s)>, but the code is still there. Plan a removal epic now with /peak-workflow:add?"`
   - Options: `["Run /peak-workflow:add now", "Leave it for /peak-workflow:plan-project", "I'll do it later"]`
+
+- **Each `removal = "tests"` retire record** — no question: print `/peak-workflow:quick-fix Clear
+  the citations of <TOR(s)> retired by <CR-ID>` to run after this branch merges, and each
+  `CLAUDE.md` line that should now hold the rule (a hand edit).
 
 - **After a Restore whose code or tests still follow the unrecorded edit**:
   - Question: `"<TOR-ID> is back to its verified text, but <files> still do <edited behavior>. Fix the code with /peak-workflow:quick-fix after this branch merges?"`

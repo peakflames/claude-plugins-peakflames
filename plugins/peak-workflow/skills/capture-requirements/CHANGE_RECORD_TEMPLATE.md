@@ -77,7 +77,47 @@ from = "51c0e9a7d3f2"               # fingerprint before
 to = "a8e14b20c9d6"                 # fingerprint after
 ```
 
+### reword that narrows — same ID, clauses removed
+
+A narrowing reword (capture-requirements L3 step 4) also names, per requirement, the clauses it
+removed or generalised and the old block they came from; `validate` checks that each removed
+clause is in that text and that the evidence passed. A batch (Step 3D) is one record with one
+`[[changes]]` entry per requirement.
+
+```toml
+id = "CR-Nr7Wq2k"
+date = 2026-12-13
+kind = "reword"
+title = "Reword 2 over-specified requirements, keeping their IDs"
+reason = "They fixed details their titles never promised (doctor cleanup plan 2026-12-13, step 4)."
+equivalence = """
+Each new block only removes clauses (or replaces a procedure with the action it performs — generalised When: "presses Escape" → "closes the palette"); the citing tests, unchanged, check a superset of the new text and passed at the evidence commit."""
+approved_via = "docs-branch"
+approved_by = "A. Maintainer"
+refs = ["epic 0rzpH3X"]
+
+[evidence]
+commit = "1a2b3c4"
+result = "pass"
+tests = ["tests/e2e/shell.spec.ts", "tests/e2e/palette.spec.ts"]
+
+[[changes]]
+tor = "TOR-01-0HLXzNS"
+from = "51c0e9a7d3f2"
+to = "a8e14b20c9d6"
+removed = ["And it should not say that the screen is not built yet"]
+text = """
+Scenario: [TOR-01-0HLXzNS] The web application shall tell the user, at an address it does not serve, that there is no such page
+    Given Peak Desktop is started on the recorded sample project
+    When the user opens an address Peak Desktop does not serve
+    Then the screen should say the page was not found and to choose a screen from the navigation
+    And it should not say that the screen is not built yet
+    And the navigation should still be shown"""
+```
+
 ## retire — behavior withdrawn, no successor
+
+Several requirements withdrawn by one decision are one record, one `[[changes]]` entry each.
 
 ```toml
 id = "CR-p2Lk9Vb"
@@ -90,7 +130,7 @@ approved_via = "docs-branch"
 approved_by = "A. Maintainer"
 refs = []
 keywords = ["CSV", "legacy export", "download"]
-removal = "code"                    # "code" = still in code, needs a removal epic; "none" = never built or already gone
+removal = "code"                    # "code" = still in code, needs a removal epic; "tests" = only tests and test tooling cite it (a quick-fix clears the cites); "none" = never built or already gone
 
 [[changes]]
 tor = "TOR-08-8tmnLhA"

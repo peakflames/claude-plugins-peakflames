@@ -212,10 +212,14 @@ Follow these steps exactly:
        and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one) — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
-     On **Lift all**, every amendment is a supersede (the quoted text leaves the requirement) —
-     generate each successor ID as below. On **Amend**, run the decision test as `capture-requirements` states it once
-     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on the current block vs the proposed one: **reword-eligible** → the
-     amendment is a **reword**; **meaning change** → a **supersede**. For a supersede, generate the
+     On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
+     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on each
+     current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
+     **narrowing-eligible** (L3 step 4: it only removes or generalises detail — a quoted text
+     replaced by what it means is the usual copy lift) → a **narrowing reword**, same ID, used in
+     place of a supersede: no successor, no test retargeted, no reverify (item 5a); **meaning
+     change** → a **supersede**. A copy lift may mix them: one `reword` record for the narrowing
+     ones and one `supersede` record for the rest. For a supersede, generate the
      successor ID now, in the same feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — so the plan's tests cite it from the
      start.
      Every successor (and every reworded block) is written in the **outcome form** (`capture-requirements`
@@ -277,7 +281,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    until it prints `ok`.
    - **Reword** (same ID): nothing here — the reword is item 5a, after the code commit, because
      its evidence must be the tree the citing tests ran against.
-   - **Supersede** (new ID): write the successor's block — in the outcome form (Step 1 item 6; `capture-requirements` 3A.2a) — in place of the old one (L5 choice 3),
+   - **Supersede** (new ID): write the record's header, then per requirement the successor's block to a scratch file and run `tor-lifecycle supersede <old> <block file> --record <record> --rev <base-branch> --retarget` — it does what follows in one call (`--dry-run` first to see it), and prints any `CLAUDE.md` line still naming the old ID as a hand edit. What it writes: the successor's block — in the outcome form (Step 1 item 6; `capture-requirements` 3A.2a) — in place of the old one (L5 choice 3),
      the `supersede` record (a copy lift writes **one** record with one `[[changes]]` entry per
      lifted requirement, each with its own successor; old `text` and `fingerprint` from
      `tor-lifecycle text <TOR> --rev <base-branch> --json`), and the tracing swap — delete the old
@@ -392,13 +396,17 @@ owner approved it with the plan — print the numbered items as text and go on. 
    in place, write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
    `tor-lifecycle fingerprint` of the new block, `[evidence]` `commit` = `git rev-parse --short
    HEAD`, `result = "pass"`, `tests` = the citing files, and an `equivalence` sentence — why no
-   plausible implementation passes one version and fails the other), validate it, run item 5's health check,
+   plausible implementation passes one version and fails the other; for a **narrowing** reword,
+   also `removed` and `text` in each `[[changes]]` entry and an `equivalence` saying why the
+   unchanged tests check a superset — L5 choice 2), validate it, run item 5's health check,
    and commit `docs: reword <TOR> (<CR-ID>)` with the body line `Amends: <TOR> reworded
    (<CR-ID>)`. Any failure, or no citing tests → it is not a reword: ask
    `"<TOR> cannot be reworded: <reason>. How to proceed?"` with `["Supersede it", "Stop"]` —
    Supersede runs items 2a–2b as a supersede, then item 5 again. On a reword, item 5's subject
    names only the code change; with no code change, skip item 5's commit (5a's evidence commit is
-   HEAD) and put the `Closes #<N>` trailer on this commit instead.
+   HEAD) and put the `Closes #<N>` trailer on this commit instead. A copy lift's narrowing
+   rewords share one record and one commit, `docs: reword <N> requirements to the outcome form,
+   keeping their IDs (<CR-ID>)`, with one `Amends: <TOR> reworded (<CR-ID>)` line each.
 6. **Ship** — branch on the ship mode chosen in Step 2:
 
    ### If ship mode is SOLO

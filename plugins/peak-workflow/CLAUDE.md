@@ -16,7 +16,7 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `setup` | Audit CLAUDE.md — ask only what the user alone knows, default the rest behind one confirmation; stub architecture/design-notes docs (run once before discover) |
 | `discover` | Adaptive interview → product-vision.md + concept-of-operations.md |
 | `mockup` | UI projects only — screen inventory (`S-NN`), per-scenario flows, grayscale wireframes; concretizes ConOps steps |
-| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
+| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement (or retires several for one reason); `reword-batch` (Step 3D) drafts a review list of many over-specified requirements and applies the approved ones as narrowing rewords, same IDs; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
 | `plan-project` | Derive epics from TOR IDs → phase indexes + epic specs + sidecars |
 | `add` | Add new epic(s) referencing existing TOR IDs |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
@@ -40,7 +40,11 @@ under the testing rule, or cited, on their own lines) is listed on the closing s
 - Never reused. A retired or superseded ID stays out of every feature file for good, and a
   feature number named in any Change Record is reserved forever
 - A change in meaning gets a **new ID** (a `supersede` record names the successor); only a
-  same-meaning `reword` with passing test evidence keeps the ID
+  `reword` with passing test evidence keeps the ID — same meaning, or a **narrowing** reword
+  (capture-requirements L3 step 4: the new text only removes or generalises detail and the
+  unchanged citing tests still pass, so they check a superset; its record lists the `removed`
+  clauses and the old `text`). Whether a generalised When (a procedure replaced by the action it
+  performs) counts as narrowing is the project's `[lifecycle] generalised_when` setting
 
 **Feature file:** `docs/requirements/{NN}-{name}.feature.md`
 **Tracing sidecar:** `docs/requirements/{NN}-{name}.feature.tracing.json` (written by Haiku sub-agent)
@@ -54,7 +58,9 @@ entry that `check` reports as finding C, by hand on a `docs/` branch (`mark` ref
 holding one)
 
 **Change Records:** `docs/requirements/changes/<YYYY-MM-DD>-<suffix>.toml`, one write-once record per
-lifecycle decision — `reword` (same meaning, test evidence), `supersede` (new ID), `retire`,
+lifecycle decision — `reword` (same meaning or narrowing, test evidence), `supersede` (new ID; `tor-lifecycle
+supersede` writes the block, the `[[changes]]` entry and the tracing swap), `retire` (`removal =
+"code"`, `"tests"` or `"none"`; several requirements for one decision share a record),
 `pending` (Disputed), `uphold` (closes a dispute). Feature files hold no notes or history; titles
 live only in the feature file (tracing sidecars and specs carry IDs). Requirement states (Verified,
 Verified (reworded), Changed since verified, Verification failed, Disputed, …) are derived by
@@ -83,7 +89,7 @@ and removes an empty branch left by a rejected plan.
 
 **Format stamp and guard:** `docs/.peak-workflow.toml` holds `format = N` (written by `setup` on a
 new project, moved forward only by `upgrade`; missing = format 0) and `[lifecycle]
-disputed_threshold_days`. Every skill starts with one Format Guard, `tor-lifecycle format`:
+disputed_threshold_days` and `generalised_when` (`"narrowing"` when absent, or `"supersede"`). Every skill starts with one Format Guard, `tor-lifecycle format`:
 writing skills stop unless the project is current (or new); `status` and `triage` run degraded
 with a banner when it is behind; `new-project` routes to `upgrade`. After the guard, skills read
 only the current format — no reader fallbacks for older ones. No upgrade step edits the user's
@@ -198,7 +204,10 @@ and layout live in `ux/screens.md`, wireframes, and tests, so changing them is a
 Change Record. Given/When is a state plus one domain action, not a click-path (`procedure`); Then
 asserts only what the title promises, not incidental counts, order, timing or internals
 (`over-constrained`); one scenario holds one When/Then (`bundled`). Lifting any of these is a
-Supersede, never a quick-fix.
+narrowing reword (same ID) when L3 step 4 allows it, else a Supersede; many at once go through
+`capture-requirements` Step 3D (one review list, one branch, one record). A requirement whose
+subject is not the product (the tests, the build, the repository, the workflow) is no
+requirement at all (3A.2): its rule belongs in `CLAUDE.md`.
 
 **Requirements-based testing only:** every test drives the running product through an interface
 a person or another system uses (Playwright UI, the API against a running server and real

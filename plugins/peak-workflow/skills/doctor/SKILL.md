@@ -175,7 +175,11 @@ For each live `Scenario:` block, find every **candidate**:
   domain action (`procedure`);
 - a Then asserting a count, order, timing or internal detail the title does not promise
   (`over-constrained`);
-- a second When/Then, or a Then about behavior the title does not state (`bundled`).
+- a second When/Then, or a Then about behavior the title does not state (`bundled`) — and
+  whether that second promise repeats another live TOR (name it);
+- a subject that is not the product (capture-requirements 3A.2, **About the product**): the test
+  suite, test doubles or fixtures, lint or build output, the repository, the developer workflow
+  (`not about the product`) — a kind of its own, reported apart from wording.
 
 Classify each candidate against 3A.2a:
 
@@ -265,29 +269,29 @@ Route each over-specified requirement by the `states` row (first match):
 
 | Situation | Route |
 |---|---|
-| Kind `procedure`, `over-constrained` or `bundled` — even one candidate of these kinds classed Borderline, or noted as minor | Never in a copy-lift batch (quick-fix stops a lift that would drop one). `/peak-workflow:capture-requirements <TOR>` on a `docs/` branch — a successor in the outcome form that lifts every such detail in the block; a `bundled` one is split only on the owner's answer. Any `copy`, `label`, `layout` or `diagnostic` lifts in the same block ride along in that successor. Price it with the `/add` retarget epic when the owning epic is Complete |
+| Kind `not about the product` | Its own step, whatever the owner: retire them together — `/peak-workflow:capture-requirements <TOR> <TOR> … retire — not about the product: <reason>` (one record, `removal = "tests"` when only tests cite them), in a fresh session — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
 | Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
 | Disputed, Changed since verified, Edited without a record (a `check` finding A), or its `states` row has `historical_records` | Settle first: `/peak-workflow:capture-requirements <TOR>` |
-| Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first — quick-fix cannot record the lift there |
-| Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
+| Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first |
+| Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds it; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
 | Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch; `<base>` is the first of `develop`, `main`, `master` that exists, and this row is skipped when that is the current branch) | Edit in place on that branch — no record (capture-requirements L1) |
-| Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` (kinds `copy`, `label`, `layout`, `diagnostic` only) |
+| No test names it (`git grep -l -w <TOR> -- . ':!docs/'` finds no test or checklist) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
+| Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
-Price each batchable requirement: its owning epic, its citing test files
-(the test files, helpers, and checklists among `git grep -l -w <TOR> -- . ':!docs/'`), the docs that cite it
-(`docs/architecture.md`, `docs/design-notes.md`), and its screens. Flag an
-operator-observed requirement (`# Verification: operator-observed`) `needs an observation`: its
-lift asks the owner to perform its checklist, or records it as not observed. The conversion is one supersede
-(a new ID in place), one reverify per owning epic, and every citing test retargeted to the
-successor. The tests keep asserting the same copy — the lift changes no behavior.
+**What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
+reword* (capture-requirements L3 step 4): same ID, no test edited, no reverify — one review
+list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
+block whose second promise is behavior of its own costs more: a new requirement for that part,
+the tests of that part cited to it, and one check of it per owning epic. Price each batchable
+requirement: its kinds, its owning epic, the test files that name it (`git grep -l -w <TOR> --
+. ':!docs/'`), and for a `bundled` one whether its second promise repeats another TOR (removed)
+or is its own (a split). Flag an operator-observed requirement (`# Verification:
+operator-observed`) `needs an observation`: its checklist is the test that must still pass.
 
 A title that itself promises several behaviors, with one When/Then pair for each, is not
-`bundled` (3A.2a: the title promises the second); its copy lift keeps every pair, and splitting
-it is a `/peak-workflow:capture-requirements <TOR>` matter for the owner. For every batchable
-requirement, the plan's entry gives its proposed outcome wording, so the lift's one approval
-question shows exactly what each new requirement says. A copy lift replaces quoted text only: it
-never drops a Given, When or Then clause.
+`bundled` (3A.2a: the title promises the second); the reword keeps every pair, and splitting it
+is a `/peak-workflow:capture-requirements <TOR>` matter for the owner.
 
 ## Step 3b: Classify and Route — Tests
 
@@ -381,18 +385,18 @@ skill does not. Before grouping, ask once with `AskUserQuestion`, all questions 
 the ship-mode question when `git remote` lists no `origin`: Solo):
 
 - `"How much should one session take on? The audit found <d> test deletions in <f> files, <c>
-  requirements to convert and <r> requirements to lift: Small makes <s1> steps, Medium <s2>,
+  requirements to convert and <r> requirements to reword: Small makes <s1> steps, Medium <s2>,
   Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`;
 - `"Ship mode for every step — solo (local merge, no push) or team (push + PR)?"` — `["Team — push
   and open PR", "Solo — local merge only"]` (neutral, as `quick-fix` Step 2 asks it);
 - `"After each batch, run the full test suite too?"` — `["No — the kept and new tests only
   (recommended)", "Yes — after every batch"]`.
 
-| Batch size | Delete step | Convert step | Copy-lift step |
+| Batch size | Delete step | Convert step | Reword batch |
 |---|---|---|---|
-| Small | about 30 files | 5 requirements | 8 requirements, 2 epics |
-| Medium | about 80 files | 10 requirements | 15 requirements, 4 epics |
-| Large | one top-level test directory, any number of files | 15 requirements | 15 requirements, 6 epics |
+| Small | about 30 files | 5 requirements | about 15 requirements |
+| Medium | about 80 files | 10 requirements | about 50 requirements |
+| Large | one top-level test directory, any number of files | 15 requirements | all of them |
 
 Deletion is mechanical — quick-fix's coverage guard makes each one safe — so a delete step is
 sized by files, not by tests; a convert step writes a new test per requirement, so it is sized by
@@ -402,42 +406,24 @@ owner wants more or less per session.
 
 ### Requirements batches
 
-Batching is an **advisory plan**, not a contract: any grouping that keeps the limits below is a
-valid plan, two runs may draw a boundary differently, and the plan is redrawn each time this
-skill runs after a batch merges. Say so in one line under the batch table. To keep runs close,
-apply these rules in order. A requirement's **screen** is the lowest `S-NN` its steps name (one
-naming no screen groups by feature file and sorts after every screen); a group's `S-NN`s are
-every `S-NN` any of its requirements names; **file order** is feature number, then position in
-the file.
+The batchable requirements form **reword batches** of at most the batch size's requirements,
+grouped by feature file in file order (a feature file is split only when it alone exceeds the
+size). Each batch is three plan steps, after every tests step (a reword changes no test, so the
+order is only for the owner's attention):
 
-Group the batchable requirements, in this order:
-1. **Shared text first.** Requirements that quote the same over-specified text (`"Retry"`,
-   `"Open folder…"` — a text two or more requirements quote) form one batch — renaming that text
-   later is the change the conversion makes cheap. A requirement that quotes two shared texts
-   joins the larger group; equal sizes → the text whose first quoting requirement comes first in
-   file order. A text left with one requirement is no longer shared; that requirement groups by
-   rule 2.
-2. **Then one group per (screen, feature file) pair** for the rest.
-2a. **Split any group above the batch size's requirements** (the table above; never above 15)
-   before merging — sort it by screen, then feature file, then file order, and cut it into runs
-   of at most that many — so every hand-off fits quick-fix's copy-lift size.
-3. **Merge small groups** (fewer than half the batch size's requirements) — on the same screen,
-   then in the same feature file, then any — while a merged batch stays within the batch size's
-   **requirements and owning epics** (one quick-fix session's lift and reverify load); nothing
-   merges into a batch already over that many epics. A shared-text group merges into another
-   only on the same screen — the two share at least one `S-NN`. It keeps all its epics — that is
-   the batch's point — and is split by screen only above the size's requirements; a batch over
-   the size's epics says so in its row
-   (`<e> reverifies — expect a long session`). Merge the smallest group first (ties: lowest
-   screen, then first requirement in file order). It joins the allowed group that shares the
-   most `S-NN`s with it, then one in the same feature file, then the smallest, then the lowest
-   screen, then the group whose first requirement comes first in file order. Repeat until no
-   merge applies.
-4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
+1. **Draft** — `/peak-workflow:capture-requirements Reword over-specified requirements — draft
+   (plan <plan path>, step <id>)`, fresh session; its entries are one line per requirement:
+   `<TOR> — <kinds>: <candidates, quoted> → <proposed outcome wording>[; second promise repeats
+   <TOR> | is its own]`. It writes the review list (`REWORD_REVIEW_TEMPLATE.md`) and changes no
+   requirement.
+2. **Review** — a step with no command: the owner reads the list, answers its decisions and
+   marks each entry; `/peak-workflow:doctor continue` asks whether it is done.
+3. **Apply** — `/peak-workflow:capture-requirements Reword over-specified requirements — apply
+   (plan <plan path>, step <id>)`, fresh session: one `docs/` branch, one record, one run of the
+   tests that name them.
 
-Order batches by size, largest first. Each batch is a plan step whose command is:
-`/peak-workflow:quick-fix Lift <every shared text and screen name in the batch — the feature-file name for a group that names no screen> requirements to the outcome form (plan <plan path>, step <id>) — amends <TOR>, <TOR>, … (owner-approved)`,
-and whose entries are one line per requirement: `<TOR> — <title>: <quoted text> → <proposed outcome wording>`.
+The `not about the product` retire and its quick-fix clearing step come first among the
+requirements steps (a requirement retired needs no rewording).
 
 ### Tests batches
 
@@ -521,17 +507,22 @@ items — the file holds every table.
 ## Doctor — Requirements
 
 TL;DR: <N> of <M> live requirements in scope are over-specified (<c> copy, <l> label, <y> layout,
-<d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); converting the <B> batchable ones takes
-<K> batches, <E> epic reverifies (distinct epics across the whole run, each counted once; per-batch numbers appear only in the Batches table), and <T> distinct test files retargeted. Largest saving: <shared text> (<n> requirements).
+<d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); <B> can be reworded keeping
+their IDs, in <K> reword batches (one review list each, no test edited, <T> test files run once),
+<s> of them splitting off a second promise. <X> are not about the product (retire).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |
 |---|---|---|---|---|
 
-### Batches (plan steps, run with /peak-workflow:quick-fix)
-| Step | Shared text / screen | Requirements | Epics to reverify | Test files | Docs to update | Needs an observation |
+### Reword batches (plan steps, run with /peak-workflow:capture-requirements)
+| Steps | Feature files | Requirements | By kind | Splits | Test files that name them | Needs an observation |
 |---|---|---|---|---|---|---|
-Advisory plan: any grouping within the batch size (<size>: <n> requirements / <e> epics) is valid; a re-run may draw boundaries differently.
+Advisory plan: any grouping within the batch size (<size>: about <n> requirements) is valid; a re-run may draw boundaries differently.
+
+### Not about the product (retire)
+| TOR | Its subject | Where the rule goes in CLAUDE.md | Tests that cite it |
+|---|---|---|---|
 
 ### Not Batchable
 | TOR | Why | Route |

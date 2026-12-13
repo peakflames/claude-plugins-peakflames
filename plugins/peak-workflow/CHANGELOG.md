@@ -23,6 +23,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Convert collisions and leftovers** — a convert blocked by another requirement offers amending it first; dropped unpromised cases are listed as `Not carried over`.
 - **Reverify runs plan steps** — `wrapup-epic reverify … (plan …, step …)` ticks its sub-box and prints the orientation block.
 
+- **Narrowing reword keeps the ID** — a rewording that only removes or generalises detail, its tests passing unchanged, needs no new ID or reverify.
+- **`generalised_when` setting** — `[lifecycle] generalised_when` decides whether a procedure replaced by its action counts as narrowing (default) or needs a supersede.
+- **Reword batch** — `capture-requirements` Step 3D drafts one review list for many over-specified requirements, then applies the approved ones in one branch and record.
+- **`tor-lifecycle supersede`** — writes the successor block, appends the record's `[[changes]]` entry, swaps the tracing entry, and optionally retargets citing tests.
+- **Retire `removal = "tests"`** — for requirements only tests cite; a quick-fix clears the citations, and several retirements for one reason share a record.
+- **Requirements must be about the product** — 3A.2's subject test keeps test, build and repository conventions out; they go to `CLAUDE.md` instead.
+
 ### Changed
 
 - **Convert steps grouped by the file they empty** — each ends with that deletion; platform-bound converts get their own step naming the computer they need.
@@ -43,6 +50,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **quick-fix convert hygiene** — builds before end-to-end runs, lints each new test at once, defers platform-bound branches, and re-guards other TORs in removed files.
 - **quick-fix commit body shorter** — one line per deleted file naming kept test files; full test names only for single-kept requirements.
 - **quick-fix reads the request once** — the hand-off is referred to as "the request above" instead of pasted at each use.
+- **Doctor routes over-specified requirements to reword batches** — draft, owner review and apply steps replace per-requirement sessions; "not about the product" requirements are retired together.
+- **quick-fix copy lifts reword when narrowing** — same ID and no reverify when eligible; supersedes use `tor-lifecycle supersede`.
+- **`capture-requirements` dirty-tree rule** — stops only when uncommitted changes touch files it writes; stages by path.
+- **`discover` keeps test strategy out** — vision and ConOps describe the product; testing and build conventions are printed as `CLAUDE.md` hand edits.
 
 ## [3.3.0] — 2026-12-11
 
