@@ -1,17 +1,18 @@
 ---
 name: doctor
 description: |
-  Read-only audit of a project in two parts, run together. Requirements: TORs that fix UI copy,
-  control labels, layout, message wording, click-paths, unpromised counts, order or timing, or
-  bundle a second When/Then — each costs a Change Record on the next change. Tests: tests that
-  are not requirements-based — orphans, unit and component tests, duplicate cases, the same case
-  at two system levels, and overlap. Prices each fix and groups them into batches for
-  /peak-workflow:quick-fix and /peak-workflow:capture-requirements, largest saving first. Writes
-  no files and runs no tests; on request it hands one batch to quick-fix.
+  Audit of a project in two parts, run together. Requirements: TORs that fix UI copy, control
+  labels, layout, message wording, click-paths, unpromised counts, order or timing, or bundle a
+  second When/Then — each costs a Change Record on the next change. Tests: tests that are not
+  requirements-based — orphans, unit and component tests, duplicate cases, the same case at two
+  system levels, and overlap. Prices each fix and writes a cleanup plan (numbered steps for
+  /peak-workflow:quick-fix and /peak-workflow:capture-requirements, sized as the owner chooses)
+  to docs/doctor/ on a docs/ branch. Runs no tests and changes no other file. `continue` runs the
+  plan's next step.
   Triggers on: "doctor", "audit requirements", "over-specified requirements", "requirements
   health audit", "which requirements quote copy", "make copy changes cheaper", "audit tests",
-  "over-testing", "redundant tests".
-argument-hint: "[requirements | tests] [feature number(s) | S-NN]"
+  "over-testing", "redundant tests", "continue the doctor cleanup".
+argument-hint: "[continue [step] | requirements | tests] [feature number(s) | S-NN] [#issue]"
 ---
 
 You are auditing a project in two parts. **Requirements:** details fixed in a TOR (Tool Operational Requirement, a term from RTCA DO-330) that
@@ -21,12 +22,15 @@ title never promises, a second When/Then bundled into one scenario. Each makes a
 cost a supersede, a reverify, and retargeted tests instead of a quick-fix. **Tests:** tests
 that the requirements-based testing rule does not call for — it asks for system-level tests
 that cite a TOR, and for each TOR only the cases that check something distinct. The audit finds
-both, prices fixing them, and plans the fixes in batches the owner can run when it suits them.
+both, prices fixing them, and writes a **cleanup plan**: numbered steps the owner works through
+one session at a time, with one repeated prompt.
 
-**This command is strictly read-only — do NOT modify any file, do NOT commit, and do NOT run
-any test.** Classification is by reading. The only action that writes is the optional hand-off
-in Step 6, which runs `/peak-workflow:quick-fix` or `/peak-workflow:capture-requirements` on
-its own branch after the owner confirms.
+**This command changes no project file except its own plan, and runs no test.** Classification
+is by reading. It writes only the three files `CLEANUP_PLAN_TEMPLATE.md` (beside this file)
+defines — the plan, the full report and the workers' rows — to `docs/doctor/doctor-cleanup/`, on
+a `docs/` branch (Step 5). Every fix runs later, one plan step at a time, through the skill the
+step names; each such skill follows that template's **Plan-step protocol** (it ticks its box in
+the same commit as its work and closes with the orientation block).
 
 **The rules are not restated here.**
 - What stays exact and what moves to the outcome form — including the kinds `copy`, `procedure`, `over-constrained` and
@@ -44,9 +48,22 @@ from `tor-lifecycle`; never derive them.
 
 **Epic references.** Name every epic as `<id> (<slug>) — <Name>`, never by ID alone.
 
+**Plain words.** The report, the plan, the chat output and every question follow
+`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: each step, route and decision says what
+changes in which file and what it costs ("reword the requirement so it no longer names the
+button — same ID, no test's checks change"), never a bare term ("lift when touched"). Verdict words,
+table headings and hand-off names count as output. The plan's "Words used" section is required
+and defines every plugin term the plan uses, inside its fenced blocks too; the report opens with a
+link to it; each decision also defines its own terms, since it may be read alone.
+
 The scope: $ARGUMENTS
 
-`requirements` or `tests` as the first word limits the run to that part; blank runs both. The
+`continue` as the first word runs **Continue Mode** (below) and nothing else. `requirements` or
+`tests` as the first word limits the run to that part; blank runs both. A `#N` (or `issue N`)
+anywhere in the arguments names the **source issue** the audit is run for: the plan records it,
+every step's commit carries `Refs #N` and the last one `Closes #N`. An issue of another
+repository is written `owner/repo#N` — in the arguments, the plan and every commit — since a bare
+`#N` links this project's own issue N. The
 rest of the arguments (feature numbers, `S-NN`) scope the requirements part; the tests part
 audits every test directory unless the arguments name feature numbers, which then narrow it to
 the tests citing those features' TORs.
@@ -64,8 +81,63 @@ output and stop.
 
 ---
 
+## Continue Mode (`continue [<step>]`)
+
+Runs the next step of the open cleanup plan, so the owner types the same prompt every time.
+Nothing here audits or re-plans.
+
+1. **Base branch.** The base is the first of `develop`, `main`, `master` that exists. When the
+   current branch is not the base, say so and `git checkout <base>` (stop if uncommitted changes
+   would block it, naming them); then, if `origin/<base>` exists and is reachable, `git pull
+   --ff-only origin <base>`.
+2. **Find the plan.** The open plan is the newest `docs/doctor/doctor-cleanup/plan-*.md` (by its
+   stamp) with an unticked box under its `## Steps` heading (`- [ ] **<id>.`, or a step's
+   sub-box). Boxes under `## Decisions for the owner` are not steps: they never keep a plan open
+   and are never run; the orientation block lists them. None → say `No open doctor plan — run
+   /peak-workflow:doctor to audit.` and stop.
+3. **Pick the step.** The step named in the arguments, else the first unticked step under
+   `## Steps`, from the top.
+   Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
+   (a different operating system, a missing shell or board — check with `uname`, `which` and the
+   `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
+   print the orientation block and stop.
+4. **Fresh session.** When the step says `Run in a fresh session` and this session has already
+   run a plan step, do not run it: print the orientation block (its new-session prompt) and stop.
+5. **Run it.** Print the step's title, counts and `Needs:` line, then:
+   - **A step with sub-boxes** (a reverify set) — run its first unticked sub-box's command, as
+     below; that run ticks its sub-box, and the step's own box once every sub-box is ticked.
+   - **A step with a command** — invoke it with the `Skill` tool: `/peak-workflow:<skill> <args>`
+     becomes `Skill({ skill: "peak-workflow:<skill>", args: "<args>" })`. That skill reads the
+     entries and the plan's answers from the plan file, ticks the box in the same commit as its
+     work, and prints the orientation block (the template's **Plan-step protocol**).
+   - **A step with no command** (a hand edit, an owner decision, a push) — print what the owner
+     does, in plain words, and ask `"Step <id>: <what>. Is it done?"` with `["Done", "Not yet"]`.
+     Each option's description says what it does, with no bare term (`references/plain-words.md`):
+     Done — `marks step <id> finished in the plan file and commits that file alone<, on <base> |
+     on a branch for a pull request>`; Not yet — `changes nothing; step <id> stays next`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
+     step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
+     Solo ship mode or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team
+     mode; then print the orientation block. On Not yet, change nothing and commit nothing: print
+     the orientation block with this step still next, and stop. Never push in Solo mode, and never
+     push for a step whose action is the push itself — the owner does that.
+
+---
+
 ## Step 1: Load Context
 
+0. **An open plan already?** When a `docs/doctor/doctor-cleanup/plan-*.md` has an unticked box
+   under `## Steps`,
+   ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
+   <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
+   again — a new plan replaces it"]`, each option's description saying what it does in plain
+   words (Continue — `runs step <id> now: <what>; no new audit`). Counts are of numbered steps
+   only: a step with sub-boxes is one step, done when its own box is ticked. Continue → run Continue Mode. Audit again → go on; the new
+   plan's header names the one it replaces, and Continue Mode reads only the newest. A review
+   list (`rewording-review-*.md`) that was a step of the replaced plan and has no `Applied in`
+   line is closed by the replacement: the new plan's header names it, and its requirements are
+   audited again like any other.
+   **Rows of an earlier run.** The newest `rows-*.tsv` beside a plan, with the commit its header
+   names, is the earlier run Step 3b's "Reusing a previous run" may draw on.
 1. Read `CLAUDE.md` at the repo root: the Project type, the `Test directories` line (or the
    directory the Tests command names), the Tests line, and the `Tool Hygiene & Operability` and
    `UX Baseline` sections — declared formats and platform conventions there are exact by 3A.2a.
@@ -73,8 +145,9 @@ output and stop.
    primary actions with their control text, and its States copy. Absent (non-UI project, or no
    `mockup` run) → classify from the feature files alone and say so in the report.
 3. Run `tor-lifecycle states --json` and `tor-lifecycle check --json` once each (Step 3 routes on
-   findings A and C). Keep each live requirement's `state`, its `epic`, and
-   whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
+   findings A and C). Keep each live requirement's `state`, its `epic`, its `reword_records`
+   (a `Verified (reworded)` one: the records that reworded it — cite them; never guess from plan
+   steps or review lists which run did), and whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
    line (`docs/implementation-plan/status/epic-<id>.md`).
 4. **Tests inventory** (skipped when the run is `requirements`). List every file under the
    `Test directories` plus `tests/manual`, `tests/hil` and `tests/host` when present, and any
@@ -105,7 +178,8 @@ reading every one, and say in the report that the audit was sampled and which di
 - **Tests workers** — one per test directory, or per about 40 files; given the TOR citation map.
 - **Second wave (optional)** — after the first returns, one worker per feature file whose TORs
   have more than one test in the rows, to judge `duplicate-case`, `same-level` and `overlap`
-  (below). Skip it when no TOR has more than one test.
+  (below). Skip it only when no TOR has more than one test in the rows. First-wave workers do not
+  judge duplicates, so their finding none is no reason to skip it.
 
 ### Requirements
 
@@ -118,7 +192,12 @@ For each live `Scenario:` block, find every **candidate**:
   domain action (`procedure`);
 - a Then asserting a count, order, timing or internal detail the title does not promise
   (`over-constrained`);
-- a second When/Then, or a Then about behavior the title does not state (`bundled`).
+- a second When/Then, or a Then about behavior the title does not state (`bundled`) — and
+  whether that second promise repeats another live TOR (name it);
+- a subject that is not the product (capture-requirements 3A.2, **About the product**): the test
+  suite, test doubles or fixtures, lint or build output, the CI and release pipeline, the
+  repository, the developer workflow (`not about the product`; what the installed package does
+  stays about the product) — a kind of its own, reported apart from wording.
 
 Classify each candidate against 3A.2a:
 
@@ -139,8 +218,9 @@ The **level** of a test is judged by what it drives, never by its directory name
 is only a hint):
 - **Below level** — what the block's **No unit tests** bullet names: it renders a component,
   imports the product's own modules (any path or alias) and calls them, or performs its When
-  through the app's IPC or `app.evaluate` (not setting up a double or opening the application
-  menu or tray — the block's exceptions).
+  through the app's IPC or `app.evaluate` — except where the block allows it: setting up a
+  double, a native surface (the application menu, the tray, a window action through Electron's
+  window API), and the foreign caller of a boundary TOR (**Requirements about a boundary**).
 - **System level** — it drives the product at a level the block's **Levels** list names
   (`page.`, `_electron`, HTTP or `app.request`, a CLI subprocess, …).
 
@@ -167,6 +247,24 @@ Each tests worker returns, for its files:
 - **neither level** — a test that reads static files (workflow YAML, changelog, CSS) drives no
   running product: report it as `below-level` with the note `static-file test`, and its TOR is covered only if other cover
   the block's **Coverage guard** counts carries it.
+- **wrong cites** — a test that cites a TOR whose promise it does not check: name the one live
+  TOR it does check (read the candidates and decide — never `likely X / Y`), in full or in part,
+  or `none`;
+- **what is missing** — for a system-level test citing a TOR in part, and for a TOR whose Then
+  covers several cases (`in any of its states`, `for every step`, `each`), which cases the citing
+  tests check and, in a few words, what no test checks yet (`the loading state`; `six lines
+  exactly and consecutively, nothing added`);
+- **wrong place** — a test at a level its directory does not hold (an API test under
+  `tests/unit`), or one that takes its expected value from the product's own code (imports the
+  constant it checks): where it belongs and what its oracle should be;
+- **needs** — a test that skips, or cannot show its Then, on this computer: the operating system
+  and tooling it needs (`Windows 11 with PowerShell 7 and Git Bash`, two Linux distributions, the
+  board);
+- **template titles** — one source test written with a template title (`%s`, `${…}`, a loop
+  variable) stands for every case it generates: one row, its literal source title;
+- **level rulings** — each place the block needed reading to place a test (`closing a window
+  through app.evaluate`), as one line: the case and the level decided. Doctor puts them in the
+  plan, so later sessions read the same answer.
 
 **Second wave.** For each TOR with more than one test, read the tests and judge, by what each
 checks (a test's name mirrors its Given/When/Then; there is no case-label convention and a
@@ -174,12 +272,15 @@ checks (a test's name mirrors its Given/When/Then; there is no case-label conven
 - `duplicate-case` — same TOR, same case;
 - `same-level` — same TOR at two system levels asserting the same observable outcome at the
   same granularity. A UI test that checks what a person sees and an API test that checks the
-  payload or status are distinct cases: keep both; so are a `tests/host` and a `tests/hil` test
+  payload or status are distinct cases: keep both. A test with checks the other lacks that fall
+  inside the Then is not `same-level` either: those checks are part of the requirement; so are a `tests/host` and a `tests/hil` test
   of one TOR (faked and real hardware);
 - `overlap` — TOR A's test fully exercises TOR B.
 
 A test that checks a distinct case of its TOR (a normal case and a robustness case, per the
-block) is **not** a duplicate.
+block) is **not** a duplicate. A deletion needs its survivor to check what the TOR's Then asks,
+not everything the deleted test did: the deleted test's checks beyond the TOR's Then (a payload
+key name, an extra field) are listed in its row as `Not carried over: <check>`, for the owner.
 
 ## Step 3: Route and Price — Requirements
 
@@ -187,22 +288,30 @@ Route each over-specified requirement by the `states` row (first match):
 
 | Situation | Route |
 |---|---|
-| Kind `procedure`, `over-constrained` or `bundled` | Never batched. `/peak-workflow:capture-requirements <TOR>` on a `docs/` branch — a successor in the outcome form that lifts every such detail in the block; a `bundled` one is split only on the owner's answer. Any `copy`, `label`, `layout` or `diagnostic` lifts in the same block ride along in that successor. Price it with the `/add` retarget epic when the owning epic is Complete |
+| Kind `not about the product` | Its own step, whatever the owner: retire them together — `/peak-workflow:capture-requirements <TOR> <TOR> … retire — not about the product: <reason>` (one record per `removal` value, chosen by capture-requirements L5 choice 4 — usually `"tests"`:
+the tooling stays), in a fresh session — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
 | Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
 | Disputed, Changed since verified, Edited without a record (a `check` finding A), or its `states` row has `historical_records` | Settle first: `/peak-workflow:capture-requirements <TOR>` |
-| Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first — quick-fix cannot record the lift there |
-| Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds the successor; cheapest before it is built |
+| Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first |
+| Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds it; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
 | Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch; `<base>` is the first of `develop`, `main`, `master` that exists, and this row is skipped when that is the current branch) | Edit in place on that branch — no record (capture-requirements L1) |
-| Owning epic Complete, or no owner | **Batchable** — a copy lift through `/peak-workflow:quick-fix` (kinds `copy`, `label`, `layout`, `diagnostic` only) |
+| No test or checklist names it (`git grep -l -w <TOR> -- <test dirs>` finds none; a `tests/manual` checklist counts — the owner performs it at the batch's Apply) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
+| Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
-Price each batchable requirement: its owning epic, its citing test files
-(the test files, helpers, and checklists among `git grep -l -w <TOR> -- . ':!docs/'`), the docs that cite it
-(`docs/architecture.md`, `docs/design-notes.md`), and its screens. Flag an
-operator-observed requirement (`# Verification: operator-observed`) `needs an observation`: its
-lift asks the owner to perform its checklist, or records it as not observed. The conversion is one supersede
-(a new ID in place), one reverify per owning epic, and every citing test retargeted to the
-successor. The tests keep asserting the same copy — the lift changes no behavior.
+**What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
+reword* (capture-requirements L3 step 4): same ID, no test's checks change, no reverify — one review
+list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
+block whose second promise is behavior of its own costs more: a new requirement for that part,
+the tests of that part cited to it, and one check of it per owning epic. Price each batchable
+requirement: its kinds, its owning epic, the test files that name it (`git grep -l -w <TOR> --
+<test dirs>`), and for a `bundled` one whether its second promise repeats another TOR (removed)
+or is its own (a split). Flag an operator-observed requirement (`# Verification:
+operator-observed`) `needs an observation`: its checklist is the test that must still pass.
+
+A title that itself promises several behaviors, with one When/Then pair for each, is not
+`bundled` (3A.2a: the title promises the second); the reword keeps every pair, and splitting it
+is a `/peak-workflow:capture-requirements <TOR>` matter for the owner.
 
 ## Step 3b: Classify and Route — Tests
 
@@ -210,7 +319,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 
 - **keep** — system level, cites a TOR, and checks a case no other test of that TOR checks.
   Legacy extras that check a distinct case are **kept**: the owner did not ask to cut cases,
-  only tests that add nothing.
+  only tests that add nothing. An API test that checks the payload or status of a TOR whose Then
+  is about what a person sees is such a distinct case (Step 2's `same-level`): keep it with its
+  cite as it is — never a recite to the same TOR.
 - **cite** — a system-level orphan that checks a live TOR's promise (a `# UX Baseline` TOR on
   one screen, a behavior a TOR states): the fix adds the TOR's ID to the test and keeps it — a
   distinct case of that TOR. Name every TOR it checks (`cite <TOR>, <TOR>`), and say for each
@@ -228,16 +339,34 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
-  check script, or delete it).
+  check script, or delete it). One labelled `// Convention check: <CLAUDE.md section>` on the
+  line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
   (a partial cite leaves the convert in place); a TOR with such cover is not converted, and its
   below-level tests are plain `below-level` deletions. Name the system level to write
   (Playwright, API, CLI, library export, HIL, host — the block's **Levels** decide host vs HIL)
   and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
-  convert to HIL, whatever other cover it has. A TOR whose
-  only tests read static files (workflow YAML, changelog, CSS) has no system level to convert
-  to: it goes to Not batchable with `/peak-workflow:capture-requirements <TOR>`.
+  convert to HIL, whatever other cover it has. A TOR with no system level (the block's
+  **Requirements with no system level**: its subject is the project's tooling, or its only tests
+  read static files) is never converted. One whose subject is the project's tooling is `not about
+  the product` and takes that row's retire route; one that only lacks a system-level test goes to
+  Not batchable with `/peak-workflow:capture-requirements <TOR>` (restate it as product behavior,
+  or retire it).
+- **recite** — a test that cites a TOR whose promise it does not check, but checks another live
+  TOR's: the fix swaps the old ID for the new one (`recite <old> → <new>`, `(in part)` after the
+  new one when it checks part). Name exactly one new TOR, from Step 2's wrong-cite row. One that
+  checks no live TOR's promise is an `orphan` deletion. The old TOR must keep the cover the guard
+  counts without it, since the wrong cite may have been counted as that cover.
+- **move** — a test whose level is right but whose place is wrong (an API test under
+  `tests/unit`): the fix moves the file to the right test directory.
+- **expect** — a test that imports from the product the value it checks (the constant, the
+  default): the fix writes the expected value into the test, which stays where it is.
+- **tighten** — a TOR whose system-level tests check only part of its Then, with no below-level
+  test of it to convert (a gap, not a redundancy): the fix extends an existing system-level test's
+  assertions — no new test — and drops its `(in part)` mark. Name the test and what it must also
+  assert, from Step 2's what-is-missing row. A reverify of the TOR follows in a fresh session (a
+  reverify only checks; it never adds the missing assertion), so plan both.
 
 The rules behind every kind are the **Requirements-based tests** block's; this step only applies
 them.
@@ -250,127 +379,187 @@ batchable** with the reason.
 **Route by owning epic**, with the same table as Step 3 — Not Started, In Progress or Paused
 → that epic (its wrapup will remove them, or edit its plan); Implemented → after
 `/peak-workflow:wrapup-epic <id>`; Complete, or no owner → **batchable**. An orphan has no
-owner and is batchable; so is a cite. Price each batchable item: files deleted, tests deleted,
+owner and is batchable; so are a cite, a recite, a move and a tighten. **Converts never become an
+epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` never edits a
+Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
+on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
+in one line. Only converts of unassigned TORs (no owning epic) above one batch's size become one
+`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh session.
+Each plan step says whether it needs the epic machinery. Price each batchable item: files deleted, tests deleted,
 helpers only those tests use (with their helper checks), tests cited, and for a convert the
 system-level test to write. Exports and types left unused: for a whole-file deletion, name those
 only the deleted file imports; a test deleted from inside a kept file can strand an export only
 the project's `deadcode` gate finds — write `found at apply time` (quick-fix runs that gate on
 every batch).
 
-**Reusing a previous run.** Rows from an earlier doctor run (its report names the commit it ran
-on) may be reused only for a test file unchanged since then (`git diff --quiet <run-sha> --
-<file>` exits 0); every other file is read again. Only the reading is reused — what each test
+**Reusing a previous run.** Rows from an earlier doctor run — its `rows-<stamp>.tsv` (Step 1
+item 0), whose header names the commit it ran on — may be reused only for a test file unchanged
+since then (`git diff --quiet <run-sha> -- <file>` exits 0): give the workers those rows instead
+of the files; every other file is read again. Only the reading is reused — what each test
 drives, cites and asserts; every verdict (keep, cite, delete, convert, helper check, convention
 check) is judged again against the current rule, since the rule may have changed since.
 
 ## Step 4: Plan Batches
 
+### Batch size and the answers for every step
+
+The owner knows how much a session can take on (the model, the effort setting, the time); the
+skill does not. Before grouping, ask once with `AskUserQuestion`, all questions in one call (skip
+the ship-mode question when `git remote` lists no `origin`: Solo):
+
+- `"How much should one session take on? The audit found <d> test deletions in <f> files, <c>
+  requirements to convert and <r> requirements to reword: Small makes <s1> steps, Medium <s2>,
+  Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`;
+- `"Ship mode for every step — solo (local merge, no push) or team (push + PR)?"` — `["Team — push
+  and open PR", "Solo — local merge only"]` (neutral, as `quick-fix` Step 2 asks it);
+- `"After each batch, run the full test suite too?"` — `["No — the kept and new tests only
+  (recommended)", "Yes — after every batch"]`.
+
+| Batch size | Delete step | Convert step | Reword batch |
+|---|---|---|---|
+| Small | about 30 files | 5 requirements | about 15 requirements |
+| Medium | about 80 files | 10 requirements | about 50 requirements |
+| Large | one top-level test directory, any number of files | 15 requirements | all of them |
+
+Deletion is mechanical — quick-fix's coverage guard makes each one safe — so a delete step is
+sized by files, not by tests; a convert step writes a new test per requirement, so it is sized by
+requirements; quick-fix takes at most 15 of either in one session. The plan records the size,
+the answers and the grouping rule, so a later session can regroup the unticked steps when the
+owner wants more or less per session.
+
 ### Requirements batches
 
-Batching is an **advisory plan**, not a contract: any grouping that keeps the limits below is a
-valid plan, two runs may draw a boundary differently, and the plan is redrawn each time this
-skill runs after a batch merges. Say so in one line under the batch table. To keep runs close,
-apply these rules in order. A requirement's **screen** is the lowest `S-NN` its steps name (one
-naming no screen groups by feature file and sorts after every screen); a group's `S-NN`s are
-every `S-NN` any of its requirements names; **file order** is feature number, then position in
-the file.
+The batchable requirements form **reword batches** of at most the batch size's requirements,
+grouped by feature file in file order (a feature file is split only when it alone exceeds the
+size). Each batch is three plan steps, after every tests step (a reword changes no test, so the
+order is only for the owner's attention):
 
-Group the batchable requirements, in this order:
-1. **Shared text first.** Requirements that quote the same over-specified text (`"Retry"`,
-   `"Open folder…"` — a text two or more requirements quote) form one batch — renaming that text
-   later is the change the conversion makes cheap. A requirement that quotes two shared texts
-   joins the larger group; equal sizes → the text whose first quoting requirement comes first in
-   file order. A text left with one requirement is no longer shared; that requirement groups by
-   rule 2.
-2. **Then one group per (screen, feature file) pair** for the rest.
-2a. **Split any group above 15 requirements** before merging — sort it by screen, then feature
-   file, then file order, and cut it into runs of at most 15 — so every hand-off fits quick-fix's
-   copy-lift size.
-3. **Merge small groups** (fewer than 8 requirements) — on the same screen, then in the same
-   feature file, then any — while a merged batch stays at **most 15 requirements and 4 owning
-   epics** (one quick-fix session's lift and reverify load); nothing merges into a batch already
-   over 4 epics. A shared-text group merges into another only on the same screen — the two share
-   at least one `S-NN`. It keeps all its epics — that is the batch's point — and is
-   split by screen only above 15 requirements; a batch over 4 epics says so in its row
-   (`<e> reverifies — expect a long session`). Merge the smallest group first (ties: lowest
-   screen, then first requirement in file order). It joins the allowed group that shares the
-   most `S-NN`s with it, then one in the same feature file, then the smallest, then the lowest
-   screen, then the group whose first requirement comes first in file order. Repeat until no
-   merge applies.
-4. Aim for few batches: a batch of 1–2 requirements is left only when nothing can merge with it.
+1. **Draft** — `/peak-workflow:capture-requirements Reword over-specified requirements — draft
+   (plan <plan path>, step <id>)`, fresh session; its entries are one line per requirement:
+   `<TOR> — <kinds>: <candidates, quoted> → <proposed outcome wording>[; second promise repeats
+   <TOR> | is its own]`. It writes the review list (`REWORD_REVIEW_TEMPLATE.md`) and changes no
+   requirement.
+2. **Review** — a step with no command: the owner reads the list, answers its decisions and
+   marks each entry; `/peak-workflow:doctor continue` asks whether it is done.
+3. **Apply** — `/peak-workflow:capture-requirements Reword over-specified requirements — apply
+   (plan <plan path>, step <id>)`, fresh session: one `docs/` branch, one record, one run of the
+   tests that name them.
 
-Order batches by size, largest first. Each batch gets its hand-off line:
-`/peak-workflow:quick-fix Lift <every shared text and screen name in the batch — the feature-file name for a group that names no screen> requirements to the outcome form — amends <TOR>, <TOR>, … (owner-approved)`.
+The `not about the product` retire and its quick-fix clearing step come first among the
+requirements steps (a requirement retired needs no rewording).
 
 ### Tests batches
 
-Skipped when the run is `requirements`. Two kinds, both advisory in the same sense:
+Skipped when the run is `requirements`. Each batch is a plan step whose command is one short line
+naming the plan and step — `/peak-workflow:quick-fix <hand-off> — batch k of n (plan <plan path>,
+step <id>)` — and whose entries go in the step's own fenced block, one per line (quick-fix reads
+them there). Advisory in the same sense as the requirements batches.
 
-Every hand-off names a test by `path::<full test name>` — never truncated, a template name as its
-literal source title; `@L<line>` may follow as a hint only, since an earlier batch can move lines
-— or a whole file by its bare `path`. The kept-by list does not travel: quick-fix's coverage
-guard recomputes cover for every TOR a deleted test cites and is the authority (the report keeps
-the full Kept by table for the reader). Entries:
+Every entry names a test by `path::<full test name>` — never truncated; `@L<line>` may follow as a
+hint only, since an earlier batch can move lines — or a whole file by its bare `path`. A test
+written with a template title (`%s`, `${…}`, a loop variable) is named by its literal source
+title, placeholder as written, and that one entry stands for every case it generates. Kept-by
+lists do not travel in entries: quick-fix's coverage guard is the authority, and looks each TOR
+up in the rows file's `cover` rows. Entries:
 - a whole file — `path (<kind>[ + <kind>…]; <N> tests)`;
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
 - a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
-- a helper check going with its helper — `path::name (helper check; <helper>)`.
+- a recite — `path::name (recite <old TOR> → <new TOR>[ (in part)])`;
+- a move — `move <path> → <other dir>[ (expect <values>)]` — only when the directory changes; never
+  a bare path, which means delete;
+- an expect — `expect <path>[::<name>] (<the literal values it asserts instead of importing>)`;
+- a tighten — `path::name (tighten <TOR>: <what it must also assert>)`;
+- a helper check going with its helper — `path::name (helper check; <helper>)`;
+- a convert — `<TOR> (<level> test in <file>[; needs <computer>]; then remove <entry>, …)`, then,
+  for each other TOR a removed file cites, `also cited: <TOR> kept by <path::name>`.
 
-- **Test-deletion batches.** Whole files first, grouped by directory and then by feature file
-  (the feature whose TORs the file cites), about **30 files** each, largest first — "largest"
-  counts the test definitions a batch removes. A batch stays inside one top-level test directory;
-  a directory's remainder under about 10 files joins the next directory's batch rather than
-  standing alone. Tests that must be deleted from inside a kept file follow, by the same grouping. Cites ride in these
-  batches, grouped with their file's deletions. A deletion whose TOR is kept only by a cited test
-  goes in the cite's batch or a later one, and the batches holding cites are numbered first
-  (largest first among them), then the rest, then every convert batch. Each row names the exports and types the batch leaves unused (or `found at apply time`) —
-  an estimate from imports only; quick-fix's deadcode gate is the authority.
-  Each batch gets the hand-off line: `Remove redundant tests — batch k of n: <entry>, <entry>, …`.
-- **Convert batches.** At most **5 TORs** each, after every deletion batch (a convert's
-  old tests are deleted by the convert itself, so a deletion batch never needs to wait for one),
-  grouped by feature file, largest first (most TORs); groups under 5 TORs from different feature
-  files merge into one batch while it stays at 5. Each batch gets the hand-off line:
-  `Convert tests to system level — batch k of n: <TOR> (<level> test in <dir>; then remove <entry>, …), …`
+When a batch's single-test entries would remove every test left in a file, the entry is the whole
+file and the step says `empties <path>`; a step that empties no file says `no whole file`. Each step's `Already without cover` line comes from the rows' `cover`
+verdicts (the template defines it).
 
-**The batch that empties a directory also removes its tooling**, whether it is a deletion or a
-convert batch — the preload, the devDependencies only those tests used, the build system's
+- **Cite steps first.** Cites and recites, grouped with their file's deletions; a deletion whose
+  TOR is kept only by a cited test goes in the cite's step or a later one. Moves ride here too.
+- **Delete steps.** Whole files first, grouped by directory and then by feature file (the
+  feature whose TORs the file cites), up to the batch size's files, largest first — "largest"
+  counts the test definitions a step removes. A step stays inside one top-level test directory;
+  a directory's remainder under about a third of the size joins the next directory's step rather
+  than standing alone. Tests that must be deleted from inside a kept file follow, by the same
+  grouping. Several delete steps may run in one sitting: say so (`May follow step N in the same
+  session`). Each names the exports and types it leaves unused (or `found at apply time`) — an
+  estimate from imports only; quick-fix's deadcode gate is the authority.
+- **Convert steps**, after every delete step (a convert deletes its own old tests). Group by the
+  old file they empty: every TOR whose below-level tests live in one file is converted in the
+  same step, which then removes that file — so each step ends with a deletion and no requirement
+  has old and new tests side by side between steps. Fill a step with whole files' TORs, up to the
+  batch size's requirements; a file whose TORs exceed it is split across steps that run in one
+  sitting, the file removed by the last. A TOR whose old tests span two files ties those files
+  into one step (or into steps of one sitting); the step removes each file it empties. A TOR that can only be shown on another computer (its
+  Then has a Windows branch; its test needs a shell this computer lacks) goes in a step of its
+  own with that `Needs:` line, run on that computer, so the rest is not held up; when only one
+  branch of a TOR needs the other computer, the branch of the computer the audit ran on is
+  converted in the ordinary step — whose `Needs:` line then names that computer (`Needs: macOS`)
+  — with its old tests of the other branch kept, and the other branch goes in the platform step.
+- **Tighten step, then reverify step.** One quick-fix step tightens every partial test
+  (`Tighten partly testing tests (plan …, step <id>)`); after it, one step lists one
+  `/peak-workflow:wrapup-epic <owning epic> reverify <TOR> (plan <plan path>, step <id>)` sub-box
+  per TOR, each in a fresh session, one after another (each merges into the base in the same
+  checkout). Continue Mode runs the first unticked sub-box.
+- **Hand-off names.** `Remove redundant tests` for cite and delete steps (recites, moves and
+  helper checks ride in them), `Convert tests to system level` for converts, `Tighten partly
+  testing tests` for the tighten step.
+
+**The step that empties a directory also removes its tooling**, whether it is a deletion or a
+convert step — the preload, the devDependencies only those tests used, the build system's
 registration of the directory (a CMake `add_subdirectory`, a test target), the `test` script path
 (the whole `test` script, and its call from `check`, when no unit-runner directory is left — a
 bare `bun test` would collect the Playwright specs), the test-runner config (`bunfig.toml`
-preload) and Knip `entry` globs that now match nothing, and exports that only those tests used — unless a kept test still needs a piece of it (name the
-piece and the test), and says so in its row.
+preload) and Knip `entry` globs that now match nothing, and exports that only those tests used.
+Before listing a piece, `git grep` the kept tests and fixtures for it (a fixture of a live
+requirement's test may load the same preload or testing library): a piece they still use stays,
+and the step names it, the test and its requirement.
 
-Both are run by `/peak-workflow:quick-fix` in its test-batch mode; its amendment path never
-applies to them. Neither batch edits `CLAUDE.md` — the `Test directories` and `Tests` lines it
-would change are printed in the report as a hand edit.
+All are run by `/peak-workflow:quick-fix` in its test-batch mode; its amendment path never
+applies to them. No step edits `CLAUDE.md` — the `Test directories` and `Tests` lines it
+would change go in the plan's last step, Hand edits to `CLAUDE.md`.
 
-## Step 5: Report
+## Step 5: Report, Plan and Rows
 
-Print the part(s) the run covers, in this order. `requirements` prints only the first section,
-`tests` only the second.
+Write the report below to `report-<stamp>.md` — the part(s) the run covers, in this order;
+`requirements` writes only the first section, `tests` only the second. In the chat, print only
+each part's TL;DR, the plan's Steps table (step, what, counts, needs) and the Not Batchable
+items — the file holds every table.
 
 ```
 ## Doctor — Requirements
 
 TL;DR: <N> of <M> live requirements in scope are over-specified (<c> copy, <l> label, <y> layout,
-<d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); converting the <B> batchable ones takes
-<K> batches, <E> epic reverifies (distinct epics across the whole run, each counted once; per-batch numbers appear only in the Batches table), and <T> distinct test files retargeted. Largest saving: <shared text> (<n> requirements).
+<d> diagnostic, <p> procedure, <o> over-constrained, <b> bundled); <B> can be reworded keeping
+their IDs, in <K> reword batches (one review list each; no test's checks change, only a split
+part's tests change the ID they name; <T> test files run once), <s> of them splitting off a
+second promise. <X> are not about the product (retire).
 
 ### By Feature File
 | File | Live | No over-specification | Over-specified | Borderline |
 |---|---|---|---|---|
 
-### Batches (run with /peak-workflow:quick-fix, one per session)
-| # | Shared text / screen | Requirements | Epics to reverify | Test files | Docs to update | Needs an observation | Hand-off |
-|---|---|---|---|---|---|---|---|
-Advisory plan: any grouping within 15 requirements / 4 epics is valid; a re-run may draw boundaries differently.
+### Reword batches (plan steps, run with /peak-workflow:capture-requirements)
+| Steps | Feature files | Requirements | By kind | Splits | Test files that name them | Needs an observation |
+|---|---|---|---|---|---|---|
+Advisory plan: any grouping within the batch size (<size>: about <n> requirements) is valid; a re-run may draw boundaries differently.
+
+### Not about the product (retire)
+| TOR | Its subject | Where the rule goes in CLAUDE.md | Tests that cite it |
+|---|---|---|---|
 
 ### Not Batchable
 | TOR | Why | Route |
 |---|---|---|
 
-### Borderline — decide before converting
-- <TOR> — "<text>": <why 3A.2a does not settle it>; recommended: <exact | outcome>, because <one clause>
+### Borderline — decide before rewording
+- <TOR> — <title>: <a plain question about the product, e.g. "Keep the 5-second limit?">
+  Keep it: <the text stays as it is; changing it later needs a new ID>. Drop it: <the proposed
+  wording; same ID; it joins step <N>>. Recommended: <keep | drop>, because <one clause about
+  the product>.
 
 ### Examples
 <three over-specified rows with their proposed outcome wording, covering different kinds, and two Exact rows, each naming the 3A.2a left-column category that keeps it exact (its short name, such as `machine-read interface` or `declared format`, not the table cell)>
@@ -380,7 +569,7 @@ Advisory plan: any grouping within 15 requirements / 4 epics is valid; a re-run 
 Run on <short sha>.
 TL;DR: <F> test files, <T> test definitions; <K> to keep, <I> to cite, <X> to delete (<o> orphan,
 <b> below-level, <d> duplicate-case, <s> same-level, <v> overlap), <P> helper checks kept with
-their helper, <C> TORs to convert, <W> convention checks for the owner; <n> deletion batches and <m> convert batches. <A> TORs are
+their helper, <C> TORs to convert, <R> to recite, <V> to move, <Z> to tighten, <W> convention checks for the owner; <n> deletion steps and <m> convert steps. <A> TORs are
 covered by a system-level test already, <L> by a checklist, <H> by HIL, <B> by below-level tests
 only, <G> have no cover at all.
 [When sampled:] Sampled audit — run inside a sub-agent; <directories> were sampled, not read in full.
@@ -389,10 +578,10 @@ only, <G> have no cover at all.
 | Directory | Files | Tests | Keep | Cite | Delete | Convert | Helper checks | Convention checks | Helpers |
 |---|---|---|---|---|---|---|---|---|---|
 
-### Batches (run with /peak-workflow:quick-fix, one per session)
-| # | Kind | Scope | Files | Tests | Cites | Exports left unused | Tooling removed | Hand-off |
-|---|---|---|---|---|---|---|---|---|
-Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert batch; a re-run may draw boundaries differently.
+### Batches (plan steps, run with /peak-workflow:quick-fix)
+| Step | Kind | Scope | Files | Tests | Cites | Empties | Exports left unused | Tooling removed | Needs |
+|---|---|---|---|---|---|---|---|---|---|
+Advisory plan: <size> — about <n> files per delete step, at most <c> requirements per convert step; a re-run may draw boundaries differently.
 
 ### Delete
 | Test (path::name) | Kind | TOR | Kept by | Note |
@@ -401,6 +590,14 @@ Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert bat
 
 ### Cite
 | Test (path::name) | What it checks | TOR(s) to cite | Capture for the rest |
+|---|---|---|---|
+
+### Wrongly cited (recite) and misplaced (move)
+| Test (path::name) | Cites today | Checks instead | Fix |
+|---|---|---|---|
+
+### Partly tested (tighten, then reverify)
+| TOR | Owning epic | Test to tighten | What it must also assert |
 |---|---|---|---|
 
 ### Helper checks (kept with their helper)
@@ -429,6 +626,80 @@ Advisory plan: about 30 files per deletion batch, at most 5 TORs per convert bat
 - `CLAUDE.md` `Tests:` → <the line as it should read, or "unchanged">
 ```
 
+**The plan.** Write `plan-<stamp>.md` from `CLEANUP_PLAN_TEMPLATE.md`: the run's commit, the
+source issue, the batch size and answers (Step 4), the grouping rule, every level ruling the
+workers returned, one numbered step per batch in run order (tests first: a later lift then has
+fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
+<TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
+convention check not yet labelled and every Borderline item, and the Hand edits step last.
+
+**Writing the plan and report** (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` governs every
+line):
+- **A decision is a plain question about the product** — `Keep the 5-second limit in
+  TOR-05-… — <title>?` — with each answer's label defined inside the decision: what it does to
+  which files, what it costs, and what stops being checked (a convention check's keep / move /
+  delete included). The recommendation picks one of those answers and never contradicts it; an
+  answer with sub-choices lists each with its cost. **Blocks:** the step whose entries hold the
+  decision's TORs (a Borderline TOR blocks its reword batch's Draft step) — `nothing now` only
+  when no step holds them.
+- **Each step's title says what happens to which files**: `Settle the disputed requirement
+  <TOR>` names each outcome (reword it, supersede it, or uphold it as written) and its cost;
+  "exports left unused" says they are deleted; work handed to a later step names that step's
+  number.
+- **Counts** in the plan and the report are computed from the rows file and agree with each
+  other; a table keeps one column order throughout.
+- **Only the template's sections**: a rule that is no step goes into the Hand edits step (as a
+  `CLAUDE.md` line) or a decision. Each step has its session line, and a step with sub-steps has a
+  `Run:` line for each.
+- **`CLAUDE.md` sections are named by their exact heading** as it reads in `CLAUDE.md`, one
+  section per pointer, the same in the plan and the report.
+- **What happens to tests**, said the one way: `no test's checks change; only a split part's
+  tests change the ID they name` — never the shorter "no test is edited".
+- **A decision asks about the product's behavior**, not about a requirement's wording: `Must
+  every table keep words whole, or only the three screens checked today?`, not `Keep the list of
+  screens in the requirement?`. Its answer labels answer that question. Two requirements that
+  conflict get answers naming the outcome (`Inter everywhere`) and the step that changes the
+  other requirement. A Drop answer says what the test keeps checking of the dropped clause.
+- **Blocks** names a step only when the answer changes that step's entries (a test-only decision
+  does not block a reword draft); that step's `Needs:` line names the decision too.
+- **Splits are counted**: the distinct new requirements each reword batch creates, and their
+  cost — one independent check per owning epic at the Apply, not a session per requirement.
+- **Retire** names the step that removes its ID from its tests, and how many tests.
+- **The report** lists only kinds with a count above zero, and defines its terms or uses only
+  those in the plan's "Words used".
+- **A wording-only choice says so**: when both answers keep the same behavior — `Both answers
+  keep the same behavior; this only decides whether the requirement names <the detail>` — rather
+  than a made-up question about the product.
+- **Self-check before the commit.** Re-read the plan and the report once: no answer contradicts
+  itself or "Words used"; each decision's answer names the behavior it leads to (or says it is
+  wording-only); a word defined in "Words used" is never used with another meaning (`move` for a
+  check script); no decision hides inside a step; a deferral says where it is recorded; every count matches the rows (and says so where batches share files); a test that two
+  steps or decisions touch says so in both; every term used is defined; no prompt has marker
+  lines. When it replaces an open plan (Step 1
+item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this
+plan covers what is still to do`, and names each review list of that plan it closes unapplied
+(`Closes <rewording-review-…md>, not applied — the file stays as history`), as the template's
+header shows.
+
+**The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and
+Step 3b's verdicts, with one `cover` row per live TOR the run read.
+
+**Commit and ship.** Nothing to fix (no step, no decision) → write nothing; say so and stop.
+Otherwise:
+1. **Branch.** On the base branch (`develop`, `main`, `master`): `git checkout -b
+   docs/doctor-<stamp>`. On a `docs/` branch: write there. On any other branch: ask
+   `"<branch> is not a docs/ branch. Write the plan on a new docs/doctor-<stamp> branch from
+   <base>?"` with `["Yes — branch from <base>", "Stop"]`.
+2. **Commit** only the three files, staged by path (other uncommitted changes are left as they
+   are): `docs(doctor): cleanup plan <stamp> — <n> steps`, with a body line per part's TL;DR
+   and `Refs #N` when there is a source issue.
+3. **Ship** the branch the plan was committed on (`<plan branch>`: `docs/doctor-<stamp>`, or the
+   `docs/` branch it was written on) by the Step 4 ship-mode answer. Solo → `git checkout
+   <base>`, `git merge --no-ff <plan branch> -m "docs: merge <plan branch> — doctor cleanup plan
+   <stamp>"`, and `git branch -d <plan branch>` only when this run created it; never push. Team →
+   `git push -u origin <plan branch>` and `gh pr create --base <base>`; step 1 waits until it
+   merges, and the orientation says so.
+
 Omit a section with no rows. When nothing in scope is over-specified, the requirements part
 prints only the TL;DR line (`No requirement in scope is over-specified.`) and the By Feature
 File table; when no test is over-testing, the tests part prints only its TL;DR line (`No test in
@@ -438,17 +709,12 @@ deletion — the audit never makes coverage worse and says so when it finds a ga
 
 ## Step 6: Hand-off
 
-Ask with `AskUserQuestion`, offering only the options that exist:
-- Question: `"Run tests batch 1 (<kind>, <n> files), run requirements batch 1 (<shared text or screen>, <n> requirements, <e> epics to reverify), or later?"`
-- Options: `["Run tests batch 1 now (recommended)", "Run requirements batch 1 now", "I'll run the batches later"]`
+Print the orientation block (`CLEANUP_PLAN_TEMPLATE.md`, read from the plan just written). Then,
+when the plan is on the base branch (Solo) and its step 1 may run in this session, ask with
+`AskUserQuestion`:
+- Question: `"Run step 1 now (<what>, <counts>)?"`
+- Options: `["Run step 1 now (recommended)", "Later — the plan is in the repo"]`
 
-**Tests first is recommended**: a later lift then has fewer tests to retarget. When only one part
-has batches, offer only that part's option and the later option. A `procedure`,
-`over-constrained` or `bundled` finding is never a batch — name its
-`/peak-workflow:capture-requirements <TOR>` line in the report instead.
-
-On **Run tests batch 1 now**, invoke `Skill({ skill: "peak-workflow:quick-fix", args: "<batch 1's
-hand-off text, without the /peak-workflow:quick-fix prefix>" })`. On **Run requirements batch 1
-now**, invoke the same skill with the requirements batch's hand-off text. quick-fix asks for the
-owner's approval itself; this question is not that approval. Otherwise end — the batch tables
-are the plan, and re-running `/peak-workflow:doctor` later shows what is left.
+On **Run step 1 now**, run it as Continue Mode step 5 does. The step's own skill asks for the
+owner's approval where it needs one; this question is not that approval. Otherwise end: the plan
+file is the memory, and `/peak-workflow:doctor continue` in any later session runs the next step.

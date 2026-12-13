@@ -324,6 +324,9 @@ class Stamp:
     present: bool = False
 
 
+GENERALISED_WHEN = ("narrowing", "supersede")  # the default first
+
+
 def load_stamp(root: Path) -> Stamp:
     """Read docs/.peak-workflow.toml. A missing file is format 0 (any peak-workflow ≤ 2.1)."""
     path = root / STAMP_PATH
@@ -343,6 +346,9 @@ def load_stamp(root: Path) -> Stamp:
         problems.append(f"{STAMP_PATH}: `[lifecycle]` must be a table")
     elif not _is_int(days) or days < 0:
         problems.append(f"{STAMP_PATH}: `[lifecycle] disputed_threshold_days` must be a whole number ≥ 0")
+    elif lifecycle.get("generalised_when", "narrowing") not in GENERALISED_WHEN:
+        # capture-requirements L3 step 4: may a procedure become the action it performs, keeping the ID?
+        problems.append(f"{STAMP_PATH}: `[lifecycle] generalised_when` must be one of: {', '.join(GENERALISED_WHEN)}")
     if problems:
         raise DataError(problems)
     return Stamp(format=fmt, disputed_threshold_days=days, present=True)
@@ -368,6 +374,13 @@ UNAPPROVED_BY = ("autopilot (provisional run)", "autopilot (prototype run)")
 def nobody_approved(data: dict) -> bool:
     return isinstance(data.get("approved_by"), str) and data["approved_by"].strip().lower() in UNAPPROVED_BY
 EVIDENCE_RESULTS = ("pass", "fail", "historical")
+# What a retire leaves behind: product code (a removal epic deletes it), only tests and test tooling (a quick-fix
+# clears the citations), or nothing.
+REMOVAL_VALUES = ("code", "tests", "none")
+
+
+def _clause(text: str) -> str:
+    return " ".join(text.split()).lower()
 
 
 @dataclass
@@ -483,8 +496,9 @@ def validate_record(filename: str, data: dict) -> list[str]:
                 p.append(f"[evidence] `result` must be one of: {', '.join(EVIDENCE_RESULTS)}")
             if ev.get("result") != "historical":
                 need_str_list(ev, "tests", "[evidence] ")
-    if kind == "retire" and data.get("removal") not in ("code", "none"):
-        p.append('a retire needs `removal = "code"` (still in code) or `removal = "none"` (already gone)')
+    if kind == "retire" and data.get("removal") not in REMOVAL_VALUES:
+        p.append('a retire needs `removal = "code"` (still in code), `removal = "tests"` (only tests and '
+                 'test tooling cite it) or `removal = "none"` (already gone)')
     if kind == "uphold" and isinstance(data.get("refs"), list) and not any(
             isinstance(r, str) and CR_ANY.search(r) for r in data["refs"]):
         p.append("an uphold must list the pending record it closes in `refs` (CR-…)")
@@ -510,6 +524,15 @@ def validate_record(filename: str, data: dict) -> list[str]:
         if kind == "reword":
             need_fp(ch, "from", where)
             need_fp(ch, "to", where)
+            if "removed" in ch:  # a narrowing reword: the clauses it removed, checked against the old text
+                need_str_list(ch, "removed", where)
+                need_str(ch, "text", where)
+                if isinstance(ev := data.get("evidence"), dict) and ev.get("result") != "pass":
+                    p.append(f"{where}a narrowing reword needs passing test evidence (`[evidence] result = \"pass\"`)")
+                old = _clause(ch.get("text") or "") if isinstance(ch.get("text"), str) else ""
+                for clause in ch.get("removed") or []:
+                    if isinstance(clause, str) and old and _clause(clause) not in old:
+                        p.append(f"{where}`removed` clause not in the old `text`: {clause.strip()[:80]}")
         elif kind in ("supersede", "retire", "pending", "uphold"):
             need_str(ch, "feature_file", where)
             need_fp(ch, "fingerprint", where)
@@ -3348,6 +3371,275 @@ def _load_json_arg(path: str):
         raise DataError(f"{path}: cannot read ({exc})") from None
 
 
+# --------------------------------------------------------------------------------------------
+# Coverage guard candidates (quick-fix test batches)
+# --------------------------------------------------------------------------------------------
+
+TEST_DIRS_LINE = re.compile(r"^\s*\*\*Test directories:\*\*\s*(.*?)\s*$", re.M)
+TOR_ANY = re.compile(r"TOR-\d{2}-[A-Za-z0-9]{7}")
+EXTRA_TEST_DIRS = ("tests/manual", "tests/hil", "tests/host")
+
+
+def declared_test_dirs(root: Path) -> list[str]:
+    """The `**Test directories:**` line of CLAUDE.md (space- or comma-separated, backticks allowed),
+    plus tests/manual, tests/hil and tests/host when they exist."""
+    claude = root / "CLAUDE.md"
+    dirs: list[str] = []
+    if claude.is_file():
+        m = TEST_DIRS_LINE.search(claude.read_text(encoding="utf-8"))
+        if m:
+            dirs = [d.strip("`/ ") for d in re.split(r"[,\s]+", m.group(1)) if d.strip("`/ ")]
+    return dirs + [d for d in EXTRA_TEST_DIRS if (root / d).is_dir() and d not in dirs]
+
+
+def _under(path: str, prefix: str) -> bool:
+    prefix = prefix.rstrip("/")
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def run_cover(root: Path, deleted: list[str], tors: list[str], drops: list[tuple[str, int, int]],
+              test_dirs: list[str]) -> dict:
+    """For every TOR a batch's deletions cite (or that `tors` names): the citing lines left outside
+    them. Candidates only — which of them check the whole Then, at a level the testing rule allows,
+    is the reader's judgement (quick-fix Step 1 item 5c)."""
+    if not test_dirs:
+        raise DataError("no test directories: pass --tests or add a **Test directories:** line to CLAUDE.md")
+    proc = _run_git(root, ["grep", "--untracked", "-n", "-I", "-z", "-w", "-E", r"TOR-[0-9]{2}-[A-Za-z0-9]{7}",
+                           "--", *test_dirs])
+    if proc.returncode not in (0, 1):
+        raise DataError(f"git grep: {proc.stderr.strip()}")
+    rows = []  # (path, line, text)
+    for row in proc.stdout.splitlines():
+        parts = row.split("\0")
+        if len(parts) == 3 and parts[1].isdigit():
+            rows.append((parts[0], int(parts[1]), parts[2]))
+
+    def gone(path: str, line: int) -> bool:
+        return any(_under(path, d) for d in deleted) or any(
+            path == p and lo <= line <= hi for p, lo, hi in drops)
+
+    wanted: list[str] = []
+    for path, line, text in rows:
+        if gone(path, line):
+            wanted += [t for t in TOR_ANY.findall(text) if t not in wanted]
+    wanted += [t for t in tors if t not in wanted]
+    live = live_requirements(root)
+    observed: dict[str, bool] = {}
+    for tor in wanted:
+        req = live.get(tor)
+        if req:
+            block = scenario_block((root / REQ_DIR / req.feature_file).read_text(encoding="utf-8"), tor) or ""
+            observed[tor] = bool(re.search(r"#\s*Verification:\s*operator-observed", block))
+
+    out = {"deleted": deleted, "requirements": []}
+    for tor in wanted:
+        req = live.get(tor)
+        if req is None:
+            out["requirements"].append({"tor": tor, "live": False, "verdict": "not live", "hits": []})
+            continue
+        hits = []
+        for path, line, text in rows:
+            if gone(path, line) or tor not in TOR_ANY.findall(text):
+                continue
+            checklist = _under(path, "tests/manual") and Path(path).stem == tor
+            hits.append({
+                "path": path, "line": line, "text": text.strip()[:200],
+                "in_part": bool(re.search(re.escape(tor) + r"\s*\(in part\)", text)),
+                "hil": _under(path, "tests/hil"),
+                "deferred": "Deferred:" in text,
+                "checklist": checklist,
+            })
+        manual = root / "tests" / "manual" / f"{tor}.md"
+        if manual.is_file() and not any(h["checklist"] for h in hits):
+            hits.append({"path": f"tests/manual/{tor}.md", "line": 0, "text": "(checklist)", "in_part": False,
+                         "hil": False, "deferred": False, "checklist": True})
+        counted = [h for h in hits if not h["in_part"] and (not h["checklist"] or observed.get(tor))]
+        verdict = ("candidates" if counted else "in part only" if any(h["in_part"] for h in hits)
+                   else "checklist only (not operator-observed)" if hits else "none")
+        entry = {"tor": tor, "live": True, "safety": req.safety, "operator_observed": observed.get(tor, False),
+                 "verdict": verdict, "hits": hits}
+        if req.safety:
+            entry["hil_left"] = any(h["hil"] and not h["in_part"] for h in hits)
+        out["requirements"].append(entry)
+    return out
+
+
+def _parse_drop(raw: str) -> tuple[str, int, int]:
+    m = re.match(r"^(.+):(\d+)(?:-(\d+))?$", raw)
+    if not m:
+        raise DataError(f"--drop {raw}: expected PATH:LINE or PATH:FIRST-LAST")
+    lo = int(m.group(2))
+    return m.group(1), lo, int(m.group(3) or lo)
+
+
+def cmd_cover(args: argparse.Namespace, root: Path) -> int:
+    tors = [i for raw in args.tor for i in re.split(r"[,\s]+", raw) if i]
+    bad = [i for i in tors if not TOR_RE.match(i)]
+    if bad:
+        raise DataError([f"{i}: not a TOR-NN-XXXXXXX ID" for i in bad])
+    deleted = [_repo_relative(root, p).rstrip("/") for p in args.paths]
+    drops = [_parse_drop(d) for d in args.drop]
+    drops = [(_repo_relative(root, p), lo, hi) for p, lo, hi in drops]
+    both = sorted({p for p, _, _ in drops if any(_under(p, d) for d in deleted)})
+    if both:
+        raise DataError([f"{p}: named as deleted whole and in --drop; a file is one or the other" for p in both])
+    dirs = [d.strip("/") for raw in args.tests for d in re.split(r"[,\s]+", raw) if d] or declared_test_dirs(root)
+    report = run_cover(root, deleted, tors, drops, dirs)
+    if args.json:
+        _print_json(report)
+    else:
+        for r in report["requirements"]:
+            flags = " Safety" + ("" if r.get("hil_left") else " — NO tests/hil test left") if r.get("safety") else ""
+            print(f"{r['tor']}\t{r['verdict']}{flags}")
+            for h in r["hits"]:
+                tags = [t for t, on in (("in part", h["in_part"]), ("hil", h["hil"]), ("deferred", h["deferred"]),
+                                        ("checklist", h["checklist"])) if on]
+                where = h["path"] if h["checklist"] and not h["line"] else f"{h['path']}:{h['line']}"
+                print(f"  {where}{'  [' + ', '.join(tags) + ']' if tags else ''}  {h['text']}")
+    lacking = [r for r in report["requirements"] if r["live"] and (
+        r["verdict"] != "candidates" or (r.get("safety") and not r.get("hil_left")))]
+    return EXIT_FINDINGS if lacking else EXIT_OK
+
+
+# --------------------------------------------------------------------------------------------
+# Supersede mechanics (one requirement per call; a copy lift calls it once per requirement)
+# --------------------------------------------------------------------------------------------
+
+def _block_span(lines: list[str], tor: str) -> tuple[int, int] | None:
+    """The [start, end) line span `scenario_block` returns for `tor` in these lines."""
+    text = "\n".join(lines)
+    block = scenario_block(text, tor)
+    if block is None:
+        return None
+    start = next(i for i, ln in enumerate(lines) if (m := SCEN.match(ln)) and m.group(1) == tor)
+    return start, start + len(block.split("\n"))
+
+
+def _tracing_path(root: Path, feature_file: str) -> Path:
+    return root / REQ_DIR / feature_file.replace(".feature.md", ".feature.tracing.json")
+
+
+def run_supersede(root: Path, old: str, new_block: str, record_path: Path, rev: str | None,
+                  rationale: str | None, retarget: bool, write: bool) -> dict:
+    live = live_requirements(root)
+    if old not in live:
+        raise DataError(f"{old}: not a live requirement in the working tree")
+    req = live[old]
+    new_block = new_block.strip("\n")
+    heads = [m.group(1) for ln in new_block.split("\n") if (m := SCEN.match(ln))]
+    if len(heads) != 1:
+        raise DataError("the new block must hold exactly one `Scenario: [TOR-…]` line")
+    new = heads[0]
+    if new[:6] != old[:6]:
+        raise DataError(f"{new}: a successor keeps the feature number of {old} ({old[4:6]})")
+    taken = _run_git(root, ["grep", "--untracked", "-l", "-w", "-F", new])
+    if new in live or taken.stdout.strip():
+        raise DataError(f"{new}: already used ({', '.join(taken.stdout.split()) or 'a live requirement'}); "
+                        "generate another suffix")
+    feature = root / REQ_DIR / req.feature_file
+    # The record keeps the text as merged (or as verified): read it at --rev when given.
+    if rev:
+        old_text_file = show_at(root, rev, f"{REQ_DIR}/{req.feature_file}")
+        old_block = scenario_block(old_text_file or "", old)
+        if old_block is None:
+            raise DataError(f"{old}: not in {req.feature_file} at {rev}")
+        old_fp = next(fp for t, fp in fingerprint_text(old_text_file) if t == old)
+    else:
+        old_block = scenario_block(feature.read_text(encoding="utf-8"), old)
+        old_fp = req.fingerprint
+    # The record must exist (header written by the session) and be a supersede not yet naming `old`.
+    if not record_path.is_file():
+        raise DataError(f"{record_path}: write the record's header first (CHANGE_RECORD_TEMPLATE.md)")
+    rec_text = record_path.read_text(encoding="utf-8")
+    try:
+        rec = tomllib.loads(rec_text)
+    except tomllib.TOMLDecodeError as exc:
+        raise DataError(f"{record_path.name}: not valid TOML ({exc})") from None
+    if rec.get("kind") != "supersede":
+        raise DataError(f"{record_path.name}: kind must be supersede")
+    if any(c.get("tor") == old for c in rec.get("changes", []) if isinstance(c, dict)):
+        raise DataError(f"{record_path.name}: already records {old}")
+    tracing_file = _tracing_path(root, req.feature_file)
+    tracing_raw = tracing_file.read_text(encoding="utf-8") if tracing_file.is_file() else ""
+    tracing = load_tracing(tracing_file) if tracing_raw else {"requirements": []}
+    entry = next((e for e in tracing.get("requirements", []) if isinstance(e, dict) and e.get("id") == old), None)
+    change = {"tor": old, "feature_file": req.feature_file, "fingerprint": old_fp, "successors": [new],
+              "traced_to": _traced_to(entry), "text": old_block}
+    new_rec_text = rec_text.rstrip("\n") + "\n\n[[changes]]\n" + "\n".join(
+        f"{k} = {_toml_value(v, k == 'text')}" for k, v in change.items()) + "\n"
+    problems = validate_record(record_path.name, tomllib.loads(new_rec_text))
+    # The header may still lack what a finished record needs; only this entry's own fields are judged here.
+    own = [q for q in problems if q.startswith("[[changes]]") and f"#{len(rec.get('changes', [])) + 1} " in q]
+    if own:
+        raise DataError(own)
+    # Feature file: the new block in place of the old one, at the same position.
+    lines = feature.read_text(encoding="utf-8").split("\n")
+    span = _block_span(lines, old)
+    lines[span[0]:span[1]] = new_block.split("\n")
+    feature_text = "\n".join(lines)
+    # Tracing: the old entry goes (its sources are in the record), the successor's takes the same traces.
+    # The successor's entry takes the old one's place; its paraphrases are the old one's until the
+    # session re-reads them against the new block (the result's `paraphrases_to_check`).
+    succ = {"id": new, "rationale": rationale or f"Supersedes {old} ({rec.get('id')}): {rec.get('title')}",
+            "traces_to": (entry or {}).get("traces_to", {"vision": [], "conops": [], "claude_md": []})}
+    reqs = tracing.setdefault("requirements", [])
+    if entry is not None:
+        reqs[next(i for i, e in enumerate(reqs) if e is entry)] = succ
+    else:
+        reqs.append(succ)
+    to_check = sum(1 for kind in succ["traces_to"].values() if isinstance(kind, list)
+                   for t in kind if isinstance(t, dict) and t.get("paraphrase"))
+    retargeted: list[str] = []
+    hand: list[str] = []
+    renamed: list[tuple[str, str]] = []
+    if retarget:
+        cited = {c.path for c in grep_citations(root) if c.tor == old and is_sweep_scope(c.path)}
+        hand = sorted(p for p in cited if Path(p).name == "CLAUDE.md")  # no skill edits CLAUDE.md
+        retargeted = sorted(cited - set(hand))
+        manual = f"tests/manual/{old}.md"
+        if (root / manual).is_file():
+            renamed.append((manual, f"tests/manual/{new}.md"))
+    if write:
+        write_text(feature, feature_text)
+        write_text(record_path, new_rec_text)
+        write_text(tracing_file, dump_tracing(tracing, tracing_raw))
+        pattern = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(old) + r"(?![A-Za-z0-9_])")
+        for rel in retargeted:
+            path = root / rel
+            body = path.read_text(encoding="utf-8")
+            write_text(path, pattern.sub(new, body))
+        for src, dst in renamed:
+            git(root, "mv", src, dst)
+    return {"old": old, "successor": new, "feature_file": req.feature_file, "fingerprint": old_fp,
+            "record": record_path.name, "traced_to": change["traced_to"], "retargeted": retargeted,
+            "renamed": [f"{a} -> {b}" for a, b in renamed], "hand_edit": hand,
+            "paraphrases_to_check": to_check, "written": write}
+
+
+def cmd_supersede(args: argparse.Namespace, root: Path) -> int:
+    if not TOR_RE.match(args.tor):
+        raise DataError(f"{args.tor}: not a TOR-NN-XXXXXXX ID")
+    block = Path(args.block).read_text(encoding="utf-8")
+    record = Path(args.record) if Path(args.record).is_absolute() else root / _repo_relative(root, args.record)
+    result = run_supersede(root, args.tor, block, record, args.rev, args.rationale, args.retarget, not args.dry_run)
+    if args.json:
+        _print_json(result)
+    else:
+        verb = "would supersede" if args.dry_run else "superseded"
+        print(f"{verb} {result['old']} -> {result['successor']} in {result['feature_file']} "
+              f"(record {result['record']}, traced_to: {', '.join(result['traced_to']) or 'none'})")
+        for rel in result["retargeted"]:
+            print(f"  retargeted {rel}")
+        for r in result["renamed"]:
+            print(f"  renamed {r}")
+        for rel in result["hand_edit"]:
+            print(f"  {rel} still names {result['old']} — update it by hand")
+        if result["paraphrases_to_check"]:
+            print(f"  {result['paraphrases_to_check']} tracing paraphrase(s) of {result['successor']} are "
+                  f"{result['old']}'s — rewrite each that no longer fits the new block")
+    return EXIT_OK
+
+
 def cmd_box(args: argparse.Namespace, root: Path) -> int:
     items = _load_json_arg(args.items)
     if isinstance(items, dict):
@@ -3406,6 +3698,32 @@ def build_parser() -> argparse.ArgumentParser:
     sw.add_argument("ids", nargs="*", help="only these IDs (default: every retired or superseded ID)")
     sw.add_argument("--json", action="store_true")
     sw.set_defaults(func=cmd_sweep)
+
+    su = sub.add_parser("supersede", help="write one supersede: the new block in place of the old, a [[changes]] "
+                                          "entry appended to the record, the tracing entry swapped")
+    su.add_argument("tor", help="the requirement being superseded")
+    su.add_argument("block", help="a file holding the successor's whole Scenario block")
+    su.add_argument("--record", required=True, help="the supersede record (its header already written)")
+    su.add_argument("--rev", help="read the old text and fingerprint at this commit (the base, or the verified commit)")
+    su.add_argument("--rationale", help="the successor's tracing rationale (default: Supersedes <old> (<CR>): <title>)")
+    su.add_argument("--retarget", action="store_true",
+                    help="also swap the old ID for the successor in tests and source (sweep's scope), "
+                         "and rename tests/manual/<old>.md")
+    su.add_argument("--dry-run", action="store_true", help="check and report; write nothing")
+    su.add_argument("--json", action="store_true")
+    su.set_defaults(func=cmd_supersede)
+
+    cv = sub.add_parser("cover", help="coverage-guard candidates: per TOR the deleted tests cite, the citing lines "
+                                       "left outside them (exit 1 when a live TOR has none that is not `(in part)`)")
+    cv.add_argument("paths", nargs="*", help="test files (or folders) the batch deletes whole")
+    cv.add_argument("--tor", action="append", default=[], help="also check these TORs (space- or comma-separated)")
+    cv.add_argument("--drop", action="append", default=[], metavar="PATH:FIRST-LAST",
+                    help="lines of a test deleted from a kept file (its cites leave with it)")
+    cv.add_argument("--tests", action="append", default=[],
+                    help="test directories (default: CLAUDE.md's **Test directories:** line, plus tests/manual, "
+                         "tests/hil and tests/host when present)")
+    cv.add_argument("--json", action="store_true")
+    cv.set_defaults(func=cmd_cover)
 
     se = sub.add_parser("seed", help="fingerprint Complete epics' requirements at their completion commit")
     se.add_argument("--write", action="store_true", help="add the results to the sidecars' verified: blocks")
