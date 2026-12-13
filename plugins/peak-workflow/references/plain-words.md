@@ -111,5 +111,12 @@ Tests and doctor's verdicts:
 - *checklist* — a `tests/manual/<TOR>.md` list a person works through; *HIL* — hardware in the
   loop: a test that drives the real board.
 - *batch* — the items one plan step takes in one session.
+- *fresh context* — a new session, or a new agent that has seen nothing of the work before it;
+  *step agent* — the agent `continue --all` starts for one step; *coordinating session* — the
+  session that starts the step agents, checks each one's result, and never does a step's work.
+- *delegated* — a step agent answers the skills' questions for you, by the plan's standard, and
+  lists each choice under "Choices made for you" with how to reverse it; *parked* — a question
+  only you can answer (a push, a checklist you perform, the board) waits, unanswered, until the
+  run asks you at its end.
 - *CI* — the checks that run on every push; *open question* / *borderline* — a detail the audit
   could not judge alone, so the owner decides.

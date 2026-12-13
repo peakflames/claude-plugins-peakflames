@@ -50,7 +50,13 @@ Follow these steps exactly:
    item 6 reads it — and then a `(plan <path>, step <id>)` reference, which makes this run a
    **plan step**: read that step of the plan file — its entries, `Needs:` line, and the plan's
    source issue and answers — and follow the **Plan-step protocol** of
-   `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` throughout this run):
+   `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` throughout this run; a brief
+   that says `Delegated step` adds its **Delegated mode** — here the judgment calls are the
+   clear-citations keep-as-convention-check question, the coverage guard's Drop / Cite and
+   complete, a convert's failing new test or collision, a tighten's failing test, and the health
+   check's Restore / Amend, each answered with its recommended option, else Drop (a change the
+   guard or a failing test refuses is dropped, never forced), and recorded; owner only, parked: a
+   bench or board confirmation, and Team mode's push, pull request and issue comment):
    - If it parses as an integer or starts with `#`, treat it as a GitHub issue number. Run `gh issue view <N> --json title,body,labels,state` to fetch the title and body. Extract a **kebab-case slug** from the title: lowercase, alphanumerics and hyphens only, ≤ 40 characters, trailing punctuation stripped.
    - Otherwise, treat the request as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
    - **Clearing retired citations.** Args starting `Clear the citations of` (printed by
@@ -488,7 +494,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
 7. **Present next steps** — print the PR URL (team) or a merge confirmation (solo), and note that no further tracking is required (quick-fixes are not in `implementation-plan/index.md`). Then, when they apply:
    - For each requirement in play that was **Changed since verified** or **Verification failed**
-     (Step 1 item 5), or a successor shipped marked unverified: `Re-check it in a new session:
+     (Step 1 item 5), or a successor shipped marked unverified: `Re-check it in a fresh context (a new session, or a new agent):
      /peak-workflow:wrapup-epic <owning epic> reverify <TOR>` (after a team-mode PR merges).
    - Behavior with no requirement (item 1a): `No requirement states this behavior — capture it: /peak-workflow:capture-requirements <behavior>`.
    - An unassigned successor: `Plan it: /peak-workflow:add <what it does> (<successor>)`.

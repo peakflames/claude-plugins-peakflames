@@ -267,7 +267,10 @@ Requirements baseline state:
 requirements`, a doctor plan step). Proceed to Step 3D; skip the changelog lookup below.
 
 **TOR-ID mode** = the request above starts with one or more IDs matching
-`TOR-\d{2}-[A-Za-z0-9]{7}`. The rest is the change description (may be empty). Several IDs are
+`TOR-\d{2}-[A-Za-z0-9]{7}`. The rest is the change description (may be empty) — first strip a
+trailing `(plan <path>, step <id>)`: it makes the run a doctor **plan step**, which follows the
+Plan-step protocol of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` and ends as
+Step 7 says. Several IDs are
 allowed only for one decision applied to all of them — retiring them for one reason — and make
 one record with one `[[changes]]` entry each. Proceed to Step 3C; skip the changelog lookup below.
 
@@ -1249,13 +1252,21 @@ greenfield files.
 For a set of merged requirements that say more than they need to (a doctor plan, or a list the
 owner gives), so the owner reviews every new wording in one list and one branch applies them —
 not one session per requirement. Two phases; each is a doctor plan step of its own (draft, the
-owner's review, apply), in fresh sessions.
+owner's review, apply), each in a fresh context (a new session, or a new agent).
 
 The request: `reword-batch <TOR> <TOR> …` or a doctor plan step `Reword over-specified
 requirements — draft (plan <path>, step <id>)` (its entries list the requirements and their
 kinds) starts the **Draft**; `reword-batch <review file>` or `… — apply (plan <path>, step <id>)`
 starts the **Apply**. A plan step follows the Plan-step protocol of
 `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`.
+
+**Delegated step** (the brief says `Delegated step`; that protocol's Delegated mode): this skill's
+own agents — the Draft's independent check (item 4), a Split's verifier (Apply item 6) and the
+tracing sub-agent — are each asked for with `NEEDS AGENT`, never done inline. Judgment calls, each
+recorded under the plan's "Choices made for you": a branch that already exists for this step →
+continue on it; L4's "Reintroduce it anyway?" → Drop, the earlier decision stands; Step 7.1's
+removal-epic offer → leave it for later. Owner only — park: a checklist at the Apply (item 3),
+a Disputed requirement's decision, a correction nobody approved, and any `gh issue create`.
 
 **Ship mode.** A plan step ships as the plan's answers say. A direct request (no plan) asks once
 per phase, just before that phase's commit (never before a stop could end it), via
@@ -1317,7 +1328,8 @@ request", "Leave it on the branch"]`.
      its title;
    - confirms each citing test still checks every clause of Proposed.
 
-   Correct the entries; record what it found in the list's Notes. If no sub-agent can be started
+   Correct the entries; record what it found in the list's Notes. A delegated step asks for this
+   agent with `NEEDS AGENT` (the coordinator starts it). Otherwise, if no sub-agent can be started
    (a Draft run as a sub-agent cannot start one), write `Independent check: not run — <why>` in
    the Notes and say so in item 5's hand-off: the Apply runs it first.
 5. **Write the list** from `REWORD_REVIEW_TEMPLATE.md` on the Draft's branch (Step 0), commit it
@@ -1705,4 +1717,7 @@ unplanned requirement, and `check` reports a missing removal epic (finding F).
 **Do NOT commit.** Greenfield / brownfield: the full planning sequence (`discover` → optional `mockup` →
 `capture-requirements` → `plan-project` → optional `add`) runs on the `docs/` branch before
 the user merges. The merge (solo or team PR) is the approval gate for the entire requirements
-and plan as a unit. TOR-ID mode: nothing else follows; the user commits and merges.
+and plan as a unit. TOR-ID mode: nothing else follows; the user commits and merges — except a
+**plan step**, which commits its files by path on its `docs/amend-…` branch with the plan's tick
+(`docs(requirements): <what> (<CR-ID>)`, `Refs #N`), ships as the plan's answers say, and closes
+with the orientation block (or, delegated, its report).

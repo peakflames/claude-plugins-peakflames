@@ -8,11 +8,11 @@ description: |
   system levels, and overlap. Prices each fix and writes a cleanup plan (numbered steps for
   /peak-workflow:quick-fix and /peak-workflow:capture-requirements, sized as the owner chooses)
   to docs/doctor/ on a docs/ branch. Runs no tests and changes no other file. `continue` runs the
-  plan's next step.
+  plan's next step; `continue --all` runs every step it can, each in a fresh agent.
   Triggers on: "doctor", "audit requirements", "over-specified requirements", "requirements
   health audit", "which requirements quote copy", "make copy changes cheaper", "audit tests",
   "over-testing", "redundant tests", "continue the doctor cleanup".
-argument-hint: "[continue [step] | requirements | tests] [feature number(s) | S-NN] [#issue]"
+argument-hint: "[continue [step | --all] | requirements | tests] [feature number(s) | S-NN] [#issue]"
 ---
 
 You are auditing a project in two parts. **Requirements:** details fixed in a TOR (Tool Operational Requirement, a term from RTCA DO-330) that
@@ -81,7 +81,7 @@ output and stop.
 
 ---
 
-## Continue Mode (`continue [<step>]`)
+## Continue Mode (`continue [<step> | --all]`)
 
 Runs the next step of the open cleanup plan, so the owner types the same prompt every time.
 Nothing here audits or re-plans.
@@ -101,8 +101,9 @@ Nothing here audits or re-plans.
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
    `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
    print the orientation block and stop.
-4. **Fresh session.** When the step says `Run in a fresh session` and this session has already
-   run a plan step, do not run it: print the orientation block (its new-session prompt) and stop.
+4. **Fresh context.** When the step says `Fresh context` (or, in an older plan, `Run in a fresh
+   session`) and this session has already run a plan step, do not run it: print the orientation
+   block (its new-session and `--all` prompts) and stop.
 5. **Run it.** Print the step's title, counts and `Needs:` line, then:
    - **A step with sub-boxes** (a reverify set) — run its first unticked sub-box's command, as
      below; that run ticks its sub-box, and the step's own box once every sub-box is ticked.
@@ -120,6 +121,71 @@ Nothing here audits or re-plans.
      mode; then print the orientation block. On Not yet, change nothing and commit nothing: print
      the orientation block with this step still next, and stop. Never push in Solo mode, and never
      push for a step whose action is the push itself — the owner does that.
+
+### Running every step: `continue --all`
+
+This session **coordinates**: each step runs in a fresh agent of its own, and this session never
+does a step's work, repairs it, or answers a step's owner-only question. It plans, checks every
+step and combines the results, so it is best run on the strongest model at high effort (Opus,
+high); this is a recommendation, not enforced.
+
+1. **Start.** Items 1–2 above. A plan with no `**Delegation:**` line: ask Step 4's delegation
+   question once and write the answer, with the owner's standard (the default text in
+   `CLEANUP_PLAN_TEMPLATE.md`, or theirs), into the plan header in a `docs(doctor): delegation for
+   plan <stamp>` commit. Note `git rev-parse origin/<base>` (when it exists) for item 5.
+2. **Leftovers**, at the start and after every step. Look for uncommitted changes (`git status
+   --porcelain`) and for branches not merged into `<base>` that a step made (`git branch
+   --no-merged <base>` — `hotfix/*` or `docs/*` whose commits name this plan's step). A branch whose
+   tip is `wip: step <id> parked — …` belongs to a parked step (item 6). Anything else means a
+   step was **interrupted**: print the step, its branch, its last commit and the uncommitted files,
+   and stop — never guess, finish or delete it. Once the owner has cleaned up, `continue --all`
+   again starts from the first unticked step: the plan file is the only state.
+3. **Pick** the next step as item 3 does. Also skip a step that is parked, or whose `Needs:` names a
+   parked step.
+4. **Run it** in one new agent with the Agent tool (`general-purpose`). Model and effort:
+   `[agents]` `step_model` / `step_effort` in `docs/.peak-workflow.toml` when set, else the
+   Delegation line's, else (a line naming neither) this session's own. Doctor writes the line with
+   `opus` at `medium` effort unless `[agents]` says otherwise — the steps form a chain (each reads what the
+   last wrote) and the agents make judgment calls for the owner, so a strong model at lower effort
+   does them best; a fresh agent per step buys a clean, independent context, not speed. Steps run
+   one at a time. The brief names files and never pastes their contents:
+
+   ```text
+   Delegated step. Plan <path>, step <id>[, sub-box <TOR>]. Run <the step's command, or "mark the
+   review list <path>">, following the Plan-step protocol and its Delegated mode in
+   ${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md. Delegation: <the line>.
+   Standard: <the owner's standard>. <Owner's answers so far for this step: …>
+   ```
+
+   - A reverify step: one agent per unticked sub-box, each new.
+   - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
+   - The Hand edits step, and a step whose action is a push: owner only. Park it without an agent.
+   - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
+     continue the step agent with SendMessage carrying its result, until the step agent ends.
+5. **Check** each result before the next step.
+   - `DONE`: the step's (or sub-box's) box is ticked on `<base>` in a commit the agent made; `git
+     status` is clean; `origin/<base>` is where item 1 found it (nothing pushed); no unmerged
+     branch is left (item 2).
+   - `FAILED`, a merge conflict, a failed gate, or any check above missing: stop the run at this
+     step and print the agent's report verbatim. Never repair, finish or revert its work.
+   - `PARKED`: record the gate — the question, its options, the step, its branch, and what
+     "Decide later" costs — and go on. A parked step that blocks no later step stops nothing.
+6. **End**, when no step can run.
+   - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
+     options verbatim, plus `Decide later`. Each option's description says what it does; Decide
+     later's says what waiting costs. For an answered gate, run its step again in a new agent,
+     with the answer in the brief, on its `wip:` branch, then go back to item 3. Decide later leaves
+     the step unticked and its branch in place.
+   - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
+     - the steps done in this run, each with the model and effort its agent used and whether it
+       finished the first time (or after a park, a `NEEDS AGENT` or a rerun) — so runs can be
+       compared by what each finished step took, with no guessed cost figures;
+     - **Choices made for you**, grouped by step, each with how to reverse it — the lines this
+       run added to the plan's section of that name;
+     - the steps skipped, and why (a decision, another computer, parked, decided later);
+     - what waits for the owner: pushes (this session pushes nothing), the hand edits, steps for
+       another computer;
+     - then the orientation block's table, and the prompt to continue.
 
 ---
 
@@ -155,7 +221,9 @@ Nothing here audits or re-plans.
    helpers, never as tests). Build:
    - a **TOR citation map** — `git grep -n -w -E 'TOR-[0-9]{2}-[A-Za-z0-9]{7}' -- <test dirs>`,
      grouped by file, and by TOR;
-   - the TORs tagged `# Verification: operator-observed`;
+   - the TORs tagged `# Verification: operator-observed` — from `tor-lifecycle cover --tor <the
+     live TORs> --json` (`operator_observed`) or `tor-lifecycle text <TOR>`: the tag is a line
+     under the Scenario title, so a `grep -B` window over the lines before a title misses it;
    - the `Deferred: <TOR>` markers on tests (a Deferrals row in an epic sidecar is not a test and
      does not satisfy the coverage guard);
    - the `tests/manual/<TOR>.md` checklists.
@@ -167,7 +235,10 @@ Nothing here audits or re-plans.
 
 **Launch every worker in one message** — sub-agents cannot launch sub-agents, so this skill
 launches all of them itself, together, with the `Agent` tool (`general-purpose`), each told to
-modify nothing and to run no test. Each is given the paths of the rule sections named above, the
+modify nothing and to run no test. They read independent files and write nothing, so a cheaper
+model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-workflow.toml`'s
+`[agents]` table sets `audit_model` or `audit_effort` (`inherit` and `default` mean "set
+nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
 files it reads, and the row format below. With few enough scenarios and files, read them
 yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
@@ -289,7 +360,7 @@ Route each over-specified requirement by the `states` row (first match):
 | Situation | Route |
 |---|---|
 | Kind `not about the product` | Its own step, whatever the owner: retire them together — `/peak-workflow:capture-requirements <TOR> <TOR> … retire — not about the product: <reason>` (one record per `removal` value, chosen by capture-requirements L5 choice 4 — usually `"tests"`:
-the tooling stays), in a fresh session — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
+the tooling stays), in a fresh context — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
 | Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
 | Disputed, Changed since verified, Edited without a record (a `check` finding A), or its `states` row has `historical_records` | Settle first: `/peak-workflow:capture-requirements <TOR>` |
 | Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first |
@@ -328,6 +399,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   whether it checks the TOR's whole Then or only part of it; what it checks beyond every cited
   TOR gets a capture suggestion, per the block. A duplicate of an already-citing test, or of
   another orphan cited for the same case, is a `duplicate-case` deletion instead, per the block.
+- **Never for a requirement being settled**: a test citing a Disputed or Changed-since-verified
+  requirement is not deleted, converted or recited by any step — it stays until that requirement
+  is settled (its `Settle first` step); list it with that route.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
   matches no live TOR; when the latter checks behavior the product should keep, add
@@ -365,7 +439,7 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 - **tighten** — a TOR whose system-level tests check only part of its Then, with no below-level
   test of it to convert (a gap, not a redundancy): the fix extends an existing system-level test's
   assertions — no new test — and drops its `(in part)` mark. Name the test and what it must also
-  assert, from Step 2's what-is-missing row. A reverify of the TOR follows in a fresh session (a
+  assert, from Step 2's what-is-missing row. A reverify of the TOR follows in a fresh context (a
   reverify only checks; it never adds the missing assertion), so plan both.
 
 The rules behind every kind are the **Requirements-based tests** block's; this step only applies
@@ -384,7 +458,7 @@ epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` n
 Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
 on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
 in one line. Only converts of unassigned TORs (no owning epic) above one batch's size become one
-`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh session.
+`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh context.
 Each plan step says whether it needs the epic machinery. Price each batchable item: files deleted, tests deleted,
 helpers only those tests use (with their helper checks), tests cited, and for a convert the
 system-level test to write. Exports and types left unused: for a whole-file deletion, name those
@@ -413,7 +487,14 @@ the ship-mode question when `git remote` lists no `origin`: Solo):
 - `"Ship mode for every step — solo (local merge, no push) or team (push + PR)?"` — `["Team — push
   and open PR", "Solo — local merge only"]` (neutral, as `quick-fix` Step 2 asks it);
 - `"After each batch, run the full test suite too?"` — `["No — the kept and new tests only
-  (recommended)", "Yes — after every batch"]`.
+  (recommended)", "Yes — after every batch"]`;
+- `"When the steps run together (continue --all), may the step agents answer the skills'
+  questions for you?"` — `["Yes — agents answer for me", "No — each step asks me"]`, described
+  `Step agents answer the skills' questions for you and list every choice; pushes and checklists
+  you perform stay with you` and `Each step asks you; with continue --all, every question waits
+  for you until the end of the run`. On Yes, the plan's header records it — with the model and
+  effort (`[agents]` `step_model` / `step_effort`, else `opus` at `medium`) and the owner's
+  standard (ask for it in plain words, offering the template's default text).
 
 | Batch size | Delete step | Convert step | Reword batch |
 |---|---|---|---|
@@ -435,14 +516,14 @@ size). Each batch is three plan steps, after every tests step (a reword changes 
 order is only for the owner's attention):
 
 1. **Draft** — `/peak-workflow:capture-requirements Reword over-specified requirements — draft
-   (plan <plan path>, step <id>)`, fresh session; its entries are one line per requirement:
+   (plan <plan path>, step <id>)`, fresh context; its entries are one line per requirement:
    `<TOR> — <kinds>: <candidates, quoted> → <proposed outcome wording>[; second promise repeats
    <TOR> | is its own]`. It writes the review list (`REWORD_REVIEW_TEMPLATE.md`) and changes no
    requirement.
 2. **Review** — a step with no command: the owner reads the list, answers its decisions and
    marks each entry; `/peak-workflow:doctor continue` asks whether it is done.
 3. **Apply** — `/peak-workflow:capture-requirements Reword over-specified requirements — apply
-   (plan <plan path>, step <id>)`, fresh session: one `docs/` branch, one record, one run of the
+   (plan <plan path>, step <id>)`, fresh context: one `docs/` branch, one record, one run of the
    tests that name them.
 
 The `not about the product` retire and its quick-fix clearing step come first among the
@@ -502,7 +583,7 @@ verdicts (the template defines it).
 - **Tighten step, then reverify step.** One quick-fix step tightens every partial test
   (`Tighten partly testing tests (plan …, step <id>)`); after it, one step lists one
   `/peak-workflow:wrapup-epic <owning epic> reverify <TOR> (plan <plan path>, step <id>)` sub-box
-  per TOR, each in a fresh session, one after another (each merges into the base in the same
+  per TOR, each in a fresh context, one after another (each merges into the base in the same
   checkout). Continue Mode runs the first unticked sub-box.
 - **Hand-off names.** `Remove redundant tests` for cite and delete steps (recites, moves and
   helper checks ride in them), `Convert tests to system level` for converts, `Tighten partly
@@ -558,8 +639,10 @@ Advisory plan: any grouping within the batch size (<size>: about <n> requirement
 ### Borderline — decide before rewording
 - <TOR> — <title>: <a plain question about the product, e.g. "Keep the 5-second limit?">
   Keep it: <the text stays as it is; changing it later needs a new ID>. Drop it: <the proposed
-  wording; same ID; it joins step <N>>. Recommended: <keep | drop>, because <one clause about
-  the product>.
+  wording; same ID; it joins step <N>>. <Only when the detail is worth promising:> Promise it in
+  the title: <the new title> — a new promise, so a new ID (a supersede step of its own, its tests
+  pointed at the new ID, and a re-check by its epic), never part of a reword batch.
+  Recommended: <keep | drop | promise it>, because <one clause about the product>.
 
 ### Examples
 <three over-specified rows with their proposed outcome wording, covering different kinds, and two Exact rows, each naming the 3A.2a left-column category that keeps it exact (its short name, such as `machine-read interface` or `declared format`, not the table cell)>
@@ -713,8 +796,10 @@ Print the orientation block (`CLEANUP_PLAN_TEMPLATE.md`, read from the plan just
 when the plan is on the base branch (Solo) and its step 1 may run in this session, ask with
 `AskUserQuestion`:
 - Question: `"Run step 1 now (<what>, <counts>)?"`
-- Options: `["Run step 1 now (recommended)", "Later — the plan is in the repo"]`
+- Options: `["Run step 1 now (recommended)", "Run every step now, each in a fresh agent
+  (continue --all)", "Later — the plan is in the repo"]`
 
-On **Run step 1 now**, run it as Continue Mode step 5 does. The step's own skill asks for the
+On **Run every step now**, run Continue Mode's `--all`. On **Run step 1 now**, run it as Continue
+Mode step 5 does. The step's own skill asks for the
 owner's approval where it needs one; this question is not that approval. Otherwise end: the plan
 file is the memory, and `/peak-workflow:doctor continue` in any later session runs the next step.

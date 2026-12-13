@@ -10,6 +10,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`doctor continue --all`** — runs every runnable plan step from one session, each in a fresh agent, checking each result before the next.
+- **Delegated plan steps** — step agents answer judgment calls by the owner's standard, listing each under "Choices made for you".
+- **Parked owner-only questions** — pushes, checklists, the board and Safety changes wait, and the run asks them together at its end.
+- **`[agents]` settings** — `docs/.peak-workflow.toml` sets the audit workers' and step agents' model and effort; audit workers default to Sonnet.
+- **Recording plan decisions** — an Answer line under the ticked decision; letter step IDs (`7a`) instead of renumbering; `TOR-NN-NEWk` placeholders.
+
 - **Doctor cleanup plan in the repo** — each run writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch. Refs #56.
 - **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
 - **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; each prompt a bare fenced block.
