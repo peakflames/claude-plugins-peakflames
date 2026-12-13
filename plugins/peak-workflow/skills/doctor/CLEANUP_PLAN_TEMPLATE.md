@@ -105,7 +105,7 @@ limits above>.
   changed the tests), and a capture-requirements step; a quick-fix batch may follow another in
   the same session.
 - A step that finds work for another computer (a convert's Windows branch) adds it to the plan
-  in its own commit — to the step that already needs that computer, or as a new step before the
+  in the same commit as its work — to the step that already needs that computer, or as a new step before the
   Hand edits — never only in its `Done:` line.
 - A decision the owner has not made blocks the steps that need it and nothing else; once made,
   it becomes a numbered step before it is run. Decisions are not steps: only boxes under
@@ -143,7 +143,10 @@ A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or w
    manual verification) — from the plan file on the base branch. It asks none of those questions
    again; it prints each answer it used (`Ship mode: Solo (from the plan)`).
 2. **Ticks the box in the same commit as its work**: `- [ ] **<id>.` becomes `- [x] **<id>.`, with
-   one `Done: <what changed, what was dropped>` line under the step. A step that changes nothing
+   one `Done: <what changed, what was dropped, what was deferred and to which step>` line under
+   the step. Work it leaves for another computer or a later step goes into the plan in the same
+   commit — appended to the unticked step that already needs that computer, or as a new unticked
+   step before the Hand edits step — never only in the `Done:` line. A step that changes nothing
    (every item dropped) ticks its box in a `docs:` commit of the plan alone, saying why.
 3. **Carries the issue**: the commit body ends `Refs #N` (or `Refs owner/repo#N`, as the plan
    writes it) when the plan names a source issue — `Closes …` instead when this step ticks the

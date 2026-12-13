@@ -471,8 +471,9 @@ verdicts (the template defines it).
   into one step (or into steps of one sitting); the step removes each file it empties. A TOR that can only be shown on another computer (its
   Then has a Windows branch; its test needs a shell this computer lacks) goes in a step of its
   own with that `Needs:` line, run on that computer, so the rest is not held up; when only one
-  branch of a TOR needs the other computer, the host's branch is converted in the ordinary step
-  (its old tests of the other branch stay) and the other branch goes in the platform step.
+  branch of a TOR needs the other computer, the branch of the computer the audit ran on is
+  converted in the ordinary step — whose `Needs:` line then names that computer (`Needs: macOS`)
+  — with its old tests of the other branch kept, and the other branch goes in the platform step.
 - **Tighten step, then reverify step.** One quick-fix step tightens every partial test
   (`Tighten partly testing tests (plan …, step <id>)`); after it, one step lists one
   `/peak-workflow:wrapup-epic <owning epic> reverify <TOR> (plan <plan path>, step <id>)` sub-box
