@@ -58,7 +58,8 @@ link to it; each decision also defines its own terms, since it may be read alone
 
 The scope: $ARGUMENTS
 
-`continue` as the first word runs **Continue Mode** (below) and nothing else. `requirements` or
+`continue` as the first word runs **Continue Mode** (below) and nothing else — after the Format
+Guard, which every mode runs first. `requirements` or
 `tests` as the first word limits the run to that part; blank runs both. A `#N` (or `issue N`)
 anywhere in the arguments names the **source issue** the audit is run for: the plan records it,
 every step's commit carries `Refs #N` and the last one `Closes #N`. An issue of another
@@ -88,8 +89,9 @@ Nothing here audits or re-plans.
 
 1. **Base branch.** The base is the first of `develop`, `main`, `master` that exists. When the
    current branch is not the base, say so and `git checkout <base>` (stop if uncommitted changes
-   would block it, naming them); then, if `origin/<base>` exists and is reachable, `git pull
-   --ff-only origin <base>`.
+   would block it, naming them); then, if `origin/<base>` exists, `git pull --ff-only origin
+   <base>` — when the pull fails because origin cannot be reached, say `origin not reachable; not
+   pulled` and go on (not a stop).
 2. **Find the plan.** The open plan is the newest `docs/doctor/doctor-cleanup/plan-*.md` (by its
    stamp) with an unticked box under its `## Steps` heading (`- [ ] **<id>.`, or a step's
    sub-box). Boxes under `## Decisions for the owner` are not steps: they never keep a plan open
@@ -129,11 +131,13 @@ does a step's work, repairs it, or answers a step's owner-only question. It plan
 step and combines the results, so it is best run on the strongest model at high effort (Opus,
 high); this is a recommendation, not enforced.
 
-1. **Start.** Items 1–2 above. A plan with no `**Delegation:**` line: ask Step 4's delegation
-   question once and write the answer, with the owner's standard (the default text in
+1. **Start.** Items 1–2 above, then item 2 below (Leftovers) before anything is written. A plan
+   with no `**Delegation:**` line: ask Step 4's delegation question once and write the answer —
+   `none — each step asks you` when the owner declines — with the owner's standard (the default text in
    `CLEANUP_PLAN_TEMPLATE.md`, or theirs), into the plan header in a `docs(doctor): delegation for
    plan <stamp>` commit. Note `git rev-parse origin/<base>` (when it exists) for item 5.
-1b. **Open decisions**, with a Delegation line (with none, they stay the owner's, as in item 3).
+1b. **Open decisions**, with a Delegation line that delegates (with `none`, every open decision
+   stays the owner's: the steps it blocks are skipped, as Continue Mode item 3 skips them).
    The coordinator answers every open decision under `## Decisions for the owner` itself, as the
    owner's delegate — a judgment call: the decision's recommended answer, else what the Standard
    favors. It records each as the template's "Recording an answer" says (the tick, `Answer
@@ -145,15 +149,17 @@ high); this is a recommendation, not enforced.
    asked at item 6 with the others. A decision a step adds during the run is answered the same
    way before the next pick. Answering decisions is the coordinator's one write besides the
    Delegation line: it still does no step's work.
-2. **Leftovers**, at the start and after every step. Look for uncommitted changes (`git status
-   --porcelain`) and for branches not merged into `<base>` that a step made (`git branch
-   --no-merged <base>` — `hotfix/*` or `docs/*` whose commits name this plan's step). A branch whose
-   tip is `wip: step <id> parked — …` belongs to a parked step (item 6). Anything else means a
-   step was **interrupted**: print the step, its branch, its last commit and the uncommitted files,
-   and stop — never guess, finish or delete it. Once the owner has cleaned up, `continue --all`
+2. **Leftovers**, at the start (before item 1 writes anything) and after every step. Look for
+   uncommitted changes (`git status --porcelain`) and for every `hotfix/*` or `docs/*` branch not
+   merged into `<base>` (`git branch --no-merged <base>`). A branch whose tip is `wip: step <id>
+   parked — …` belongs to a parked step (item 6). Anything else — a step's branch, a branch no step
+   made, an uncommitted change no step owns — stops the run as **interrupted or stray**: print the
+   branch, its last commit (and the step it names, if any) and the uncommitted files, and change
+   nothing — never guess, finish, stash or delete it. Once the owner has cleaned up, `continue --all`
    again starts from the first unticked step: the plan file is the only state.
-3. **Pick** the next step as item 3 does. Also skip a step that is parked, or whose `Needs:` names a
-   parked step.
+3. **Pick** the next step as Continue Mode item 3 does. Also skip a step that is parked, or whose
+   `Needs:` names a parked step. When only skipped steps are left, go to item 6: under `--all` the
+   End always runs (gates, then the report), never just the orientation block.
 4. **Run it** in one new agent with the Agent tool (`general-purpose`). Model and effort:
    `[agents]` `step_model` / `step_effort` in `docs/.peak-workflow.toml` when set, else the
    Delegation line's, else (a line naming neither) this session's own. Doctor writes the line with

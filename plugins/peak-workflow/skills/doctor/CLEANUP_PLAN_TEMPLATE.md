@@ -234,8 +234,9 @@ means licence to push. The skill runs as items 1–3 say, and:
    owner is one of three kinds:
    - **Answered by the plan** — ship mode, full suite, trying it yourself (item 1).
    - **A judgment call** — the agent answers it: the skill's recommended option, else what the
-     Standard favors. It adds a line under `## Choices made for you` in its step's commit; its
-     `Done:` line ends `<n> choices made for you`.
+     Standard favors. It adds a line under `## Choices made for you` in its step's commit — only
+     for an answer the owner would otherwise have given, never for procedure (continuing on an
+     existing branch, which tests to run); its `Done:` line ends `<n> choices made for you`.
    - **Owner only** — never answered by an agent: anything that leaves the machine (a push, a pull
      request, `gh issue create`; under Team ship mode the step commits on its branch and parks the
      push, while a Solo local merge runs); anything a person does with hands or eyes (performing
@@ -258,7 +259,11 @@ means licence to push. The skill runs as items 1–3 say, and:
    wording) or skip, and answers the list's decisions; it commits the marked list with the step's
    tick, and every mark that is not a plain approve gets a line under `## Choices made for you`.
    An entry that needs an observation is marked like any other: its checklist is performed by the
-   owner at the Apply, which parks there.
+   owner at the Apply, which parks there — the whole step, since a reword batch is one record and
+   one commit; the owner's answer reruns it in a new agent on its `wip:` branch. A step that
+   applies what an earlier step's Choices line could still reverse rewrites that line's "To
+   reverse" for the new state (after an Apply: `reword it again, or supersede it, with
+   /peak-workflow:capture-requirements <TOR>`).
 5. **Never answers a plan decision.** A decision under `## Decisions for the owner` is the
    coordinator's to answer (doctor Continue Mode `--all`, item 1b); a step that finds a new one
    adds it there, unanswered, in its own commit, and says so in its report.
