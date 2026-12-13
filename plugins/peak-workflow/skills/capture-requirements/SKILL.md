@@ -1275,9 +1275,10 @@ request", "Leave it on the branch"]`.
    - one that is Disputed, Changed since verified, Edited without a record or has
      `historical_records` (`/peak-workflow:capture-requirements <TOR>` first);
    - one whose owning epic is Implemented (after `/peak-workflow:wrapup-epic <id>`);
-   - one no automated test names — none at all, or only a `tests/manual` checklist: no test could
-     pass unchanged, so no reword can be proven (a supersede, `/peak-workflow:capture-requirements
-     <TOR>`);
+   - one no test names at all — not even a `tests/manual` checklist: no reword can be proven (a
+     supersede, `/peak-workflow:capture-requirements <TOR>`). One named only by its checklist (an
+     operator-observed requirement) stays in; its entry says `needs an observation`: the owner
+     performs the checklist once at the Apply (item 3);
    - one already in an **open review list** — a `rewording-review-*.md` under
      `docs/doctor/doctor-cleanup/` or `docs/requirements/` that is not closed (`apply or close
      <that list> first`). A list is closed when it has an `Applied in …` or a `Closed unapplied —
@@ -1353,15 +1354,20 @@ request", "Leave it on the branch"]`.
    comment above it runs with its whole file. A
    requirement with a failing test is not narrowing-eligible: leave it out, listed. A test
    skipped on this platform is reported, not counted as passing; a requirement whose only tests
-   skip here is left out until a run where they execute.
+   skip here is left out until a run where they execute. For each entry marked `needs an
+   observation`, print its checklist (`tests/manual/<TOR>.md`) and ask the owner via
+   `AskUserQuestion` `"Perform the checklist for <TOR> — <title> once, on this build. Did every step
+   pass?"` — `["Every step passed", "A step failed", "Not now"]`. Passed → that checklist counts
+   as a passing citing test; failed or not now → the entry is left out, listed.
 4. **Edit each block in place**, same ID. For a **Split**, write the new requirement after the
    original with a fresh ID (3A.3; L4 first), add a `// Cites <new TOR>` comment above each test
    of that part (the only test change this mode makes), and trace it (3B.4).
 5. **One record.** Write one `reword` record (L5 choice 2) with one `[[changes]]` entry per
    reworded requirement — `from`, `to`, `removed` (the old words verbatim, the left side of each
    review-list "Removed" line), `text` — `[evidence]` `commit` = the `HEAD`
-   of item 3, `result = "pass"`, `tests` = every citing file, and an `equivalence` sentence that
-   names any generalised When. `tor-lifecycle validate` until `ok`. Add `Applied in <CR-ID> on
+   of item 3, `result = "pass"`, `tests` = every citing file (each checklist the owner performed
+   included), and an `equivalence` sentence that names any generalised When and each observation
+   (`<checklist> performed by <owner> on <date>, every step passed`). `tor-lifecycle validate` until `ok`. Add `Applied in <CR-ID> on
    <date>; left out: <IDs or "none">.` as the review list's first line below its title, so a later
    Draft knows the list is closed.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic

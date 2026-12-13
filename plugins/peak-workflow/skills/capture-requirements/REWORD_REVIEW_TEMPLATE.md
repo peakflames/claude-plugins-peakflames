@@ -114,7 +114,9 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   checks both promises keeps its old cite and adds the new one>
   Decided against before? <no — no earlier record turned this down | yes — <CR-ID> turned down
   <what> on <date>; why this differs>
-- **Tests:** <each test naming it, `path:line`, and whether it still checks every clause>
+- **Tests:** <each test naming it, `path:line`, and whether it still checks every clause; for a
+  requirement named only by its `tests/manual` checklist: "needs an observation — you perform
+  the checklist once when this list is applied">
 - **Recommendation:** <Reword as proposed | …>
 - **Owner:** [ ] approve  [ ] skip  [ ] change:  <when it generalises a When, also: [ ] keep the
   procedure  [ ] supersede — read only when decision 1 is B>

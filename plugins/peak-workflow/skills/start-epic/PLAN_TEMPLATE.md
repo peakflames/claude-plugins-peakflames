@@ -233,7 +233,10 @@ next to the middle steps.
   reachable by keyboard, no console error): each test checks it on one screen — any view a person
   sees, dialogs and multi-step flows included — and checks its whole Then there; those tests
   together are its cover. A deletion fails the guard for it only when it removes the last test
-  checking it on some screen, or its last test of all. A `# Safety` TOR must also
+  checking it on some screen, or its last test of all. Likewise a TOR whose Then **branches**
+  (per platform, per window, per table): one test per branch, each checking its branch's whole
+  Then, together are its cover — not `(in part)`; a deletion fails the guard when it leaves a
+  branch with no test. A `# Safety` TOR must also
   keep an automated `tests/hil` test citing it — a deletion that would remove its last one is
   never made, whatever other cover remains.
   Helpers (setup, support, fixtures, doubles) are not tests: they cite no TOR and are never
