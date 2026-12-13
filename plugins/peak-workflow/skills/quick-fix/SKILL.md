@@ -73,7 +73,7 @@ Follow these steps exactly:
      - **recite** `(recite <old> → <new>[ (in part)])`: replace the old ID with the new one the
        same way. The old TOR goes through the item 5c guard, since the wrong cite may have been
        counted as its cover.
-     - **move** `(move → <dir>; <oracle>)`: `git mv` the file to that test directory, make it assert
+     - **move** `move <path> → <dir> (<oracle>)` — the entry starts with `move`, never a bare path, so it cannot be read as a whole-file deletion: `git mv` the file to that test directory, make it assert
        the literal value the entry names instead of importing it from the product, run it there,
        and run the deadcode cleanup (Test-Batch Mode item 2) for the export it no longer imports.
      - **tighten** `(tighten <TOR>: <what it must also assert>)`: add the named assertions to that
@@ -139,8 +139,8 @@ Follow these steps exactly:
    When the plan step has a `rows-<stamp>.tsv` beside it, its `cover` rows name the kept tests the
    audit found: confirm the candidate list agrees, read one kept test per TOR to confirm it still
    checks the whole Then, and read further only where they disagree — and its `Already without
-   cover` line names TORs that had no cover before this batch (report them; they do not block
-   it). For **each** item the args name, read the test(s) it deletes and
+   cover` line (`CLEANUP_PLAN_TEMPLATE.md` defines it) names the TORs that had no cover before
+   this step: report them; their items do not fail the guard for a cover this step never had. For **each** item the args name, read the test(s) it deletes and
    list every TOR they cite plus the TOR(s) the entry names, then check the **Coverage guard** in `PLAN_TEMPLATE.md`'s **Requirements-based
    tests** block: after the deletion, each such live TOR must keep the cover it counts, and a `# Safety`
    TOR its last automated `tests/hil` test. Find candidates with `git grep --untracked -n -w <TOR>` over the Test
@@ -342,8 +342,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
    **If Yes:** follow up with a free-text request — "Briefly describe what you manually checked (one or two sentences)." — asked in plain chat, or typed by the owner into the question's "Other" box with the Yes. Store the user's verbatim answer for use in the PR body (team mode).
 
-   **Skip the question** for a delete batch that changes no product code (nothing to check by
-   hand: store `No — test-only change`), and for a plan step whose plan answers it.
+   **Skip the question** for a test batch that changes no product behavior — dropping an
+   `export` keyword or deleting code nothing calls is not a behavior change (nothing to check by
+   hand: store `No — test-only change`) — and for a plan step whose plan answers it.
 
    **If No:** store the literal string `No`.
 
@@ -373,7 +374,8 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - Stage by specific file path (not `git add -A`) — on the amendment path, also the Change Record,
      the feature file, its tracing sidecar, and the epic's status sidecar.
    - Never stage a screenshot or any image from item 1a, nor a new test file — except the new
-     system-level tests of a doctor convert batch (Test-Batch Mode item 3), which are its point.
+     system-level tests of a doctor convert batch (Test-Batch Mode item 3), and the test helpers
+     they need, which are its point.
    - Commit message subject: `fix: <one-line summary>` (for a lift that changes no code —
      a `/peak-workflow:doctor` copy-lift batch, or the first command of a split rename —
      `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode below)
@@ -479,16 +481,16 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
 2. **Delete batch** (`Remove redundant tests — batch k of n …`):
    - The `(cite …)`, `(recite …)` and `(move …)` entries were applied in item 1, as Step 1 item 3 says; now the deletions. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
    - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
-   - When the batch empties a Test directory, also remove its tooling: preload, devDependencies, the build system's registration of it (a CMake `add_subdirectory`, a test target) and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing). **Before removing each piece, `git grep` the kept tests and their fixtures for it**: a piece they still use (a fixture of a live requirement's test loading the same preload or testing library) stays, and the report names it, the test and its requirement. After removing a devDependency, run the install and the type check again: a type the removed package brought in by accident (Node's type definitions, say) is now declared directly.
-   - **Cleanup, on every batch** — including one that deletes tests from inside a kept file — in this order:
+   - **Cleanup, on every batch** — delete and convert alike, including one that deletes tests from inside a kept file — in this order:
+     0. **An emptied Test directory's tooling**, when the batch empties one: its preload, devDependencies, the build system's registration of it (a CMake `add_subdirectory`, a test target) and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing). **Before removing each piece, `git grep` the kept tests and their fixtures for it**: a piece they still use (a fixture of a live requirement's test loading the same preload or testing library) stays, and the report names it, the test and its requirement. After removing a devDependency, run the install and the type check again: a type the removed package brought in by accident (Node's type definitions, say) is now declared directly.
      1. **Lint** (the project's lint gate): remove the unused imports and locals the deletions left. Delete unused code by hand — never accept a lint auto-fix that renames it (`_name`) instead of removing it.
      2. **Dead code** (the project's deadcode gate, when it has one), then a search the gate can miss: `git grep -w` each symbol the deleted files imported from outside the test directories (an entry-point script's exports are not reported). For each symbol only the deleted tests used — in product code or in a test helper module that stays — drop the `export` keyword when the symbol is still used in its own file; delete it when nothing uses it at all, together with whatever only it used (a parser, its constants), then trim that module's now-unused imports and the comments describing what went. Do all of them in one pass, then run lint, the type check and the dead-code gate again until clean.
      3. **Words that name what went**: `git grep -n -F` each deleted test's file name and name, and each removed helper or export, across the code, the test directories and `docs/*.md`. Fix code and test comments; update the line in a current-state document (`docs/architecture.md`, `docs/design-notes.md`) in the same commit; leave a decision log, changelog or handoff as it is (it records the past). `CLAUDE.md` lines become hand edits (item 4).
    - Run the **kept tests** Step 1 item 5c found plus the fast gates (Step 4 item 3): one run of the test command narrowed by a name filter that matches the batch's TOR IDs (one regular expression over the kept test files, e.g. `--grep "TOR-05-aaa|TOR-05-bbb"`). A test skipped on this platform is reported (`skipped on <platform>`), not counted as a failure. Then the full-suite question (the plan's answer for a plan step).
 3. **Convert batch** (`Convert tests to system level — batch k of n …`) — apply any cite entries first; then per TOR, in order (skipping a convert item 5c skipped):
-   - **Platform.** An entry marked `needs <computer>` that this computer is not: leave it, and report `Deferred: <entry> — needs <computer>`; the plan keeps it for its own step. When only one branch of a TOR's Then can be shown here, convert that branch, keep the old tests that check the other, and report it the same way.
+   - **Platform.** An entry marked `needs <computer>` that this computer is not: leave it, and report `Deferred: <entry> — needs <computer>`. When only one branch of a TOR's Then can be shown here, convert that branch, keep the old tests that check the other, and report it the same way. A plan step **adds** each deferral to the plan in the same commit — appended to the unticked step that already needs that computer, or as a new unticked step before the Hand edits step, with its `Needs:` line and entries — and its `Done:` line names that step, so nothing deferred is lost under a ticked box. A seam that draws another platform's chrome keeps the host's framework defaults: exclude them in the test, as the block's **Doubles** bullet says.
    - **Write** the system-level test named (a level from the **Requirements-based tests** block; the TOR ID in the test, a name mirroring its Given/When/Then), then run the project's lint and format check on that file before anything else. When the system level is a built app (Playwright against Electron, a packaged binary), run the build gate first, so the new test does not run against a stale build.
-   - **Run it. Passes** → delete the old below-level tests and the helpers only they use, run item 2's cleanup, then re-run the guard — also for every TOR an `also cited:` line names, since removing a file removes their tests in it. Before deleting, list the cases the old tests checked that the TOR's Then does not promise (a look-alike program, a missing service, caching): the report names each as `Not carried over: <case> — <old test>`, so the owner can decide whether it deserves a requirement. When the old file stays for a later step (it holds other TORs' tests), say so in the commit body.
+   - **Run it. Passes** → delete the old below-level tests and the helpers only they use, run item 2's **Cleanup** (its tooling item 0 included), then re-run the guard — also for every TOR an `also cited:` line names, since removing a file removes their tests in it. Before deleting, list the cases the old tests checked that the TOR's Then does not promise (a look-alike program, a missing service, caching): the report names each as `Not carried over: <case> — <old test>`, so the owner can decide whether it deserves a requirement. When the old file stays for a later step (it holds other TORs' tests), say so in the commit body.
    - **Fails** → first decide whether the new test or the product is wrong: a wrong locator, setup or wait is the test's own mistake — fix it and run again, at most two more tries. A failure that reproduces against the product (the old test's expectation, run by hand, also fails), or one still unexplained after the retries, goes on: ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, delete the failing new test file, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure.
    - **Collides with another requirement** — the new test needs something a second live TOR forbids (an isolated home it rules out, a seam it bans): ask `"Converting <TOR> needs <what>, which <other TOR> — <title> forbids. How to proceed?"` with `["Drop <TOR> for now", "Amend or retire <other TOR> first", "Stop"]`. The second option leaves the entry undone and prints `/peak-workflow:capture-requirements <other TOR>` to run before this step again.
 
@@ -502,7 +504,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - `Cited: <path::name> — <TOR>[, <TOR>…]`; `Recited: <path::name> — <old> → <new>`; `Moved: <old path> → <new path> — asserts <what>`; `Tightened: <path::name> — <TOR>: <what it now asserts>`;
    - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports, emptied files and tooling lines;
-   - convert: `Converted: <TOR> — <old entries> → <path::name>`, or `Converted: <TOR> — <path::name> (old tests stay until step <id>)` when the old file stays for a later step; `Deferred: <entry> — needs <computer>`; `Not carried over: <case> — <old test>`.
+   - convert: `Converted: <TOR> — <old entries> → <path::name>`, or `Converted: <TOR> — <path::name> (old tests stay until the step that empties <old file>)` when the old file stays for a later step; `Deferred: <entry> — needs <computer>`; `Not carried over: <case> — <old test>`.
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
    No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply.
@@ -519,7 +521,7 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** update `docs/implementation-plan/index.md` — quick-fixes are not tracked there.
 - Do **NOT** assign an epic ID. Quick-fixes have no epic ID.
 - Do **NOT** run `gh pr merge` in team mode.
-- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests (Test-Batch Mode).
+- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need (Test-Batch Mode).
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
   one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval

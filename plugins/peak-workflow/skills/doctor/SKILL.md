@@ -456,14 +456,15 @@ up in the rows file's `cover` rows. Entries:
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
 - a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
 - a recite — `path::name (recite <old TOR> → <new TOR>[ (in part)])`;
-- a move — `path (move → <dir>; <what its oracle becomes>)`;
+- a move — `move <path> → <dir> (<what its oracle becomes>)` — never a bare path, which means delete;
 - a tighten — `path::name (tighten <TOR>: <what it must also assert>)`;
 - a helper check going with its helper — `path::name (helper check; <helper>)`;
 - a convert — `<TOR> (<level> test in <file>[; needs <computer>]; then remove <entry>, …)`, then,
   for each other TOR a removed file cites, `also cited: <TOR> kept by <path::name>`.
 
 When a batch's single-test entries would remove every test left in a file, the entry is the whole
-file and the step says `empties <path>`; a step that empties no file says `no whole file`.
+file and the step says `empties <path>`; a step that empties no file says `no whole file`. Each step's `Already without cover` line comes from the rows' `cover`
+verdicts (the template defines it).
 
 - **Cite steps first.** Cites and recites, grouped with their file's deletions; a deletion whose
   TOR is kept only by a cited test goes in the cite's step or a later one. Moves ride here too.
@@ -480,10 +481,12 @@ file and the step says `empties <path>`; a step that empties no file says `no wh
   same step, which then removes that file — so each step ends with a deletion and no requirement
   has old and new tests side by side between steps. Fill a step with whole files' TORs, up to the
   batch size's requirements; a file whose TORs exceed it is split across steps that run in one
-  sitting, the file removed by the last. A TOR that can only be shown on another computer (its
+  sitting, the file removed by the last. A TOR whose old tests span two files ties those files
+  into one step (or into steps of one sitting); the step removes each file it empties. A TOR that can only be shown on another computer (its
   Then has a Windows branch; its test needs a shell this computer lacks) goes in a step of its
-  own with that `Needs:` line, so the rest is not held up; when only one branch of a TOR needs the
-  other computer, the convert stays in that step and says so.
+  own with that `Needs:` line, run on that computer, so the rest is not held up; when only one
+  branch of a TOR needs the other computer, the host's branch is converted in the ordinary step
+  (its old tests of the other branch stay) and the other branch goes in the platform step.
 - **Tighten step, then reverify step.** One quick-fix step tightens every partial test
   (`Tighten partly testing tests (plan …, step <id>)`); after it, one step lists one
   `/peak-workflow:wrapup-epic <owning epic> reverify <TOR> (plan <plan path>, step <id>)` sub-box

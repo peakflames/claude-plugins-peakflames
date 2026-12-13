@@ -26,7 +26,7 @@ Made by `/peak-workflow:doctor` on `<base>` at `<short sha>`<, for issue #N>. Fu
 (`owner/repo#N` for an issue of another repository; or: **Source issue:** none)
 **Batch size:** <Small | Medium | Large> — <the limits, from doctor Step 4's table>
 **Answers for every step:** ship mode <Solo | Team>; full suite after a batch: <No | Yes>;
-manual verification: asked only when a step changes product code. A step's skill reads these
+manual verification: asked only when a step changes product behavior. A step's skill reads these
 instead of asking again.
 
 ## How to continue
@@ -73,7 +73,7 @@ limits above>.
   <one entry per line, in the hand-off's entry form>
   ```
 
-  Already without cover: <TORs whose only cover was below level before this run, or "none">.
+  Already without cover: <TORs, or "none">.
 
 - [ ] **2. …**
 
@@ -94,12 +94,19 @@ limits above>.
   backticks, which break an inline code span. The entries go in a second fenced block under the
   step; the command names the plan and step, so the skill reads its entries from here and the
   command stays one short line.
+- `Already without cover` names each TOR the step's entries cite whose `cover` row is `none` or
+  `partial`: before this step it had no cover the guard counts, so its items here take nothing
+  that counted away. Doctor computes it from the rows; quick-fix reports it and does not search
+  for that cover again.
 - `Needs:` says what the computer must have, not only the operating system — a second shell, Git
   Bash, a Linux distribution, the board — since without it the step's tests skip and the step
   would look done.
 - `Run in a fresh session` for an epic step, a reverify (it must not see the session that
   changed the tests), and a capture-requirements step; a quick-fix batch may follow another in
   the same session.
+- A step that finds work for another computer (a convert's Windows branch) adds it to the plan
+  in its own commit — to the step that already needs that computer, or as a new step before the
+  Hand edits — never only in its `Done:` line.
 - A decision the owner has not made blocks the steps that need it and nothing else; once made,
   it becomes a numbered step before it is run. Decisions are not steps: only boxes under
   `## Steps` keep a plan open, and their titles are not bold-numbered.
