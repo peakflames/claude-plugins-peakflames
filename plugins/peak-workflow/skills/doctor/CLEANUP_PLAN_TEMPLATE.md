@@ -171,7 +171,7 @@ A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or w
 ## Where the plan stands
 
 Branch: <base> — <N> commits ahead of origin/<base> | up to date | no remote; working tree clean | <n> files changed
-Plan: docs/doctor/doctor-cleanup/plan-<stamp>.md — <done> of <total> steps done
+Plan: docs/doctor/doctor-cleanup/plan-<stamp>.md — <done> of <total> steps done (numbered steps; sub-boxes are not counted)
 
 | Step | What | State |
 |---|---|---|

@@ -133,8 +133,9 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   a generalised When is always named, whatever the project's setting.
 - The Apply phase reads only the `Proposed` and "keeping the procedure" blocks, the
   second-promise block, the owner line and the Decisions; everything else is for the owner. When it is done it adds `Applied in <CR-ID> on
-  <date>; left out: <IDs>.` under the title: a list without that line is open, and a later Draft
-  leaves its requirements out.
+  <date>; left out: <IDs>.` under the title. A list is closed by that line, by a `Closed unapplied
+  — <why>` line the owner adds there, or by a doctor plan whose header says `Closes <this list>,
+  not applied`; an open list's requirements are left out of a later Draft.
 - Decision 1 appears only when an entry generalises a When and `docs/.peak-workflow.toml` does
   not set `generalised_when` yet (a set value was decided already: the list says which applies);
   otherwise the decisions are numbered from 1.

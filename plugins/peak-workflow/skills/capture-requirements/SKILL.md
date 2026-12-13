@@ -1279,8 +1279,11 @@ request", "Leave it on the branch"]`.
      pass unchanged, so no reword can be proven (a supersede, `/peak-workflow:capture-requirements
      <TOR>`);
    - one already in an **open review list** — a `rewording-review-*.md` under
-     `docs/doctor/doctor-cleanup/` or `docs/requirements/` with no `Applied in` line at its top
-     (`apply or close <that list> first`). When only some are, leave those out and draft the
+     `docs/doctor/doctor-cleanup/` or `docs/requirements/` that is not closed (`apply or close
+     <that list> first`). A list is closed when it has an `Applied in …` or a `Closed unapplied —
+     <why>` line at its top, or when a doctor plan header says `Closes <that list>, not applied`
+     (a newer plan replaced the one it belonged to). The owner closes a list asked for directly by
+     adding the `Closed unapplied` line. When only some are, leave those out and draft the
      rest; when every requirement asked for is in an open list (one or several), stop and name
      those lists instead of drafting another (Step 1's cleanup removes the empty branch).
 2. **Draft each entry** — with more than about 20 requirements, one `general-purpose` sub-agent

@@ -111,8 +111,10 @@ Nothing here audits or re-plans.
      entries and the plan's answers from the plan file, ticks the box in the same commit as its
      work, and prints the orientation block (the template's **Plan-step protocol**).
    - **A step with no command** (a hand edit, an owner decision, a push) — print what the owner
-     does, in plain words, and ask `"Step <id>: <what>. Is it done?"` with `["Done — tick it",
-     "Not yet"]`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
+     does, in plain words, and ask `"Step <id>: <what>. Is it done?"` with `["Done", "Not yet"]`.
+     Each option's description says what it does, with no bare term (`references/plain-words.md`):
+     Done — `marks step <id> finished in the plan file and commits that file alone<, on <base> |
+     on a branch for a pull request>`; Not yet — `changes nothing; step <id> stays next`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
      step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
      Solo ship mode or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team
      mode; then print the orientation block. On Not yet, change nothing and commit nothing: print
@@ -127,8 +129,13 @@ Nothing here audits or re-plans.
    under `## Steps`,
    ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
    <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
-   again — a new plan replaces it"]`. Continue → run Continue Mode. Audit again → go on; the new
-   plan's header names the one it replaces, and Continue Mode reads only the newest.
+   again — a new plan replaces it"]`, each option's description saying what it does in plain
+   words (Continue — `runs step <id> now: <what>; no new audit`). Counts are of numbered steps
+   only: a step with sub-boxes is one step, done when its own box is ticked. Continue → run Continue Mode. Audit again → go on; the new
+   plan's header names the one it replaces, and Continue Mode reads only the newest. A review
+   list (`rewording-review-*.md`) that was a step of the replaced plan and has no `Applied in`
+   line is closed by the replacement: the new plan's header names it, and its requirements are
+   audited again like any other.
    **Rows of an earlier run.** The newest `rows-*.tsv` beside a plan, with the commit its header
    names, is the earlier run Step 3b's "Reusing a previous run" may draw on.
 1. Read `CLAUDE.md` at the repo root: the Project type, the `Test directories` line (or the
@@ -138,8 +145,9 @@ Nothing here audits or re-plans.
    primary actions with their control text, and its States copy. Absent (non-UI project, or no
    `mockup` run) → classify from the feature files alone and say so in the report.
 3. Run `tor-lifecycle states --json` and `tor-lifecycle check --json` once each (Step 3 routes on
-   findings A and C). Keep each live requirement's `state`, its `epic`, and
-   whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
+   findings A and C). Keep each live requirement's `state`, its `epic`, its `reword_records`
+   (a `Verified (reworded)` one: the records that reworded it — cite them; never guess from plan
+   steps or review lists which run did), and whether it sits under `# Safety`; read each owning epic's status from its sidecar's `status:`
    line (`docs/implementation-plan/status/epic-<id>.md`).
 4. **Tests inventory** (skipped when the run is `requirements`). List every file under the
    `Test directories` plus `tests/manual`, `tests/hil` and `tests/host` when present, and any
@@ -616,7 +624,8 @@ fewer tests to retarget; the requirements steps after them), each `/peak-workflo
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
 convention check not yet labelled and every Borderline item, and the Hand edits step last. When it replaces an open plan (Step 1
 item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this
-plan covers what is still to do`.
+plan covers what is still to do`, and names each review list of that plan it closes unapplied
+(`Closes <rewording-review-…md>, not applied`).
 
 **The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and
 Step 3b's verdicts, with one `cover` row per live TOR the run read.
