@@ -33,11 +33,9 @@ instead of asking again.
 
 Start a session on `<base>` (a fresh one when the next step says so) and type:
 
->>>>> START OF PROMPT
 ```text
 /peak-workflow:doctor continue
 ```
-<<<<< END OF PROMPT
 
 Nothing needs copying from an earlier session: this file on `<base>` is the memory. The step's
 own skill ticks its box in the same commit as its work, then prints where the plan stands.
@@ -184,23 +182,20 @@ Next: step <id> — <what it does, in one sentence: what it deletes, converts or
 Open decisions: <each, in plain words, and what it blocks | none>
 ```
 
-Then the prompts, each between markers and in its own fence, outside the text to copy:
+Then the prompts. A prompt for the owner to copy is a bare ```` ```text ```` fence holding only
+the prompt, with one plain label line above it — never separator or marker lines around it:
 
 - **To continue in this session** (only when the next step may follow in this one):
 
-  >>>>> START OF PROMPT
   ```text
   Continue the doctor cleanup: run step <id> now
   ```
-  <<<<< END OF PROMPT
 
 - **To continue in a new session:**
 
-  >>>>> START OF PROMPT
   ```text
   /peak-workflow:doctor continue
   ```
-  <<<<< END OF PROMPT
 
   Nothing needs copying from this session: the plan file on `<base>` is the memory.
 

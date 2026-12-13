@@ -12,7 +12,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Doctor cleanup plan in the repo** — each run writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch. Refs #56.
 - **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
-- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; prompts between start and end markers.
+- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; each prompt a bare fenced block.
 - **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
 - **Recite, move and tighten steps** — doctor names the TOR a wrongly cited test checks, where a test belongs, and what a partial test lacks.
 

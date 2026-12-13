@@ -45,6 +45,10 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
    - A **table** whose cells hold verdict words carries a one-line key under it, or every word in
      it is in "Words used".
 
+**A prompt for the owner to copy** is a bare ```` ```text ```` fenced block holding only the
+prompt, with one plain label line above it ("To continue in a new session:") — never separator
+or marker lines (`>>>>> START OF PROMPT`) around it.
+
 ## Terms
 
 Requirements and their records:
