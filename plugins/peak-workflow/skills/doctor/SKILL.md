@@ -48,6 +48,12 @@ from `tor-lifecycle`; never derive them.
 
 **Epic references.** Name every epic as `<id> (<slug>) — <Name>`, never by ID alone.
 
+**Plain words.** The report, the plan, the chat output and every question follow **Plain Words
+in Output** in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`: each step, route
+and decision says what changes in which file and what it costs ("reword the requirement so it no
+longer names the button — same ID, no test changes"), never a bare term ("lift when touched").
+The plan's "Words used" section defines every plugin term it uses.
+
 The scope: $ARGUMENTS
 
 `continue` as the first word runs **Continue Mode** (below) and nothing else. `requirements` or

@@ -17,6 +17,8 @@ You are performing an independent verification and completion of an epic. `<id>`
 of `$ARGUMENTS`. When the second word is `reverify`, run **Reverify Mode** (after the guards below)
 instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330). A trailing `(plan <path>, step <id>)` makes the reverify a doctor plan step: it follows the **Plan-step protocol** of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` (R5, R6).
 
+Owner-facing output follows **Plain Words in Output** (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`): say what changes in which file and what it costs, and define a plugin term where it is first used.
+
 You are acting as an independent reviewer — you did NOT implement this epic. Your job is to verify the implementation against the spec, close out the epic if it passes, and orient the team toward what's next.
 
 This skill runs on Opus by default (frontmatter `model: opus`) so verification is done by a stronger model than the one that typically implements. Projects may state a different preference with a `Verifier model: <model>` line in their `CLAUDE.md`. That line is informational — a skill cannot switch the model of a running session — so record the model this session is actually running on as `<model>` in the handoff and PR body, and if it differs from the project's stated verifier model, tell the user (`claude --model <model>` or editing this skill's frontmatter is how to change it).

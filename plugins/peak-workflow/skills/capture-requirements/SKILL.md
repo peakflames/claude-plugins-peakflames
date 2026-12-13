@@ -28,6 +28,40 @@ The user's request / brownfield description: $ARGUMENTS
 
 Everything below refers to it as **the request above**; it is never repeated.
 
+## Plain Words in Output
+
+The owner reads every question, summary, plan and hand-off these skills print; the words below
+are this plugin's, not theirs. `doctor`, `quick-fix`, `wrapup-epic` and this skill follow one rule:
+
+- **Say what changes, in which file, and what it costs** — `reword TOR-11-CJUNH2x in
+  docs/requirements/11-projects.feature.md so it no longer names the button; same ID, no test
+  changes` — never a term alone. Every `AskUserQuestion` option's description says what that
+  answer does to which files, and when; a deferral says what is left and where it is written.
+- **Define a term the first time an output uses it**, in a short clause — or, in a plan or review
+  list, in its "Words used" section — from this list:
+  - *requirement* (TOR) — one "shall" statement in `docs/requirements/<NN>-<name>.feature.md`,
+    with an ID such as `TOR-01-AbC1234` that the tests name;
+  - *Change Record* — a small file in `docs/requirements/changes/` saying what changed in a
+    requirement, why, and who approved it;
+  - *reword* — change a requirement's text and keep its ID; the tests that name it must pass
+    unchanged; *narrowing reword* — a reword that only removes or loosens detail;
+  - *supersede* — replace a requirement with a new one under a new ID; every test and document
+    naming the old ID moves to the new one, and the requirement is checked again;
+  - *retire* — withdraw a requirement for good; its tests (and code) are removed afterwards;
+  - *record as pending* — note that a requirement is known to be wrong without changing it yet;
+  - *outcome form* / *lift* — write a requirement as what the user gets ("says the user has no
+    projects"), not the exact words, keys or layout ("shows 'No projects yet'"); to *lift* one is
+    to rewrite it that way — the exact words stay in the screen inventory and the tests;
+  - *bundled* — makes a second promise beyond its title; *procedure* — spells out keys, clicks
+    or focus moves; *over-constrained* — fixes a count, order, timing or internal detail its title
+    does not promise;
+  - *reverify* — an independent re-check, in a fresh session, that the code and its tests meet
+    the requirement;
+  - *system level* / *below level* — a test that drives the running app as a person or another
+    program does / one that calls the code's parts directly; *convert* — write the system-level
+    test, then delete the below-level ones; *cite* — name a requirement's ID in a comment above
+    a test.
+
 ---
 
 ## Format Guard
@@ -453,6 +487,13 @@ recommended choice first. Which choices appear depends on what the input says an
 | A change is raised but not decided (`Pending` row) | — | Record as pending, Supersede, Add alongside |
 
 Question: `"<TOR-ID> — <title>: <what the input changes, one line>. How should it change?"`.
+Each option's description says what it does, in plain words (**Plain Words in Output**): Reword —
+`edit the text in <feature file>, same ID; the tests that name it must pass unchanged`;
+Supersede — `a new requirement with a new ID replaces it; <n> tests and the docs naming the old ID
+move to the new one, and it is checked again`; Split — `same ID for the main promise; the second
+promise becomes a new requirement, and only its <n> tests name it`; Add alongside — `this one
+stays; a new requirement is added`; Retire — `withdrawn for good; its tests (and code) go
+afterwards`; Record as pending — `nothing changes yet; a note records that it is wrong`.
 Drop `Record as pending` for a Safety requirement; for an undecided change to one (the `Pending`
 row), offer `Keep unchanged` in its place and say *"<TOR> is a Safety requirement and cannot be
 recorded as pending — decide it on this branch, or keep it unchanged."* `Keep unchanged` (Removed rows, and the Safety `Pending` row) writes nothing; in TOR-ID mode print

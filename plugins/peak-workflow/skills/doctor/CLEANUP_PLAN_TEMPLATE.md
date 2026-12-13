@@ -48,6 +48,12 @@ the grouping rule (below) to take on more or less per session — up to 15 requi
 converts per step, any number of whole-file deletions in one test directory. Rewrite only
 unticked steps, in a `docs:` commit of this file.
 
+## Words used in this plan
+
+<One line for each plugin term the plan uses — requirement, cite, convert, below level, reword,
+supersede, retire, reverify, … — in the words of capture-requirements' "Plain Words in Output".
+Omit the ones it does not use.>
+
 ## What this plan rests on
 
 **Grouping rule:** <deletions by test directory, then feature; converts grouped by the old file
@@ -84,7 +90,7 @@ limits above>.
 ## Decisions for the owner
 
 - [ ] <Decision> — <the question in plain words, what each answer changes in which file, and
-  what it costs>. Blocks: <step N | nothing now>.
+  what it costs — never a bare term such as "lift when touched">. Blocks: <step N | nothing now>.
 ````
 
 **Rules for steps:**

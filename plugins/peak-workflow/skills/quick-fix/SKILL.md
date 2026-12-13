@@ -19,6 +19,11 @@ argument-hint: "<issue-number | free-text description>"
 
 You are implementing a small fix via the lightweight quick-fix path. Requirements are TORs (Tool Operational Requirements, a term from RTCA DO-330). Unlike `/peak-workflow:start-epic`, this path does **not** create an epic spec, does **not** touch `docs/implementation-plan/index.md`, and does **not** write a handoff file. The commit message (and optional PR) is the permanent record.
 
+Everything this skill prints to the owner follows **Plain Words in Output** in
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`: say what changes in which file and
+what it costs, and define a plugin term (lift, supersede, reword, convert, cite) where it is
+first used.
+
 A quick-fix **adds no tests** and commits no screenshots. Requirements-based testing — levels, doubles, citing, and the coverage guard — is defined once, in the **Requirements-based tests** block of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`; this file cites it. The only tests a quick-fix writes are the system-level tests of a doctor *convert* batch (Test-Batch Mode below).
 
 The user's request: $ARGUMENTS
@@ -207,9 +212,9 @@ Follow these steps exactly:
      - Options: `["Amend <TOR> (owner approval)", "Fix the code only — the requirement stands", "Stop"]`
      - A copy lift (item 5, or a `/peak-workflow:doctor` batch — args starting `Lift … to the
        outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
-       wording>` above the question `"<N> requirements quote <old text>. Lift them to the outcome
-       form with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
-       and screens the args name>). Lift them to the outcome form?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one) — "Fix the code
+       wording>` above the question `"<N> requirements quote <old text>. Reword them to say what
+       the screen tells the user instead of quoting its words, with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
+       and screens the args name>). Reword them to say what the screen tells the user instead?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one), the first option described as `rewrites <N> requirements in <feature files>; <same IDs, no test changes | new IDs, <n> tests renamed and <e> epics re-checked>` — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
      On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
