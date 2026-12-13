@@ -3348,6 +3348,133 @@ def _load_json_arg(path: str):
         raise DataError(f"{path}: cannot read ({exc})") from None
 
 
+# --------------------------------------------------------------------------------------------
+# Coverage guard candidates (quick-fix test batches)
+# --------------------------------------------------------------------------------------------
+
+TEST_DIRS_LINE = re.compile(r"^\s*\*\*Test directories:\*\*\s*(.*?)\s*$", re.M)
+TOR_ANY = re.compile(r"TOR-\d{2}-[A-Za-z0-9]{7}")
+EXTRA_TEST_DIRS = ("tests/manual", "tests/hil", "tests/host")
+
+
+def declared_test_dirs(root: Path) -> list[str]:
+    """The `**Test directories:**` line of CLAUDE.md (space- or comma-separated, backticks allowed),
+    plus tests/manual, tests/hil and tests/host when they exist."""
+    claude = root / "CLAUDE.md"
+    dirs: list[str] = []
+    if claude.is_file():
+        m = TEST_DIRS_LINE.search(claude.read_text(encoding="utf-8"))
+        if m:
+            dirs = [d.strip("`/ ") for d in re.split(r"[,\s]+", m.group(1)) if d.strip("`/ ")]
+    return dirs + [d for d in EXTRA_TEST_DIRS if (root / d).is_dir() and d not in dirs]
+
+
+def _under(path: str, prefix: str) -> bool:
+    prefix = prefix.rstrip("/")
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def run_cover(root: Path, deleted: list[str], tors: list[str], drops: list[tuple[str, int, int]],
+              test_dirs: list[str]) -> dict:
+    """For every TOR a batch's deletions cite (or that `tors` names): the citing lines left outside
+    them. Candidates only — which of them check the whole Then, at a level the testing rule allows,
+    is the reader's judgement (quick-fix Step 1 item 5c)."""
+    if not test_dirs:
+        raise DataError("no test directories: pass --tests or add a **Test directories:** line to CLAUDE.md")
+    proc = _run_git(root, ["grep", "--untracked", "-n", "-I", "-z", "-w", "-E", r"TOR-[0-9]{2}-[A-Za-z0-9]{7}",
+                           "--", *test_dirs])
+    if proc.returncode not in (0, 1):
+        raise DataError(f"git grep: {proc.stderr.strip()}")
+    rows = []  # (path, line, text)
+    for row in proc.stdout.splitlines():
+        parts = row.split("\0")
+        if len(parts) == 3 and parts[1].isdigit():
+            rows.append((parts[0], int(parts[1]), parts[2]))
+
+    def gone(path: str, line: int) -> bool:
+        return any(_under(path, d) for d in deleted) or any(
+            path == p and lo <= line <= hi for p, lo, hi in drops)
+
+    wanted: list[str] = []
+    for path, line, text in rows:
+        if gone(path, line):
+            wanted += [t for t in TOR_ANY.findall(text) if t not in wanted]
+    wanted += [t for t in tors if t not in wanted]
+    live = live_requirements(root)
+    observed: dict[str, bool] = {}
+    for tor in wanted:
+        req = live.get(tor)
+        if req:
+            block = scenario_block((root / REQ_DIR / req.feature_file).read_text(encoding="utf-8"), tor) or ""
+            observed[tor] = bool(re.search(r"#\s*Verification:\s*operator-observed", block))
+
+    out = {"deleted": deleted, "requirements": []}
+    for tor in wanted:
+        req = live.get(tor)
+        if req is None:
+            out["requirements"].append({"tor": tor, "live": False, "verdict": "not live", "hits": []})
+            continue
+        hits = []
+        for path, line, text in rows:
+            if gone(path, line) or tor not in TOR_ANY.findall(text):
+                continue
+            checklist = _under(path, "tests/manual") and Path(path).stem == tor
+            hits.append({
+                "path": path, "line": line, "text": text.strip()[:200],
+                "in_part": bool(re.search(re.escape(tor) + r"\s*\(in part\)", text)),
+                "hil": _under(path, "tests/hil"),
+                "deferred": "Deferred:" in text,
+                "checklist": checklist,
+            })
+        manual = root / "tests" / "manual" / f"{tor}.md"
+        if manual.is_file() and not any(h["checklist"] for h in hits):
+            hits.append({"path": f"tests/manual/{tor}.md", "line": 0, "text": "(checklist)", "in_part": False,
+                         "hil": False, "deferred": False, "checklist": True})
+        counted = [h for h in hits if not h["in_part"] and (not h["checklist"] or observed.get(tor))]
+        verdict = ("candidates" if counted else "in part only" if any(h["in_part"] for h in hits)
+                   else "checklist only (not operator-observed)" if hits else "none")
+        entry = {"tor": tor, "live": True, "safety": req.safety, "operator_observed": observed.get(tor, False),
+                 "verdict": verdict, "hits": hits}
+        if req.safety:
+            entry["hil_left"] = any(h["hil"] and not h["in_part"] for h in hits)
+        out["requirements"].append(entry)
+    return out
+
+
+def _parse_drop(raw: str) -> tuple[str, int, int]:
+    m = re.match(r"^(.+):(\d+)(?:-(\d+))?$", raw)
+    if not m:
+        raise DataError(f"--drop {raw}: expected PATH:LINE or PATH:FIRST-LAST")
+    lo = int(m.group(2))
+    return m.group(1), lo, int(m.group(3) or lo)
+
+
+def cmd_cover(args: argparse.Namespace, root: Path) -> int:
+    tors = [i for raw in args.tor for i in _id_list(raw)]
+    bad = [i for i in tors if not TOR_RE.match(i)]
+    if bad:
+        raise DataError([f"{i}: not a TOR-NN-XXXXXXX ID" for i in bad])
+    deleted = [_repo_relative(root, p).rstrip("/") for p in args.paths]
+    drops = [_parse_drop(d) for d in args.drop]
+    drops = [(_repo_relative(root, p), lo, hi) for p, lo, hi in drops]
+    dirs = [d.strip("/") for raw in args.tests for d in re.split(r"[,\s]+", raw) if d] or declared_test_dirs(root)
+    report = run_cover(root, deleted, tors, drops, dirs)
+    if args.json:
+        _print_json(report)
+    else:
+        for r in report["requirements"]:
+            flags = " Safety" + ("" if r.get("hil_left") else " — NO tests/hil test left") if r.get("safety") else ""
+            print(f"{r['tor']}\t{r['verdict']}{flags}")
+            for h in r["hits"]:
+                tags = [t for t, on in (("in part", h["in_part"]), ("hil", h["hil"]), ("deferred", h["deferred"]),
+                                        ("checklist", h["checklist"])) if on]
+                where = h["path"] if h["checklist"] and not h["line"] else f"{h['path']}:{h['line']}"
+                print(f"  {where}{'  [' + ', '.join(tags) + ']' if tags else ''}  {h['text']}")
+    lacking = [r for r in report["requirements"] if r["live"] and (
+        r["verdict"] != "candidates" or (r.get("safety") and not r.get("hil_left")))]
+    return EXIT_FINDINGS if lacking else EXIT_OK
+
+
 def cmd_box(args: argparse.Namespace, root: Path) -> int:
     items = _load_json_arg(args.items)
     if isinstance(items, dict):
@@ -3406,6 +3533,18 @@ def build_parser() -> argparse.ArgumentParser:
     sw.add_argument("ids", nargs="*", help="only these IDs (default: every retired or superseded ID)")
     sw.add_argument("--json", action="store_true")
     sw.set_defaults(func=cmd_sweep)
+
+    cv = sub.add_parser("cover", help="coverage-guard candidates: per TOR the deleted tests cite, the citing lines "
+                                       "left outside them (exit 1 when a live TOR has none that is not `(in part)`)")
+    cv.add_argument("paths", nargs="*", help="test files (or folders) the batch deletes whole")
+    cv.add_argument("--tor", action="append", default=[], help="also check these TORs (space- or comma-separated)")
+    cv.add_argument("--drop", action="append", default=[], metavar="PATH:FIRST-LAST",
+                    help="lines of a test deleted from a kept file (its cites leave with it)")
+    cv.add_argument("--tests", action="append", default=[],
+                    help="test directories (default: CLAUDE.md's **Test directories:** line, plus tests/manual, "
+                         "tests/hil and tests/host when present)")
+    cv.add_argument("--json", action="store_true")
+    cv.set_defaults(func=cmd_cover)
 
     se = sub.add_parser("seed", help="fingerprint Complete epics' requirements at their completion commit")
     se.add_argument("--write", action="store_true", help="add the results to the sidecars' verified: blocks")

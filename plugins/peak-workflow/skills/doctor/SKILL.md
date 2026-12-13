@@ -91,6 +91,8 @@ Nothing here audits or re-plans.
 4. **Fresh session.** When the step says `Run in a fresh session` and this session has already
    run a plan step, do not run it: print the orientation block (its new-session prompt) and stop.
 5. **Run it.** Print the step's title, counts and `Needs:` line, then:
+   - **A step with sub-boxes** (a reverify set) — run its first unticked sub-box's command, as
+     below; that run ticks its sub-box, and the step's own box once every sub-box is ticked.
    - **A step with a command** — invoke it with the `Skill` tool: `/peak-workflow:<skill> <args>`
      becomes `Skill({ skill: "peak-workflow:<skill>", args: "<args>" })`. That skill reads the
      entries and the plan's answers from the plan file, ticks the box in the same commit as its
@@ -100,8 +102,9 @@ Nothing here audits or re-plans.
      "Not yet"]`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
      step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
      Solo ship mode or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team
-     mode; then print the orientation block. Never push in Solo mode, and never push for a step
-     whose action is the push itself — the owner does that.
+     mode; then print the orientation block. On Not yet, change nothing and commit nothing: print
+     the orientation block with this step still next, and stop. Never push in Solo mode, and never
+     push for a step whose action is the push itself — the owner does that.
 
 ---
 
@@ -472,8 +475,9 @@ file and the step says `empties <path>`; a step that empties no file says `no wh
   other computer, the convert stays in that step and says so.
 - **Tighten step, then reverify step.** One quick-fix step tightens every partial test
   (`Tighten partly testing tests (plan …, step <id>)`); after it, one step lists one
-  `/peak-workflow:wrapup-epic <owning epic> reverify <TOR>` sub-box per TOR, each in a fresh
-  session, one after another (each merges into the base in the same checkout).
+  `/peak-workflow:wrapup-epic <owning epic> reverify <TOR> (plan <plan path>, step <id>)` sub-box
+  per TOR, each in a fresh session, one after another (each merges into the base in the same
+  checkout). Continue Mode runs the first unticked sub-box.
 - **Hand-off names.** `Remove redundant tests` for cite and delete steps (recites, moves and
   helper checks ride in them), `Convert tests to system level` for converts, `Tighten partly
   testing tests` for the tighten step.

@@ -16,6 +16,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
 - **Recite, move and tighten steps** — doctor names the TOR a wrongly cited test checks, where a test belongs, and what a partial test lacks.
 
+- **`tor-lifecycle cover`** — lists, per TOR a batch's deletions cite, the citing tests left outside them, marked in part, HIL, deferred or checklist.
+- **quick-fix runs plan steps** — reads entries and answers from the plan, ticks its box in the same commit, then prints the orientation block.
+- **quick-fix recite, move and tighten entries** — swap a wrong cite, move a misplaced test, extend a partial test's assertions.
+- **Cite and complete at system level** — when a deletion would leave another requirement partly covered, the owner may add one system test instead.
+- **Convert collisions and leftovers** — a convert blocked by another requirement offers amending it first; dropped unpromised cases are listed as `Not carried over`.
+- **Reverify runs plan steps** — `wrapup-epic reverify … (plan …, step …)` ticks its sub-box and prints the orientation block.
+
 ### Changed
 
 - **Convert steps grouped by the file they empty** — each ends with that deletion; platform-bound converts get their own step naming the computer they need.
@@ -29,6 +36,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Testing rule: cross-cutting cover** — per-screen tests of a UX Baseline or Tool Hygiene requirement together count; the guard protects each screen's last test.
 - **Testing rule: citing** — cite with a comment above the test (above `test.each` for parametrised ones); a mention elsewhere neither covers nor joins the guard.
 - **Testing rule: host defaults** — a seam drawing another platform's chrome keeps the host's framework defaults; tests exclude them explicitly with a comment.
+- **quick-fix delete batches unlimited** — several batches may run in one session; plan mode, ship mode and manual verification are not re-asked for doctor batches.
+- **quick-fix cleanup order** — lint first, then dead code plus a grep of imported symbols, then comments and current-state docs naming what went.
+- **quick-fix removes what only deleted tests used** — unused product functions and helper exports go, emptied files are removed, auto-fix renames are refused.
+- **quick-fix tooling removal checks kept fixtures** — keeps what live tests use, then reinstalls and type-checks to declare accidentally provided types.
+- **quick-fix convert hygiene** — builds before end-to-end runs, lints each new test at once, defers platform-bound branches, and re-guards other TORs in removed files.
+- **quick-fix commit body shorter** — one line per deleted file naming kept test files; full test names only for single-kept requirements.
+- **quick-fix reads the request once** — the hand-off is referred to as "the request above" instead of pasted at each use.
 
 ## [3.3.0] — 2026-12-11
 
