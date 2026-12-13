@@ -21,6 +21,10 @@ its box is ticked there.
 
 Made by `/peak-workflow:doctor` on `<base>` at `<short sha>`<, for issue #N>. Full audit:
 [report-<stamp>.md](report-<stamp>.md). Rows: [rows-<stamp>.tsv](rows-<stamp>.tsv).
+<Only when it replaces an open plan:>
+**Replaces** `plan-<old stamp>.md` — its unticked steps are not run; this plan covers what is
+still to do. <For each review list of that plan not applied:> **Closes** `<rewording-review-….md>`,
+not applied — the file stays as history; its requirements are in this plan's steps again.
 
 **Source issue:** #N — every step's commit carries `Refs #N`; the last step's carries `Closes #N`.
 (`owner/repo#N` for an issue of another repository; or: **Source issue:** none)
@@ -51,7 +55,7 @@ unticked steps, in a `docs:` commit of this file.
 
 <Required whenever the plan uses any plugin term. One line for each term it uses anywhere —
 in its steps, its fenced commands and entries, its decisions and its table headings: requirement,
-cite, recite, move, convert, tighten, below level, cover, in part, reword, supersede, retire,
+cite, recite, move, expect, convert, tighten, below level, cover, in part, reword, supersede, retire,
 reverify, … — every term, listed in `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` or not, in
 that file's words. List only the terms the plan uses.>
 
@@ -66,7 +70,8 @@ limits above>.
 ## Steps
 
 - [ ] **1. <What it does, in plain words>** — <counts: files, tests, requirements>.
-  Needs: <nothing | a fresh session | Windows 11 with PowerShell 7 and Git Bash | the board | owner decision 3>.
+  <Optional, one line: Why: <why these belong together or why this many>.>
+  Needs: <nothing | a fresh session | Windows 11 with PowerShell 7 and Git Bash | the board | owner decision 3 — every decision whose Blocks names this step>.
   <May follow step N in the same session. | Run in a fresh session.>
   Run:
 
@@ -80,9 +85,14 @@ limits above>.
   <one entry per line, in the hand-off's entry form>
   ```
 
-  Already without cover: <TORs, or "none">.
+  Already without cover: <TORs, or "none"> — only on a step that deletes or changes tests.
 
-- [ ] **2. …**
+- [ ] **2. <A step with no command — a review list for the owner to mark>** — <counts>.
+  Needs: <the step before it>. No session needed.
+  Run: none — you read and mark the list `<path>`, then tick this box (`/peak-workflow:doctor
+  continue` asks).
+
+- [ ] **3. …**
 
 - [ ] **<last>. Hand edits to `CLAUDE.md`** — <each line as it should read once the steps before
   merge: `Test directories:`, `Tests:`>. Doctor and its batches never edit `CLAUDE.md`; the owner

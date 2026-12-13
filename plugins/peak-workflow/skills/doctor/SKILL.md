@@ -358,9 +358,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   new one when it checks part). Name exactly one new TOR, from Step 2's wrong-cite row. One that
   checks no live TOR's promise is an `orphan` deletion. The old TOR must keep the cover the guard
   counts without it, since the wrong cite may have been counted as that cover.
-- **move** — a test whose level is right but whose place or oracle is wrong (an API test under
-  `tests/unit`; a test that imports the constant it checks): the fix moves it to the right test
-  directory and makes it assert the literal value (`move → <dir>; assert <what>`).
+- **move** — a test whose level is right but whose place is wrong (an API test under
+  `tests/unit`): the fix moves the file to the right test directory.
+- **expect** — a test that imports from the product the value it checks (the constant, the
+  default): the fix writes the expected value into the test, which stays where it is.
 - **tighten** — a TOR whose system-level tests check only part of its Then, with no below-level
   test of it to convert (a gap, not a redundancy): the fix extends an existing system-level test's
   assertions — no new test — and drops its `(in part)` mark. Name the test and what it must also
@@ -464,7 +465,9 @@ up in the rows file's `cover` rows. Entries:
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
 - a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
 - a recite — `path::name (recite <old TOR> → <new TOR>[ (in part)])`;
-- a move — `move <path> → <dir> (<what its oracle becomes>)` — never a bare path, which means delete;
+- a move — `move <path> → <other dir>[ (expect <values>)]` — only when the directory changes; never
+  a bare path, which means delete;
+- an expect — `expect <path>[::<name>] (<the literal values it asserts instead of importing>)`;
 - a tighten — `path::name (tighten <TOR>: <what it must also assert>)`;
 - a helper check going with its helper — `path::name (helper check; <helper>)`;
 - a convert — `<TOR> (<level> test in <file>[; needs <computer>]; then remove <entry>, …)`, then,
@@ -648,10 +651,29 @@ line):
   `CLAUDE.md` line) or a decision. Each step has its session line, and a step with sub-steps has a
   `Run:` line for each.
 - **`CLAUDE.md` sections are named by their exact heading** as it reads in `CLAUDE.md`, one
-  section per pointer, the same in the plan and the report. When it replaces an open plan (Step 1
+  section per pointer, the same in the plan and the report.
+- **What happens to tests**, said the one way: `no test's checks change; only a split part's
+  tests change the ID they name` — never the shorter "no test is edited".
+- **A decision asks about the product's behavior**, not about a requirement's wording: `Must
+  every table keep words whole, or only the three screens checked today?`, not `Keep the list of
+  screens in the requirement?`. Its answer labels answer that question. Two requirements that
+  conflict get answers naming the outcome (`Inter everywhere`) and the step that changes the
+  other requirement. A Drop answer says what the test keeps checking of the dropped clause.
+- **Blocks** names a step only when the answer changes that step's entries (a test-only decision
+  does not block a reword draft); that step's `Needs:` line names the decision too.
+- **Splits are counted**: the distinct new requirements each reword batch creates, and their
+  cost — one independent check per owning epic at the Apply, not a session per requirement.
+- **Retire** names the step that removes its ID from its tests, and how many tests.
+- **The report** lists only kinds with a count above zero, and defines its terms or uses only
+  those in the plan's "Words used".
+- **Self-check before the commit.** Re-read the plan and the report once: no answer contradicts
+  itself; every count matches the rows (and says so where batches share files); a test that two
+  steps or decisions touch says so in both; every term used is defined; no prompt has marker
+  lines. When it replaces an open plan (Step 1
 item 0), its header says `Replaces plan-<old stamp>.md — its unticked steps are not run; this
 plan covers what is still to do`, and names each review list of that plan it closes unapplied
-(`Closes <rewording-review-…md>, not applied`).
+(`Closes <rewording-review-…md>, not applied — the file stays as history`), as the template's
+header shows.
 
 **The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and
 Step 3b's verdicts, with one `cover` row per live TOR the run read.

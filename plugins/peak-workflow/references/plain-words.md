@@ -23,8 +23,9 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
    test, a check, a requirement). Give counts you have from the audit or the plan; when you have
    none, say what the cost depends on instead of guessing a figure.
 3. **Say what does not happen** when a word could be misread — and exactly what does: "reword
-   them — no requirement is deleted; repeated clauses are removed from its text; only a split
-   part's tests change the ID they name"; "retire — the requirement is withdrawn; its tests are
+   them — no requirement is deleted; repeated clauses are removed from its text; no test's checks
+   change; only a split part's tests change the ID they name" (never the shorter "no test is
+   edited"); "retire — the requirement is withdrawn; its tests are
    removed by a later quick-fix". Never write a sentence that sounds like the opposite of what
    happens, nor one that a later line contradicts ("nothing is deleted", then clauses removed).
 4. **No skill internals.** Never name a skill's section number or file (3A.2a, L3, "Step 3b",
@@ -56,8 +57,13 @@ Requirements and their records:
   with an ID (`TOR-NN-…`) that the tests name.
 - *operator-observed* — a requirement no automated test can see (a relay clicking, a real
   sign-in); a person checks it with its checklist.
-- *pending* / *disputed* — a requirement recorded as known to be wrong but not yet changed; it
-  is settled by rewording it, superseding it, or upholding it as written.
+- *pending* / *disputed* — a requirement recorded as known to be wrong but not yet changed (a
+  `pending` Change Record says so); it is settled by rewording it, superseding it, or upholding
+  it as written.
+- *Given / When / Then* — the three parts of a requirement's check: the starting situation, the
+  action, and the outcome; *the Then* is the outcome a test must check.
+- *screen inventory* — `ux/screens.md`, the list of the product's screens and what each shows;
+  exact on-screen words live there, not in requirements.
 - *Change Record* — a small file in `docs/requirements/changes/` saying what changed in a
   requirement, why, and who approved it.
 - *reword* — change a requirement's text and keep its ID; the tests that name it must pass
@@ -81,7 +87,8 @@ Tests and doctor's verdicts:
   *below level* — one that calls the code's parts directly (a unit or component test); a *level
   ruling* — the audit's reading of which of the two a kind of test is.
 - *cite* — name a requirement's ID in a comment above a test; *recite* — change which ID a test
-  names; *move* — move a test file to the directory its level belongs in.
+  names; *move* — move a test file to the directory its level belongs in; *expect* — write the
+  value a test checks into the test, instead of importing it from the product.
 - *cover* — the kept tests that check all of a requirement's Then; *in part* — a test that checks
   only some of it.
 - *convert* — write the system-level test, then delete the below-level ones; *tighten* — add the

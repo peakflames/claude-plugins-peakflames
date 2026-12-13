@@ -14,11 +14,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
 - **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; each prompt a bare fenced block.
 - **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
-- **Recite, move and tighten steps** — doctor names the TOR a wrongly cited test checks, where a test belongs, and what a partial test lacks.
+- **Recite, move, expect and tighten steps** — doctor fixes wrong cites, misplaced tests, imported expected values and partial tests.
 
 - **`tor-lifecycle cover`** — lists, per TOR a batch's deletions cite, the citing tests left outside them, marked in part, HIL, deferred or checklist.
 - **quick-fix runs plan steps** — reads entries and answers from the plan, ticks its box in the same commit, then prints the orientation block.
-- **quick-fix recite, move and tighten entries** — swap a wrong cite, move a misplaced test, extend a partial test's assertions.
+- **quick-fix recite, move, expect and tighten entries** — swap a wrong cite, move a misplaced test, write expected values in, extend a partial test's assertions.
 - **Cite and complete at system level** — when a deletion would leave another requirement partly covered, the owner may add one system test instead.
 - **Convert collisions and leftovers** — a convert blocked by another requirement offers amending it first; dropped unpromised cases are listed as `Not carried over`.
 - **Reverify runs plan steps** — `wrapup-epic reverify … (plan …, step …)` ticks its sub-box and prints the orientation block.
