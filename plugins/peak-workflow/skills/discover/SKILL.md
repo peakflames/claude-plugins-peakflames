@@ -456,6 +456,10 @@ Show the user what was created:
 - `docs/product-vision-planning/concept-of-operations.md` — [Created / Updated to v{N}]
 [Brownfield only:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` — Delta summary for implementation planning
 
+### Hand edits to CLAUDE.md
+- [Each project convention the user raised (how the project is built or tested), with the
+  `CLAUDE.md` section it belongs in / None]
+
 ### Product Shape Re-check
 - [No contradictions — the recorded shape still matches the scenarios / {what contradicted, and what was decided} / No recorded shape to check]
 

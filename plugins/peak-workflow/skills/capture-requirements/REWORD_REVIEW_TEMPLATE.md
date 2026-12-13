@@ -41,13 +41,17 @@ the old text still check everything the new text asks.
   when applied; only the tests of that part are pointed at it).
 
 **How to review.** Answer the Decisions first. Then, for each entry, tick *approve*, tick *skip*,
-or write what to change on its owner line. **An entry with nothing ticked is applied as proposed.**
+or write what to change on its owner line. **An entry with nothing ticked is applied as proposed**
+— except one that replaces a procedure when you answer decision 1 with B: it needs *keep the
+procedure* ticked, or it is left out. Where two answers are ticked, the first of *skip*,
+*change*, then *keep the procedure* or *supersede* wins over *approve*.
 
 ## Summary
 
 - <N> requirements: <counts per feature group>.
-- <n> only remove detail (a second promise that repeats another requirement counts here).
-  <g> generalise a When (decision 1). <b> move a second promise to a new requirement.
+- <b> move a second promise to a new requirement. <g> generalise a When (decision 1). <n> only
+  remove detail (a second promise that repeats another requirement counts here). Each entry is
+  counted once, under the first of these that fits.
 - <d> need a yes/no from you (Decisions); the rest have a recommendation.
 - Not in this list: <requirements left out, each with why and its route — Safety, disputed,
   changed since verified, no tests name it>.
@@ -64,9 +68,9 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   project's setting stays (or becomes) `generalised_when = "narrowing"`.
 - **B — no**: add `generalised_when = "supersede"` under `[lifecycle]` in
   `docs/.peak-workflow.toml`, then answer for each affected entry on its own owner line:
-  **keep the procedure** (the entry drops only its other details, same ID) or **supersede** (a new
-  ID through `/peak-workflow:capture-requirements <TOR>`, its tests pointed at it, a fresh-session
-  re-check by its epic).
+  **keep the procedure** (the entry drops only its other details, same ID) or **supersede** (left
+  out of this batch; each needs its own `/peak-workflow:capture-requirements <TOR>` run in a fresh
+  session, which gives it a new ID, points its tests at it, and has its epic re-check it).
 - **Owner:** [ ] A  [ ] B
 
 ### 2. <question> (<affected IDs>)
@@ -93,7 +97,8 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   ```gherkin
   <the new block, same ID>
   ```
-- **Removed:** <each clause removed or generalised, quoted, with "→ removed" or "→ <new words>">
+- **Removed:** <each clause removed or generalised: the old words quoted verbatim (they go into
+  the record), then "→ removed" or "→ <new words>">
 - **If decision 1 is B, keeping the procedure:** <only when this entry generalises a When>
   ```gherkin
   <the proposed block with the procedure as it reads now, every other removal kept>
@@ -105,8 +110,10 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   ```gherkin
   <only for a new requirement: its whole block, placeholder ID>
   ```
-  Tests of that part: <path::name, … — they get a `// Cites` comment for the new ID>
-  Earlier decisions (L4): <none against it | <CR-ID> decided against <what> — why this differs>
+  Tests of that part: <path::name, … — they get a `// Cites` comment for the new ID; a test that
+  checks both promises keeps its old cite and adds the new one>
+  Decided against before? <no — no earlier record turned this down | yes — <CR-ID> turned down
+  <what> on <date>; why this differs>
 - **Tests:** <each test naming it, `path:line`, and whether it still checks every clause>
 - **Recommendation:** <Reword as proposed | …>
 - **Owner:** [ ] approve  [ ] skip  [ ] change:  <when it generalises a When, also: [ ] keep the
@@ -115,7 +122,8 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
 ## Notes
 
 - Independent check: <what the fresh sub-agent found and what was corrected | not run — <why>>
-- Health check: <`tor-lifecycle check` findings outside this batch, one line each | none>
+- Health check: <`tor-lifecycle check` findings outside this batch, one line per requirement ID
+  | none>
 ````
 
 **Rules:**

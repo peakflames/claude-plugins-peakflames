@@ -186,8 +186,9 @@ For each live `Scenario:` block, find every **candidate**:
 - a second When/Then, or a Then about behavior the title does not state (`bundled`) — and
   whether that second promise repeats another live TOR (name it);
 - a subject that is not the product (capture-requirements 3A.2, **About the product**): the test
-  suite, test doubles or fixtures, lint or build output, the repository, the developer workflow
-  (`not about the product`) — a kind of its own, reported apart from wording.
+  suite, test doubles or fixtures, lint or build output, the CI and release pipeline, the
+  repository, the developer workflow (`not about the product`; what the installed package does
+  stays about the product) — a kind of its own, reported apart from wording.
 
 Classify each candidate against 3A.2a:
 
@@ -277,7 +278,8 @@ Route each over-specified requirement by the `states` row (first match):
 
 | Situation | Route |
 |---|---|
-| Kind `not about the product` | Its own step, whatever the owner: retire them together — `/peak-workflow:capture-requirements <TOR> <TOR> … retire — not about the product: <reason>` (one record, `removal = "tests"` when only tests cite them), in a fresh session — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
+| Kind `not about the product` | Its own step, whatever the owner: retire them together — `/peak-workflow:capture-requirements <TOR> <TOR> … retire — not about the product: <reason>` (one record per `removal` value, chosen by capture-requirements L5 choice 4 — usually `"tests"`:
+the tooling stays), in a fresh session — then a quick-fix step, `Clear the citations of <TORs> retired by that record`. The rule each states moves to `CLAUDE.md` (a hand edit). Never listed as wording to fix |
 | Under `# Safety` | Never batched. `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` on a `docs/` branch |
 | Disputed, Changed since verified, Edited without a record (a `check` finding A), or its `states` row has `historical_records` | Settle first: `/peak-workflow:capture-requirements <TOR>` |
 | Owning epic's sidecar has a `check` finding C | Correct the sidecar line on a `docs/` branch first |
@@ -337,8 +339,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   and the directory it belongs in. A `# Safety` TOR with no automated `tests/hil` test is a
   convert to HIL, whatever other cover it has. A TOR with no system level (the block's
   **Requirements with no system level**: its subject is the project's tooling, or its only tests
-  read static files) is never converted: it goes to Not batchable with
-  `/peak-workflow:capture-requirements <TOR>` (retire it, or restate it as product behavior).
+  read static files) is never converted. One whose subject is the project's tooling is `not about
+  the product` and takes that row's retire route; one that only lacks a system-level test goes to
+  Not batchable with `/peak-workflow:capture-requirements <TOR>` (restate it as product behavior,
+  or retire it).
 - **recite** — a test that cites a TOR whose promise it does not check, but checks another live
   TOR's: the fix swaps the old ID for the new one (`recite <old> → <new>`, `(in part)` after the
   new one when it checks part). Name exactly one new TOR, from Step 2's wrong-cite row. One that

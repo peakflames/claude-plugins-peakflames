@@ -26,13 +26,16 @@ the terms a fenced block uses in the prose above it or in the file's "Words used
    deleted and no test is removed"; "retire — the requirement is withdrawn; its tests are removed
    by a later quick-fix". Never write a sentence that sounds like the opposite of what happens.
 4. **Define every plugin term the first time an output uses it** — every term, listed below or
-   not — in a short clause.
+   not — in a short clause. A term is one a reader new to peak-workflow would not know; the
+   project's own names (screens, files, what `CLAUDE.md` defines) and quoted test titles stay as
+   they are, unexplained. A plan's ticked steps are never rewritten.
    - A **plan** or **review list** has a "Words used" section whenever it uses any plugin term (it
      is required then, never optional), with one line per term it uses.
    - The **doctor report** either defines each term where it first appears or opens with a link
      to its plan's "Words used" section and uses only the terms defined there.
    - A **decision** may be read on its own (copied into an issue, read on a phone): it defines the
-     terms it uses inline, even when "Words used" defines them too.
+     terms it uses inline, even when "Words used" defines them too. In a plan its title is plain
+     text, never bold: only steps are bold-numbered.
    - A **table** whose cells hold verdict words carries a one-line key under it, or every word in
      it is in "Words used".
 
