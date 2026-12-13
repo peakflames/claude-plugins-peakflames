@@ -53,7 +53,9 @@ The scope: $ARGUMENTS
 `continue` as the first word runs **Continue Mode** (below) and nothing else. `requirements` or
 `tests` as the first word limits the run to that part; blank runs both. A `#N` (or `issue N`)
 anywhere in the arguments names the **source issue** the audit is run for: the plan records it,
-every step's commit carries `Refs #N` and the last one `Closes #N`. The
+every step's commit carries `Refs #N` and the last one `Closes #N`. An issue of another
+repository is written `owner/repo#N` — in the arguments, the plan and every commit — since a bare
+`#N` links this project's own issue N. The
 rest of the arguments (feature numbers, `S-NN`) scope the requirements part; the tests part
 audits every test directory unless the arguments name feature numbers, which then narrow it to
 the tests citing those features' TORs.
@@ -81,9 +83,12 @@ Nothing here audits or re-plans.
    would block it, naming them); then, if `origin/<base>` exists and is reachable, `git pull
    --ff-only origin <base>`.
 2. **Find the plan.** The open plan is the newest `docs/doctor/doctor-cleanup/plan-*.md` (by its
-   stamp) with an unticked step (`- [ ] **`). None → say `No open doctor plan — run
+   stamp) with an unticked box under its `## Steps` heading (`- [ ] **<id>.`, or a step's
+   sub-box). Boxes under `## Decisions for the owner` are not steps: they never keep a plan open
+   and are never run; the orientation block lists them. None → say `No open doctor plan — run
    /peak-workflow:doctor to audit.` and stop.
-3. **Pick the step.** The step named in the arguments, else the first unticked step from the top.
+3. **Pick the step.** The step named in the arguments, else the first unticked step under
+   `## Steps`, from the top.
    Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
    `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
@@ -110,7 +115,8 @@ Nothing here audits or re-plans.
 
 ## Step 1: Load Context
 
-0. **An open plan already?** When a `docs/doctor/doctor-cleanup/plan-*.md` has an unticked step,
+0. **An open plan already?** When a `docs/doctor/doctor-cleanup/plan-*.md` has an unticked box
+   under `## Steps`,
    ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
    <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
    again — a new plan replaces it"]`. Continue → run Continue Mode. Audit again → go on; the new
@@ -249,7 +255,9 @@ checks (a test's name mirrors its Given/When/Then; there is no case-label conven
 - `overlap` — TOR A's test fully exercises TOR B.
 
 A test that checks a distinct case of its TOR (a normal case and a robustness case, per the
-block) is **not** a duplicate.
+block) is **not** a duplicate. A deletion needs its survivor to check what the TOR's Then asks,
+not everything the deleted test did: the deleted test's checks beyond the TOR's Then (a payload
+key name, an extra field) are listed in its row as `Not carried over: <check>`, for the owner.
 
 ## Step 3: Route and Price — Requirements
 
@@ -287,7 +295,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 
 - **keep** — system level, cites a TOR, and checks a case no other test of that TOR checks.
   Legacy extras that check a distinct case are **kept**: the owner did not ask to cut cases,
-  only tests that add nothing.
+  only tests that add nothing. An API test that checks the payload or status of a TOR whose Then
+  is about what a person sees is such a distinct case (Step 2's `same-level`): keep it with its
+  cite as it is — never a recite to the same TOR.
 - **cite** — a system-level orphan that checks a live TOR's promise (a `# UX Baseline` TOR on
   one screen, a behavior a TOR states): the fix adds the TOR's ID to the test and keeps it — a
   distinct case of that TOR. Name every TOR it checks (`cite <TOR>, <TOR>`), and say for each
@@ -305,7 +315,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
-  check script, or delete it).
+  check script, or delete it). One labelled `// Convention check: <CLAUDE.md section>` on the
+  line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
   (a partial cite leaves the convert in place); a TOR with such cover is not converted, and its
@@ -494,7 +505,7 @@ and the step names it, the test and its requirement.
 
 All are run by `/peak-workflow:quick-fix` in its test-batch mode; its amendment path never
 applies to them. No step edits `CLAUDE.md` — the `Test directories` and `Tests` lines it
-would change go in the plan's Hand edits section.
+would change go in the plan's last step, Hand edits to `CLAUDE.md`.
 
 ## Step 5: Report, Plan and Rows
 
@@ -596,7 +607,7 @@ source issue, the batch size and answers (Step 4), the grouping rule, every leve
 workers returned, one numbered step per batch in run order (tests first: a later lift then has
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
-convention check and Borderline item, and the Hand edits. When it replaces an open plan (Step 1
+convention check not yet labelled and every Borderline item, and the Hand edits step last. When it replaces an open plan (Step 1
 item 0), its header says `Replaces plan-<old stamp>.md`.
 
 **The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and

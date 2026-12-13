@@ -3450,13 +3450,16 @@ def _parse_drop(raw: str) -> tuple[str, int, int]:
 
 
 def cmd_cover(args: argparse.Namespace, root: Path) -> int:
-    tors = [i for raw in args.tor for i in _id_list(raw)]
+    tors = [i for raw in args.tor for i in re.split(r"[,\s]+", raw) if i]
     bad = [i for i in tors if not TOR_RE.match(i)]
     if bad:
         raise DataError([f"{i}: not a TOR-NN-XXXXXXX ID" for i in bad])
     deleted = [_repo_relative(root, p).rstrip("/") for p in args.paths]
     drops = [_parse_drop(d) for d in args.drop]
     drops = [(_repo_relative(root, p), lo, hi) for p, lo, hi in drops]
+    both = sorted({p for p, _, _ in drops if any(_under(p, d) for d in deleted)})
+    if both:
+        raise DataError([f"{p}: named as deleted whole and in --drop; a file is one or the other" for p in both])
     dirs = [d.strip("/") for raw in args.tests for d in re.split(r"[,\s]+", raw) if d] or declared_test_dirs(root)
     report = run_cover(root, deleted, tors, drops, dirs)
     if args.json:

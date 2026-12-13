@@ -23,7 +23,7 @@ Made by `/peak-workflow:doctor` on `<base>` at `<short sha>`<, for issue #N>. Fu
 [report-<stamp>.md](report-<stamp>.md). Rows: [rows-<stamp>.tsv](rows-<stamp>.tsv).
 
 **Source issue:** #N — every step's commit carries `Refs #N`; the last step's carries `Closes #N`.
-(or: **Source issue:** none)
+(`owner/repo#N` for an issue of another repository; or: **Source issue:** none)
 **Batch size:** <Small | Medium | Large> — <the limits, from doctor Step 4's table>
 **Answers for every step:** ship mode <Solo | Team>; full suite after a batch: <No | Yes>;
 manual verification: asked only when a step changes product code. A step's skill reads these
@@ -77,14 +77,14 @@ limits above>.
 
 - [ ] **2. …**
 
+- [ ] **<last>. Hand edits to `CLAUDE.md`** — <each line as it should read once the steps before
+  merge: `Test directories:`, `Tests:`>. Doctor and its batches never edit `CLAUDE.md`; the owner
+  does, and ticks this box (`/peak-workflow:doctor continue` asks). Steps add to it as they go.
+
 ## Decisions for the owner
 
-- [ ] **<Decision>** — <the question in plain words, what each answer changes in which file, and
+- [ ] <Decision> — <the question in plain words, what each answer changes in which file, and
   what it costs>. Blocks: <step N | nothing now>.
-
-## Hand edits
-
-- [ ] `CLAUDE.md` `Test directories:` → <the line as it should read>. (Doctor and its batches never edit `CLAUDE.md`.)
 ````
 
 **Rules for steps:**
@@ -101,7 +101,8 @@ limits above>.
   changed the tests), and a capture-requirements step; a quick-fix batch may follow another in
   the same session.
 - A decision the owner has not made blocks the steps that need it and nothing else; once made,
-  it becomes a numbered step before it is run.
+  it becomes a numbered step before it is run. Decisions are not steps: only boxes under
+  `## Steps` keep a plan open, and their titles are not bold-numbered.
 
 ---
 
@@ -118,7 +119,7 @@ kind	path	name	line	level	tors	verdict	note
 |---|---|---|---|---|---|---|
 | `file` | test file whose every test is below level | `*` | `below` | every TOR it cites, `,`-separated | `delete:<kind>` or `convert` | `<N> tests` |
 | `test` | other test | its full name (a template title as its literal source title) | `system`, `below`, `helper-check` or `static` | each cited TOR, ` (in part)` after a partial one | `keep`, `cite`, `recite`, `tighten`, `delete:<kind>`, `convert`, `helper-check`, `convention` | what it asserts, in a few words |
-| `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only` or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
+| `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only`, `checklist` (an operator-observed TOR covered by its `tests/manual` checklist only) or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
 
 A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
 "Reusing a previous run"). A batch's coverage guard looks a TOR up in the `cover` rows and reads
@@ -137,8 +138,9 @@ A skill runs a plan step when its arguments end `(plan <path>, step <id>)`, or w
 2. **Ticks the box in the same commit as its work**: `- [ ] **<id>.` becomes `- [x] **<id>.`, with
    one `Done: <what changed, what was dropped>` line under the step. A step that changes nothing
    (every item dropped) ticks its box in a `docs:` commit of the plan alone, saying why.
-3. **Carries the issue**: the commit body ends `Refs #N` when the plan names a source issue —
-   `Closes #N` instead when this step ticks the last unticked box.
+3. **Carries the issue**: the commit body ends `Refs #N` (or `Refs owner/repo#N`, as the plan
+   writes it) when the plan names a source issue — `Closes …` instead when this step ticks the
+   last unticked box under `## Steps`.
 4. **Closes with the orientation block** below, read from the plan file after its own tick — never
    from memory.
 

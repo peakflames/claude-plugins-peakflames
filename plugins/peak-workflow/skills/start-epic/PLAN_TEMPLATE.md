@@ -211,7 +211,9 @@ next to the middle steps.
     that a `CLAUDE.md` line names, or that enforces what a `CLAUDE.md` line or section requires
     (changelog style, a release workflow, a test seam, a quality gate), is a **convention check**:
     never deleted silently, it is listed for the owner — even when it also checks a TOR: the
-    convention-check rule wins over citing it.
+    convention-check rule wins over citing it. Once the owner keeps it, a `// Convention check:
+    <CLAUDE.md section>` comment on the line above it records that decision, and audits stop
+    listing it.
   - `below-level` — a unit or component test, or a **static-file test** (one that reads files —
     workflow YAML, a changelog, CSS — and drives no running product).
   - `duplicate-case` — the same TOR, the same case, as another test.
