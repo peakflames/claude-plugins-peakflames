@@ -298,7 +298,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
      lifted requirement, each with its own successor; old `text` and `fingerprint` from
      `tor-lifecycle text <TOR> --rev <base-branch> --json`), and the tracing swap — delete the old
      entry (its sources go into `traced_to`) and add the successor's with the same `traces_to` and
-     `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`. The fix's tests cite the
+     `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`, in the old entry's place; its
+     paraphrases are the old one's, so rewrite each that no longer fits the new block (the helper
+     counts them). The fix's tests cite the
      successor; retarget any test still citing the old ID, and every other citation outside
      `docs/requirements/` (`tor-lifecycle sweep <old ID>`: `tests/manual/` checklists,
      `docs/architecture.md`, `docs/design-notes.md`) — renaming a checklist file named by the ID
@@ -404,7 +406,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
      `Reverified: <successor> PASS` (or `Unverified: <successor> — <reason>`) — the record solo mode
      keeps. A reword adds its `Amends:` line to its own commit (item 5a).
 5a. **Reword <TOR>** (reword amendments only — omit otherwise). With no uncommitted change outside
-   `docs/`, run the citing tests (the test-directory files among `git grep -l -w <TOR> -- . ':!docs/'`). All pass → edit the block
+   `docs/`, run the citing tests (`git grep -l -w <TOR> -- <Test directories>`; a test that cites by a `// Cites` comment above it runs with its whole file, not a name filter). All pass → edit the block
    in place, write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
    `tor-lifecycle fingerprint` of the new block, `[evidence]` `commit` = `git rev-parse --short
    HEAD`, `result = "pass"`, `tests` = the citing files, and an `equivalence` sentence — why no

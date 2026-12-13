@@ -282,7 +282,7 @@ Route each over-specified requirement by the `states` row (first match):
 | Owning epic Not Started, In Progress, or Paused | `/peak-workflow:capture-requirements <TOR> <lift to the outcome form>` — that epic builds it; cheapest before it is built |
 | Owning epic Implemented | After `/peak-workflow:wrapup-epic <id>` completes it |
 | Not merged (`tor-lifecycle text <TOR> --rev <base>` exits 1 — created on an unmerged branch; `<base>` is the first of `develop`, `main`, `master` that exists, and this row is skipped when that is the current branch) | Edit in place on that branch — no record (capture-requirements L1) |
-| No test names it (`git grep -l -w <TOR> -- . ':!docs/'` finds no test or checklist) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
+| No automated test names it (`git grep -l -w <TOR> -- <test dirs>` finds none; a `tests/manual` checklist alone does not count) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
 | Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
 **What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
@@ -291,7 +291,7 @@ list for the owner, one `docs/` branch, one run of the tests that name them. Onl
 block whose second promise is behavior of its own costs more: a new requirement for that part,
 the tests of that part cited to it, and one check of it per owning epic. Price each batchable
 requirement: its kinds, its owning epic, the test files that name it (`git grep -l -w <TOR> --
-. ':!docs/'`), and for a `bundled` one whether its second promise repeats another TOR (removed)
+<test dirs>`), and for a `bundled` one whether its second promise repeats another TOR (removed)
 or is its own (a split). Flag an operator-observed requirement (`# Verification:
 operator-observed`) `needs an observation`: its checklist is the test that must still pass.
 

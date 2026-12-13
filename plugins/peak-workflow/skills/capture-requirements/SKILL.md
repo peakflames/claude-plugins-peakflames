@@ -78,15 +78,16 @@ current format.
 
 1. Run `git branch --show-current`. Capture the result as `<current-branch>`.
 2. **TOR-ID mode** (the request starts with a `TOR-NN-XXXXXXX` ID — Step 2), or **Reword Batch
-   mode** (Step 3D, branch `docs/reword-<stamp>`), on
-   `develop`, `main`, or `master`: this is a one-requirement change, so create its branch
-   instead of stopping. If `git status --porcelain` lists a change under `docs/requirements/`,
+   mode** (Step 3D), on `develop`, `main`, or `master`: this change has a branch of its own, so
+   create it instead of stopping — `docs/amend-<tor-id-lowercased>` for TOR-ID mode,
+   `docs/reword-<stamp>` for a Reword Batch (`<stamp>` = `date +%Y-%m-%d-%H-%M`, taken once; the
+   Draft and the Apply each get their own). If `git status --porcelain` lists a change under `docs/requirements/`,
    `docs/product-vision-planning/`, `docs/implementation-plan/`, or in a test this run would
    re-cite, stop and ask the user to commit or stash it first; other uncommitted changes stay as
    they are (the new branch carries them, and this skill stages only its own files, by path).
    Otherwise, if `git rev-parse --abbrev-ref @{u} 2>/dev/null` succeeds (the branch tracks a
-   remote), run `git pull --ff-only`; then run `git checkout -b docs/amend-<tor-id-lowercased>`
-   and continue at Step 1. If that branch already exists: merged into the base (`git merge-base
+   remote), run `git pull --ff-only`; then run `git checkout -b <that branch>` and continue at
+   Step 1. If that branch already exists: merged into the base (`git merge-base
    --is-ancestor`) → `git branch -D` it and create it again; unmerged → ask via `AskUserQuestion`
    `["Continue on the existing branch", "Stop"]`.
 3. Otherwise, if `<current-branch>` is `develop`, `main`, or `master` — stop immediately:
@@ -191,6 +192,11 @@ are derived), and read the vision and ConOps in items 2–3 only as context for 
 vision/ConOps rewrite in 3C — a missing or thin one is not a stop. If any stop ends this mode
 before a file changed and Step 0 created the branch, run `git checkout <base>` and
 `git branch -D docs/amend-<tor-id-lowercased>`.
+
+**Reword Batch mode** (Step 3D) is read the same way: it derives nothing, so it skips items 0–0e,
+item 1's missing-section questions and the Tool Hygiene and UX baselines; it reads `CLAUDE.md` for
+the test command and the `**Test directories:**` line, and the vision and ConOps only where an
+entry's requirement is unclear. A missing or thin vision or ConOps is not a stop.
 
 1. Read `CLAUDE.md` at the repo root. Capture: project name, tech stack, any custom
    `docs/requirements/` path override (default is `docs/requirements/`). Do not re-read if
@@ -336,7 +342,10 @@ hand.
    changed actor, precondition, input, action, outcome, number, limit, status code, literal
    string, or scope word ("all", "only", "never", "at most", "exactly") is a yes. Yes → **meaning
    change**.
-3. **Test-impact check.** List the citing tests: `git grep -n -w <TOR> -- . ':!docs/'`. Would any
+3. **Test-impact check.** List the **citing tests** — every test and checklist naming the TOR:
+   `git grep -n -w <TOR> -- <dirs>`, where `<dirs>` are the `**Test directories:**` of `CLAUDE.md`
+   plus `tests/manual`, `tests/hil` and `tests/host` where they exist (never the whole repository:
+   run logs such as `.autopilot/` name TORs too). Would any
    need a different arrange, act, or assert? Yes → **meaning change**. **No citing tests at all
    is also a meaning change** — a reword must be proven by running them.
 
@@ -400,8 +409,10 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    new requirement (L4, then 3A.2 rules and a fresh ID per 3A.3). No record.
 2. **Reword** — only when L3 found the edit reword-eligible or narrowing-eligible. Edit the
    block in place, keeping its ID. First confirm `git status --porcelain` shows no change outside `docs/` (so `HEAD` is the
-   code the tests run on), then run the citing tests with the test command `CLAUDE.md` lists,
-   narrowed to the citing files where the runner allows. All pass → write a `reword` record:
+   code the tests run on), then run the citing tests (L3 step 3) with the test command
+   `CLAUDE.md` lists, narrowed to the citing files where the runner allows — a name filter only
+   when every citing test names the TOR in its title: a test that cites it by a `// Cites`
+   comment above it runs with its whole file. All pass → write a `reword` record:
    `from` = the old fingerprint, `to` = the new one, `[evidence]` `commit` =
    `git rev-parse --short HEAD`, `result = "pass"`, `tests` = the citing test files, and an
    `equivalence` sentence. A **narrowing** reword also puts in its `[[changes]]` entry `removed`
@@ -431,19 +442,27 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    **The mechanics in one call:** write the record's header, the successor's block to a scratch
    file, then `tor-lifecycle supersede <old> <block file> --record <record> --rev <base>`: it puts
    the block in place, appends the `[[changes]]` entry (old text, fingerprint, `traced_to`) and
-   swaps the tracing entry (same `traces_to`, a `Supersedes …` rationale). `--retarget` also swaps
+   swaps the tracing entry in place (same `traces_to`, a `Supersedes …` rationale; it counts the
+   old paraphrases the 3B.4 sub-agent then rewrites for the new block). `--retarget` also swaps
    the ID in tests and source and renames a `tests/manual/<old>.md` checklist — for `quick-fix`,
    whose branch retargets them; this skill leaves them to the successor's epic.
 4. **Retire** — the behavior is withdrawn with no successor. Delete the block and its tracing
    entry, copying the entry's sources into the record's `traced_to`. Write a `retire` record:
-   `removal = "code"` when product code still does what it states (an Implemented or Complete
-   epic built it, or source cites it — `git grep -l -w <TOR> -- . ':!docs/'`); `removal =
-   "tests"` when only tests and test tooling cite it and nothing in the product changes (a
-   requirement about the project's tooling, 3A.2): no removal epic, and `/peak-workflow:quick-fix
-   Clear the citations of <TOR(s)> retired by <CR-ID>` removes the cites (a test left citing no
-   live TOR is then an orphan, or a convention check the owner keeps); otherwise `removal =
-   "none"`. Several requirements withdrawn by one decision are one record with one `[[changes]]`
-   entry each. Remove the ID
+   `removal` is one value for the whole record, and says what happens to the code:
+   - `"code"` — the product still does what the requirement states and should stop: a removal
+     epic takes that code out (an Implemented or Complete epic built it, or source cites it —
+     `git grep -l -w <TOR> -- . ':!docs/' ':!.autopilot/'` outside the test directories).
+   - `"tests"` — nothing in the product changes: the requirement is about the project's tooling
+     (3A.2), or the code an epic built for it stays because the project keeps it as a convention
+     (`CLAUDE.md` records it; say which code stays and why in the record's `reason`). No removal
+     epic; `/peak-workflow:quick-fix Clear the citations of <TOR(s)> retired by <CR-ID>` removes the
+     cites (a test left citing no live TOR is then an orphan, or a convention check the owner
+     keeps). "Only tests cite it" is not enough on its own: when a Complete epic built the
+     behavior, decide whether that code stays (`"tests"`) or goes (`"code"`).
+   - `"none"` — nothing was ever built for it.
+
+   Several requirements withdrawn by one decision are one record with one `[[changes]]` entry
+   each — one record per `removal` value when they differ. Remove the ID
    from every Not Started, In Progress, or Paused epic's anchors table and `requirements:` line
    (never a Complete or Implemented epic's). Retiring every Scenario in a file is one record
    listing them all; delete the feature file and its tracing sidecar — the feature number stays
@@ -621,7 +640,10 @@ requirement must be:
   tests run, test doubles and fixtures, lint and build output, repository layout, the developer
   workflow — those are conventions and go in `CLAUDE.md` (its Verification & Quality Gates or
   Important Reminders). The boundary: "the installed app ignores test-only settings" is about the
-  product and stays; "the tests use an isolated home folder" is not.
+  product and stays; "the tests use an isolated home folder" is not. When the one who would
+  notice is an attacker or a checker, not a user — a Content Security Policy, an audit trail, an
+  accessibility rule — ask it of them: an attacker who could now run injected script, an auditor
+  who finds an entry missing. Those are about the product.
 - **Observable from the outside** — black-box, testable without reading source code.
 - **Traceable** — maps to at least one of: a ConOps scenario step, a PV section/goal, or a
   legitimate implicit user expectation surfaced by the PM persona.
@@ -1250,14 +1272,29 @@ kinds) starts the **Draft**; `reword-batch <review file>` or `… — apply (pla
 starts the **Apply**. A plan step follows the Plan-step protocol of
 `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`.
 
+**Ship mode.** A plan step ships as the plan's answers say. A direct request (no plan) asks once,
+at the start of each phase, via `AskUserQuestion`: `"Where should the <list | reworded requirements>
+go once committed?"` — `["Solo — merge into <base> now", "Team — push the branch and open a pull
+request", "Leave it on the branch"]`.
+
 ### Draft
 
-1. **Who belongs.** Run `tor-lifecycle states --json` and `tor-lifecycle check --json`. Leave out,
-   each with its route for the list's "Not in this list" line: a `# Safety` requirement, one that
-   is Disputed, Changed since verified, Edited without a record or has `historical_records`
-   (`/peak-workflow:capture-requirements <TOR>` first), one whose owning epic is Implemented
-   (after `/peak-workflow:wrapup-epic <id>`), and one no test names (no evidence possible: a
-   supersede, `/peak-workflow:capture-requirements <TOR>`).
+1. **Who belongs.** Run `tor-lifecycle states --json` and `tor-lifecycle check --json`. Only
+   `check` findings about this batch's requirements matter here; `check` exiting 1 for others (a
+   retired ID named in an old document, a Disputed requirement outside the batch) does not stop
+   the Draft — note them in the list's Notes. Leave out, each with its route for the list's "Not
+   in this list" line:
+   - a `# Safety` requirement;
+   - one that is Disputed, Changed since verified, Edited without a record or has
+     `historical_records` (`/peak-workflow:capture-requirements <TOR>` first);
+   - one whose owning epic is Implemented (after `/peak-workflow:wrapup-epic <id>`);
+   - one no automated test names — none at all, or only a `tests/manual` checklist: no test could
+     pass unchanged, so no reword can be proven (a supersede, `/peak-workflow:capture-requirements
+     <TOR>`);
+   - one already in an **open review list** — a `rewording-review-*.md` under
+     `docs/doctor/doctor-cleanup/` or `docs/requirements/` with no `Applied in` line at its top
+     (`apply or close <that list> first`). When every requirement asked for is in one, stop and
+     name the list instead of drafting a second.
 2. **Draft each entry** — with more than about 20 requirements, one `general-purpose` sub-agent
    per feature file (or group), launched together, told to change nothing, given 3A.2a, L3 and
    `REWORD_REVIEW_TEMPLATE.md`. Per requirement: the proposed block in the outcome form, same ID;
@@ -1265,25 +1302,34 @@ starts the **Apply**. A plan step follows the Plan-step protocol of
    `generalised_when` setting; for a `bundled` one, whether the second promise repeats another
    live TOR (name it), is worth dropping, or is behavior of its own (a new requirement block with
    a placeholder ID `TOR-NN-NEWk`, and the tests of that part); the tests naming it
-   (`git grep -n -w <TOR> -- . ':!docs/'`) and whether each still checks every clause of the new
-   block.
+   (L3 step 3's citing tests) and whether each still checks every clause of the new block. The
+   Draft runs no test, so its narrowing verdict is **provisional** — the Apply confirms it when
+   those tests pass unchanged. A new requirement (a second promise of its own) gets its L4
+   re-litigation check here, before the owner sees it; its entry records the result.
 3. **Decisions.** Collect, for the list's Decisions section, every question only the owner can
    answer: each second promise that could be a requirement of its own, each entry the drafts did
-   not settle, and — when any entry generalises a When — the project's `generalised_when`
-   setting, said in plain words with what each answer costs.
-4. **Independent check.** A fresh sub-agent (never a fork) reads every entry against L3 step 4
-   and says where a "narrowing: yes" adds, tightens or generalises anything, naming each
-   generalised When. Correct the entries; record what it found in the list's notes.
-5. **Write the list** from `REWORD_REVIEW_TEMPLATE.md` on a `docs/` branch (Step 0), commit it
-   alone (`docs(requirements): rewording review list <stamp> — <N> requirements`), and ship it as
-   the plan's answers say (Solo: merge into the base) — the owner reviews it there. A plan step
+   not settle, and — when any entry generalises a When and `docs/.peak-workflow.toml` does not set
+   `generalised_when` yet — that setting, as the template's decision 1 (each such entry then also
+   carries its "keeping the procedure" block).
+4. **Independent check.** Start a fresh sub-agent with the Agent tool (`general-purpose`, never a
+   fork) — the session that drafted the entries never checks them itself. Give it the list, L3
+   step 4 and the requirements' current text; it reads every entry and says where a "narrowing:
+   yes" adds, tightens or generalises anything, naming each generalised When. Correct the
+   entries; record what it found in the list's Notes. If no sub-agent can be started, write
+   `Independent check: not run — <why>` in the Notes.
+5. **Write the list** from `REWORD_REVIEW_TEMPLATE.md` on the Draft's branch (Step 0), commit it
+   alone (`docs(requirements): rewording review list <stamp> — <N> requirements`), and ship it
+   (ship mode above; Solo merges it into the base) — the owner reviews it there. A plan step
    ticks its box in that commit. Then print where the list is, how to review it, and that the
    Apply step runs once it is reviewed. Write nothing else.
 
 ### Apply
 
 1. **Read the reviewed list.** Every Decision must be answered: an unanswered one leaves its
-   entries out, listed. Per entry: *skip* → left out; *change: …* → the owner's wording, run
+   entries out, listed. Decision 1 answered B: set `generalised_when = "supersede"` in
+   `docs/.peak-workflow.toml` in this branch's commit; each affected entry ticked *keep the
+   procedure* takes its "keeping the procedure" block, and one ticked *supersede* (or neither) is
+   left out with `/peak-workflow:capture-requirements <TOR>`. Per entry: *skip* → left out; *change: …* → the owner's wording, run
    through L3 step 4 again (no longer narrowing → left out with
    `/peak-workflow:capture-requirements <TOR> <their wording>`); otherwise the proposed block.
    Re-read each requirement's current text: one that changed since the list was drafted is left
@@ -1291,7 +1337,9 @@ starts the **Apply**. A plan step follows the Plan-step protocol of
 2. **Branch** (Step 0: `docs/reword-<stamp>` from the base) and confirm `git status --porcelain`
    shows no change outside `docs/`, so `HEAD` is the code the tests run on.
 3. **Run the citing tests once**, at `HEAD`: every test file naming any entry's TOR, in as few
-   runs of the test command `CLAUDE.md` lists as it allows (one name filter over the TOR IDs). A
+   runs of the test command `CLAUDE.md` lists as it allows — one name filter over the TOR IDs
+   only when every citing test names its TOR in its title; a test that cites by a `// Cites`
+   comment above it runs with its whole file. A
    requirement with a failing test is not narrowing-eligible: leave it out, listed. A test
    skipped on this platform is reported, not counted as passing; a requirement whose only tests
    skip here is left out until a run where they execute.
@@ -1301,13 +1349,15 @@ starts the **Apply**. A plan step follows the Plan-step protocol of
 5. **One record.** Write one `reword` record (L5 choice 2) with one `[[changes]]` entry per
    reworded requirement — `from`, `to`, `removed`, `text` — `[evidence]` `commit` = the `HEAD`
    of item 3, `result = "pass"`, `tests` = every citing file, and an `equivalence` sentence that
-   names any generalised When. `tor-lifecycle validate` until `ok`.
+   names any generalised When. `tor-lifecycle validate` until `ok`. Add `Applied in <CR-ID> on
+   <date>; left out: <IDs or "none">.` as the review list's first line below its title, so a later
+   Draft knows the list is closed.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
    verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
    epic.
 7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
    over-specified requirements, keeping their IDs (<CR-ID>)` (a plan step ticks its box in it),
-   and ship it as the plan's answers say (otherwise the owner reviews and merges the branch).
+   and ship it (ship mode above).
 8. **Summary:** reworded (count and IDs), split (old → new ID), left out (each with its reason and
    route), and the record. No reverify follows: a narrowing reword stays Verified (reworded).
 

@@ -3578,11 +3578,17 @@ def run_supersede(root: Path, old: str, new_block: str, record_path: Path, rev: 
     lines[span[0]:span[1]] = new_block.split("\n")
     feature_text = "\n".join(lines)
     # Tracing: the old entry goes (its sources are in the record), the successor's takes the same traces.
-    if entry is not None:
-        tracing["requirements"] = [e for e in tracing["requirements"] if e is not entry]
+    # The successor's entry takes the old one's place; its paraphrases are the old one's until the
+    # session re-reads them against the new block (the result's `paraphrases_to_check`).
     succ = {"id": new, "rationale": rationale or f"Supersedes {old} ({rec.get('id')}): {rec.get('title')}",
             "traces_to": (entry or {}).get("traces_to", {"vision": [], "conops": [], "claude_md": []})}
-    tracing.setdefault("requirements", []).append(succ)
+    reqs = tracing.setdefault("requirements", [])
+    if entry is not None:
+        reqs[next(i for i, e in enumerate(reqs) if e is entry)] = succ
+    else:
+        reqs.append(succ)
+    to_check = sum(1 for kind in succ["traces_to"].values() if isinstance(kind, list)
+                   for t in kind if isinstance(t, dict) and t.get("paraphrase"))
     retargeted: list[str] = []
     hand: list[str] = []
     renamed: list[tuple[str, str]] = []
@@ -3606,7 +3612,8 @@ def run_supersede(root: Path, old: str, new_block: str, record_path: Path, rev: 
             git(root, "mv", src, dst)
     return {"old": old, "successor": new, "feature_file": req.feature_file, "fingerprint": old_fp,
             "record": record_path.name, "traced_to": change["traced_to"], "retargeted": retargeted,
-            "renamed": [f"{a} -> {b}" for a, b in renamed], "hand_edit": hand, "written": write}
+            "renamed": [f"{a} -> {b}" for a, b in renamed], "hand_edit": hand,
+            "paraphrases_to_check": to_check, "written": write}
 
 
 def cmd_supersede(args: argparse.Namespace, root: Path) -> int:
@@ -3627,6 +3634,9 @@ def cmd_supersede(args: argparse.Namespace, root: Path) -> int:
             print(f"  renamed {r}")
         for rel in result["hand_edit"]:
             print(f"  {rel} still names {result['old']} — update it by hand")
+        if result["paraphrases_to_check"]:
+            print(f"  {result['paraphrases_to_check']} tracing paraphrase(s) of {result['successor']} are "
+                  f"{result['old']}'s — rewrite each that no longer fits the new block")
     return EXIT_OK
 
 
