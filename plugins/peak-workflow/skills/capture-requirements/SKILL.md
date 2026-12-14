@@ -56,7 +56,7 @@ current format.
    starts `Add requirements` and ends `(plan …, step …)`.
 1b. **Uncommitted work (TOR-ID, Reword Batch and Add modes, on any branch).** If `git status
    --porcelain` lists a change under `docs/requirements/`, `docs/product-vision-planning/` or
-   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs, stop,
+   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs (Add mode: one of the entries' test files), stop,
    name those files and ask the user to commit or stash them first. Other uncommitted changes stay
    as they are (a new branch carries them, and this skill stages only its own files, by path).
 2. **TOR-ID, Reword Batch or Add mode, on `develop`, `main`, or `master`:** this change has a
@@ -174,7 +174,8 @@ before a file changed and Step 0 created the branch, run `git checkout <base>` a
 
 **Add mode** (Step 3E) is read the same way: it skips items 0–0e, item 1's missing-section
 questions and the baselines, reads `CLAUDE.md` for the test command and `**Test directories:**`,
-and reads the vision and ConOps only where an entry's behavior is unclear. A stop that ends it
+and reads the vision and ConOps only where an entry's behavior is unclear — a missing or thin one
+is not a stop. A stop that ends it
 before a file changed removes its `docs/add-<stamp>` branch as TOR-ID mode's cleanup does.
 
 **Reword Batch mode** (Step 3D) is read the same way, and the same cleanup applies to its
@@ -353,8 +354,9 @@ change: a wrong "meaning change" costs one ID swap, a wrong "reword" is a false 
      another TOR owns, quoted copy), or a literal replaced by what it means (`contains "No
      projects yet"` → `says the user has no projects`). No outcome added or changed, no scope word
      made stricter, no number tightened, and the title promises no more than before. *The set of
-     things a clause covers (screens, tables, dialogs, files, inputs, platforms, kinds of use,
-     actors) never grows.*
+     things a clause covers (screens, tables, dialogs, files, kinds of input value, platforms,
+     kinds of use, actors) never grows; the means of doing the action is the one thing that may
+     change, under the next bullet.*
    - **A generalised When — one switch.** A change of **means** only: a Given or When whose
      key-by-key procedure is replaced by the domain action it performs (`presses Escape` →
      `closes the palette`; `with Tab and Shift+Tab only` → `with the keyboard alone`), by the same
@@ -367,16 +369,18 @@ change: a wrong "meaning change" costs one ID swap, a wrong "reword" is a false 
    - **A widened set is never a generalised When.** A When or Then whose covered set gains a
      member (`three tables` → `any of its tables`; app use → app or Terminal use; one screen → every
      screen showing the status) is a meaning change, whatever the title promises and whatever the
-     `generalised_when` setting. For each generalised clause, list what the old one covered and what
-     the new one covers. Every new member must be checked by a citing test, or be the same action on
-     the same things done another way; otherwise the change is not narrowing.
+     `generalised_when` setting — unless the test below clears every new member. The test: for each
+     generalised clause, list what the old one covered and what the new one covers. Every new member
+     must already be checked by a citing test, or be the same action on the same things done
+     another way (which makes it no new member); a member that is neither makes the change not
+     narrowing.
    - **The tests still check it.** Every citing test passes **unchanged** at the commit the record
      names (L5 choice 2). No citing tests → not eligible.
    - **Not `# Safety`.** A Safety requirement that says less is decided as a supersede.
 
    Why the ID can stay: the tests that verified the old text check a superset of the new text,
-   so Verified stays true. Adding or changing an outcome is never narrowing, and neither is a Then
-   whose covered set grows. A `bundled` block
+   so Verified stays true. Adding or changing an outcome is never narrowing, and neither is a When or Then
+   whose covered set grows past what the citing tests check. A `bundled` block
    whose second promise is real behavior of its own is narrowed only together with moving that
    promise to a new requirement (L5 choice 2, **Split**).
 
@@ -1341,7 +1345,8 @@ request", "Leave it on the branch"]`.
 4. **Independent check.** Start a fresh sub-agent with the Agent tool (`general-purpose`, never a
    fork) — the session that drafted the entries never checks them itself. Give it the list, L3
    step 4 and the requirements' current text; for every entry it:
-   - says where a "narrowing: yes" adds, tightens or generalises anything, naming each
+   - says where a "narrowing: yes" adds, tightens or generalises anything, or widens the set of things a
+   clause covers (L3 step 4's test, old set against new), naming each
      generalised When;
    - confirms every phrase missing from Proposed is listed under Removed;
    - reads each "repeats <TOR>" claim against that requirement's Given/When/Then (item 2), not
@@ -1431,21 +1436,31 @@ questions again.
    fresh ID (3A.3), and trace it (3B.4's sub-agent).
 2. **Replace placeholders.** Replace every `TOR-NN-NEWk` the plan holds for these requirements
    with the new ID, in the plan, in the same commit.
-3. **Join the owning epic**, in the order the entry names — the epic that owns the TOR the test
-   cited before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h
-   -- <test file>`, then the merge that carries it), else none. By that epic's status:
+3. **Join the owning epic.** First put `// Cites <new TOR>` on the line above the test each entry
+   names, whatever the epic's status, so a verifier finds it. The epic is the one the entry names;
+   an entry that names none is derived in this order — the epic that owns the TOR the test cited
+   before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h --
+   <test file>`, then the merge that carries it), else none. By that epic's status:
    - **Complete:** one fresh verifier sub-agent per epic, with the brief of `quick-fix` Step 4
      item 2b (it checks each new requirement's Given/When/Then against the product and the
      citing test), then one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
-     `--fail`) per epic. Add `// Cites <new TOR>` above the test the entry names.
+     `--fail <new> "<reason>"`) per epic. A FAIL or CANNOT VERIFY result is handled as 2b says
+     (delegated: `--fail` with the reason, and the plan's `Done:` line names it).
    - **Not Started, In Progress or Paused:** add the ID to that epic's spec Requirements Anchors
      and its sidecar's `requirements:` line; that epic verifies it.
    - **Implemented:** add a no-command step after the epic's `wrapup-epic` step in the plan
-     ("its wrapup verifies <TOR>"), in this commit.
+     ("once <epic> is Complete: a fresh agent verifies <TOR>, then `tor-lifecycle mark <epic>
+     --append <TOR> --pass <TOR>`"), in this commit. Never edit an Implemented epic's spec or sidecar.
    - **No owning epic:** add a no-command letter-ID step to the plan before the Hand edits step:
      `run /peak-workflow:add for <TOR>` — `/add` and `start-epic` have no Plan-step protocol, so
      Continue Mode asks "Is it done?" about it and `--all` parks it for the owner.
-4. `tor-lifecycle validate`, then Step 4.2's health check. Commit by path
+
+   An entry L4 drops (`Drop it — the earlier decision stands`) writes nothing: remove its
+   placeholder from every later step of the plan (or retarget the step) in the same commit, and
+   name it in the `Done:` line.
+4. `tor-lifecycle validate`, then Step 4.2's health check. Step 4's trace table does not run in
+   this mode, and of Step 5 only the format, sidecar and `validate`/`check` items do; each
+   requirement's tracing entry points at the test and the behavior the entry names. Commit by path
    `docs(requirements): add <N> requirement(s) (plan <stamp>, step <id>)` with the plan's box
    ticked and its `Done:` line, `Refs #N` per the protocol, and ship it (ship mode as in 3D).
 5. **Summary:** each new ID and how it joined (epic and verdict, or the step that will place it).
@@ -1790,6 +1805,6 @@ unplanned requirement, and `check` reports a missing removal epic (finding F).
 `capture-requirements` → `plan-project` → optional `add`) runs on the `docs/` branch before
 the user merges. The merge (solo or team PR) is the approval gate for the entire requirements
 and plan as a unit. TOR-ID mode: nothing else follows; the user commits and merges — except a
-**plan step**, which commits its files by path on its `docs/amend-…` branch with the plan's tick
+**plan step** (Add mode's commits in 3E item 4 are one), which commits its files by path on its `docs/amend-…` (Add: `docs/add-…`) branch with the plan's tick
 (`docs(requirements): <what> (<CR-ID>)`, `Refs #N`), ships as the plan's answers say, and closes
 with the orientation block (or, delegated, its report).

@@ -186,7 +186,8 @@ high); this is a recommendation, not enforced.
 
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
-   - The Hand edits step, and a step whose action is a push: owner only. Park it without an agent.
+   - The Hand edits step, a step whose action is a push, and a no-command step (`run
+     /peak-workflow:add for <TOR>`, or a wrapup-then-verify note): owner only. Park it without an agent.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.
 5. **Check** each result before the next step.
@@ -433,8 +434,9 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   is settled (its `Settle first` step); list it with that route.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
-  matches no live TOR; when the latter checks behavior the product should keep, the "Promise it"
-  answer is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
+  matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
+  `Must the product keep <behavior>?` — answers `Promise it` (a new requirement, below) or `Delete the
+  test` (an `orphan` deletion entry). `Promise it` is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
   step …)` whose entries each name the feature file, the test, and the **owning epic** — found in
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
@@ -445,11 +447,11 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
 - **helper check** — kept with its helper; listed under Delete only when its helper goes (every
   test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
-  any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
+  any level: never batched without the owner's answer. It goes to the Convention checks table (keep it, move it to a lint or
   check script, or delete it). Each answer rides a **Remove redundant tests** step as an entry:
   keep is `(convention; keep — label <CLAUDE.md section>)`, move is `(convention; move —
-  <script>)`, delete is `(convention; owner decided)` — the decision names the step number that
-  carries it. One labelled `// Convention check: <CLAUDE.md section>` on the
+  <script>)`, delete is `(convention; owner decided)` — the decision rides the next unticked
+  Remove step (or a letter-ID one). One labelled `// Convention check: <CLAUDE.md section>` on the
   line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
@@ -760,8 +762,8 @@ line):
 - **A decision is a plain question about the product** — `Keep the 5-second limit in
   TOR-05-… — <title>?` — with each answer's label defined inside the decision: what it does to
   which files, what it costs, and what stops being checked (a convention check's keep / move /
-  delete included — each answer says "the answer rides step <N>", the Remove step that carries
-  it, or the letter-ID Remove step the template adds when none is left). The recommendation picks one of those answers and never contradicts it; an
+  delete included — each answer says "the answer rides the next unticked Remove step, or a letter-ID Remove
+  step the template adds when none is left", and names that step's number once it exists). The recommendation picks one of those answers and never contradicts it; an
   answer with sub-choices lists each with its cost. **Blocks:** the step whose entries hold the
   decision's TORs (a Borderline TOR blocks its reword batch's Draft step) — `nothing now` only
   when no step holds them.

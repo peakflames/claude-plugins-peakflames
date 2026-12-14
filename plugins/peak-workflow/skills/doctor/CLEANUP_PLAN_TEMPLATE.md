@@ -167,16 +167,16 @@ is not a plain approve included:>
     "only if Drop" entry goes or stays, its condition text removed) and takes the decision out
     of their `Needs:` lines — no new step;
   - a **convention-check answer** (keep, move or delete) edits the entries of the next unticked
-    `Remove redundant tests — batch` step in place — `(convention; keep — label <CLAUDE.md
+    `Remove redundant tests — batch` step in place (taking the decision out of its `Needs:` line) — `(convention; keep — label <CLAUDE.md
     section>)`, `(convention; move — <script>)` or `(convention; owner decided)`, the script's
     `CLAUDE.md` line going into the Hand edits step. When every Remove step is already ticked, it
     adds a letter-ID step with the same `Remove redundant tests — batch` opening and that entry;
   - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
-  - a step that **adds a requirement** (a "Promise it" answer) names its owning epic in each
+  - a step that **adds a requirement** (an orphan decision's "Promise it" answer) names its owning epic in each
     entry (`owning epic: <id> (<slug>)` or `no owning epic`) and costs "one check of it by that
-    epic". When that epic is not Complete, or there is none, the same commit adds the follow-up
-    step `capture-requirements` Step 3E item 3 describes (a no-command step after the epic's
-    `wrapup-epic`, or `run /peak-workflow:add for <TOR>`);
+    epic". An owning epic that is Implemented, or none, gets the follow-up step
+    `capture-requirements` Step 3E item 3 adds when the step runs (a no-command step after the
+    epic's `wrapup-epic`, or `run /peak-workflow:add for <TOR>`); no step is written at answer time;
   - a requirement a later step needs before it exists is written `TOR-NN-NEWk` (`k` = 1, 2, … in
     the plan); the step that creates it replaces every placeholder in the plan in the same commit;
   - every sub-choice is one of the decision's defined answers, never only in its recommendation.

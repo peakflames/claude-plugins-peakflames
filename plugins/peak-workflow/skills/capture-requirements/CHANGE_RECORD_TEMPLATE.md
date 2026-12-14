@@ -80,7 +80,7 @@ to = "a8e14b20c9d6"                 # fingerprint after
 ### reword that narrows — same ID, clauses removed
 
 A narrowing reword (capture-requirements L3 step 4) also names, per requirement, the clauses it
-removed or generalised and the old block they came from; `validate` checks that each removed
+removed or generalised (never a clause whose covered set grew) and the old block they came from; `validate` checks that each removed
 clause is in that text and that the evidence passed. A batch (Step 3D) is one record with one
 `[[changes]]` entry per requirement.
 

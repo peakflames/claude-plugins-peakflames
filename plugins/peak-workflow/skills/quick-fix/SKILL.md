@@ -69,7 +69,8 @@ Follow these steps exactly:
    - **Test batch.** Args starting `Remove redundant tests — batch` (a **delete batch**),
      `Convert tests to system level —` (a **convert batch**) or `Tighten partly testing tests` (a
      **tighten batch**) come from `/peak-workflow:doctor`. Follow **Test-Batch Mode** (below)
-     instead of Step 4's fix plan; slug `remove-redundant-tests-<k>`,
+     instead of Step 4's fix plan; slug `remove-redundant-tests-<k>` (`<k>` is the batch number, or
+     a letter-ID step's own ID, `7a`),
      `convert-tests-<first TOR suffix>` or `tighten-tests-<first TOR suffix>`. A plan step's
      entries are the lines of its entries block in the plan file; older hand-offs list them in the
      args after the colon. The amendment path (item 6) never applies — stop if item 3 stripped an
@@ -90,8 +91,10 @@ Follow these steps exactly:
        comments that it does not check (as **Clearing retired citations** does), run it and keep it.
      - **convention move** `(convention; move — <script>)`: write the check as that script (a lint
        or check script the project already runs, or a new one beside them), run the script, then
-       delete the test like a delete entry (item 2's cleanup applies). The `CLAUDE.md` line naming
-       the script goes in the plan's Hand edits step (item 4).
+       delete the test like a delete entry (item 2's cleanup applies). Wire it into the project's
+       check gate so it keeps running; the `CLAUDE.md` line naming the script goes in the plan's
+       Hand edits step (item 4, which does not add it twice). The script is not a test, so the
+       no-new-tests rule does not apply to it. Recompute the step's counts and `empties` line.
 
      Entries that change a kept test:
      - **cite** `(cite <TOR>[, <TOR>…])`: add those TOR IDs in a comment on the line above the test,
@@ -183,7 +186,10 @@ Follow these steps exactly:
    body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
    Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as
-   `Dropped: <entry> — enforces a CLAUDE.md convention; owner decides`, whatever its kind. A
+   `Dropped: <entry> — enforces a CLAUDE.md convention; owner decides`, whatever its kind — except an
+   entry that carries the owner's answer (`(convention; keep …)`, `(convention; move …)` or
+   `(convention; owner decided)`), which is applied as written; the guard still checks any live TOR
+   such a test cites. A
    helper-check entry whose helper a kept test still uses is dropped as `Dropped: <entry> — helper
    check; <helper> still used by <path::name>`; a helper check is never an orphan. Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
    continue with the rest; when none is left, stop. When an item fails only because a TOR
@@ -519,7 +525,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
 Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stages its new tests) for args recognised in Step 1 item 3; Step 2 (ship mode) and Step 3 (branch) stay, Step 4 item 4 (manual verification) runs inside item 5 below, and Step 4 items 6–7 inside item 6. There is no size limit on a delete batch (deleting whole files is mechanical, and item 1's guard keeps each safe); a convert batch takes at most 15 requirements. **Several batches in one session**: run them one after another, each on its own branch, commit and ship, asking the ship-mode question once (Step 2). **Board.** Any kept or new test in `tests/hil` — in a delete or a convert batch — needs the board and follows the **Bench only** rule (Step 4 item 3). Check the board as `start-epic` Step 2 does ("Hardware on the desk", item 3) (the `CLAUDE.md` Local Environment `HIL port:` line) in item 1, before any file changes; with none connected, change nothing, check out `<base-branch>`, delete the empty hotfix branch (`git branch -d`), and say the batch waits for the board — re-run the same hand-off once it is connected. The plan lists these numbered items:
 
-1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite or move the guard then drops is undone.
+1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite, move or convention keep the guard then drops is undone.
 2. **Delete batch** (`Remove redundant tests — batch k of n …`):
    - The `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries were applied in item 1, as Step 1 item 3 says; now the deletions, a `(convention; move …)` entry's after its script runs. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
    - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file; a test a loop or `test.each` generates inside a `describe` of its own goes with that whole block — delete by the block's braces, not the rows' line numbers, and let the type check confirm no stray `});` is left) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
@@ -548,6 +554,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports, emptied files and tooling lines;
    - convert: `Converted: <TOR> — <old entries> → <path::name>`, or `Converted: <TOR> — <path::name> (old tests stay until the step that empties <old file>)` when the old file stays for a later step; `Deferred: <entry> — needs <computer>`; `Not carried over: <case> — <old test>`.
+   - a batch of convention keeps only uses the subject `test: label <N> convention checks (doctor batch k)`;
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
    No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply.
@@ -564,7 +571,7 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** update `docs/implementation-plan/index.md` — quick-fixes are not tracked there.
 - Do **NOT** assign an epic ID. Quick-fixes have no epic ID.
 - Do **NOT** run `gh pr merge` in team mode.
-- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need (Test-Batch Mode).
+- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need, and a convention move's check script (Test-Batch Mode).
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
   one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval

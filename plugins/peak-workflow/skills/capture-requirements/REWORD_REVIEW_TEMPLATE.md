@@ -27,7 +27,7 @@ the old text still check everything the new text asks.
   **over-constrained** (fixes a count, order, timing or internal detail the title does not
   promise), **bundled** (makes a second promise beyond its title), **copy / label / layout**
   (quotes on-screen wording, a control's name, or where something sits).
-- *Narrowing* — the new text only removes or loosens detail and adds nothing, and every test
+- *Narrowing* — the new text only removes detail or changes how it is reached, adds nothing, and covers no more things than before, and every test
   that names the requirement passes unchanged: same ID, same tests, no re-check. Below it is
   **provisional**: the tests run when the list is applied, and an entry whose tests fail then is
   left out, not applied.
@@ -97,7 +97,7 @@ Escape" → "closes the palette">). The tests still do it the one way they do no
   ```gherkin
   <the new block, same ID>
   ```
-- **Removed:** <each clause removed or generalised: the old words quoted verbatim (they go into
+- **Removed:** <each clause removed or generalised (a generalised clause also lists what the old one covered and what the new one covers): the old words quoted verbatim (they go into
   the record), then "→ removed" or "→ <new words>">
 - **If decision 1 is B, keeping the procedure:** <only when this entry generalises a When>
   ```gherkin
