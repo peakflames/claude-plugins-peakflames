@@ -151,7 +151,9 @@ and asks none of them again. It is the only form of this skill that commits.
 
    For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
    before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
-   commit. Without the plan suffix, print that command instead. When every TOR is left out, write
+   commit. For a Disputed TOR, add a no-command letter-ID step there too: `after
+   /peak-workflow:capture-requirements <TOR> settles it, run /peak-workflow:add adopt <TOR> —
+   <what>`. Without the plan suffix, print those commands instead. When every TOR is left out, write
    no epic: with the plan suffix, tick the box in a `docs:` commit of the plan alone (with those
    no-command steps), its `Done:` line saying why; without it, print the reasons and stop.
 2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and
@@ -165,23 +167,11 @@ and asks none of them again. It is the only form of this skill that commits.
    line under the plan's `## Choices made for you` (`Step <id> — which phase adopts <TORs>: <phase>
    — <why>. To reverse: move the epic's file and phase-index row to another phase.`).
 4. **Branch** (in place of Step 6's rule): with the plan suffix, check out and pull the base as
-   `quick-fix` Step 3 item 2 does, then `git checkout -b docs/adopt-<id>-<kebab-name>`. Never
-   `docs/add-…`: capture-requirements Add mode uses that family. Without the suffix, Step 6's rule
-   applies.
-5. **Spec**: Step 6's template, with these differences — `**Status:** Complete`; `**Source:**
-   Issue #N` from the plan's **Source issue** line (no `gh issue view`: `gh` is owner-only under
-   `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and
-   no Design note; in their place an `## Adoption` section:
-
-   ```markdown
-   ## Adoption
-
-   **Adopted:** built and tested before any epic owned it — <plan <stamp>, step <id> | the request>.
-   Nothing to build; verified by a fresh agent on <YYYY-MM-DD>.
-   ```
-
-   Key Components lists the code and tests the verifier cites.
-6. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,
+   `quick-fix` Step 3 item 2 does, then `git checkout -b docs/adopt-<id>-<kebab-name>`. Without
+   it, on `develop`, `main` or `master`, `git checkout -b docs/adopt-<id>-<kebab-name>`; on any
+   other branch, write there. Never `docs/add-…`: capture-requirements Add mode uses that
+   family.
+5. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,
    `implemented:` and `completed:` today, `handoff: —`, `requirements:` the adopted TORs. Then
    **verify**: one fresh `general-purpose` verifier sub-agent for the epic (never a fork), given
    every adopted TOR's Scenario block (`tor-lifecycle text <TOR>`), the repository root, the Test
@@ -193,12 +183,31 @@ and asks none of them again. It is the only form of this skill that commits.
 
    A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does (this form
    changes no code), only "Ship it marked unverified" (`--fail` with the verifier's reason) and
-   "Stop". Delegated mode takes the first, and the `Done:` line names each one. On Stop, leave no
-   half-written files: `git checkout <base>`, `git branch -D docs/adopt-<id>-<kebab-name>` (with
-   no plan suffix, delete the spec and sidecar this form wrote instead), and nothing is ticked.
+   "Stop". Delegated mode takes the first, names each one in the `Done:` line, and adds a line
+   under `## Choices made for you` (`Step <id> — ship <TOR> marked unverified: yes — <the
+   verifier's reason>. To reverse: fix it with /peak-workflow:quick-fix, then
+   /peak-workflow:wrapup-epic <id> reverify <TOR>.`). On Stop, leave no half-written files: delete
+   every file this form wrote (`rm` the sidecar, and the spec if written) and restore the plan
+   (`git checkout -- <plan file>`) **before** leaving the branch — uncommitted files would follow
+   the checkout — then, when item 4 created the branch, `git checkout <base>` and `git branch -D
+   docs/adopt-<id>-<kebab-name>`. Nothing is ticked.
+6. **Spec**, once the verifier has returned: Step 6's template, with these differences —
+   `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh issue view`: `gh` is owner-only under
+   `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and
+   no Design note; in their place an `## Adoption` section:
+
+   ```markdown
+   ## Adoption
+
+   **Adopted:** built and tested before any epic owned it — <plan <stamp>, step <id> | the request>.
+   Nothing to build; verified by a fresh agent on <YYYY-MM-DD><; <n> marked unverified: <TORs>>.
+   ```
+
+   Key Components lists the code and tests the verifier cites, from its file:line answers.
 7. **Phase index row** (Step 7 item 1), then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle"
-   validate` (exit 1 or more: fix what it names before going on). Step 8's self-check runs, with
-   each adopted TOR an input row and each one left out a `N/A — left out: <reason>` row.
+   check --base <base> --json`: a finding that names the new epic or an adopted TOR — a C finding
+   on its sidecar, or `multi-owner` — is fixed before going on (an adopted TOR another epic now
+   owns is left out, as item 1 says). Step 8's self-check runs, with each adopted TOR an input row and each one left out a `N/A — left out: <reason>` row.
 8. **With the plan suffix**, commit by path `docs(plan): adopt <N> requirement(s) as epic <id>
    (plan <stamp>, step <id>)` — the spec, sidecar, phase index and the plan with the step's box
    ticked and its `Done:` line (`Done: epic <id> (<slug>) — <Name> adopts <TORs>, Complete;
@@ -206,7 +215,8 @@ and asks none of them again. It is the only form of this skill that commits.
    protocol. Ship it per the plan's ship mode as `quick-fix` Step 4 item 6 does, with this branch:
    Solo merges `--no-ff` into the base locally and deletes the branch; Team pushes and opens a PR
    (under Delegated mode a push is owner-only: commit, then park it). Finish with the orientation
-   block, or the Delegated report. **Without the suffix**, Step 9's "Do NOT commit" ending applies.
+   block, or the Delegated report. **Without the suffix**, Step 9's "Do NOT commit" ending
+   applies, naming this branch and the subject `docs(plan): adopt <N> requirement(s) as epic <id>`.
 
 Step 9's summary for this form says **Adopted** in place of **Added**, the epic Complete with each
 TOR's verdict, and in place of "Ready to implement": `Nothing to build — epic <id> is Complete.`
@@ -456,7 +466,7 @@ Before writing each spec, verify:
 
 2. **Status sidecar** — create `docs/implementation-plan/status/epic-{id}.md` with exactly these six lines
    (`owner:` stays `—` until `/peak-workflow:start-epic` sets it), plus `retires: CR-{XXXXXXX}` as a
-   seventh line for a removal epic (an adoption epic fills them as Step 2.0c item 6 says):
+   seventh line for a removal epic (an adoption epic fills them as Step 2.0c item 5 says):
    ```
    status: Not Started
    owner: —
