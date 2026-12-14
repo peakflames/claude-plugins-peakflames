@@ -501,7 +501,8 @@ batchable** with the reason.
 owner and is batchable; so are a cite, a recite, a move and a tighten. **Converts never become an
 epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` never edits a
 Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
-on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
+on an epic with no requirements unless it is a task epic, and a convert's coverage guard lives in
+`quick-fix` — so they stay quick-fix convert batches, and the plan says why
 in one line. **Converts of unassigned TORs** (no owning epic) are convert batches too, as many as
 the batch size needs, followed by one `Adopt requirements — <what>` step for all their TORs:
 `/peak-workflow:add adopt <TOR>, <TOR>… — <what> (plan <path>, step <id>)`, costed "one epic

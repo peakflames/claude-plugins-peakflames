@@ -413,6 +413,35 @@ epic, and `status` credits that TOR's coverage to the successor.
 
 The `requirements:` field is how `/peak-workflow:status` computes the Requirements Coverage dashboard.
 
+### Task epics and platform checks
+
+Some work needs an epic's spec, branch, plan and independent check but has no requirement of its
+own: a build pipeline, a toolchain upgrade, a refactor. That is a **task epic**:
+`/peak-workflow:add task — <what>`. Its sidecar has `requirements: —` and `kind: task`, and its
+spec has a `## Done When` checklist; each item says how it is checked, `(command)`, `(file)` or
+`(look)`. `wrapup-epic` checks each item itself. It also fails the epic if the change adds
+anything a user or another system can observe, since that needs a requirement first.
+
+A **platform check** is a task epic that runs requirements other epics already verified on one
+more operating system, and fixes what differs there:
+`/peak-workflow:add platform check Windows 11 — <epic or TOR IDs>`.
+
+```
+requirements: —
+kind: task
+platform: Windows 11
+checks: B9xQr2z
+checked-TOR-01-Afs657G: 2026-12-20 3f9a0c21d7be
+checked-TOR-01-Bcd2345: 2026-12-20 FAIL — path uses '/' (#12)
+```
+
+- **Running it:** `start-epic`, `wrapup-epic` and autopilot run it only on that system.
+- **What it checks:** `tor-lifecycle checks <id>` lists the requirements; an epic ID stands for its live, unwaived requirements.
+- **Results:** they go only in its own `checked-TOR-…:` lines, through `tor-lifecycle mark <id> --checked-pass/--checked-fail`. The checked requirements' owners, states and `check` findings never change.
+- **Failures:** a failure the owner leaves for later has its tests skipped on that system only (`Deferred: <TOR> on <system>`), and `status` lists it under Left for Later. When the project is on GitHub, wrapup offers to open an issue for it.
+
+Everyone on the project needs peak-workflow 3.5.0 or later before running a task epic: an older version stops on its empty anchors table.
+
 ## Artifact Hierarchy
 
 ```

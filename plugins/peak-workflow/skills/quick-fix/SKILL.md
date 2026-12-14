@@ -119,7 +119,9 @@ Follow these steps exactly:
 4. Compose a **one-line summary** of the fix — this becomes the commit subject and (in team mode) the PR title.
 4a. **Size** (apply after item 5 has shown whether a requirement changes). When none does, the
    fix must be about two hours or less, however mechanical; if it is not, stop before any branch
-   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches). Item
+   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches) —
+   for a requirement a platform check left failing (item 5), `/peak-workflow:add task — make <TOR>
+   hold on <platform>` instead, built there, then the platform check's reverify. Item
    6 sizes a fix that does change one. A doctor test batch is already sized: skip this rule.
 5. **Requirements in play.** The helper is always called as
    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
@@ -142,6 +144,11 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
+   - **Left failing by a platform check** — `git grep -n "checked-<TOR>: .* FAIL"
+     docs/implementation-plan/status/` names the platform check; its sidecar's `platform:` line
+     names the system. `states` still shows the requirement Verified (on its owner's system).
+     Note it for items 2, 3 and 7: the fix runs there and switches its skipped tests back on. A
+     `(#<N>)` at the end of that line is the issue for it: the commit carries `Refs #<N>`.
    - **Copy or layout only** (skip for a `/peak-workflow:doctor` batch — its copy does not
      change) — the fix changes visible text, a control label, or layout. Find
      what quotes the old text: `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'
@@ -307,7 +314,10 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - **Behavior no requirement states** (item 5 found no TOR for it; a purely cosmetic or layout change is not a behavior and does not print the suggestion) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
 2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors (none, for a narrowing reword — it keeps the IDs). Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
-   its successor or deleted as part of the fix — a test-and-comment-only change.
+   its successor or deleted as part of the fix — a test-and-comment-only change. A requirement in
+   play that a platform check left failing (a sidecar's `checked-<TOR>:` line reads `FAIL`): run
+   the fix on that platform, and remove its `Deferred: <TOR> on <platform>` skips (changing a test,
+   not adding one); item 3 must show those tests run and pass there, not skipped.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
    `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules" L4 and L5;
    `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`; the record's `CR-`
@@ -512,6 +522,11 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - For each requirement in play that was **Changed since verified** or **Verification failed**
      (Step 1 item 5), or a successor shipped marked unverified: `Re-check it in a fresh context (a new session, or a new agent):
      /peak-workflow:wrapup-epic <owning epic> reverify <TOR>` (after a team-mode PR merges).
+   - For each requirement in play that a platform check left failing (Step 1 item 5): `On
+     <platform>, re-check it in a fresh context (a new session, or a new agent):
+     /peak-workflow:wrapup-epic <platform check> reverify <TOR>` (after a team-mode PR merges) — and
+     `Run the Tests command on the other systems CLAUDE.md's Target OS names too: this fix was
+     only run on <platform>.`
    - Behavior with no requirement (item 1a): `No requirement states this behavior — capture it: /peak-workflow:capture-requirements <behavior>`.
    - An unassigned successor: `Plan it: /peak-workflow:add <what it does> (<successor>)`.
    - A plan step: the orientation block of `CLEANUP_PLAN_TEMPLATE.md`, read from the plan file

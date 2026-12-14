@@ -54,6 +54,11 @@ no anchors at all. Its removal part is done only when
 reports nothing (exit 0) — check that as well, and never read an empty anchors table as "all
 done".
 
+A **task epic** (its sidecar has `kind: task`, its spec a `## Done When` section) has no anchors
+either: it is done only when every Done When item is met, and a **platform check** (also
+`platform:` and `checks:` lines) only when every requirement `tor-lifecycle checks <id>` lists has
+been run on its system. Never read its empty anchors table as "all done".
+
 If the user confirms they want to pause anyway, proceed with Step 2.
 
 ## Step 2: Capture Task State
@@ -84,6 +89,14 @@ Create a handoff file at `docs/implementation-plan/session-handoffs/epic-<id>-pa
 [Removal epic only:]
 ### Removal
 - [N] citations of the retired IDs remain (`tor-lifecycle sweep <retired IDs>`); code paths still to delete: [list]
+
+[Task epic only:]
+### Done When
+- [Each Done When item: met (with its evidence) / not yet — what remains]
+
+[Platform check only:]
+### Platform check on <platform>
+- [Each checked requirement: run here and passing / fixed here / still differs — what differs / not run yet]
 
 ## Files Created/Modified So Far
 

@@ -417,7 +417,14 @@ Python install). Steps 0, 3b, 4 and 5 read only the workspace, so they skip the 
    `/peak-workflow:pause`), or it belongs to someone else — and goes into `explicit` as well as
    `queue`. Safety, hardware and no-anchor epics are never added. A removal epic (its sidecar
    has `retires: CR-…`) is not a no-anchor epic: preflight makes it eligible, and the driver
-   checks that nothing still cites what its record retired. An epic that resumes or starts
+   checks that nothing still cites what its record retired. A task epic (`kind: task`) is not one
+   either: it runs, and its Done When items that are a person's look park for one — in every run,
+   provisional or `look: "after"` included, since they are its definition of done. A platform
+   check runs only on the system its `platform:` line names — on any other computer preflight
+   skips it with `needs <platform>; this computer is <OS>`, and nothing makes it eligible here;
+   its merge gate wants a `checked-TOR-…:` line for every requirement it checks. A difference the
+   build cannot fix there is skipped on that system only (`Deferred: <TOR> on <platform>`), which
+   the build check allows; the final check's question about it always parks for the owner. An epic that resumes or starts
    over from a decided gate needs no `explicit` entry.
 
    **The queue from last time.** `launch.lastQueue` is the queue the owner confirmed for the
@@ -1269,7 +1276,8 @@ Leave out a part that has nothing to say.
     <see.was>; now: <see.proposed>). Keep it or change it: <clear>."
   - `unobserved`: "<tor> — nobody observed it. When you can: <clear>." `unproven`: "<label> —
     not proven: <what>. <clear>." `left`: "<label> — left as is: <what>. <clear>."
-    `deferred`: "<tor> — left for a later epic; <clear>." `claude-md`: "<label> — <what>.
+    `deferred`: "<tor> — left for a later epic; <clear>." `platform-fail`: "<what> — you left
+    it for later. <clear>." `claude-md`: "<label> — <what>.
     The changed lines: <claudeMd.lines>. <clear>." It never stopped the epic.
   - `skipsUnread`: one line, "Autopilot could not count skipped tests from your test command's
     output, so that check was off" — nothing to clear.

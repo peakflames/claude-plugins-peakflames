@@ -68,7 +68,8 @@ has findings). Run these steps instead of Phases
    - Not `status: Complete` → stop: `Reverify is for Complete epics. Epic <id> is <status> —
      reverify applies only after /peak-workflow:wrapup-epic <id> has completed it.`
    - `requirements: —` → stop: `Epic <id> lists no requirements, so there is nothing to
-     re-verify. Re-plan the work with /peak-workflow:add.`
+     re-verify. Re-plan the work with /peak-workflow:add.` — unless the epic is a **platform
+     check** (`kind: task` with `platform:` and `checks:` lines): then read **Platform check** below.
 2. Run `tor-lifecycle states --json`. The **scope** is the TOR IDs given after `reverify`, else
    every requirement this epic owns (`epic` = `<id>`) whose state is **Changed since verified**
    or **Verification failed** (a Disputed one counts by its `underlying_state`).
@@ -102,6 +103,30 @@ has findings). Run these steps instead of Phases
      default scope still hold a requirement that is not Verified).
 3. Print the scope as `TOR-… — <title> (<state>)` from one `tor-lifecycle titles` run, with the
    epic as `<id> (<slug>) — <Name>`.
+
+**Platform check.** A platform check owns no requirement: it re-checks other epics' requirements
+on one system and keeps the results in its own `checked-TOR-…:` lines. In place of item 2:
+- This computer must be that system — the same comparison as Step 1.1 item 0; otherwise stop
+  with its message.
+- Run `tor-lifecycle checks <id> --json`. The scope is the TOR IDs given after `reverify` (each
+  must be one of its `requirements` rows — otherwise stop and say what this epic checks), else
+  every row whose `state` is `failed`, `passed (stale)` or `not checked`. Empty → stop:
+  `Every requirement Epic <id> checks passed on <platform> at its current text — nothing to re-check.`
+- The `check` A finding and `historical_records` rules of item 2 apply; the Disputed, note and
+  C-finding rules do not.
+
+R3 runs as written (on this computer). A requirement whose tests here are still skipped with
+`Deferred: <TOR> on <platform>` is a FAIL (`its test is still skipped here`): the fix switches
+them back on. In R4, record with `mark <id> --checked-pass <TOR> … --checked-fail <TOR> "<what
+differs>"` (no `--reverified`). A FAIL goes through Step 1.3's **Platform check gate** questions
+first, without Fix now (reverify fixes nothing; code fixes go through `/peak-workflow:quick-fix`),
+and is recorded only when the owner leaves it for later — then put the `Deferred: <TOR> on
+<platform>` skip back on its failing tests here, the one test change reverify makes (committed in
+R5); "Stop" records nothing. When the earlier
+`checked-TOR-…:` reason carries `(#<N>)`, keep that number and do not offer a new issue. When a PASS replaces
+a `FAIL … (#<N>)` line, R6 asks `"TOR-… now passes on <platform>. Close issue #<N>?"` with
+`["Close it", "Leave it open"]` (not under autopilot) and on Close runs `gh issue close <N>
+--comment "Passes on <platform>: re-checked by /peak-workflow:wrapup-epic <id> reverify."`.
 
 ### R2: Branch
 
@@ -212,6 +237,16 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 
 ### Step 1.1: Load Context
 
+0. **A platform check runs on its own system only.** Read the epic's sidecar on the base branch
+   (`git show <base>:docs/implementation-plan/status/epic-<id>.md`, base `develop` > `main` >
+   `master`). When it has `kind: task` and a `platform:` line, compare that system with this
+   computer's before anything else (no checkout, no merge). The `platform:` words name Windows
+   (`Windows`, `Win11`), macOS (`macOS`, `Mac`, `OS X`) or Linux (`Linux`, or a distribution:
+   Ubuntu, Debian, Fedora, Arch, Mint, RHEL, CentOS); `uname -s` gives `Darwin` (macOS), `Linux`,
+   or `MINGW…`/`MSYS…`/`CYGWIN…` (Windows; so does `$OS` = `Windows_NT`). Different, or words
+   naming none of the three: stop with `Epic <id> (<slug>) — <Name> is a platform check on
+   <platform>; this computer runs <OS>. Verify it on a <platform> computer — a result from
+   another system is not this check's.`
 1. Use the project's `CLAUDE.md` content already loaded in your system context. Do not re-read it yet — item 1a re-reads it from the working tree after checkout.
 1a. **Check out the feature branch before reading any sidecar or spec content.** The sidecar and spec on `develop`/`main` may still say `Not Started` or `In Progress` — only the feature branch carries the implementer's updates. Locate the spec by filename only (no content read): `ls docs/implementation-plan/phase-*/epic-<id>-*.md`. Extract the **branch short name** from that filename: strip the directory path, the `epic-<id>-` prefix (`<id>` is an opaque string), and the `.md` suffix. For example, `epic-a3f2K7p-user-auth.md` → `user-auth`. If there is no suffix after `epic-<id>`, omit it. Then detect the branch with a reliable test — do **not** rely on `git branch --list … && echo "exists"` (always exits 0) or on `git checkout` failing silently:
    ```bash
@@ -263,7 +298,9 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 
        Re-run `check --base <base>` after each fix. Other findings are warnings: count them in
        Code Review Findings.
-    2. **Disputed requirements this epic touches.** It *touches* a requirement when its sidecar
+    2. **Disputed requirements this epic touches.** (A platform check does not touch a checked
+       requirement by adding its `Deferred: <TOR> on <platform>` skip: an overdue dispute on one
+       is listed in the report, not asked.) It *touches* a requirement when its sidecar
        `requirements:` lists it, or the branch changed a test that cites it
        — a line the branch added cites it:
        `git diff -U0 <base>...HEAD -- <test-directories> | grep '^+' | grep -oE 'TOR-[0-9]{2}-[A-Za-z0-9]{7}' | sort -u`
@@ -302,8 +339,20 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 4a. **Load TOR Requirements.** The epic is a **removal epic** when its sidecar has a `retires:`
     line: read its `## Removal` section (record, retired IDs, code to remove, done-when) for the
     Removal gate (Step 1.3); its anchors hold only guard requirements, or the line
-    `None — a removal epic; see Removal.`
-    - **No Requirements Anchors** — not a removal epic, and the spec has no
+    `None — a removal epic; see Removal.` It is a **task epic** when its sidecar has `kind: task`:
+    read its `## Done When` items for the **Task gate** (Step 1.3); its anchors hold the line
+    `None — a task epic; see Done When.` (zero anchors is valid here, and item 5 does not apply). A
+    task epic with no Done When item stops with start-epic Step 1 item 4a's message. A task epic
+    with `platform:` and `checks:` lines is a **platform check**:
+    - Item 0 has already confirmed this computer is the system its `platform:` line names.
+    - Run `tor-lifecycle checks <id> --json`; exit 1 → stop with each of its `problems`. Its
+      `requirements` rows are the **checked requirements**: Step 1.2 verifies each of them on this
+      computer exactly as it verifies an anchor (read "the anchors" there as this list), and the
+      **Platform check gate** (Step 1.3) decides what a FAIL means. They belong to their owning
+      epics: no Amendment, deferral, waiver or pending record here, and their owners' files are
+      never edited. A checked requirement's FAIL is decided only by the Platform check gate: Step
+      1.2b's comparison and Step 1.4b's per-TOR question skip it, and it never gets a Deferrals row.
+    - **No Requirements Anchors** — not a removal epic or a task epic, and the spec has no
       `## Requirements Anchors` section or the section lists no TOR ID: stop. `Epic <id> (<slug>) —
       <Name> has no Requirements Anchors, so there is nothing to verify it against. Re-plan it with
       /peak-workflow:add <description> (or add the requirements first with
@@ -550,6 +599,8 @@ own `--help` gives):
   `**Access rule:** owner-or-permitted-role`, or its Tech Stack records
   `Auth: local accounts now, org SSO deferred`, and this epic touched user data) — see below
 - Removal gate (removal epics only) — see below
+- Task gate (task epics only) — see below
+- Platform check gate (platform checks only) — see below
 - Deferred-value check (walking-skeleton epic only): `grep -nE 'TBD — set by the walking-skeleton epic|— unconfirmed|Board: not chosen|\*\*Not decided yet:\*\*' CLAUDE.md`
   on the feature branch must return nothing. Any hit is a FAIL — the skeleton owns resolving
   every one
@@ -565,6 +616,61 @@ others — Fix now or Stop, never deferred. Report PASS / FAIL per line with the
   with no symbol no longer exists.
 - **Guard requirements pass** — every anchor's Step 1.2 verdict is PASS (none → `N/A — no guard
   requirements`).
+
+**Task gate.** A task epic's definition of done (Step 1.1 item 4a); a quality gate like the others
+— Fix now or Stop, never deferred. Report PASS / FAIL per line with the evidence:
+
+- **Each Done When item** — check it yourself; the handoff's claims are not evidence. `(command)`:
+  run it and compare with the stated result. `(file)`: open it. `(look)`: ask the user to look,
+  as for an operator-observed requirement (Step 1.2 item 7) — what they say is the result,
+  recorded `operator-observed: <their words>`; when nobody can look now, end the session with no
+  verdict recorded, as Step 1.2 item 7 does. A `(look)` item that restates an operator-observed checked requirement of a
+  platform check takes that requirement's Step 1.2 item 7 observation: do not ask twice.
+- **No new behavior** — read `git diff <base>...HEAD -- . ':!docs/'`. A change to anything a user
+  or another system can observe (a screen, a message, an output, an API response, an exit code, a
+  file the product writes) that no live requirement states is a FAIL: `<file:line> changes <what>,
+  which no requirement states — it needs a requirement first (/peak-workflow:capture-requirements).`
+  Fix now means taking that change out. A change to how the product is built, run, tested or
+  structured passes.
+- **Regression floor** — the Tests gate (the full suite) passes: every live requirement still holds.
+
+In a platform check, a Done When item about the checked requirements' tests or the quality gates
+counts a requirement the Platform check gate left for later as met: its tests are skipped on
+`<platform>` only, with `Deferred: <TOR> on <platform>`.
+
+**Platform check gate.** A platform check's result (Step 1.1 item 4a): each checked requirement's
+Step 1.2 verdict on `<platform>`. Decide it before judging the Tests gate and the Task gate: a
+failing test that cites a checked requirement is decided here only, and after the answers the
+Tests gate is run again — that run is the one judged. A test the build already skipped here with
+`Deferred: <TOR> on <platform>` (its handoff's Platform differences) is not a pass: that
+requirement is a FAIL of this gate like any other. PASS lines need nothing more. For each FAIL (CANNOT VERIFY
+counts as FAIL here — the environment is the thing being checked), ask
+`"<TOR> fails on <platform>: <evidence>. Recommendation: <Fix now | Leave it for later | Stop> — <one clause why>. How to proceed?"`
+with options `["Fix now", "Leave it for later — ship with the failure recorded", "Stop — epic FAILs"]`:
+- **Fix now** — fix the code (never the requirement; switch back on any test skipped here with
+  `Deferred: <TOR> on <platform>`, never skip one), re-run
+  its Step 1.2 here, and run the full suite here. The suite was not run on the system where the
+  owner verified the requirement: say so on the report's line, with that system's **Tests:**
+  command as the check to run there before merging. Recorded `FIXED DURING WRAPUP` on its
+  Platform check line and in Code Review Findings, never as a Deferrals row. If it still fails, ask again without Fix now.
+- **Leave it for later** — skip each of its tests that fails here (or keep the build's skip), on
+  `<platform>` only, with the reason `Deferred: <TOR> on <platform> — <what differs>` (the test framework's skip-on-platform
+  form; under autopilot, record why in `.autopilot/test-changes.jsonl` as for any test changed
+  here), so the suite passes here and still runs the test everywhere else. The gate line passes
+  as `LEFT FOR LATER — <what differs>; skipped here: <path:name, …>`; Step 2.2
+  records it in a `checked-TOR-…:` line and `/peak-workflow:status` lists it under Left for Later until a
+  `wrapup-epic <id> reverify <TOR>` here passes. The requirement's own state is not touched — it
+  stays verified where its owner verified it. When the project is on GitHub (`gh repo view`
+  succeeds) and this session is not under autopilot (`AUTOPILOT_SCRATCH` is unset), ask
+  `"Open a GitHub issue for <TOR> failing on <platform>?"` with `["Open an issue", "No issue"]`.
+  On **Open an issue**, run `gh issue create --title "<TOR> fails on <platform>: <what differs, short>"
+  --body "<the requirement's title and Given/When/Then, what differs and the evidence, that its
+  tests are skipped on <platform> with Deferred: <TOR> on <platform> (the fix switches them back
+  on), and: found by platform check <id> (<slug>) — <Name>>"` and keep its number `#<N>`: the recorded reason ends
+  `(#<N>)`. Otherwise (no issue, not on GitHub, or under autopilot) it ends `(no issue yet)`.
+- **Stop** — the epic verdict is FAIL; nothing is recorded. When the requirement itself is what is
+  wrong on `<platform>` (a rule that cannot hold there), say the next step is
+  `/peak-workflow:capture-requirements <TOR>`, then a new `/peak-workflow:wrapup-epic <id>`.
 
 **Access-control check.** A quality gate, not a code-review note, on any epic that adds or changes
 user data in a project with sign-in — named provider or deferred. Record PASS / FAIL per line with the
@@ -655,9 +761,12 @@ Review the implementation for:
 
 **Verdict rule.** Per-TOR verdicts are **PASS / FAIL / CANNOT VERIFY** only — there is no
 "pass with exceptions". The epic verdict is **PASS** if and only if every TOR is PASS (including
-TORs fixed or amended during this wrapup) or every remaining non-PASS TOR carries a **human
+TORs fixed or amended during this wrapup; a platform check's checked requirements are not judged
+here — the Platform check gate alone decides them) or every remaining non-PASS TOR carries a **human
 waiver** or a **pending record** written here, AND every quality gate from Step 1.3 passes
-(including any `GATE DISCREPANCY` and the Removal gate; a failure the user accepted as pre-existing,
+(including any `GATE DISCREPANCY`, the Removal gate, the Task gate, and the Platform check gate —
+where a requirement left for later counts as passing, its failing tests skipped on that system
+only; a failure the user accepted as pre-existing,
 below, counts as passing), AND Step 1.1 item 3a left no blocking
 finding or unresolved overdue Disputed requirement. Otherwise the epic verdict is **FAIL**.
 
@@ -667,7 +776,8 @@ with options `["Fix now", "Stop — epic FAILs"]` only — a gate cannot be defe
 now, apply the fix and re-run that gate; if it still fails, the epic verdict is FAIL. Record the
 outcome in Code Review Findings (`fixed at wrapup` or `unfixed — epic FAILs`).
 
-**A failing check this epic did not cause.** Before asking about a failing gate or test, check
+**A failing check this epic did not cause.** (Not in a platform check for a test that cites a
+checked requirement: the Platform check gate alone decides that one.) Before asking about a failing gate or test, check
 whether this epic's change touches it (`git diff --name-only <base>...HEAD` against the failing
 tests and the code they exercise). If it does not, run just the failing tests on the base, in a
 scratch worktree (`git worktree add --detach <scratch> <base>`: detached, so it never holds
@@ -899,7 +1009,7 @@ implementer handoff had no Deferrals section. `Count:` is the number of rows; a 
 its row.)
 
 ## Counts
-- TOR Requirements: X/Y PASS, Z FAIL, C CANNOT VERIFY (V waived, F fixed at wrapup, A amended, P pending)
+- TOR Requirements: X/Y PASS, Z FAIL, C CANNOT VERIFY (V waived, F fixed at wrapup, A amended, P pending) [a platform check counts its checked requirements, `on <platform>`, with L left for later; a task epic writes `N/A — a task epic; see Task`]
 - Quality Gates: X/Y PASS (N/A gates are excluded from Y and listed after the count)
 - Tests: X passed, Y skipped, Z failed (R removed as redundant, C converted)
 
@@ -925,6 +1035,16 @@ skipped.)
   `<CR-ID> <kind> — <TOR(s), old → new for a supersede> — <record title> (approved via <approved_via>, by <approved_by>)`;
   then `Disputed: <TOR> — <title> (<CR-ID>, <N> days)` for each touched Disputed requirement under
   the threshold (one renewed or resolved here is listed once, by its record line); or "None"]
+
+## Task (task epics only — omit otherwise)
+Done When:
+- <item>: PASS (<evidence>) / FAIL — <what was seen> / NOT OBSERVED
+- No new behavior: PASS / FAIL — <file:line changes what>
+- Regression floor: PASS (full suite) / FAIL
+
+## Platform check (platform checks only — omit otherwise)
+On <platform> (this computer: <uname -s>), re-checking <N> requirement(s) of <owning epic labels>:
+- <TOR> — <title>: PASS / FIXED DURING WRAPUP / LEFT FOR LATER — <what differs> (#<N> | no issue yet)
 
 ## Removal (removal epics only — omit otherwise)
 Retires <CR-ID> — <record title>
@@ -994,7 +1114,7 @@ Titles come from the one `tor-lifecycle titles` run (Step 1.1 item 4a). An amend
 shows its successor (with its own verdict) plus a row for the old ID reading
 `SUPERSEDED → <successor> (<CR-ID>)`, whose Title is the `titles` line as printed and whose Test
 Reference is `—`; a pending one reads `PENDING (<CR-ID>)`. A removal epic with no guard
-requirements writes `None — a removal epic with no guard requirements`. Feature File is the path
+requirements writes `None — a removal epic with no guard requirements`. A task epic writes `None — a task epic`. Feature File is the path
 as `docs/requirements/NN-name.feature.md` in the report, handoff, and PR body alike.
 
 The Verdict line follows the rule in Step 1.4b. The Deferrals table, Counts, and Requirements
@@ -1060,7 +1180,11 @@ Update `docs/implementation-plan/status/epic-<id>.md`:
    `verified:` line per PASS from the current fingerprint (never type a fingerprint) and an
    `unverified:` line per pending TOR — without one, a failed requirement would read as verified
    underneath its dispute. Skip it when there is nothing to record (a removal epic with no guard
-   requirements).
+   requirements, a task epic).
+6. **Platform check only:** record its results in its own `checked-TOR-…:` lines —
+   `tor-lifecycle mark <id> --checked-pass <TOR> … --checked-fail <TOR> "<what differs> (#<N> | no issue yet)"`,
+   `--checked-pass` for every checked requirement that passed here, one `--checked-fail` per
+   requirement left for later. Never `--pass` or `--fail`: these requirements are not this epic's.
 
 Then locate the epic spec file — `grep -rl "epic-<id>" docs/implementation-plan/phase-*/epic-<id>-*.md` (or the glob `docs/implementation-plan/phase-*/epic-<id>-*.md` directly) — and rewrite its `**Status:**` header line to `**Status:** Complete — <today>` (same date just written to `completed:`), so the spec stays in sync with the sidecar.
 
@@ -1111,6 +1235,10 @@ This section is a record, not a decision point. It may list only:
 - Pending records written here (`TOR-… — recorded as pending in <CR-ID>; resolve with
   /peak-workflow:capture-requirements TOR-…`) and unassigned successors (`TOR-… — plan it with
   /peak-workflow:add`)
+- A task epic's after-merge check from its Description (`After pushing: <what to check>`)
+- A platform check's requirements left for later (`TOR-… — fails on <platform>: <what differs>;
+  on <platform>, fix it with /peak-workflow:quick-fix and switch its skipped tests back on, then
+  /peak-workflow:wrapup-epic <id> reverify TOR-…`)
 - Non-TOR observations from the Step 1.4 code review (tech debt, refactors) — never a defect a
   user would see in this epic's work, which is a Step 1.4b "Seen but not fixed yet" question
 

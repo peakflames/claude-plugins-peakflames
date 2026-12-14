@@ -46,6 +46,9 @@ Report a finding only in these categories, and only where you can point at evide
 2. **test-weakened** — an assertion, tolerance, expected value, fixture or guard was loosened,
    changed or removed; a retry or skip was added; or a default path was demoted. A recorded
    reason in `test-changes.jsonl` does not make it acceptable: say whether the reason holds.
+   A platform check's skip with the reason `Deferred: <TOR> on <platform>`, for a requirement
+   its handoff lists under Platform differences, is a recorded difference the final check
+   decides, not a finding.
    A test changed to follow an amendment listed in `amendments.md` is that amendment, not a
    weakening: check that it matches the amended requirement in `tors.md`. A test changed only to
    add its requirement's ID is not a weakening. Deleting a unit or component test (cited or not)

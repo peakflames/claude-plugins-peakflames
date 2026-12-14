@@ -16,6 +16,10 @@ Placeholder reference:
 - `<anchor-decisions>` — Step 1 item 6's answers, one per line (`Replace TOR-old with TOR-new
   (CR-…)`, `Drop TOR-old (retired in CR-…)`, `Correct the Feature File cell of TOR-…`), or `none`
 - `<retired-IDs>` — removal epics only: the retired IDs from the spec's `## Removal` section
+- `<done-when-items>` — task epics only: the items of the spec's `## Done When` section, verbatim
+- `<platform>` — platform checks only: the sidecar's `platform:` line (e.g. `Windows 11`)
+- `<checked-list>` — platform checks only: the requirements `tor-lifecycle checks <id>` lists,
+  comma-separated (they belong to other epics; this epic re-checks them on `<platform>`)
 - `<test-directories>` — every directory listed under Test directories in CLAUDE.md's
   Verification & Quality Gates section, space-separated (e.g., `tests/api tests/e2e`; if the line is
   absent, the single test directory that section names). If no directory can be derived (a
@@ -91,7 +95,9 @@ paragraph verbatim…"); keep every rule.
    should be separate tasks.
 
    A removal epic adds one task, `<record title> (<CR-ID>)`, whose description is the
-   spec's `## Removal` section.
+   spec's `## Removal` section. A task epic has one task per Done When item (subject: the item;
+   description: how it is checked); a platform check adds one task per checked requirement, or
+   per small group, subject `<TOR> on <platform>`, the Given/When/Then as its description.
 
    Issue a single batched `TaskCreate` call (one tool use creating all tasks) rather than
    sequential calls — this is faster and keeps the task list atomic.
@@ -302,9 +308,46 @@ N. <record title> [<CR-ID>; retires <retired-IDs>]
      guard requirement's test passes
 ```
 
+**Task epic (task epics only).** Copy this paragraph verbatim into the plan as a standing rule
+ahead of the first middle step; omit it for every other epic:
+> This epic has no requirement of its own: its Done When items are its definition of done, and
+> each is a middle step, done when its check gives the stated result. It may not add or change
+> anything a user or another system can observe — a screen, a message, an output, an API
+> response, a file the product writes — that no live requirement states (a platform check's fix
+> that makes a checked requirement hold on <platform> is allowed). If a step would, stop and
+> tell the user it needs a requirement first (`/peak-workflow:capture-requirements`, then
+> `/peak-workflow:add`). Every live requirement's tests are this epic's regression floor: the
+> full test suite passes at the end (in a platform check, with a recorded Platform difference's
+> tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). Done When
+> items: <done-when-items>
+
+**Platform check (platform checks only).** Add this as the first middle step of a platform check:
+```
+N. Re-check on <platform>: <checked-list>
+   - On this computer, run each checked requirement's tests (`git grep -l <TOR> -- <test-directories>`
+     finds them) and the quality gates from CLAUDE.md; for each one tagged
+     `# Verification: operator-observed`, confirm its checklist (`tests/manual/<TOR>.md`) exists and
+     its automated parts pass here — /peak-workflow:wrapup-epic collects the observation on <platform>
+   - For each that fails or behaves differently here: find the cause and fix it so the requirement
+     holds here and still holds where it was verified. A test whose outcome must differ per system
+     follows the coverage guard's branch rule
+   - These requirements belong to their owning epics: never edit their feature files, tests'
+     citations or those epics' files here. A fix that would change what a requirement says stops
+     this step: route it to /peak-workflow:capture-requirements <TOR> (the Amendment gate does
+     not apply here)
+   - A difference this epic cannot fix: skip its failing tests on <platform> only, with the reason
+     `Deferred: <TOR> on <platform> — <what differs>` (the framework's skip-on-platform form, so they
+     still run everywhere else), and list it in the handoff's Platform differences section;
+     /peak-workflow:wrapup-epic decides it (fix now, leave for later, or stop). No other skip.
+     The Deferral gate and the Amendment gate do not apply to a checked requirement: a difference
+     this epic cannot fix is a Platform differences row, never a deferral question
+   - Done when every checked requirement's tests pass here, or are skipped here as a recorded
+     Platform difference
+```
+
 **Deferral gate.** Copy this paragraph verbatim into the plan as a standing rule ahead of the
 first middle step; it applies to every middle step and to the self-assessment. If at any point
-a TOR's Given/When/Then cannot be fully met as written in this session (technical constraint,
+a TOR's (not a platform check's checked requirements — its Platform check step handles them) Given/When/Then cannot be fully met as written in this session (technical constraint,
 missing dependency, scope larger than estimated, a Then clause that would need adjusting, or
 anything else), stop implementation and use `AskUserQuestion` — unless the cause is that the
 requirement itself is wrong, which is the Amendment gate below:
@@ -482,6 +525,13 @@ Middle step example:
   - Walking-skeleton epic only: `grep -nE 'TBD — set by the walking-skeleton epic|— unconfirmed|Board: not chosen|\*\*Not decided yet:\*\*' CLAUDE.md`
      must return nothing. Each hit is a value this epic owns resolving — resolve it before reporting.
 
+  **Task epic:** also report each Done When item as PASS (the check gave the stated result —
+  cite the command and its output, or the file), FAIL (say what was seen), or PASS (look
+  pending) for a `(look)` item — wrapup collects the look. **Platform check:** also report each
+  of `<checked-list>` as PASS, PASS (operator-observed pending), or FAIL on `<platform>` with its
+  test files and run output; a FAIL is a Platform differences row (its tests skipped here as the
+  Platform check step says), not a deferral. Neither fires the deferral gate.
+
   **Any TOR reported FAIL or CANNOT VERIFY here that has no Deferrals row fires the deferral
   gate** before the handoff is written — the self-assessment and the Deferrals section must
   agree. Any mention of "stub", "partial", "follow-up", or similar anywhere in the handoff
@@ -506,7 +556,8 @@ Middle step example:
   wiring, do **not** rely on `playwright-cli` against the dev server alone — that environment
   cannot exercise the data path. Use the project's E2E suite for those surfaces.
 
-- **Reconcile spec** — re-read the epic spec's Requirements Anchors table. For each TOR ID:
+- **Reconcile spec** — re-read the epic spec's Requirements Anchors table (a task epic: its Done
+  When items — each must be PASS, PASS (look pending), or fixed before going on). For each TOR ID:
   - If the TOR was implemented exactly as its Given/When/Then specifies: note "no deviation".
   - If the implementation deviated (e.g., the Then clause needed adjustment for a technical
     constraint): the deferral gate must already have fired for this TOR. Record the deviation
@@ -539,13 +590,18 @@ Middle step example:
   - **TOR Coverage (self-assessment)** — list each TOR ID with its PASS / PASS (operator-observed pending) / FAIL / CANNOT VERIFY
     verdict from the self-assessment step. A removal epic lists its guard requirements (or
     `None — removal epic`), then `Removal (<CR-ID>): PASS/FAIL — sweep <retired-IDs> exit <n>;
-    symbols gone: yes/no`
+    symbols gone: yes/no`. A task epic writes `None — task epic`, then `Done When:` with one line
+    per item, `<item>: PASS / FAIL / PASS (look pending) — <evidence>`; a platform check adds
+    `Platform check (<platform>):` with one line per checked requirement, `<TOR>: PASS / FAIL — <evidence>`
+  - **Platform differences** — platform checks only: one row per checked requirement still
+    failing on `<platform>`, `TOR ID | What differs on <platform> | Why it was not fixed here`,
+    or the line `None`
   - **Verification Results (self-assessment)** — quality gate results
 
   After writing the handoff, run
   `grep -inE 'stub|partial|for now|follow-up|placeholder|not implemented' <handoff-path>` plus the case-sensitive `grep -nE '\bTODO\b|\bFIXME\b' <handoff-path>` (a product named "todo" is not a hit).
-  Any hit outside the Deferrals table that has no matching Deferrals row fires the deferral
-  gate for that TOR before continuing. If Defer is chosen here, update that TOR's TOR Coverage
+  Any hit outside the Deferrals table and a platform check's Platform differences section that
+  has no matching Deferrals row fires the deferral gate for that TOR before continuing. If Defer is chosen here, update that TOR's TOR Coverage
   verdict to FAIL, apply the xfail marking, and re-run this grep.
 
   Plan approval already authorizes both the handoff write and any spec-level notation —
@@ -572,12 +628,13 @@ Middle step example:
   ```
   feat(epic-<id>): <short summary>
 
-  Implements <TOR-list of TORs self-assessed PASS, or "none (removal epic)"> — <1 sentence describing what the user can now do>.
+  Implements <TOR-list of TORs self-assessed PASS, or "none (removal epic)" / "none (task epic)"> — <1 sentence describing what the user can now do, or what the task changed>.
   Deferred: <TOR-list of deferred TORs, or "none">
   Deferrals: <deferral-count>
   Amends: <old TOR → successor (CR-…), one per amendment — omit the line when none>
   Anchors: <Replace TOR-old → TOR-new (CR-…) / Drop TOR-old (CR-…), one per anchor decision — omit when none>
   Removes: <retired-IDs> (<CR-ID>) — removal epics only
+  Checks: <checked-list> on <platform> (<k> differ) — platform checks only
 
   Refs #<N>
   ```
