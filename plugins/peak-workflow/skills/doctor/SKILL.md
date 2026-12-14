@@ -755,7 +755,7 @@ source issue, the batch size and answers (Step 4), the grouping rule, every leve
 workers returned, one numbered step per batch in run order (tests first: a later lift then has
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
-convention check not yet labelled and every Borderline item, and the Hand edits step last.
+convention check not yet labelled, every orphan whose behavior the product may keep (`Must the product keep <behavior>?`) and every Borderline item, and the Hand edits step last.
 
 **Writing the plan and report** (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` governs every
 line):

@@ -170,7 +170,7 @@ is not a plain approve included:>
     `Remove redundant tests — batch` step in place (taking the decision out of its `Needs:` line) — `(convention; keep — label <CLAUDE.md
     section>)`, `(convention; move — <script>)` or `(convention; owner decided)`, the script's
     `CLAUDE.md` line going into the Hand edits step. When every Remove step is already ticked, it
-    adds a letter-ID step with the same `Remove redundant tests — batch` opening and that entry;
+    adds a letter-ID step with the same `Remove redundant tests — batch` opening and that entry (the next letter after the last test step when the plan has no Remove step). Either way the step's counts and its `empties` line are recomputed;
   - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
   - a step that **adds a requirement** (an orphan decision's "Promise it" answer) names its owning epic in each
     entry (`owning epic: <id> (<slug>)` or `no owning epic`) and costs "one check of it by that

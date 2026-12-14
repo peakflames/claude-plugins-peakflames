@@ -93,7 +93,7 @@ Follow these steps exactly:
        or check script the project already runs, or a new one beside them), run the script, then
        delete the test like a delete entry (item 2's cleanup applies). Wire it into the project's
        check gate so it keeps running; the `CLAUDE.md` line naming the script goes in the plan's
-       Hand edits step (item 4, which does not add it twice). The script is not a test, so the
+       Hand edits step (item 4 adds it there unless the plan already has it). The script is not a test, so the
        no-new-tests rule does not apply to it. Recompute the step's counts and `empties` line.
 
      Entries that change a kept test:
@@ -544,7 +544,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
 
    These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch (a plan step ticks its box in a `docs:` commit saying why). When the args carry no batch number, use `batch 1` in the subject.
 3a. **Tighten batch** (`Tighten partly testing tests …`) — per entry, add the named assertions to the existing test, drop its `(in part)` mark, and run it. A tightened test that fails against the product is a real bug, not a test mistake: ask `"<path::name> now fails: <reason>. How to proceed?"` with `["Drop this entry", "Stop"]` and print a `/peak-workflow:quick-fix <bug>` line. No test is deleted, so item 1's guard does not apply. The reverify each TOR needs is the plan's next step, in a fresh session; outside a plan, print `/peak-workflow:wrapup-epic <owning epic> reverify <TOR>` per TOR.
-4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.` For each `CLAUDE.md` line that names a deleted test, file, helper or export (`git grep -n -F '<name>' -- CLAUDE.md`), print `CLAUDE.md:<line>: names <what went> — update it by hand.` A plan step also adds each to the plan's last step, Hand edits to `CLAUDE.md`.
+4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.` For a convention move, also print `CLAUDE.md: name <script> as the check for <section> — add it by hand.` (a plan step adds it to the Hand edits step unless already there). For each `CLAUDE.md` line that names a deleted test, file, helper or export (`git grep -n -F '<name>' -- CLAUDE.md`), print `CLAUDE.md:<line>: names <what went> — update it by hand.` A plan step also adds each to the plan's last step, Hand edits to `CLAUDE.md`.
 5. **Commit** — run the fast gates (Step 4 item 3) first; they must pass. Run `tor-lifecycle check --base <base-branch> --json` and fix any blocking C finding (a cite this batch added names an ID that is neither live nor in a Change Record). Ask Step 4 item 4's manual-verification question (skipped as it says). Run `git branch --show-current` (must equal the hotfix branch), stage by specific path (deletions included; check `git status` shows every deletion staged; a plan step's plan file with its box ticked, per the Plan-step protocol), and commit `test: remove <N> redundant tests (doctor batch k)` — N counts test definitions removed, a whole file counting each test in it (convert batch: `test: convert <N> TORs to system-level tests (doctor batch k)`; tighten batch: `test: tighten <N> tests of partly tested requirements (doctor step <id>)`). Body, one line each (`kept by` comes from item 5c's result, not the args); keep it short — group what repeats. A long test name may be shortened in the body to its first words and `…` while it stays unique in its file (entries never shorten one: they locate tests by it):
    - `Removed: <path> — <kind>; <N> tests; TORs kept by <kept test files>` for a whole file — name the kept test files, not each test; write a full `path::name` only for a TOR with a single kept test (`<TOR> kept only by <path::name>`). TORs kept by the same tests share one line;
    - `Removed: <path::name> — <kind>; <TOR> kept by <path::name>` (one test);
@@ -554,7 +554,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports, emptied files and tooling lines;
    - convert: `Converted: <TOR> — <old entries> → <path::name>`, or `Converted: <TOR> — <path::name> (old tests stay until the step that empties <old file>)` when the old file stays for a later step; `Deferred: <entry> — needs <computer>`; `Not carried over: <case> — <old test>`.
-   - a batch of convention keeps only uses the subject `test: label <N> convention checks (doctor batch k)`;
+   - a delete batch whose N is 0 (keeps, cites, recites and moves only) uses the subject `test: update <M> kept tests (doctor batch k)`, M counting the tests changed; `k` is the step's batch number, or a letter-ID step's own ID (`7a`);
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
    No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply.
