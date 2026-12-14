@@ -15,10 +15,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Parked owner-only questions** — pushes, checklists, the board and Safety changes wait, and the run asks them together at its end.
 - **`[agents]` settings** — `docs/.peak-workflow.toml` sets the audit workers' and step agents' model and effort; audit workers default to Sonnet.
 - **Recording plan decisions** — an Answer line under the ticked decision; letter step IDs (`7a`) instead of renumbering; `TOR-NN-NEWk` placeholders.
+- **Trusted step agents** — every delegated brief says the agent may act without asking; pushes, checklists, Safety changes and unsettled questions stay the owner's.
+- **`continue --all` answers open plan decisions** — under a Delegation line the coordinator answers each first and records it; owner-only decisions wait for the end.
+- **Interrupted or stray work stops `--all`** — leftover branches and uncommitted changes are checked before any write; a rerun resumes from the plan file.
+- **Review lists marked by a fresh agent** — under delegation, a non-drafting agent marks it, recording every mark but a plain approve.
 
 - **Doctor cleanup plan in the repo** — each run writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch. Refs #56.
 - **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
-- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh session; each prompt a bare fenced block.
+- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh context; each prompt a bare fenced block.
 - **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
 - **Recite, move, expect and tighten steps** — doctor fixes wrong cites, misplaced tests, imported expected values and partial tests.
 
@@ -33,6 +37,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`generalised_when` setting** — `[lifecycle] generalised_when` decides whether a procedure replaced by its action counts as narrowing (default) or needs a supersede.
 - **Reword batch** — `capture-requirements` Step 3D drafts one review list for many over-specified requirements, then applies the approved ones in one branch and record.
 - **`tor-lifecycle supersede`** — writes the successor block, appends the record's `[[changes]]` entry, swaps the tracing entry, and optionally retargets citing tests.
+- **Checklist-only requirements in reword batches** — the owner performs each checklist once when the batch is applied; the requirement keeps its ID.
+- **Closing a review list unapplied** — a `Closed unapplied` line, or a newer plan's `Closes … not applied`, frees its requirements for redrafting.
+- **One-requirement changes as plan steps** — `capture-requirements <TOR> … (plan …, step …)` commits on its branch, ticks its box and ships.
 - **Retire `removal = "tests"`** — for requirements only tests cite; a quick-fix clears the citations, and several retirements for one reason share a record.
 - **Requirements must be about the product** — 3A.2's subject test keeps test, build and repository conventions out; they go to `CLAUDE.md` instead.
 
@@ -50,6 +57,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Testing rule: no system level** — requirements about the project's own tooling are routed to `capture-requirements` to retire or restate, never converted.
 - **Testing rule: cross-cutting cover** — per-screen tests of a UX Baseline or Tool Hygiene requirement together count; the guard protects each screen's last test.
 - **Testing rule: citing** — cite with a comment above the test (above `test.each` for parametrised ones); a mention elsewhere neither covers nor joins the guard.
+- **Testing rule: branch cover** — one test per platform, window or table, each checking its branch's whole Then, together cover the requirement.
 - **Testing rule: host defaults** — a seam drawing another platform's chrome keeps the host's framework defaults; tests exclude them explicitly with a comment.
 - **quick-fix delete batches unlimited** — several batches may run in one session; plan mode, ship mode and manual verification are not re-asked for doctor batches.
 - **quick-fix cleanup order** — lint first, then dead code plus a grep of imported symbols, then comments and current-state docs naming what went.
@@ -61,6 +69,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Doctor routes over-specified requirements to reword batches** — draft, owner review and apply steps replace per-requirement sessions; "not about the product" requirements are retired together.
 - **quick-fix copy lifts reword when narrowing** — same ID and no reverify when eligible; supersedes use `tor-lifecycle supersede`.
 - **`capture-requirements` dirty-tree rule** — stops only when uncommitted changes touch files it writes; stages by path.
+- **Doctor decisions ask about the product** — each answer is defined with its cost; Blocks names the step it holds; a wording-only choice says so.
 - **`discover` keeps test strategy out** — vision and ConOps describe the product; testing and build conventions are printed as `CLAUDE.md` hand edits.
 
 ## [3.3.0] — 2026-12-11
