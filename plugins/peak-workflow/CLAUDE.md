@@ -16,7 +16,7 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `setup` | Audit CLAUDE.md — ask only what the user alone knows, default the rest behind one confirmation; stub architecture/design-notes docs (run once before discover) |
 | `discover` | Adaptive interview → product-vision.md + concept-of-operations.md |
 | `mockup` | UI projects only — screen inventory (`S-NN`), per-scenario flows, grayscale wireframes; concretizes ConOps steps |
-| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement (or retires several for one reason); `reword-batch` (Step 3D) drafts a review list of many over-specified requirements and applies the approved ones as narrowing rewords, same IDs; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
+| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement (or retires several for one reason); **Add mode** (Step 3E, a doctor plan step `Add requirements — … (plan …, step …)`) writes the requirements a doctor decision promises and joins each to the epic that built it for a fresh check; `reword-batch` (Step 3D) drafts a review list of many over-specified requirements and applies the approved ones as narrowing rewords, same IDs; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
 | `plan-project` | Derive epics from TOR IDs → phase indexes + epic specs + sidecars |
 | `add` | Add new epic(s) referencing existing TOR IDs |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
@@ -41,7 +41,7 @@ under the testing rule, or cited, on their own lines) is listed on the closing s
   feature number named in any Change Record is reserved forever
 - A change in meaning gets a **new ID** (a `supersede` record names the successor); only a
   `reword` with passing test evidence keeps the ID — same meaning, or a **narrowing** reword
-  (capture-requirements L3 step 4: the new text only removes or generalises detail and the
+  (capture-requirements L3 step 4: the new text only removes detail or changes how it is reached, and the
   unchanged citing tests still pass, so they check a superset; its record lists the `removed`
   clauses and the old `text`). Whether a generalised When (a procedure replaced by the action it
   performs) counts as narrowing is the project's `[lifecycle] generalised_when` setting

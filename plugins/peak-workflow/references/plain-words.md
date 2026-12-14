@@ -69,7 +69,7 @@ Requirements and their records:
 - *Change Record* — a small file in `docs/requirements/changes/` saying what changed in a
   requirement, why, and who approved it.
 - *reword* — change a requirement's text and keep its ID; the tests that name it must pass
-  unchanged. *narrowing reword* — a reword that only removes or loosens detail.
+  unchanged. *narrowing reword* — a reword that only removes detail or changes how it is reached.
 - *supersede* — replace a requirement with a new one under a new ID; every test and document
   naming the old ID moves to the new one, and the requirement is checked again.
 - *retire* — withdraw a requirement for good; its tests (and code) are removed afterwards.

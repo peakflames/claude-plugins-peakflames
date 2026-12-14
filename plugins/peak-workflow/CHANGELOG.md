@@ -8,6 +8,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.5.0] — UNDER DEVELOPMENT
 
+### Added
+
+- **`capture-requirements` Add mode** — runs doctor plan steps that add requirements, on its own `docs/add-<stamp>` branch.
+- **Convention keep and move entries** — quick-fix Remove batches label or move a convention check as the owner decided.
+
+### Changed
+
+- **A requirement a plan adds joins the epic that built it** — a fresh agent verifies it, then it is appended to that epic.
+
+### Fixed
+
+- **Narrowing rule refuses a widened scope** — a Then or When covering more things is a supersede, whatever the title promises.
+
 ## [3.4.0] — 2026-12-13
 
 ### Added
