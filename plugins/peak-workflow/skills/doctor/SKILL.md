@@ -199,13 +199,14 @@ high); this is a recommendation, not enforced.
      branch is left (item 2).
    - `FAILED`, a merge conflict, a failed gate, or any check above missing: stop the run at this
      step and print the agent's report verbatim. Never repair, finish or revert its work.
-   - `PARKED`: record the gate — the question, its options, the step, its branch, and what
+   - `PARKED`: record the gate — the question, its options, the step, its branch (`none` when it
+     parked before writing anything, as `/add`'s adopt form does), and what
      "Decide later" costs — and go on. A parked step that blocks no later step stops nothing.
 6. **End**, when no step can run.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
-     with the answer in the brief, on its `wip:` branch, then go back to item 3. Decide later leaves
+     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3. Decide later leaves
      the step unticked and its branch in place.
    - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it
