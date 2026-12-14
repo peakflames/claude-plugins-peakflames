@@ -146,8 +146,9 @@ and asks none of them again. It is the only form of this skill that commits.
      requirement (<CR-ID>)`.
    - It must not be a `# Safety` requirement: Safety work is owner-run, so it gets a normal
      `/peak-workflow:add`.
-   - At least one test must cite it (grep the `CLAUDE.md` Test directories for the ID). With none
-     it is not built, and needs a normal `/peak-workflow:add`.
+   - At least one test must cite it: grep the `CLAUDE.md` Test directories, `tests/manual/` and
+     `tests/hil/` for the ID (an operator-observed TOR's checklist counts, as the coverage guard
+     says). With none it is not built, and needs a normal `/peak-workflow:add`.
 
    For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
    before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
@@ -165,20 +166,26 @@ and asks none of them again. It is the only form of this skill that commits.
    files (count `states` rows by `epic`, then each epic's phase from the phase indexes); on a tie,
    the later phase. Never create a new phase. This is a judgment call: under Delegated mode add a
    line under the plan's `## Choices made for you` (`Step <id> — which phase adopts <TORs>: <phase>
-   — <why>. To reverse: move the epic's file and phase-index row to another phase.`).
+   — <why>. To reverse: move the epic's file and phase-index row to another phase and fix its **Phase:**
+   line.`).
 4. **Branch** (in place of Step 6's rule): with the plan suffix, check out and pull the base as
-   `quick-fix` Step 3 item 2 does, then `git checkout -b docs/adopt-<id>-<kebab-name>`. Without
+   `quick-fix` Step 3 item 2 does, run item 1's checks again on the freshly pulled `states` (a TOR
+   claimed on origin since is left out now, before anything is marked), then `git checkout -b
+   docs/adopt-<id>-<kebab-name>`. Without
    it, on `develop`, `main` or `master`, `git checkout -b docs/adopt-<id>-<kebab-name>`; on any
    other branch, write there. Never `docs/add-…`: capture-requirements Add mode uses that
    family.
 5. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,
    `implemented:` and `completed:` today, `handoff: —`, `requirements:` the adopted TORs. Then
-   **verify**: one fresh `general-purpose` verifier sub-agent for the epic (never a fork), given
-   every adopted TOR's Scenario block (`tor-lifecycle text <TOR>`), the repository root, the Test
-   directories and test command from `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b
-   (`<base-branch>` there is this branch's base). Under Delegated mode this is `NEEDS AGENT:
-   verify the adopted requirements <TORs> — <that brief>`, never done inline. After it returns,
-   one call: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail
+   **verify**: fresh `general-purpose` verifier sub-agents (never a fork), one per feature file of
+   the adopted TORs, split again past 15 TORs, each given its TORs' Scenario blocks
+   (`tor-lifecycle text <TOR>`), the repository root, the Test directories and test command from
+   `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b (`<base-branch>` there is this
+   branch's base), with its operator-observed bullet for a TOR whose block carries `#
+   Verification: operator-observed` (the owner performs the checklist now; under Delegated mode
+   that is owner-only, so the step parks as Delegated mode item 2 says). Under Delegated mode each
+   verifier is a `NEEDS AGENT: verify the adopted requirements <TORs> — <that brief>`, in turn,
+   never done inline. After every verifier has returned, one call: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail
    <TOR> "<reason>"` (each TOR in `--pass` or `--fail`, never both).
 
    A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does (this form
@@ -190,7 +197,8 @@ and asks none of them again. It is the only form of this skill that commits.
    every file this form wrote (`rm` the sidecar, and the spec if written) and restore the plan
    (`git checkout -- <plan file>`) **before** leaving the branch — uncommitted files would follow
    the checkout — then, when item 4 created the branch, `git checkout <base>` and `git branch -D
-   docs/adopt-<id>-<kebab-name>`. Nothing is ticked.
+   docs/adopt-<id>-<kebab-name>`. Nothing is ticked. Print the next step: `Fix <TOR> with
+   /peak-workflow:quick-fix <the verifier's reason>, then run this step again.`
 6. **Spec**, once the verifier has returned: Step 6's template, with these differences —
    `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh issue view`: `gh` is owner-only under
    `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and
@@ -356,8 +364,8 @@ Skip this step only if the epic is entirely greenfield with no connection to exi
 **Branch first.** If the current branch is `develop`, `main`, or `master`, run
 `git checkout -b docs/add-<kebab-name>` (the first epic's kebab name) before writing anything —
 planning changes reach the base only by a merge. On any other branch (a `docs/` branch from
-capture-requirements or triage, an epic branch), write there. An adopt request with a plan suffix
-branches by Step 2.0c item 4 instead.
+capture-requirements or triage, an epic branch), write there. An adopt request branches by Step
+2.0c item 4 instead.
 
 Create the epic spec file(s) following the **required structure** below. `/peak-workflow:start-epic` and `/peak-workflow:wrapup-epic` depend on this exact format — particularly the Requirements Anchors table.
 
