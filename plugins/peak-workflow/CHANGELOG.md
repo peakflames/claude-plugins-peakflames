@@ -6,6 +6,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.5.0] — UNDER DEVELOPMENT
+
 ## [3.4.0] — 2026-12-13
 
 ### Added
