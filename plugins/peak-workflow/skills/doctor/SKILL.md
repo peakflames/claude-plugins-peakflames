@@ -399,7 +399,7 @@ the tooling stays), in a fresh context — then a quick-fix step, `Clear the cit
 | No test or checklist names it (`git grep -l -w <TOR> -- <test dirs>` finds none; a `tests/manual` checklist counts — the owner performs it at the batch's Apply) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
 | Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
-**What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
+**What a batchable fix costs.** A lift that only removes detail or changes how it is reached is a *narrowing
 reword* (capture-requirements L3 step 4): same ID, no test's checks change, no reverify — one review
 list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
 block whose second promise is behavior of its own costs more: a new requirement for that part,

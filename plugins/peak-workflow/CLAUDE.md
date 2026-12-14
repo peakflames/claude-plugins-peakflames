@@ -41,7 +41,7 @@ under the testing rule, or cited, on their own lines) is listed on the closing s
   feature number named in any Change Record is reserved forever
 - A change in meaning gets a **new ID** (a `supersede` record names the successor); only a
   `reword` with passing test evidence keeps the ID — same meaning, or a **narrowing** reword
-  (capture-requirements L3 step 4: the new text only removes or generalises detail and the
+  (capture-requirements L3 step 4: the new text only removes detail or changes how it is reached, and the
   unchanged citing tests still pass, so they check a superset; its record lists the `removed`
   clauses and the old `text`). Whether a generalised When (a procedure replaced by the action it
   performs) counts as narrowing is the project's `[lifecycle] generalised_when` setting

@@ -235,7 +235,7 @@ Follow these steps exactly:
      On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
      (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on each
      current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
-     **narrowing-eligible** (L3 step 4: it only removes or generalises detail — a quoted text
+     **narrowing-eligible** (L3 step 4: it only removes detail or changes how it is reached — a quoted text
      replaced by what it means is the usual copy lift) → a **narrowing reword**, same ID, used in
      place of a supersede: no successor, no test retargeted, no reverify (item 5a); **meaning
      change** → a **supersede**. A copy lift may mix them: one `reword` record for the narrowing

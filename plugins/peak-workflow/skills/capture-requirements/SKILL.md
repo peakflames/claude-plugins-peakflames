@@ -338,26 +338,35 @@ change: a wrong "meaning change" costs one ID swap, a wrong "reword" is a false 
 4. **Narrowing?** (only when step 2 said yes) The edit is **narrowing-eligible** — a reword that
    keeps the ID — when all of these hold:
    - **Nothing added.** Every Given, When and Then clause of the new block is in the old block,
-     the same or more general: a clause removed (a procedure, an unpromised count, order or
-     timing, a second promise another TOR owns, quoted copy), or a literal replaced by what it
-     means (`contains "No projects yet"` → `says the user has no projects`). No outcome added or
-     changed, no scope word made stricter, no number tightened, and the title promises no more
-     than before.
-   - **A generalised When — one switch.** A Given or When whose key-by-key procedure is replaced
-     by the domain action it performs (`presses Escape` → `closes the palette`; `with Tab and
-     Shift+Tab only` → `with the keyboard alone`) widens what the requirement covers: any way of
-     doing it now counts, while the test still does it one way. The project decides this once, in
-     `docs/.peak-workflow.toml` `[lifecycle] generalised_when`: `"narrowing"` (the default when
-     absent) — it counts as narrowing while each citing test still performs that action one
-     concrete way, the representative case, as one screen's test stands for "every screen";
+     the same, or more general only in how it is reached or in a literal replaced by what it
+     means: a clause removed (a procedure, an unpromised count, order or timing, a second promise
+     another TOR owns, quoted copy), or a literal replaced by what it means (`contains "No
+     projects yet"` → `says the user has no projects`). No outcome added or changed, no scope word
+     made stricter, no number tightened, and the title promises no more than before. *The set of
+     things a clause covers (screens, tables, dialogs, files, inputs, platforms, kinds of use,
+     actors) never grows.*
+   - **A generalised When — one switch.** A change of **means** only: a Given or When whose
+     key-by-key procedure is replaced by the domain action it performs (`presses Escape` →
+     `closes the palette`; `with Tab and Shift+Tab only` → `with the keyboard alone`), by the same
+     actor, doing the same action, on the same things. Any way of doing it now counts, while the
+     test still does it one way. The project decides this once, in `docs/.peak-workflow.toml`
+     `[lifecycle] generalised_when`: `"narrowing"` (the default when absent) — it counts as
+     narrowing while each citing test still performs that action one concrete way;
      `"supersede"` — it is a meaning change (keep the procedure, or supersede). Name the case in
      every review list and record (`generalised When: <old> → <new>`), whichever the setting.
+   - **A widened set is never a generalised When.** A When or Then whose covered set gains a
+     member (`three tables` → `any of its tables`; app use → app or Terminal use; one screen → every
+     screen showing the status) is a meaning change, whatever the title promises and whatever the
+     `generalised_when` setting. For each generalised clause, list what the old one covered and what
+     the new one covers. Every new member must be checked by a citing test, or be the same action on
+     the same things done another way; otherwise the change is not narrowing.
    - **The tests still check it.** Every citing test passes **unchanged** at the commit the record
      names (L5 choice 2). No citing tests → not eligible.
    - **Not `# Safety`.** A Safety requirement that says less is decided as a supersede.
 
    Why the ID can stay: the tests that verified the old text check a superset of the new text,
-   so Verified stays true. Adding or changing an outcome is never narrowing. A `bundled` block
+   so Verified stays true. Adding or changing an outcome is never narrowing, and neither is a Then
+   whose covered set grows. A `bundled` block
    whose second promise is real behavior of its own is narrowed only together with moving that
    promise to a new requirement (L5 choice 2, **Split**).
 
@@ -509,7 +518,7 @@ requirement the removal does not actually touch; name it in the summary with the
 **A requirement that quotes UI copy, or carries another over-specified detail** (procedure, over-constrained, bundled — written before 3A.2a, or by hand): write the new block in the
 outcome form (3A.2a) — lifting every quoted copy or label in the block, not only the changed
 text, and every procedure, over-constrained, or bundled detail in it too. Run L3 on it: a lift
-usually only removes or generalises, so when it is **narrowing-eligible** recommend **Reword
+usually only removes detail or changes how it is reached, so when it is **narrowing-eligible** recommend **Reword
 (narrowing, same ID)** and say *"same ID, no test's checks change, no reverify; later changes to this
 text need no record."* Otherwise recommend **Supersede** and say *"one new ID now; later changes
 to this text need none."* A supersede that removes a `procedure`, `over-constrained`, or
