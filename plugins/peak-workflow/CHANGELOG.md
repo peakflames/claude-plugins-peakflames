@@ -6,6 +6,72 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.4.0] — 2026-12-13
+
+### Added
+
+- **`doctor continue --all`** — runs every runnable plan step from one session, each in a fresh agent, checking each result before the next.
+- **Delegated plan steps** — step agents answer judgment calls by the owner's standard, listing each under "Choices made for you".
+- **Parked owner-only questions** — pushes, checklists, the board and Safety changes wait, and the run asks them together at its end.
+- **`[agents]` settings** — `docs/.peak-workflow.toml` sets the audit workers' and step agents' model and effort; audit workers default to Sonnet.
+- **Recording plan decisions** — an Answer line under the ticked decision; letter step IDs (`7a`) instead of renumbering; `TOR-NN-NEWk` placeholders.
+- **Trusted step agents** — every delegated brief says the agent may act without asking; pushes, checklists, Safety changes and unsettled questions stay the owner's.
+- **`continue --all` answers open plan decisions** — under a Delegation line the coordinator answers each first and records it; owner-only decisions wait for the end.
+- **Interrupted or stray work stops `--all`** — leftover branches and uncommitted changes are checked before any write; a rerun resumes from the plan file.
+- **Review lists marked by a fresh agent** — under delegation, a non-drafting agent marks it, recording every mark but a plain approve.
+
+- **Doctor cleanup plan in the repo** — each run writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch. Refs #56.
+- **`/doctor continue`** — runs the plan's first unticked step; the same prompt works in every session, and an open plan is offered before a re-audit.
+- **Orientation after every step** — branch state, step table, the next step and whether it needs a fresh context; each prompt a bare fenced block.
+- **Batch size chosen by the owner** — Small, Medium or Large sizes each step; ship mode and the full-suite answer are asked once per plan.
+- **Recite, move, expect and tighten steps** — doctor fixes wrong cites, misplaced tests, imported expected values and partial tests.
+
+- **`tor-lifecycle cover`** — lists, per TOR a batch's deletions cite, the citing tests left outside them, marked in part, HIL, deferred or checklist.
+- **quick-fix runs plan steps** — reads entries and answers from the plan, ticks its box in the same commit, then prints the orientation block.
+- **quick-fix recite, move, expect and tighten entries** — swap a wrong cite, move a misplaced test, write expected values in, extend a partial test's assertions.
+- **Cite and complete at system level** — when a deletion would leave another requirement partly covered, the owner may add one system test instead.
+- **Convert collisions and leftovers** — a convert blocked by another requirement offers amending it first; dropped unpromised cases are listed as `Not carried over`.
+- **Reverify runs plan steps** — `wrapup-epic reverify … (plan …, step …)` ticks its sub-box and prints the orientation block.
+
+- **Narrowing reword keeps the ID** — a rewording that only removes or generalises detail, its tests passing unchanged, needs no new ID or reverify.
+- **`generalised_when` setting** — `[lifecycle] generalised_when` decides whether a procedure replaced by its action counts as narrowing (default) or needs a supersede.
+- **Reword batch** — `capture-requirements` Step 3D drafts one review list for many over-specified requirements, then applies the approved ones in one branch and record.
+- **`tor-lifecycle supersede`** — writes the successor block, appends the record's `[[changes]]` entry, swaps the tracing entry, and optionally retargets citing tests.
+- **Checklist-only requirements in reword batches** — the owner performs each checklist once when the batch is applied; the requirement keeps its ID.
+- **Closing a review list unapplied** — a `Closed unapplied` line, or a newer plan's `Closes … not applied`, frees its requirements for redrafting.
+- **One-requirement changes as plan steps** — `capture-requirements <TOR> … (plan …, step …)` commits on its branch, ticks its box and ships.
+- **Retire `removal = "tests"`** — for requirements only tests cite; a quick-fix clears the citations, and several retirements for one reason share a record.
+- **Requirements must be about the product** — 3A.2's subject test keeps test, build and repository conventions out; they go to `CLAUDE.md` instead.
+
+- **Plain words in output** — `references/plain-words.md`: owner-facing text says what changes, in which file, at what cost; every plugin term defined at first use.
+
+### Changed
+
+- **Convert steps grouped by the file they empty** — each ends with that deletion; platform-bound converts get their own step naming the computer they need.
+- **No convert epic for Complete-owned requirements** — `/add` is planned only for unassigned ones; the plan says whether each step needs the epic machinery.
+- **Copy-lift batches exclude procedure, over-constrained and bundled details** — even Borderline ones; a title promising several behaviors is not bundled.
+- **Hand-off entries live in the plan** — commands are one short fenced line naming the plan and step; template titles stand for every generated case.
+- **Source issue carried** — `/doctor #N` puts `Refs #N` on every step's commit and `Closes #N` on the last.
+- **Testing rule: window actions** — closing, quitting, resizing, maximizing or blurring a window through Electron's own API counts as system level.
+- **Testing rule: boundary requirements** — a test acting as the foreign caller a boundary refuses (IPC from a foreign window) is system-level cover.
+- **Testing rule: no system level** — requirements about the project's own tooling are routed to `capture-requirements` to retire or restate, never converted.
+- **Testing rule: cross-cutting cover** — per-screen tests of a UX Baseline or Tool Hygiene requirement together count; the guard protects each screen's last test.
+- **Testing rule: citing** — cite with a comment above the test (above `test.each` for parametrised ones); a mention elsewhere neither covers nor joins the guard.
+- **Testing rule: branch cover** — one test per platform, window or table, each checking its branch's whole Then, together cover the requirement.
+- **Testing rule: host defaults** — a seam drawing another platform's chrome keeps the host's framework defaults; tests exclude them explicitly with a comment.
+- **quick-fix delete batches unlimited** — several batches may run in one session; plan mode, ship mode and manual verification are not re-asked for doctor batches.
+- **quick-fix cleanup order** — lint first, then dead code plus a grep of imported symbols, then comments and current-state docs naming what went.
+- **quick-fix removes what only deleted tests used** — unused product functions and helper exports go, emptied files are removed, auto-fix renames are refused.
+- **quick-fix tooling removal checks kept fixtures** — keeps what live tests use, then reinstalls and type-checks to declare accidentally provided types.
+- **quick-fix convert hygiene** — builds before end-to-end runs, lints each new test at once, defers platform-bound branches, and re-guards other TORs in removed files.
+- **quick-fix commit body shorter** — one line per deleted file naming kept test files; full test names only for single-kept requirements.
+- **quick-fix reads the request once** — the hand-off is referred to as "the request above" instead of pasted at each use.
+- **Doctor routes over-specified requirements to reword batches** — draft, owner review and apply steps replace per-requirement sessions; "not about the product" requirements are retired together.
+- **quick-fix copy lifts reword when narrowing** — same ID and no reverify when eligible; supersedes use `tor-lifecycle supersede`.
+- **`capture-requirements` dirty-tree rule** — stops only when uncommitted changes touch files it writes; stages by path.
+- **Doctor decisions ask about the product** — each answer is defined with its cost; Blocks names the step it holds; a wording-only choice says so.
+- **`discover` keeps test strategy out** — vision and ConOps describe the product; testing and build conventions are printed as `CLAUDE.md` hand edits.
+
 ## [3.3.0] — 2026-12-11
 
 ### Fixed

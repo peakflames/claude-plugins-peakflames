@@ -15,7 +15,9 @@ model: opus
 
 You are performing an independent verification and completion of an epic. `<id>` is the first word
 of `$ARGUMENTS`. When the second word is `reverify`, run **Reverify Mode** (after the guards below)
-instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330).
+instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330). A trailing `(plan <path>, step <id>)` makes the reverify a doctor plan step: it follows the **Plan-step protocol** of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` (R5, R6). A brief that says `Delegated step` adds its **Delegated mode**: a fresh agent is the fresh context this re-check needs, and it runs the tests that name the requirements being re-checked — more only where this skill's steps ask for it; the test-directories question is answered from `CLAUDE.md` or the plan, and an earlier reverify branch left unmerged is `FAILED`; owner only, parked — a bench or board confirmation, a device or real-provider check, an operator-observed look, R3.5's "is this acceptable", R1's historical-records "meaning unchanged", and Team mode's push.
+
+Owner-facing output follows `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: say what changes in which file and what it costs, and define a plugin term where it is first used.
 
 You are acting as an independent reviewer — you did NOT implement this epic. Your job is to verify the implementation against the spec, close out the epic if it passes, and orient the team toward what's next.
 
@@ -180,8 +182,10 @@ Tests gate: PASS / FAIL (<summary>). UX Baseline: <PASS / N/A — no UI requirem
 ### R5: Ship
 
 Commit the sidecar and the reverified handoff:
-`chore(epic-<id>): reverify <TOR-list> — <N> PASS, <M> FAIL`. Then ship exactly as
-`/peak-workflow:quick-fix` Step 4 item 6 does — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`); solo
+`chore(epic-<id>): reverify <TOR-list> — <N> PASS, <M> FAIL`. A plan step also ticks its
+sub-box for each re-checked TOR in the plan file (and the step's own box once every sub-box is
+ticked) in this commit, with the plan's `Refs #N` / `Closes #N` line. Then ship exactly as
+`/peak-workflow:quick-fix` Step 4 item 6 does — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`; a plan step uses the plan's answer instead); solo
 merges `--no-ff` into the base (message `chore(epic-<id>): merge <branch> — reverify <TOR-list>`)
 and deletes the branch, team pushes and opens a PR (title
 `verify(epic-<id>): <TOR-list>`, body = the handoff's table plus `🤖 Generated via
@@ -190,12 +194,13 @@ and deletes the branch, team pushes and opens a PR (title
 ### R6: Next steps
 
 - For each FAIL: `The code does not meet <TOR>: fix it with /peak-workflow:quick-fix <request>,
-  then reverify again in a new session` — or, when the requirement (not the code) is what is
+  then reverify again in a fresh context (a new session, or a new agent)` — or, when the requirement (not the code) is what is
   wrong: `/peak-workflow:capture-requirements <TOR>`.
 - For each Disputed requirement in scope: `<TOR> is still disputed (<CR-ID>) — settle it with
   /peak-workflow:capture-requirements <TOR>` (after a PASS, **Uphold** closes it when the
   requirement stands).
 - `Run /peak-workflow:status to see the updated Requirements Coverage.`
+- A plan step: the orientation block of the plan template, read from the plan file after its tick.
 
 ---
 

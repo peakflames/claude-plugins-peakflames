@@ -16,16 +16,16 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `setup` | Audit CLAUDE.md — ask only what the user alone knows, default the rest behind one confirmation; stub architecture/design-notes docs (run once before discover) |
 | `discover` | Adaptive interview → product-vision.md + concept-of-operations.md |
 | `mockup` | UI projects only — screen inventory (`S-NN`), per-scenario flows, grayscale wireframes; concretizes ConOps steps |
-| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
+| `capture-requirements` | Derive TOR requirements → .feature.md + .feature.tracing.json; amend, retire, or record pending changes with Change Records; `<TOR-ID>` mode amends one requirement (or retires several for one reason); `reword-batch` (Step 3D) drafts a review list of many over-specified requirements and applies the approved ones as narrowing rewords, same IDs; Gherkin is written state + one action + the promise (3A.2a), and each faked boundary gets a real-thing TOR (Step 1 item 0d) |
 | `plan-project` | Derive epics from TOR IDs → phase indexes + epic specs + sidecars |
 | `add` | Add new epic(s) referencing existing TOR IDs |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
 | `start-epic` | Implement an epic — TOR-driven plan + tasks + verification; its plan template defines the single "Requirements-based tests" rule; settles superseded or retired anchors; owner-approved in-epic amendment (supersede) |
 | `wrapup-epic` | Independent TOR verification, complete, ship; converts below-level-only coverage to system tests (Step 1.4b) and removes redundant tests (Step 1.4c); owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements |
 | `pause` | Save progress mid-epic |
-| `doctor` | Read-only audit in two parallel sections: requirements over-specified against capture-requirements 3A.2a (UI copy, labels, layout, message wording, click-by-click procedure, unpromised assertions, bundled scenarios — routes and prices each, plans copy-lift batches for `quick-fix`), and tests that over-test against start-epic's "Requirements-based tests" block (orphan, below-level, duplicate-case, same-level, overlap — plans deletion and convert batches for `quick-fix`); on request hands batch 1 to `quick-fix` |
+| `doctor` | Audit in two parallel sections that changes no project file except its own cleanup plan: requirements over-specified against capture-requirements 3A.2a (UI copy, labels, layout, message wording, click-by-click procedure, unpromised assertions, bundled scenarios — routes and prices each, plans reword batches for `capture-requirements` Step 3D — same IDs when narrowing — and a retire step for requirements not about the product), and tests that over-test against start-epic's "Requirements-based tests" block (orphan, below-level, duplicate-case, same-level, overlap — plans cite, delete, convert and tighten batches for `quick-fix`); writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch, sized by the owner (Small / Medium / Large). `doctor continue` runs the first unticked step; each step's skill ticks its box in its own commit and prints the orientation block (`skills/doctor/CLEANUP_PLAN_TEMPLATE.md`). `doctor continue --all` coordinates: one fresh agent per step (`[agents]` in `docs/.peak-workflow.toml` sets model and effort; audit workers default to Sonnet), checks each result, and parks owner-only questions (pushes, checklists, the board, Safety) to ask together at the end; under the plan's Delegation line the agents answer judgment calls and record them under "Choices made for you" |
 | `status` | Read-only dashboard — phase progress, Requirements Coverage over live requirements, Changed Since Verified, Left for Later (what was knowingly left undone, each with its one next step), Requirements Health (findings A–F, Disputed) |
-| `quick-fix` | Trivial bug fix on a hotfix/ branch, adding no tests (UI fixes confirmed by before/after screenshots kept outside the repo; runs the fast gates plus the candidate tests, offers the full suite); runs doctor's test-removal and convert batches; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement, or a copy lift of every requirement quoting changed UI text (one record, one reverify per epic) |
+| `quick-fix` | Trivial bug fix on a hotfix/ branch, adding no tests (UI fixes confirmed by before/after screenshots kept outside the repo; runs the fast gates plus the candidate tests, offers the full suite); runs doctor's delete, convert and tighten batches (cite, recite, move, expect entries) as plan steps — `tor-lifecycle cover` lists the coverage guard's candidates, the plan supplies ship mode and full-suite answers, and the step ticks its own box; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement, or a copy lift of every requirement quoting changed UI text (one record, one reverify per epic) |
 | `refresh-docs` | Refresh architecture.md + design-notes.md from as-built code |
 | `upgrade` | Bring a project's files to this plugin's format — numbered steps (0001 epic provenance, 0002 requirements lifecycle), one commit each or one per phase |
 | `autopilot` | Proof of concept — front door to the unattended driver: readiness (preflight, the clone's `setup`/`copy`/`readOnly`/`network` environment, its proof with the quality gates, and the sandbox probe, scope and cost review), confirm, detached launch — then it stays with the run: one command, one session. Every pass starts at `driver.mjs status`, whose `next` (`readiness`, `attend`, `decide`, `continue`, `fetch`, `nothing`) the skill follows and never decides; it relays `driver.mjs watch` lines through the Monitor tool, asks each parked gate's question when it arises, relaunches the confirmed queue, and ends on a closing screen (merged, waiting, spend, what the referee got in the way of, and "What needs you": `status`'s `leftForYou`, each look, decision made for the owner and unproven item with the one action that clears it; before bring-in `driver.mjs confirm` records the owner's answer and, on "right", removes the note in the clone). A technical stop is decided by the run itself, or between runs by `driver.mjs continue`, on the owner's standing answer from the launch question (`autoContinue`, twice per epic by default, one count for every kind): continue, repair once more, plan again, run the final check again, or repair a reviewer's finding (never one that a paid service was not really called). Past the count the owner gets one question, `Try again` or `Leave it for now`. Closing the session is safe; the same command picks the run back up. The launch also asks how careful the run is (`mode`): `full`, or `provisional` (the AI decides now, the owner confirms later; called `prototype` before 3.1.0), which takes a session's own recommendation for an amendment or a deferral, skips the owner's looks, merges a requirement nobody observed as not verified, and lists every one of those on the closing screen; failing tests, scope, Safety, the budget and pushing stop either way. Never edits project code: it writes the project's `autopilot.json` entries through `driver.mjs configure` (`setup`, `readOnly`, `network` without asking; `copy`, `budgets` and the look's run command `humanCheck` on the owner's word), and makes a project fix it named itself (the `**Tests:**` or `**Build:**` line, a `.gitignore` line) only after the owner approves that exact change through `AskUserQuestion`. It does routine git for a non-technical owner instead of printing commands: on a yes through `AskUserQuestion` it fast-forwards the finished work into the project (or merges a diverged one, aborting on conflict), and never pushes. Never runs `start-epic` or `wrapup-epic`, answers a gate, or picks among ready epics. Hand-offs: the driver pins a session's work under `refs/autopilot/parked/` before any undo, and a parked final check's work is put back when the next one starts so the merge gate judges it; every owner note reaches every later acting session in order (`decide` reports `noteGoesTo`). The final check is trusted: its own recommendation for what it found is taken, any file it changes merges, and each one (with a test it made check less, and its reason; tests it removed as redundant
@@ -40,7 +40,11 @@ under the testing rule, or cited, on their own lines) is listed on the closing s
 - Never reused. A retired or superseded ID stays out of every feature file for good, and a
   feature number named in any Change Record is reserved forever
 - A change in meaning gets a **new ID** (a `supersede` record names the successor); only a
-  same-meaning `reword` with passing test evidence keeps the ID
+  `reword` with passing test evidence keeps the ID — same meaning, or a **narrowing** reword
+  (capture-requirements L3 step 4: the new text only removes or generalises detail and the
+  unchanged citing tests still pass, so they check a superset; its record lists the `removed`
+  clauses and the old `text`). Whether a generalised When (a procedure replaced by the action it
+  performs) counts as narrowing is the project's `[lifecycle] generalised_when` setting
 
 **Feature file:** `docs/requirements/{NN}-{name}.feature.md`
 **Tracing sidecar:** `docs/requirements/{NN}-{name}.feature.tracing.json` (written by Haiku sub-agent)
@@ -54,7 +58,9 @@ entry that `check` reports as finding C, by hand on a `docs/` branch (`mark` ref
 holding one)
 
 **Change Records:** `docs/requirements/changes/<YYYY-MM-DD>-<suffix>.toml`, one write-once record per
-lifecycle decision — `reword` (same meaning, test evidence), `supersede` (new ID), `retire`,
+lifecycle decision — `reword` (same meaning or narrowing, test evidence), `supersede` (new ID; `tor-lifecycle
+supersede` writes the block, the `[[changes]]` entry and the tracing swap), `retire` (`removal =
+"code"`, `"tests"` or `"none"`; several requirements for one decision share a record),
 `pending` (Disputed), `uphold` (closes a dispute). Feature files hold no notes or history; titles
 live only in the feature file (tracing sidecars and specs carry IDs). Requirement states (Verified,
 Verified (reworded), Changed since verified, Verification failed, Disputed, …) are derived by
@@ -83,7 +89,7 @@ and removes an empty branch left by a rejected plan.
 
 **Format stamp and guard:** `docs/.peak-workflow.toml` holds `format = N` (written by `setup` on a
 new project, moved forward only by `upgrade`; missing = format 0) and `[lifecycle]
-disputed_threshold_days`. Every skill starts with one Format Guard, `tor-lifecycle format`:
+disputed_threshold_days` and `generalised_when` (`"narrowing"` when absent, or `"supersede"`). Every skill starts with one Format Guard, `tor-lifecycle format`:
 writing skills stop unless the project is current (or new); `status` and `triage` run degraded
 with a banner when it is behind; `new-project` routes to `upgrade`. After the guard, skills read
 only the current format — no reader fallbacks for older ones. No upgrade step edits the user's
@@ -198,7 +204,10 @@ and layout live in `ux/screens.md`, wireframes, and tests, so changing them is a
 Change Record. Given/When is a state plus one domain action, not a click-path (`procedure`); Then
 asserts only what the title promises, not incidental counts, order, timing or internals
 (`over-constrained`); one scenario holds one When/Then (`bundled`). Lifting any of these is a
-Supersede, never a quick-fix.
+narrowing reword (same ID) when L3 step 4 allows it, else a Supersede; many at once go through
+`capture-requirements` Step 3D (one review list, one branch, one record). A requirement whose
+subject is not the product (the tests, the build, the repository, the workflow) is no
+requirement at all (3A.2): its rule belongs in `CLAUDE.md`.
 
 **Requirements-based testing only:** every test drives the running product through an interface
 a person or another system uses (Playwright UI, the API against a running server and real

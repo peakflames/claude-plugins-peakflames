@@ -1,5 +1,8 @@
 # Reference Stacks
 
+(Also here: [`plain-words.md`](plain-words.md), the output rule `capture-requirements`, `doctor`,
+`quick-fix` and `wrapup-epic` share — not a stack sheet.)
+
 Reference sheets for the three application shapes peak-workflow builds most often. For a **new**
 project they are the recommended stack `/setup` offers and the blueprint `/plan-project` builds
 from. For an **existing** project they are reference material only — never a migration mandate.

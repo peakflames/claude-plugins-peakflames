@@ -133,6 +133,14 @@ For each phase:
 3. **Iterate.** Incorporate feedback. Maximum 3 refinement rounds per phase before moving on.
 4. **Gate.** At the end of each phase, show a summary of what was captured and ask: "Ready to move to the next phase, or do you want to adjust anything here?"
 
+**The product, not the project** (Step 2B too). The vision and ConOps describe what the product does for the
+people who use, operate or install it. How the project is built and tested — automated tests and
+what they run against, test doubles and recorded samples, lint and build checks, repository
+layout, the developer workflow — stays out of both documents, even as a success criterion or a
+constraint: every line there becomes a requirement candidate in `capture-requirements`. When the
+user raises one, note it for `CLAUDE.md` (its Verification & Quality Gates or Important Reminders
+section) and print it as a hand edit at the end; `discover` never edits `CLAUDE.md`.
+
 ### Phase 1: Identity & Problem
 
 Produce draft content for Product Vision sections 1–4:
@@ -447,6 +455,10 @@ Show the user what was created:
 - `docs/product-vision-planning/product-vision.md` — [Created / Updated to v{N}]
 - `docs/product-vision-planning/concept-of-operations.md` — [Created / Updated to v{N}]
 [Brownfield only:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` — Delta summary for implementation planning
+
+### Hand edits to CLAUDE.md
+- [Each project convention the user raised (how the project is built or tested), with the
+  `CLAUDE.md` section it belongs in / None]
 
 ### Product Shape Re-check
 - [No contradictions — the recorded shape still matches the scenarios / {what contradicted, and what was decided} / No recorded shape to check]

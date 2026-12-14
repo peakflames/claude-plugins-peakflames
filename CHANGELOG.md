@@ -16,6 +16,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.10.0] — 2026-12-13
+
+### Added
+
+- **Bundles `peak-workflow` v3.4.0** — doctor's cleanup plan, run from one session with `continue --all`; narrowing rewords keep IDs. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+
 ## [1.9.0] — 2026-12-11
 
 ### Added

@@ -146,8 +146,9 @@ sub-agent never writes or rewrites it.
 
 When updating an existing sidecar in brownfield mode (Step 3B.4 and the TOR-ID mode):
 
-- Append entries for new TOR IDs and supersede successors at the **bottom** of the
-  `requirements` array.
+- Append entries for new TOR IDs at the **bottom** of the `requirements` array. A supersede
+  successor's entry takes its predecessor's place (`tor-lifecycle supersede` puts it there with the
+  old sources and paraphrases): keep the sources, and rewrite each paraphrase for the new block.
 - Preserve every other existing entry unchanged — its paraphrases and its `rationale`.
 - The main agent has already deleted the entries of retired and superseded IDs; never restore
   them. Remove `coverage_gaps` entries that name an ID no longer in the feature file, and those
