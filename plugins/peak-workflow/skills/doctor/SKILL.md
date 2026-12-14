@@ -400,7 +400,8 @@ the tooling stays), in a fresh context — then a quick-fix step, `Clear the cit
 | No test or checklist names it (`git grep -l -w <TOR> -- <test dirs>` finds none; a `tests/manual` checklist counts — the owner performs it at the batch's Apply) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
 | Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
-**What a batchable fix costs.** A lift that only removes detail or changes how it is reached is a *narrowing
+**What a batchable fix costs.** A lift that only removes detail or changes how it is reached — and
+widens no set of things the requirement covers (every table, not three) — is a *narrowing
 reword* (capture-requirements L3 step 4): same ID, no test's checks change, no reverify — one review
 list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
 block whose second promise is behavior of its own costs more: a new requirement for that part,
@@ -437,11 +438,12 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
   `Must the product keep <behavior>?` — answers `Promise it` (a new requirement, below) or `Delete the
   test` (an `orphan` deletion entry). `Promise it` is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
-  step …)` whose entries each name the feature file, the test, and the **owning epic** — found in
+  step …)` whose entries follow capture-requirements Step 3E's form (the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
   agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by
-  that epic". Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
+  that epic". When the test cited a TOR that a retire record withdrew, the decision names that
+  record (`<CR-ID>`), so the owner knows "Promise it" reintroduces it. Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
 - **helper check** — kept with its helper; listed under Delete only when its helper goes (every
@@ -451,7 +453,7 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   check script, or delete it). Each answer rides a **Remove redundant tests** step as an entry:
   keep is `(convention; keep — label <CLAUDE.md section>)`, move is `(convention; move —
   <script>)`, delete is `(convention; owner decided)` — the decision rides the next unticked
-  Remove step (or a letter-ID one). One labelled `// Convention check: <CLAUDE.md section>` on the
+  Remove step (or a letter-ID one). One labelled `// Convention check:` (any text after the prefix) on the
   line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then

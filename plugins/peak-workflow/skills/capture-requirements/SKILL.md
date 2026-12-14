@@ -374,8 +374,8 @@ change: a wrong "meaning change" costs one ID swap, a wrong "reword" is a false 
      generalised clause, list what the old one covered and what the new one covers. Every new member
      must already be checked by a citing test, or be the same action on the same things done
      another way — another input or invocation of the same control or screen (which makes it no
-     new member). A different surface, interface, platform, kind of use or actor is always a new
-     member. A member that is neither checked nor the same action makes the change not narrowing.
+     new member). A different product surface (CLI against GUI), platform, kind of use or actor is
+     always a new member; another input device or control for the same action is not. A member that is neither checked nor the same action makes the change not narrowing.
      The test applies to things (screens, tables, platforms, actors, kinds of value), not to
      wording.
    - **The tests still check it.** Every citing test passes **unchanged** at the commit the record
@@ -1440,15 +1440,17 @@ questions again.
 1. **Write each requirement.** For each entry: L4's check, then write it under the 3A.2 rules
    (state, one action, the promise; never wording or procedure) in the named feature file with a
    fresh ID (3A.3), and trace it (3B.4's sub-agent). L4's hit on the record that retired the TOR
-   the test cited before is answered by the owner's "Promise it": skip its question, keep the new
-   ID and the `Reintroduces …` rationale. The sub-agent traces vision and ConOps sources where there
+   the test cited before, when the plan's decision names that record, is answered by the owner's
+   "Promise it": skip its question (otherwise ask), keep the new
+   ID and the `Reintroduces …` rationale (when the rationale below also applies, it joins both). The sub-agent traces vision and ConOps sources where there
    are any; for the rest this skill writes the entry's `rationale` itself (`Promised by the owner in
    doctor plan <stamp>, step <id>; checked by <path::name>`) and accepts the resulting
    `orphan_requirement` finding.
 2. **Replace placeholders.** Replace every `TOR-NN-NEWk` the plan holds for the entries written
    (not a dropped one — see below) with the new ID, in the plan, in the same commit.
 3. **Join the owning epic.** First put `// Cites <new TOR>` on the line above the test each entry
-   names, whatever the epic's status, so a verifier finds it. The epic is the one the entry names;
+   names, whatever the epic's status, so a verifier finds it (replace a retired cite on that line, as
+   Clearing retired citations does, rather than leave it). The epic is the one the entry names;
    an entry that names none is derived in this order — the epic that owns the TOR the test cited
    before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h --
    <test file>`, then the merge that carries it), else none. By that epic's status:
@@ -1459,19 +1461,25 @@ questions again.
      code, so the options are only "Ship it marked unverified" (`--fail` with the reason) and "Stop"
      (delegated: the first, and the plan's `Done:` line names it).
    - **Not Started, In Progress or Paused:** add the ID to that epic's spec Requirements Anchors
-     and its sidecar's `requirements:` line; that epic verifies it.
+     (and the title column when the table has one) and its sidecar's `requirements:` line; that epic
+     verifies it.
    - **Implemented:** add a no-command step in the plan — after the epic's `wrapup-epic` step, else
-     before the Hand edits step ("after `/peak-workflow:wrapup-epic <epic>`: a fresh agent verifies
-     <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
+     before the Hand edits step ("after `/peak-workflow:wrapup-epic <epic>`: a fresh agent, with `quick-fix` Step 4 item 2b's
+     brief, verifies <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
      plan (L5 Split outside a plan), print that step instead. Never edit an Implemented epic's spec or sidecar.
    - **No owning epic:** add a no-command letter-ID step to the plan before the Hand edits step:
      `run /peak-workflow:add for <TOR>` — `/add` and `start-epic` have no Plan-step protocol, so
-     Continue Mode asks "Is it done?" about it and `--all` parks it for the owner.
+     Continue Mode asks "Is it done?" about it and `--all` parks it for the owner. With no plan,
+     print the step instead. One step per entry for no owner, one per epic for Implemented.
 
    An entry L4 drops (`Drop it — the earlier decision stands`) writes nothing: in the same commit,
    turn each later step's entry for its placeholder (`(cite TOR-NN-NEWk)`) into an `(orphan; no TOR)`
-   delete entry of the next unticked Remove step, and name it in the `Done:` line and under Coverage
-   Gaps (`dropped — <CR-ID> stands`).
+   delete entry — or add that entry when none exists — in the next unticked Remove step (a
+   letter-ID Remove step, as the template says for a convention answer, when none is left), and
+   name it in the `Done:` line and under Coverage Gaps (`dropped — <CR-ID> stands`). When every
+   entry is dropped, the step ticks its box in a `docs:` commit of the plan alone, saying why. A
+   stop after a failed check leaves no half-written files: `git checkout -- docs/requirements`
+   first, then stop.
 4. `tor-lifecycle validate`, then Step 4.2's health check. Step 4's trace table does not run in
    this mode; of Step 5 the items TOR-ID mode keeps apply (ID format, Lifecycle Rules, sidecar,
    `validate`/`check`, and the outcome-form items for what item 1 wrote). Commit by path
@@ -1613,7 +1621,7 @@ epic's spec or sidecar to make a finding go away.
 Before presenting the summary, verify (in TOR-ID mode and Add mode only the ID-format, Lifecycle Rules,
 tracing-sidecar, and `validate` / `check` items apply — nothing new was derived — plus the
 `ux/screens.md` copy item and the outcome-form items below (no key/click/focus wording, no
-unpromised count/order/timing/internal detail, one When/Then) when a successor is written):
+unpromised count/order/timing/internal detail, one When/Then) when a successor or an Add-mode requirement is written; in Add mode the `orphan_requirement` item below is waived — the entry's `rationale` addresses it):
 
 - [ ] Every TOR ID follows the format `TOR-{NN}-{XXXXXXX}` where `{NN}` matches the feature
   file's numeric prefix.

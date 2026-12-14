@@ -27,7 +27,7 @@ the old text still check everything the new text asks.
   **over-constrained** (fixes a count, order, timing or internal detail the title does not
   promise), **bundled** (makes a second promise beyond its title), **copy / label / layout**
   (quotes on-screen wording, a control's name, or where something sits).
-- *Narrowing* — the new text only removes detail or changes how it is reached, adds nothing, and covers no more things than the citing tests already check, and every test
+- *Narrowing* — the new text only removes detail or changes how it is reached, adds nothing, and covers nothing beyond the old text, apart from what the citing tests already check, and every test
   that names the requirement passes unchanged: same ID, same tests, no re-check. Below it is
   **provisional**: the tests run when the list is applied, and an entry whose tests fail then is
   left out, not applied.
