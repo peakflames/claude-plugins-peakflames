@@ -101,7 +101,8 @@ Nothing here audits or re-plans.
    `## Steps`, from the top.
    Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
-   `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
+   `CLAUDE.md` Local Environment lines), or a requirement `states` still shows Disputed (an
+   `Adopt requirements` step's `<TOR> settled by …` line); take the next one. When only skipped steps are left,
    print the orientation block and stop.
 4. **Fresh context.** When the step says `Fresh context` (or, in an older plan, `Run in a fresh
    session`) and this session has already run a plan step, do not run it: print the orientation
@@ -188,7 +189,7 @@ high); this is a recommendation, not enforced.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
    - The Hand edits step, a step whose action is a push, and a no-command step (a
      wrapup-then-verify note, or `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
-     TOR or one no test cites): owner only. Park it without an agent. An `Adopt requirements` step
+     TOR, one no test cites, or a Waived one): owner only. Park it without an agent. An `Adopt requirements` step
      has a command and runs in an agent like any other.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.

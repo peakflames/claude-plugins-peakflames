@@ -139,14 +139,6 @@ and asks none of them again. It is the only form of this skill that commits. Bef
 loads it checks out and pulls the base as `quick-fix` Step 3 item 2 does, in place of Step 1
 item 0's freshness check, so item 1 below reads the current `states`.
 
-**A parked step resumed.** When a `docs/adopt-…` branch for this step exists and its tip is `wip:
-step <id> parked — …` (an operator-observed checklist, item 5), continue on it: check it out,
-keep its epic ID, branch and sidecar, and skip items 1–4 and the verifiers that already
-returned — their verdicts are in the `wip:` commit's body (item 5). The owner's answer in the brief is the checklist result — a PASS carrying
-`operator-observed: <their words>`, or `--fail <TOR> "NOT OBSERVED — <what a person must still
-do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is made on top of the
-`wip:` commit.
-
 1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
    one left out, with its reason, under **Left out** in the Step 9 summary — with the plan suffix,
    in the step's `Done:` line too.
@@ -160,21 +152,23 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
      `tests/hil/` for the ID (an operator-observed TOR's checklist counts, as the coverage guard
      says). With none it is not built, and needs a normal `/peak-workflow:add`.
 
-   For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
-   before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
-   commit. For a Disputed TOR, add an `Adopt requirements — <what>` letter-ID step for it there, its
-   command `/peak-workflow:add adopt <TOR> — <what> (plan <path>, step <new id>)` and its `Needs:`
-   line `<TOR> settled by /peak-workflow:capture-requirements <TOR> (owner)`. When that step runs
-   and the TOR is still Disputed, it writes nothing, adds no step and ticks nothing: it prints
-   `Settle <TOR> first: /peak-workflow:capture-requirements <TOR>` — under Delegated mode, its
-   report ends `PARKED: <TOR> is still Disputed — settle it with
+   For a Safety TOR, one with no citing test, or a Waived one, add a no-command letter-ID step to
+   the plan before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this
+   step's commit. For a Disputed TOR, add an `Adopt requirements — <what>` letter-ID step for it
+   there, its command `/peak-workflow:add adopt <TOR> — <what> (plan <path>, step <new id>)` and
+   its `Needs:` line `<TOR> settled by /peak-workflow:capture-requirements <TOR> (owner)`. When
+   that step runs and the TOR is still Disputed, it writes nothing, adds no step and ticks nothing:
+   it prints `Settle <TOR> first: /peak-workflow:capture-requirements <TOR>` — under Delegated
+   mode, its report ends `PARKED: <TOR> is still Disputed — settle it with
    /peak-workflow:capture-requirements <TOR> | It is settled now — adopt it | nothing | the
-   adoption | <TOR> stays without an owning epic`, with no `wip:` branch (a rerun starts fresh). Without the plan suffix, print those
-   commands instead. When every TOR is
-   left out, write no epic: with the plan suffix, tick the box in a `docs:` commit of the plan
-   alone (with those no-command steps), its `Done:` line saying why — on the base in Solo ship
-   mode, or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor
-   Continue Mode item 5 does for a no-command tick; without it, print the reasons and stop.
+   adoption | Decide later: <TOR> stays without an owning epic`, with no `wip:` branch (a rerun
+   starts fresh). Without the plan suffix, print those commands instead. When every TOR is left
+   out, write no epic: with the plan suffix, tick the box in a `docs:` commit of the plan alone
+   (with those no-command steps), its `Done:` line saying why — on the base in Solo ship mode, or
+   on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor Continue
+   Mode item 5 does for a no-command tick; without it, print the reasons and stop. Under Delegated
+   mode, an operator-observed TOR whose look the brief does not carry parks the step here, before
+   anything is written (item 5).
 2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and
    are unassigned. Generate the epic ID as Step 2.2 does. Skip the whole-capability check and the
    Screens rows (the screens are already built and owned by the epics that built them). Steps 3–5
@@ -206,10 +200,12 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
    is not a FAIL — and the owner's look decides: a PASS with `operator-observed: <their words>`,
    or `--fail <TOR> "NOT OBSERVED — <what a person must still do>"` when nobody can look now
    (it shows under Left for Later; it is not a failure, so it gets no Stop question and no
-   Choices line). Under Delegated mode the look is owner-only: commit the work so far as `wip:
-   step <id> parked — <TOR> needs the owner's look`, with every verdict already returned in its
-   body (`<TOR>: PASS|FAIL|CANNOT VERIFY — <reason> — <file:line>`), and park as Delegated mode
-   item 2 says.
+   Choices line). Interactively, ask the owner for the look now. Under Delegated mode the look is
+   owner-only, so it is asked **before anything is written**: right after item 1, when the brief
+   carries no look for such a TOR, the step writes nothing and its report ends `PARKED: perform
+   <checklist path> for <TOR> — what did you see? | I performed it — <what I saw> | Nobody can
+   look now — mark it NOT OBSERVED | nothing | the adoption | Decide later: <TOR> stays without
+   an owning epic`, with no `wip:` branch. The rerun starts fresh with the answer in its brief.
 
    After every verifier (and look) has returned, one call: `sh
    "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail <TOR>
