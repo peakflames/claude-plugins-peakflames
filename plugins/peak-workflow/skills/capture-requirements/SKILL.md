@@ -1468,8 +1468,8 @@ questions again.
      before the Hand edits step ("after `/peak-workflow:wrapup-epic <epic>`: a fresh agent, with `quick-fix` Step 4 item 2b's
      brief, verifies <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
      plan (L5 Split outside a plan), print that step instead. Never edit an Implemented epic's spec or sidecar.
-   - **No owning epic:** add **one** letter-ID step right after this step for every no-owner
-     entry, in this commit: `Adopt requirements — <what>`, its command `/peak-workflow:add adopt
+   - **No owning epic:** add one letter-ID step, right after this step, covering all the
+     no-owner entries together, in this commit: `Adopt requirements — <what>`, its command `/peak-workflow:add adopt
      <TOR>, <TOR>… — <what> (plan <path>, step <id>)` in a fenced `text` block (cost: one epic
      written, one check of it). `/add`'s adopt form writes a Complete epic for them, verified by a
      fresh agent, and runs under `--all`. With no plan (L5 Split outside a plan), print

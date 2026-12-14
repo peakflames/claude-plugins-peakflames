@@ -135,12 +135,14 @@ TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan 
 **With the plan suffix**, this form follows the **Plan-step protocol** of
 `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, plus its **Delegated mode** under
 `continue --all`: it reads the step and the plan's answers from the plan file on the base branch
-and asks none of them again. It is the only form of this skill that commits.
+and asks none of them again. It is the only form of this skill that commits. Before Step 1's
+loads it checks out and pulls the base as `quick-fix` Step 3 item 2 does, in place of Step 1
+item 0's freshness check, so item 1 below reads the current `states`.
 
 **A parked step resumed.** When a `docs/adopt-…` branch for this step exists and its tip is `wip:
 step <id> parked — …` (an operator-observed checklist, item 5), continue on it: check it out,
 keep its epic ID, branch and sidecar, and skip items 1–4 and the verifiers that already
-returned. The owner's answer in the brief is the checklist result — a PASS carrying
+returned — their verdicts are in the `wip:` commit's body (item 5). The owner's answer in the brief is the checklist result — a PASS carrying
 `operator-observed: <their words>`, or `--fail <TOR> "NOT OBSERVED — <what a person must still
 do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is made on top of the
 `wip:` commit.
@@ -160,11 +162,15 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
 
    For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
    before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
-   commit. For a Disputed TOR, add a no-command letter-ID step there too, its command carrying that
-   step's own plan suffix so the run ticks it: `after /peak-workflow:capture-requirements <TOR>
-   settles it, run /peak-workflow:add adopt <TOR> — <what> (plan <path>, step <new id>)` — when
-   that step is itself the one running and the TOR is still Disputed, stop with the reason and
-   add no further step. Without the plan suffix, print those commands instead. When every TOR is
+   commit. For a Disputed TOR, add an `Adopt requirements — <what>` letter-ID step for it there, its
+   command `/peak-workflow:add adopt <TOR> — <what> (plan <path>, step <new id>)` and its `Needs:`
+   line `<TOR> settled by /peak-workflow:capture-requirements <TOR> (owner)`. When that step runs
+   and the TOR is still Disputed, it writes nothing, adds no step and ticks nothing: it prints
+   `Settle <TOR> first: /peak-workflow:capture-requirements <TOR>` — under Delegated mode, its
+   report ends `PARKED: <TOR> is still Disputed — settle it with
+   /peak-workflow:capture-requirements <TOR> | It is settled now — adopt it | nothing | the
+   adoption | <TOR> stays without an owning epic`, with no `wip:` branch (a rerun starts fresh). Without the plan suffix, print those
+   commands instead. When every TOR is
    left out, write no epic: with the plan suffix, tick the box in a `docs:` commit of the plan
    alone (with those no-command steps), its `Done:` line saying why — on the base in Solo ship
    mode, or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor
@@ -180,12 +186,10 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
    line under the plan's `## Choices made for you` (`Step <id> — which phase adopts <TORs>: <phase>
    — <why>. To reverse: move the epic's file and phase-index row to another phase and fix its **Phase:**
    line.`).
-4. **Branch** (in place of Step 6's rule): with the plan suffix, check out and pull the base as
-   `quick-fix` Step 3 item 2 does, run item 1's checks again on the freshly pulled `states` (a TOR
-   claimed on origin since is left out now, before anything is marked), then `git checkout -b
-   docs/adopt-<id>-<kebab-name>`. Without
-   it, on `develop`, `main` or `master`, `git checkout -b docs/adopt-<id>-<kebab-name>`; on any
-   other branch, write there. Never `docs/add-…`: capture-requirements Add mode uses that
+4. **Branch** (in place of Step 6's rule): with the plan suffix, `git checkout -b
+   docs/adopt-<id>-<kebab-name>` from the base pulled above, carrying item 1's plan edits with
+   it. Without it, on `develop`, `main` or `master`, the same; on any other branch, write
+   there. Never `docs/add-…`: capture-requirements Add mode uses that
    family.
 5. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,
    `implemented:` and `completed:` today, `handoff: —`, `requirements:` the adopted TORs. Then
@@ -193,12 +197,23 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
    the adopted TORs, split again past 15 TORs, each given its TORs' Scenario blocks
    (`tor-lifecycle text <TOR>`), the repository root, the Test directories and test command from
    `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b (`<base-branch>` there is this
-   branch's base), with its operator-observed bullet for a TOR whose block carries `#
-   Verification: operator-observed` (the owner performs the checklist now; under Delegated mode
-   that is owner-only, so the step parks as Delegated mode item 2 says). Under Delegated mode each
-   verifier is a `NEEDS AGENT: verify the adopted requirements <TORs> — <that brief>`, in turn,
-   never done inline. After every verifier has returned, one call: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail
-   <TOR> "<reason>"` (each TOR in `--pass` or `--fail`, never both).
+   branch's base). Under Delegated mode each verifier is a `NEEDS AGENT: verify the adopted
+   requirements <TORs> — <that brief>`, in turn, never done inline.
+
+   An **operator-observed** TOR (its block carries `# Verification: operator-observed`) follows
+   that brief's operator-observed bullet: its verifier only confirms that the checklist in
+   `tests/manual/` (or `tests/hil/`) covers the Then — its CANNOT VERIFY about the look itself
+   is not a FAIL — and the owner's look decides: a PASS with `operator-observed: <their words>`,
+   or `--fail <TOR> "NOT OBSERVED — <what a person must still do>"` when nobody can look now
+   (it shows under Left for Later; it is not a failure, so it gets no Stop question and no
+   Choices line). Under Delegated mode the look is owner-only: commit the work so far as `wip:
+   step <id> parked — <TOR> needs the owner's look`, with every verdict already returned in its
+   body (`<TOR>: PASS|FAIL|CANNOT VERIFY — <reason> — <file:line>`), and park as Delegated mode
+   item 2 says.
+
+   After every verifier (and look) has returned, one call: `sh
+   "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail <TOR>
+   "<reason>"` (each TOR in `--pass` or `--fail`, never both).
 
    A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does (this form
    changes no code), only "Ship it marked unverified" (`--fail` with the verifier's reason) and
@@ -211,8 +226,9 @@ do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is m
    the checkout — then, when item 4 created the branch, `git checkout <base>` and `git branch -D
    docs/adopt-<id>-<kebab-name>`. Nothing is ticked. Print the next step: `Fix <TOR> with
    /peak-workflow:quick-fix <the verifier's reason>, then run this step again.`
-6. **Spec**, once the verifier has returned: Step 6's template, with these differences —
-   `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh issue view`: `gh` is owner-only under
+6. **Spec**, once the verifiers have returned: Step 6's template, with these differences —
+   `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh
+   issue view`: `gh` is owner-only under
    `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and
    no Design note; in their place an `## Adoption` section:
 

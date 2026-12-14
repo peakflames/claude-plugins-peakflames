@@ -187,9 +187,8 @@ high); this is a recommendation, not enforced.
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
    - The Hand edits step, a step whose action is a push, and a no-command step (a
-     wrapup-then-verify note, `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
-     TOR or one no test cites — or the adopt form's "after capture-requirements settles a Disputed
-     TOR" note): owner only. Park it without an agent. An `Adopt requirements` step
+     wrapup-then-verify note, or `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
+     TOR or one no test cites): owner only. Park it without an agent. An `Adopt requirements` step
      has a command and runs in an agent like any other.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.
