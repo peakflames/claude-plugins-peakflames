@@ -52,16 +52,17 @@ current format.
 1. Run `git branch --show-current`. Capture the result as `<current-branch>`. The mode comes
    from the request (Step 2): **TOR-ID mode** when it starts with a `TOR-NN-XXXXXXX` ID; **Reword
    Batch mode** (Step 3D) when it starts with `reword-batch`, or is a doctor plan step `Reword
-   over-specified requirements — draft | apply (plan …, step …)`.
-1b. **Uncommitted work (TOR-ID and Reword Batch modes, on any branch).** If `git status
+   over-specified requirements — draft | apply (plan …, step …)`; **Add mode** (Step 3E) when it
+   starts `Add requirements` and ends `(plan …, step …)`.
+1b. **Uncommitted work (TOR-ID, Reword Batch and Add modes, on any branch).** If `git status
    --porcelain` lists a change under `docs/requirements/`, `docs/product-vision-planning/` or
    `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs, stop,
    name those files and ask the user to commit or stash them first. Other uncommitted changes stay
    as they are (a new branch carries them, and this skill stages only its own files, by path).
-2. **TOR-ID mode or Reword Batch mode, on `develop`, `main`, or `master`:** this change has a
+2. **TOR-ID, Reword Batch or Add mode, on `develop`, `main`, or `master`:** this change has a
    branch of its own, so create it instead of stopping — `docs/amend-<tor-id-lowercased>` for
-   TOR-ID mode, `docs/reword-<stamp>` for a Reword Batch (`<stamp>` = `date +%Y-%m-%d-%H-%M`, taken
-   once; the Draft and the Apply each get their own). A Reword Batch **Apply** whose review list is
+   TOR-ID mode, `docs/reword-<stamp>` for a Reword Batch, `docs/add-<stamp>` for Add mode
+   (`<stamp>` = `date +%Y-%m-%d-%H-%M`, taken once; the Draft and the Apply each get their own). A Reword Batch **Apply** whose review list is
    not on the base (it was left on its Draft branch, or its pull request is not merged) runs on
    that list's branch instead: check it out and continue at Step 1. If `git rev-parse
    --abbrev-ref @{u} 2>/dev/null` succeeds (the branch tracks a remote), run `git pull
@@ -171,6 +172,11 @@ vision/ConOps rewrite in 3C — a missing or thin one is not a stop. If any stop
 before a file changed and Step 0 created the branch, run `git checkout <base>` and
 `git branch -D docs/amend-<tor-id-lowercased>`.
 
+**Add mode** (Step 3E) is read the same way: it skips items 0–0e, item 1's missing-section
+questions and the baselines, reads `CLAUDE.md` for the test command and `**Test directories:**`,
+and reads the vision and ConOps only where an entry's behavior is unclear. A stop that ends it
+before a file changed removes its `docs/add-<stamp>` branch as TOR-ID mode's cleanup does.
+
 **Reword Batch mode** (Step 3D) is read the same way, and the same cleanup applies to its
 `docs/reword-<stamp>` branch when a stop (Step 3D Draft item 1's open-list stop, say) ends it before
 a file changed: it derives nothing, so it skips items 0–0e,
@@ -266,6 +272,10 @@ Requirements baseline state:
 **Reword Batch mode** = the request starts `reword-batch` (or `Reword over-specified
 requirements`, a doctor plan step). Proceed to Step 3D; skip the changelog lookup below.
 
+**Add mode** = the request above starts `Add requirements` and ends `(plan <path>, step <id>)`:
+a doctor plan step that adds requirements the plan found missing (an orphan test whose behavior
+the owner chose to promise). Proceed to Step 3E; skip the changelog lookup below.
+
 **TOR-ID mode** = the request above starts with one or more IDs matching
 `TOR-\d{2}-[A-Za-z0-9]{7}`. The rest is the change description (may be empty) — first strip a
 trailing `(plan <path>, step <id>)`: it makes the run a doctor **plan step**, which follows the
@@ -285,7 +295,7 @@ find docs/product-vision-planning/changelogs -name 'discovery-changelog-*.md' 2>
 
 Report detection:
 ```
-Mode: [Greenfield / Brownfield / TOR-ID (<TOR-ID(s)>) / Reword Batch (<N> requirements)]
+Mode: [Greenfield / Brownfield / TOR-ID (<TOR-ID(s)>) / Reword Batch (<N> requirements) / Add (<N> requirements)]
 Unprocessed discovery changelog: [filename or "none found"]
 ```
 
@@ -415,8 +425,8 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    **Split** (a `bundled` block whose second promise is behavior of its own): narrow the block as
    above, and write the second promise as a new requirement (choice 1, Add alongside: L4, a fresh
    ID). Only the tests of that part get the new ID — a `// Cites <new TOR>` comment above each,
-   leaving their old cite — and the new requirement joins the old one's owning epic as
-   `quick-fix` Step 4 item 2b adds a successor: a fresh sub-agent verifies it, then
+   leaving their old cite — and the new requirement joins the old one's owning epic by
+   Step 3E item 3's rule (the one definition of joining): a fresh sub-agent verifies it, then
    `tor-lifecycle mark <epic> --append <new> --pass <new>` (or `--fail`). With no owning epic it
    stays unassigned (Step 7.1). A second promise that repeats another TOR is simply removed: that
    is narrowing alone.
@@ -1401,6 +1411,45 @@ request", "Leave it on the branch"]`.
 8. **Summary:** reworded (count and IDs), split (old → new ID), left out (each with its reason and
    route), and the record. No reverify follows: a narrowing reword stays Verified (reworded).
 
+## Step 3E: Plan-step Add — Requirements a Doctor Decision Adds
+
+A doctor plan step `Add requirements — <what> (plan <path>, step <id>)` (a decision's "Promise it"
+answer: the owner chose to state behavior an orphan test already checks) adds requirements and
+gets each one **verified by the epic that built it**. It follows the Plan-step protocol of
+`${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, plus its Delegated mode under
+`--all`: the verifier sub-agent of item 3 is asked for with `NEEDS AGENT`, never done inline; an
+existing branch → continue on it; L4's "Reintroduce it anyway?" → Drop, the earlier decision
+stands; any `gh issue create` is owner only, parked.
+
+Each entry of the step names the behavior, the feature file it belongs in, the test that checks
+it, the TOR that test cited before (when it cited one), and the **owning epic** doctor found (or
+`no owning epic`). The plan file on the base branch is the source; this skill asks none of its
+questions again.
+
+1. **Write each requirement.** For each entry: L4's check, then write it under the 3A.2 rules
+   (state, one action, the promise; never wording or procedure) in the named feature file with a
+   fresh ID (3A.3), and trace it (3B.4's sub-agent).
+2. **Replace placeholders.** Replace every `TOR-NN-NEWk` the plan holds for these requirements
+   with the new ID, in the plan, in the same commit.
+3. **Join the owning epic**, in the order the entry names — the epic that owns the TOR the test
+   cited before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h
+   -- <test file>`, then the merge that carries it), else none. By that epic's status:
+   - **Complete:** one fresh verifier sub-agent per epic, with the brief of `quick-fix` Step 4
+     item 2b (it checks each new requirement's Given/When/Then against the product and the
+     citing test), then one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
+     `--fail`) per epic. Add `// Cites <new TOR>` above the test the entry names.
+   - **Not Started, In Progress or Paused:** add the ID to that epic's spec Requirements Anchors
+     and its sidecar's `requirements:` line; that epic verifies it.
+   - **Implemented:** add a no-command step after the epic's `wrapup-epic` step in the plan
+     ("its wrapup verifies <TOR>"), in this commit.
+   - **No owning epic:** add a no-command letter-ID step to the plan before the Hand edits step:
+     `run /peak-workflow:add for <TOR>` — `/add` and `start-epic` have no Plan-step protocol, so
+     Continue Mode asks "Is it done?" about it and `--all` parks it for the owner.
+4. `tor-lifecycle validate`, then Step 4.2's health check. Commit by path
+   `docs(requirements): add <N> requirement(s) (plan <stamp>, step <id>)` with the plan's box
+   ticked and its `Done:` line, `Refs #N` per the protocol, and ship it (ship mode as in 3D).
+5. **Summary:** each new ID and how it joined (epic and verdict, or the step that will place it).
+
 ## Step 4: Self-Check — Trace Inputs to Outputs
 
 Build an explicit trace table. Print it verbatim — it is part of the Step 7 summary, not
@@ -1674,6 +1723,19 @@ merge approves the Change Record. Solo: `git checkout <base> && git merge --no-f
 source still citing a replaced ID (Follow-ups) show as `check` finding E on <base> until the
 successor's epic retargets them — expected.
 ```
+
+In Add mode, replace "Documents Written" and "By the Numbers" with:
+
+```
+## Capture Requirements — <N> requirement(s) added
+
+- Added: <each new ID — title — feature file>
+- Joined: <each ID → epic <id> (<slug>) — <Verified | Verification failed | added to its spec | step <id> will place it>>
+- Health check: 0 own-branch findings; <P> predate this branch
+```
+
+The Next Step block is the plan step's orientation block (or, delegated, its report): the merge
+of the branch approves the requirements. Step 7.1's offers do not apply.
 
 In TOR-ID mode, replace "Documents Written" and "By the Numbers" with:
 

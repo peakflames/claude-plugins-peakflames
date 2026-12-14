@@ -433,9 +433,13 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   is settled (its `Settle first` step); list it with that route.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
-  matches no live TOR; when the latter checks behavior the product should keep, add
-  `/peak-workflow:capture-requirements <behavior>` to its row — but not when it checks a detail
-  3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
+  matches no live TOR; when the latter checks behavior the product should keep, the "Promise it"
+  answer is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
+  step …)` whose entries each name the feature file, the test, and the **owning epic** — found in
+  this order: the epic that owns the TOR the test cited before; else the epic whose merge added
+  the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
+  agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by
+  that epic". Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
 - **helper check** — kept with its helper; listed under Delete only when its helper goes (every

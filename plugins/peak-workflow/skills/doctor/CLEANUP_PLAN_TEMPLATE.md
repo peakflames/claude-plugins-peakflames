@@ -172,6 +172,11 @@ is not a plain approve included:>
     `CLAUDE.md` line going into the Hand edits step. When every Remove step is already ticked, it
     adds a letter-ID step with the same `Remove redundant tests — batch` opening and that entry;
   - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
+  - a step that **adds a requirement** (a "Promise it" answer) names its owning epic in each
+    entry (`owning epic: <id> (<slug>)` or `no owning epic`) and costs "one check of it by that
+    epic". When that epic is not Complete, or there is none, the same commit adds the follow-up
+    step `capture-requirements` Step 3E item 3 describes (a no-command step after the epic's
+    `wrapup-epic`, or `run /peak-workflow:add for <TOR>`);
   - a requirement a later step needs before it exists is written `TOR-NN-NEWk` (`k` = 1, 2, … in
     the plan); the step that creates it replaces every placeholder in the plan in the same commit;
   - every sub-choice is one of the decision's defined answers, never only in its recommendation.
