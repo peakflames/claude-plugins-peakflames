@@ -12,10 +12,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **`capture-requirements` Add mode** — runs doctor plan steps that add requirements, on its own `docs/add-<stamp>` branch.
 - **Convention keep and move entries** — quick-fix Remove batches label or move a convention check as the owner decided.
+- **`/add` adopt form** — an already-built, tested requirement no epic owns becomes a Complete epic, verified by a fresh agent.
 
 ### Changed
 
 - **A requirement a plan adds joins the epic that built it** — a fresh agent verifies it, then it is appended to that epic.
+- **Doctor plans adopt unassigned requirements in one step** — it runs under `--all`; no `/add`, `start-epic` or `wrapup-epic` steps.
 
 ### Fixed
 

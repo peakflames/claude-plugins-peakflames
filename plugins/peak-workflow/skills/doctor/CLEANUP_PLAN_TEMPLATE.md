@@ -104,6 +104,19 @@ limits above>.
 
   Already without cover: <TORs, or "none"> — only on a step that deletes or changes tests.
 
+- [ ] **1a. Adopt requirements — <what>** — <N> requirements no epic owns, already built and
+  tested; one epic written, one check of it.
+  Needs: <the convert batches before it | the step that added the requirements>.
+  May follow step 1 in the same session.
+  Run:
+
+  ```text
+  /peak-workflow:add adopt <TOR>, <TOR> — <what> (plan docs/doctor/doctor-cleanup/plan-<stamp>.md, step 1a)
+  ```
+
+  `/add`'s adopt form writes a Complete epic for them, verified by a fresh agent; no `start-epic`
+  or `wrapup-epic` follows. It runs under `continue --all`.
+
 - [ ] **2. <A step with no command — a review list for the owner to mark>** — <counts>.
   Needs: <the step before it>. No session needed.
   Run: none — you read and mark the list `<path>`, then tick this box (`/peak-workflow:doctor
@@ -174,9 +187,10 @@ is not a plain approve included:>
   - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
   - a step that **adds a requirement** (an orphan decision's "Promise it" answer) names its owning epic in each
     entry (`owning epic <id> (<slug>)` or `no owning epic`, as `capture-requirements` Step 3E writes it) and costs "one check of it by that
-    epic". An owning epic that is Implemented, or none, gets the follow-up step
-    `capture-requirements` Step 3E item 3 adds when the step runs (a no-command step after the
-    epic's `wrapup-epic`, or `run /peak-workflow:add for <TOR>`); no step is written at answer time;
+    epic" — with no owning epic, "one epic written by the adopt step". An owning epic that is
+    Implemented, or none, gets the follow-up step `capture-requirements` Step 3E item 3 adds when
+    the step runs (a no-command step after the epic's `wrapup-epic`, or one `Adopt requirements`
+    step for every requirement no epic owns); no step is written at answer time;
   - a requirement a later step needs before it exists is written `TOR-NN-NEWk` (`k` = 1, 2, … in
     the plan); the step that creates it replaces every placeholder in the plan in the same commit, and goes
     before every step that holds one (this overrides the grouping rule; those steps' `Needs:`

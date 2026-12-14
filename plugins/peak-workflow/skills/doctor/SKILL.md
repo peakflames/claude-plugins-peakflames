@@ -186,8 +186,10 @@ high); this is a recommendation, not enforced.
 
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
-   - The Hand edits step, a step whose action is a push, and a no-command step (`run
-     /peak-workflow:add for <TOR>`, or a wrapup-then-verify note): owner only. Park it without an agent.
+   - The Hand edits step, a step whose action is a push, and a no-command step (a
+     wrapup-then-verify note, or `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
+     TOR or one no test cites): owner only. Park it without an agent. An `Adopt requirements` step
+     has a command and runs in an agent like any other.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.
 5. **Check** each result before the next step.
@@ -442,7 +444,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
   agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by
-  that epic". When the test cited a TOR that a retire record withdrew, the decision names that
+  that epic" — or, with no owning epic, "one epic written by the adopt step" (Step 3E adds an
+  `Adopt requirements` step for it). When the test cited a TOR that a retire record withdrew, the decision names that
   record (`<CR-ID>`), so the owner knows "Promise it" reintroduces it. Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
@@ -497,10 +500,12 @@ owner and is batchable; so are a cite, a recite, a move and a tighten. **Convert
 epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` never edits a
 Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
 on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
-in one line. Only converts of unassigned TORs (no owning epic) above one batch's size become one
-`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh context.
-Each plan step says whether it needs the epic machinery. Price each batchable item: files deleted, tests deleted,
-helpers only those tests use (with their helper checks), tests cited, and for a convert the
+in one line. **Converts of unassigned TORs** (no owning epic) are convert batches too, as many as
+the batch size needs, followed by one `Adopt requirements — <what>` step for all their TORs:
+`/peak-workflow:add adopt <TOR>, <TOR>… — <what> (plan <path>, step <id>)`, costed "one epic
+written, one check of it". It writes a Complete epic for them, verified by a fresh agent, and runs
+under `continue --all`; they never become `/add`, `start-epic` or `wrapup-epic` steps.
+Price each batchable item: files deleted, tests deleted, helpers only those tests use (with their helper checks), tests cited, and for a convert the
 system-level test to write. Exports and types left unused: for a whole-file deletion, name those
 only the deleted file imports; a test deleted from inside a kept file can strand an export only
 the project's `deadcode` gate finds — write `found at apply time` (quick-fix runs that gate on

@@ -8,7 +8,9 @@ description: |
   Triggers on: "add epic", "new epic", "create epic", "I need to add more work",
   "there's a new feature we need", "can we squeeze in", "add a feature",
   "another thing we need to build".
-argument-hint: "<description of what the epic should accomplish> | removal epic for CR-…"
+  The adopt form (`adopt <TOR>… — <what>`) gives requirements already built and tested, which no
+  epic owns, a Complete epic verified by a fresh agent; a doctor plan step runs it.
+argument-hint: "<description of what the epic should accomplish> | removal epic for CR-… | adopt <TOR>, <TOR>… — <what> [(plan <path>, step <id>)]"
 ---
 
 You are adding one or more new epics to the implementation plan based on the user's description.
@@ -119,6 +121,95 @@ removal epic takes it out.
    whole-capability check; code a guard needs that another epic owns (a server to answer 404) is
    a dependency (Step 3). A removal epic has no `## Screens` section and no Design note — a
    screen its retired requirement named stays with the epic that owns it.
+
+### 2.0c: Adopt requirements already built
+
+A request of the form `adopt <TOR>, <TOR>… — <what>`, optionally ending `(plan <path>, step
+<id>)`, is an **adoption epic**: the requirements are already built and tested, but no epic owns
+them (doctor's convert batches, or capture-requirements Step 3E's "No owning epic"). It writes one
+epic for them, has a fresh agent verify them, and records the epic **Complete** — there is nothing
+to build, so no `start-epic` or `wrapup-epic` follows. Parse it as 2.0b parses a removal epic: the
+TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan suffix. Skip Step
+2.0 (there is no `[issue #N]` prefix) and Step 2.1.
+
+**With the plan suffix**, this form follows the **Plan-step protocol** of
+`${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, plus its **Delegated mode** under
+`continue --all`: it reads the step and the plan's answers from the plan file on the base branch
+and asks none of them again. It is the only form of this skill that commits.
+
+1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
+   one left out, with its reason, under **Left out** in the Step 9 summary — with the plan suffix,
+   in the step's `Done:` line too.
+   - It must be live and unassigned, `state` `Specified`. Owned since the plan was written:
+     `already owned by <id> (<slug>) — <Name>`. Disputed: `resolve with
+     /peak-workflow:capture-requirements <TOR> first`. Retired or superseded: `no longer a
+     requirement (<CR-ID>)`.
+   - It must not be a `# Safety` requirement: Safety work is owner-run, so it gets a normal
+     `/peak-workflow:add`.
+   - At least one test must cite it (grep the `CLAUDE.md` Test directories for the ID). With none
+     it is not built, and needs a normal `/peak-workflow:add`.
+
+   For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
+   before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
+   commit. Without the plan suffix, print that command instead. When every TOR is left out, write
+   no epic: with the plan suffix, tick the box in a `docs:` commit of the plan alone (with those
+   no-command steps), its `Done:` line saying why; without it, print the reasons and stop.
+2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and
+   are unassigned. Generate the epic ID as Step 2.2 does. Skip the whole-capability check and the
+   Screens rows (the screens are already built and owned by the epics that built them). Steps 3–5
+   run as normal; Dependencies are `—` unless the TORs' code depends on an epic that is not
+   Complete.
+3. **Phase**: the phase whose epics own the most live requirements in the adopted TORs' feature
+   files (count `states` rows by `epic`, then each epic's phase from the phase indexes); on a tie,
+   the later phase. Never create a new phase. This is a judgment call: under Delegated mode add a
+   line under the plan's `## Choices made for you` (`Step <id> — which phase adopts <TORs>: <phase>
+   — <why>. To reverse: move the epic's file and phase-index row to another phase.`).
+4. **Branch** (in place of Step 6's rule): with the plan suffix, check out and pull the base as
+   `quick-fix` Step 3 item 2 does, then `git checkout -b docs/adopt-<id>-<kebab-name>`. Never
+   `docs/add-…`: capture-requirements Add mode uses that family. Without the suffix, Step 6's rule
+   applies.
+5. **Spec**: Step 6's template, with these differences — `**Status:** Complete`; `**Source:**
+   Issue #N` from the plan's **Source issue** line (no `gh issue view`: `gh` is owner-only under
+   `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and
+   no Design note; in their place an `## Adoption` section:
+
+   ```markdown
+   ## Adoption
+
+   **Adopted:** built and tested before any epic owned it — <plan <stamp>, step <id> | the request>.
+   Nothing to build; verified by a fresh agent on <YYYY-MM-DD>.
+   ```
+
+   Key Components lists the code and tests the verifier cites.
+6. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,
+   `implemented:` and `completed:` today, `handoff: —`, `requirements:` the adopted TORs. Then
+   **verify**: one fresh `general-purpose` verifier sub-agent for the epic (never a fork), given
+   every adopted TOR's Scenario block (`tor-lifecycle text <TOR>`), the repository root, the Test
+   directories and test command from `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b
+   (`<base-branch>` there is this branch's base). Under Delegated mode this is `NEEDS AGENT:
+   verify the adopted requirements <TORs> — <that brief>`, never done inline. After it returns,
+   one call: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail
+   <TOR> "<reason>"` (each TOR in `--pass` or `--fail`, never both).
+
+   A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does (this form
+   changes no code), only "Ship it marked unverified" (`--fail` with the verifier's reason) and
+   "Stop". Delegated mode takes the first, and the `Done:` line names each one. On Stop, leave no
+   half-written files: `git checkout <base>`, `git branch -D docs/adopt-<id>-<kebab-name>` (with
+   no plan suffix, delete the spec and sidecar this form wrote instead), and nothing is ticked.
+7. **Phase index row** (Step 7 item 1), then `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle"
+   validate` (exit 1 or more: fix what it names before going on). Step 8's self-check runs, with
+   each adopted TOR an input row and each one left out a `N/A — left out: <reason>` row.
+8. **With the plan suffix**, commit by path `docs(plan): adopt <N> requirement(s) as epic <id>
+   (plan <stamp>, step <id>)` — the spec, sidecar, phase index and the plan with the step's box
+   ticked and its `Done:` line (`Done: epic <id> (<slug>) — <Name> adopts <TORs>, Complete;
+   <verdicts>; left out: <TORs and reasons | none>`) — with `Refs #N` (or `Closes #N`) per the
+   protocol. Ship it per the plan's ship mode as `quick-fix` Step 4 item 6 does, with this branch:
+   Solo merges `--no-ff` into the base locally and deletes the branch; Team pushes and opens a PR
+   (under Delegated mode a push is owner-only: commit, then park it). Finish with the orientation
+   block, or the Delegated report. **Without the suffix**, Step 9's "Do NOT commit" ending applies.
+
+Step 9's summary for this form says **Adopted** in place of **Added**, the epic Complete with each
+TOR's verdict, and in place of "Ready to implement": `Nothing to build — epic <id> is Complete.`
 
 ### 2.1: Interpret the description
 
@@ -255,7 +346,8 @@ Skip this step only if the epic is entirely greenfield with no connection to exi
 **Branch first.** If the current branch is `develop`, `main`, or `master`, run
 `git checkout -b docs/add-<kebab-name>` (the first epic's kebab name) before writing anything —
 planning changes reach the base only by a merge. On any other branch (a `docs/` branch from
-capture-requirements or triage, an epic branch), write there.
+capture-requirements or triage, an epic branch), write there. An adopt request with a plan suffix
+branches by Step 2.0c item 4 instead.
 
 Create the epic spec file(s) following the **required structure** below. `/peak-workflow:start-epic` and `/peak-workflow:wrapup-epic` depend on this exact format — particularly the Requirements Anchors table.
 
@@ -329,6 +421,8 @@ both are involved.}
 - Write `**Dependencies:** —` when there are none.
 - Always include the three provenance lines, filled at write time — never leave a placeholder: `{planner}` is `git config user.name`, `{YYYY-MM-DD}` is today, and `{plan-branch}` is `git branch --show-current`. `/peak-workflow:status` and `/peak-workflow:start-epic` show them so a teammate can tell who planned an epic.
 - Include the `**Source:** Issue #{N}` line only when a source issue number is known — i.e., `$ARGUMENTS` arrived with an `[issue #<N>]` prefix in Step 2.0. Omit the line entirely otherwise.
+- An adoption epic (Step 2.0c) is written `**Status:** Complete`, with its `## Adoption` section
+  after Requirements Anchors and no Screens or Design note. Omit that section entirely otherwise.
 - Include the `## Removal` section only for a removal epic (Step 2.0b). Omit it entirely otherwise. A removal epic with no guard requirements keeps the Requirements Anchors heading with the line `None — a removal epic; see Removal.` in place of the table.
 - Include the `## Screens` section only for a UI epic when `ux/screens.md` exists (Step 1 item 5). Omit it entirely otherwise. Rows are the screens confirmed in Step 2.2, name copied verbatim from `ux/screens.md` and wireframe path copied verbatim from its `Wireframe` column, resolved under `docs/product-vision-planning/ux/`; a screen marked `n/a — not data-bearing` lists `populated` only. The Application menu and Window rows (desktop apps) carry `—` in that column and write `—` here — `mockup` draws no wireframe for them; their contract is the `ux/screens.md` row and the Desktop conventions TORs. A screen appears in exactly one epic's Screens table.
 
@@ -362,7 +456,7 @@ Before writing each spec, verify:
 
 2. **Status sidecar** — create `docs/implementation-plan/status/epic-{id}.md` with exactly these six lines
    (`owner:` stays `—` until `/peak-workflow:start-epic` sets it), plus `retires: CR-{XXXXXXX}` as a
-   seventh line for a removal epic:
+   seventh line for a removal epic (an adoption epic fills them as Step 2.0c item 6 says):
    ```
    status: Not Started
    owner: —
@@ -476,7 +570,8 @@ Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files 
 Requirements Anchors table — ensure those feature files are on develop (merged) before starting.
 ```
 
-Do NOT commit — leave that for the user to decide. When Step 6 created `docs/add-<kebab-name>`,
+Do NOT commit — leave that for the user to decide (an adopt request with a plan suffix commits
+and ships instead: Step 2.0c item 8). When Step 6 created `docs/add-<kebab-name>`,
 end the summary with how it reaches the base: commit on it (`docs(plan): add epic <id> (<slug>)`),
 then `git checkout <base> && git merge --no-ff docs/add-<kebab-name> -m "docs(plan): merge docs/add-<kebab-name> — add epic <id> (<slug>)" && git branch -d
 docs/add-<kebab-name>` (solo) or push it and open a PR (team).
