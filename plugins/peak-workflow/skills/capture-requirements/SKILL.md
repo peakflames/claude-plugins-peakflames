@@ -1415,7 +1415,8 @@ request", "Leave it on the branch"]`.
    Draft knows the list is closed.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
    verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
-   epic.
+   epic. Splits of a requirement no epic owns get one `Adopt requirements` step, as 3E item 3's
+   "No owning epic" says, in this commit.
 7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
    over-specified requirement(s), keeping their IDs (<CR-ID>)` (singular when N is 1) (a plan step ticks its box in it),
    and ship it (ship mode above).

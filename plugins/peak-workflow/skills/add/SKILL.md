@@ -167,8 +167,8 @@ item 0's freshness check, so item 1 below reads the current `states`.
    (with those no-command steps), its `Done:` line saying why — on the base in Solo ship mode, or
    on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor Continue
    Mode item 5 does for a no-command tick; without it, print the reasons and stop. Under Delegated
-   mode, an operator-observed TOR whose look the brief does not carry parks the step here, before
-   anything is written (item 5).
+   mode, an operator-observed TOR whose look the brief does not carry parks the step after these
+   checks and before these plan edits, so nothing is written (item 5).
 2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and
    are unassigned. Generate the epic ID as Step 2.2 does. Skip the whole-capability check and the
    Screens rows (the screens are already built and owned by the epics that built them). Steps 3–5
@@ -201,11 +201,13 @@ item 0's freshness check, so item 1 below reads the current `states`.
    or `--fail <TOR> "NOT OBSERVED — <what a person must still do>"` when nobody can look now
    (it shows under Left for Later; it is not a failure, so it gets no Stop question and no
    Choices line). Interactively, ask the owner for the look now. Under Delegated mode the look is
-   owner-only, so it is asked **before anything is written**: right after item 1, when the brief
-   carries no look for such a TOR, the step writes nothing and its report ends `PARKED: perform
-   <checklist path> for <TOR> — what did you see? | I performed it — <what I saw> | Nobody can
-   look now — mark it NOT OBSERVED | nothing | the adoption | Decide later: <TOR> stays without
-   an owning epic`, with no `wip:` branch. The rerun starts fresh with the answer in its brief.
+   owner-only, so it is asked **before anything is written**: after item 1's checks and before
+   its plan edits, when the brief carries no look for such a TOR, the step writes nothing and its
+   report ends `PARKED: perform <checklist path> for <TOR> — did every step match? | Every step
+   matched / A step did not match (say which, in Other) / Nobody can look now — mark it NOT
+   OBSERVED | nothing | the adoption | Decide later: <TOR> stays without an owning epic`, with no
+   `wip:` branch. The rerun starts fresh with the answer in its brief: a match is the PASS (the
+   owner's words, or `every step matched`), a mismatch a FAIL with their words.
 
    After every verifier (and look) has returned, one call: `sh
    "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail <TOR>
