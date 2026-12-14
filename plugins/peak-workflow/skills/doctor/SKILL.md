@@ -101,7 +101,8 @@ Nothing here audits or re-plans.
    `## Steps`, from the top.
    Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
-   `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
+   `CLAUDE.md` Local Environment lines), or a requirement `states` still shows Disputed (an
+   `Adopt requirements` step's `<TOR> settled by …` line); take the next one. When only skipped steps are left,
    print the orientation block and stop.
 4. **Fresh context.** When the step says `Fresh context` (or, in an older plan, `Run in a fresh
    session`) and this session has already run a plan step, do not run it: print the orientation
@@ -186,8 +187,10 @@ high); this is a recommendation, not enforced.
 
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
-   - The Hand edits step, a step whose action is a push, and a no-command step (`run
-     /peak-workflow:add for <TOR>`, or a wrapup-then-verify note): owner only. Park it without an agent.
+   - The Hand edits step, a step whose action is a push, and a no-command step (a
+     wrapup-then-verify note, or `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
+     TOR, one no test cites, or a Waived one): owner only. Park it without an agent. An `Adopt requirements` step
+     has a command and runs in an agent like any other.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.
 5. **Check** each result before the next step.
@@ -196,13 +199,14 @@ high); this is a recommendation, not enforced.
      branch is left (item 2).
    - `FAILED`, a merge conflict, a failed gate, or any check above missing: stop the run at this
      step and print the agent's report verbatim. Never repair, finish or revert its work.
-   - `PARKED`: record the gate — the question, its options, the step, its branch, and what
+   - `PARKED`: record the gate — the question, its options, the step, its branch (`none` when it
+     parked before writing anything, as `/add`'s adopt form does), and what
      "Decide later" costs — and go on. A parked step that blocks no later step stops nothing.
 6. **End**, when no step can run.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
-     with the answer in the brief, on its `wip:` branch, then go back to item 3. Decide later leaves
+     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3. Decide later leaves
      the step unticked and its branch in place.
    - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it
@@ -442,7 +446,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
   agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by
-  that epic". When the test cited a TOR that a retire record withdrew, the decision names that
+  that epic" — or, with no owning epic, "one epic written by the adopt step" (Step 3E adds an
+  `Adopt requirements` step for it). When the test cited a TOR that a retire record withdrew, the decision names that
   record (`<CR-ID>`), so the owner knows "Promise it" reintroduces it. Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
@@ -497,10 +502,12 @@ owner and is batchable; so are a cite, a recite, a move and a tighten. **Convert
 epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` never edits a
 Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
 on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
-in one line. Only converts of unassigned TORs (no owning epic) above one batch's size become one
-`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh context.
-Each plan step says whether it needs the epic machinery. Price each batchable item: files deleted, tests deleted,
-helpers only those tests use (with their helper checks), tests cited, and for a convert the
+in one line. **Converts of unassigned TORs** (no owning epic) are convert batches too, as many as
+the batch size needs, followed by one `Adopt requirements — <what>` step for all their TORs:
+`/peak-workflow:add adopt <TOR>, <TOR>… — <what> (plan <path>, step <id>)`, costed "one epic
+written, one check of it". It writes a Complete epic for them, verified by a fresh agent, and runs
+under `continue --all`; they never become `/add`, `start-epic` or `wrapup-epic` steps.
+Price each batchable item: files deleted, tests deleted, helpers only those tests use (with their helper checks), tests cited, and for a convert the
 system-level test to write. Exports and types left unused: for a whole-file deletion, name those
 only the deleted file imports; a test deleted from inside a kept file can strand an export only
 the project's `deadcode` gate finds — write `found at apply time` (quick-fix runs that gate on

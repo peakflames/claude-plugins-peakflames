@@ -436,8 +436,9 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    leaving their old cite — and the new requirement joins the old one's owning epic by
    Step 3E item 3's rule (the one definition of joining): a fresh sub-agent verifies it, then
    `tor-lifecycle mark <epic> --append <new> --pass <new>` (or `--fail`). With no owning epic it
-   stays unassigned (Step 7.1); outside a plan, an Implemented epic's follow-up is printed, not
-   written (3E item 3). A second promise that repeats another TOR is simply removed: that
+   stays unassigned until `/add`'s adopt form gives it one (3E item 3 adds that step in a plan,
+   and prints its command outside one); outside a plan, an Implemented epic's follow-up is
+   printed, not written (3E item 3). A second promise that repeats another TOR is simply removed: that
    is narrowing alone.
 3. **Supersede** — a meaning change. Generate a new ID in the **same feature number** (3A.3) and
    write the new block **in place of** the old one, at the same position (a split writes several
@@ -1414,7 +1415,8 @@ request", "Leave it on the branch"]`.
    Draft knows the list is closed.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
    verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
-   epic.
+   epic. Splits of a requirement no epic owns get one `Adopt requirements` step, as 3E item 3's
+   "No owning epic" says, in this commit.
 7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
    over-specified requirement(s), keeping their IDs (<CR-ID>)` (singular when N is 1) (a plan step ticks its box in it),
    and ship it (ship mode above).
@@ -1467,10 +1469,12 @@ questions again.
      before the Hand edits step ("after `/peak-workflow:wrapup-epic <epic>`: a fresh agent, with `quick-fix` Step 4 item 2b's
      brief, verifies <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
      plan (L5 Split outside a plan), print that step instead. Never edit an Implemented epic's spec or sidecar.
-   - **No owning epic:** add a no-command letter-ID step to the plan before the Hand edits step:
-     `run /peak-workflow:add for <TOR>` — `/add` and `start-epic` have no Plan-step protocol, so
-     Continue Mode asks "Is it done?" about it and `--all` parks it for the owner. With no plan,
-     print the step instead. One step per entry for no owner, one per epic for Implemented.
+   - **No owning epic:** add one letter-ID step, right after this step, covering all the
+     no-owner entries together, in this commit: `Adopt requirements — <what>`, its command `/peak-workflow:add adopt
+     <TOR>, <TOR>… — <what> (plan <path>, step <id>)` in a fenced `text` block (cost: one epic
+     written, one check of it). `/add`'s adopt form writes a Complete epic for them, verified by a
+     fresh agent, and runs under `--all`. With no plan (L5 Split outside a plan), print
+     `/peak-workflow:add adopt <TOR> — <what>` instead. One step per epic for Implemented.
 
    An entry L4 drops (`Drop it — the earlier decision stands`) writes nothing: in the same commit,
    turn each later step's entry for its placeholder (`(cite TOR-NN-NEWk)`) into an `(orphan; no TOR)`
