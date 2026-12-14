@@ -1456,7 +1456,7 @@ questions again.
    <test file>`, then the merge that carries it), else none. By that epic's status:
    - **Complete:** one fresh verifier sub-agent per epic, with the brief of `quick-fix` Step 4
      item 2b (it checks each new requirement's Given/When/Then against the product and the
-     citing test), then one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
+     citing test), then — only after every epic's verifier has returned — one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
      `--fail <new> "<reason>"`) per epic. On a FAIL or CANNOT VERIFY result this branch may change no
      code, so the options are only "Ship it marked unverified" (`--fail` with the reason) and "Stop"
      (delegated: the first, and the plan's `Done:` line names it).
@@ -1478,8 +1478,8 @@ questions again.
    letter-ID Remove step, as the template says for a convention answer, when none is left), and
    name it in the `Done:` line and under Coverage Gaps (`dropped — <CR-ID> stands`). When every
    entry is dropped, the step ticks its box in a `docs:` commit of the plan alone, saying why. A
-   stop after a failed check leaves no half-written files: `git checkout -- docs/requirements`
-   first, then stop.
+   stop after a verifier's FAIL or CANNOT VERIFY leaves no half-written files: `git checkout -- docs/
+   <the entries' test files>`, then remove the `docs/add-<stamp>` branch as Step 0 does.
 4. `tor-lifecycle validate`, then Step 4.2's health check. Step 4's trace table does not run in
    this mode; of Step 5 the items TOR-ID mode keeps apply (ID format, Lifecycle Rules, sidecar,
    `validate`/`check`, and the outcome-form items for what item 1 wrote). Commit by path
