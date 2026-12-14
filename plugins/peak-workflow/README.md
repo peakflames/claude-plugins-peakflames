@@ -242,7 +242,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 |---|---|---|
 | `/discover` | Adaptive interview that produces `product-vision.md` + `concept-of-operations.md` | Creates `docs/{task-short-name}` branch |
 | `/mockup [scenario]` | Low-fidelity UX prototyping for Web / Desktop / UI-Hybrid projects — derives an `S-NN` screen inventory, per-scenario flows, and grayscale HTML wireframes (shadcn app-shell layouts, reviewed in the browser) from the ConOps, then rewrites ConOps steps to name screens and controls so TORs cite them | Continues on `docs/` branch |
-| `/capture-requirements [TOR-ID]` | Derives TOR requirements (`.feature.md` files + `.feature.tracing.json` sidecars) from vision + ConOps; amends, retires, or records pending changes with Change Records. With a TOR ID, settles one requirement (changed since verified, edited without a record, disputed, or a requested change) | Continues on `docs/` branch (TOR-ID mode: its own `docs/amend-<tor-id>`) |
+| `/capture-requirements [TOR-ID \| reword-batch …]` | Derives TOR requirements (`.feature.md` files + `.feature.tracing.json` sidecars) from vision + ConOps; amends, retires, or records pending changes with Change Records. With a TOR ID, settles one requirement (changed since verified, edited without a record, disputed, or a requested change), or retires several for one reason. `reword-batch` drafts one review list for many requirements that say too much, then applies the ones you approve — same IDs when the new text only removes detail | Continues on `docs/` branch (TOR-ID mode: its own `docs/amend-<tor-id>`; reword batch: `docs/reword-<stamp>`) |
 | `/plan-project` | Derives implementation plan (phases, epics, Requirements Anchors specs) from TOR requirements | Continues on `docs/` branch |
 | `/add <description>` | Adds new epic(s) referencing existing TOR IDs | — (writes planning docs) |
 | `/triage <issue\|description>` | Advisory routing — HEAVY (needs new TOR IDs) / AMEND (changes one existing requirement, no vision or ConOps impact → `/capture-requirements <TOR-ID>`) / EPIC (implements existing TOR IDs) / TRIVIAL (bug in an already-implemented TOR) | — (writes no files) |
@@ -255,13 +255,13 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 | `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs on Opus in a fresh session | Implemented → **Complete** |
 | `/wrapup-epic <id> reverify [TOR-…]` | Re-checks a Complete epic's stale requirements (Changed since verified or Verification failed) and updates their `verified:` / `unverified:` lines; the epic stays Complete | `hotfix/verify-epic-<id>-<short-name>` |
 | `/pause` | Stop mid-epic, save progress | In Progress → **Paused** |
-| `/quick-fix <issue\|description>` | Lightweight path for trivial bugs in already-implemented TORs — creates `hotfix/` branch, implements, ships. May carry one owner-approved, non-Safety requirement change (reword, or supersede + same-branch reverify) | Not tracked in implementation plan |
+| `/quick-fix <issue\|description>` | Lightweight path for trivial bugs in already-implemented TORs — creates `hotfix/` branch, implements, ships. May carry one owner-approved, non-Safety requirement change (reword, or supersede + same-branch reverify). Also runs the test steps of a `/doctor` cleanup plan, ticking each off in its own commit | Not tracked in implementation plan |
 
 ### Inspect
 
 | Command | Purpose |
 |---|---|
-| `/doctor [continue [--all] \| requirements \| tests] [NN \| S-NN] [#issue]` | Audit in two sections, written as a cleanup plan in `docs/doctor/` (the only file it changes); `/doctor continue` runs the plan's next step, the same prompt every session; `/doctor continue --all` runs every step it can from one session, each in a fresh agent that answers the skills' questions for you when the plan allows it and lists each choice — pushes and checklists you perform wait for you. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with reword batches for `/capture-requirements` (one review list; same IDs when the new text only removes detail). Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion and convert batches for `/quick-fix`, with a guard that no requirement loses its system-level test |
+| `/doctor [continue [--all] \| requirements \| tests] [NN \| S-NN] [#issue]` | Audit in two sections, written as a cleanup plan in `docs/doctor/` (with its report; the audit changes nothing else), in steps sized Small, Medium or Large as you choose; `/doctor continue` runs the plan's next step, the same prompt every session; `/doctor continue --all` runs every step it can from one session, each in a fresh agent that answers the skills' questions for you when the plan allows it and lists each choice — pushes and checklists you perform wait for you. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with reword batches for `/capture-requirements` (one review list; same IDs when the new text only removes detail). Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion, convert and tighten batches for `/quick-fix`, plus fixes to tests that name the wrong requirement or none, with a guard that no requirement loses its system-level test |
 | `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
 
 ### Maintain
@@ -312,6 +312,10 @@ flowchart TD
 | Planning | `docs/{task-short-name}` | discover → mockup → capture-requirements → plan-project → add (cohesive; merge = approval) |
 | Implementation | `feature/epic-<id>-<short-name>` | start-epic → wrapup-epic |
 | Quick fix | `hotfix/<slug>` or `hotfix/issue-<N>-<slug>` | quick-fix |
+
+Requirement changes outside the planning sequence use `docs/` branches too: `docs/amend-<tor-id>`
+for one requirement, `docs/reword-<stamp>` for a reword batch, and `docs/doctor-<stamp>` for a
+`/doctor` cleanup plan.
 
 All three branch families are cut from `develop` and merge back into it; `main` receives only
 release merges. `setup` creates `develop`, and when you let it publish the project to GitHub it
@@ -462,7 +466,9 @@ only when it matches none; a TOR whose only tests are below that level gets a
 system-level test first. Doubles stand in only for boundaries the product doesn't own, each
 verified against the real thing by its own requirement. The rule is defined once, in the
 "Requirements-based tests" block of `start-epic`'s plan template. `/quick-fix` adds no tests, except the system-level tests of a doctor convert batch.
-An existing project finds its extra tests with `/doctor tests`. Static web app and desktop
+An existing project finds its extra tests with `/doctor tests` and works through the resulting
+plan with `/doctor continue`, one step per session, or `/doctor continue --all`, every step from
+one session. No deletion may leave a requirement without a real test. Static web app and desktop
 projects now test real requirements through the running app with Playwright, instead of unit
 and component tests that covered little. The test run may take longer as a result: if an
 autopilot run times out on its tests, raise `budgets.testRunMin` (default 10 minutes).
@@ -474,16 +480,17 @@ write-once **Change Record** in `docs/requirements/changes/`; git holds the old 
 
 | Kind | When | Effect |
 |---|---|---|
-| `reword` | Same meaning, better words, citing tests still pass | Same ID; shows **Verified (reworded)** with test evidence |
+| `reword` | Same meaning, better words — or a **narrowing** reword that only removes detail — and the citing tests pass unchanged | Same ID; shows **Verified (reworded)** with test evidence; a narrowing record lists what was removed |
 | `supersede` | The meaning changes (even if never verified) | New ID in place; the successor starts unassigned, so `/plan-project` or `/add` plans it |
-| `retire` | The requirement goes away | ID removed for good; `removal = "code"` asks for a removal epic |
+| `retire` | The requirement goes away | ID removed for good; `removal = "code"` asks for a removal epic, `"tests"` only clears the tests' citations |
 | `pending` | Known wrong, not yet decided | Requirement is **Disputed** (not counted Verified); overdue after 30 days, at once for `# Safety` |
 | `uphold` | The owner decides a disputed requirement was right | Closes the dispute with no text change |
 
 **Where amendments happen.** On a `docs/` branch with `/capture-requirements` (all kinds, or one
 requirement with `/capture-requirements <TOR-ID>`); inside an epic at `/start-epic` (supersede only);
-at `/wrapup-epic` Step 1.4b (amend or record as pending); and in `/quick-fix` (reword, or supersede
-plus a same-branch reverify). Never for a Safety requirement outside a `docs/` branch.
+at `/wrapup-epic` Step 1.4b (amend or record as pending); in `/quick-fix` (reword, or supersede
+plus a same-branch reverify); and in a reword batch (`/capture-requirements reword-batch`, usually a
+`/doctor` plan step), which rewords many requirements from one reviewed list in one record. Never for a Safety requirement outside a `docs/` branch.
 
 **Fingerprints and re-verification.** Wrapup saves each passing requirement's fingerprint (a
 12-character checksum of its normalized text) in the epic's sidecar. When the text later changes
@@ -498,8 +505,16 @@ removed without a record, **C** citation of an unknown ID, **D** changed since v
 retired or superseded ID still cited, **F** housekeeping and disputes. `/wrapup-epic` and
 `/quick-fix` block only on A, B, or C their own branch created, and offer the fix.
 
-**Settings.** `docs/.peak-workflow.toml` `[lifecycle] disputed_threshold_days` (default 30) sets when
-a dispute is overdue. Safety requirements are always 0.
+**Settings.** In `docs/.peak-workflow.toml`:
+
+- `[lifecycle] disputed_threshold_days` (default 30) sets when a dispute is overdue. Safety
+  requirements are always 0.
+- `[lifecycle] generalised_when` (`"narrowing"` by default, or `"supersede"`) decides whether
+  replacing a spelled-out procedure with the action it performs ("presses Escape" → "closes the
+  palette") keeps the ID. Safety requirements never take a narrowing reword.
+- `[agents]` (optional: `audit_model`, `audit_effort`, `step_model`, `step_effort`) sets the
+  model and effort of `/doctor`'s audit workers (Sonnet by default) and of `continue --all`'s step
+  agents (Opus at medium by default).
 
 ## Key Files
 
@@ -512,7 +527,8 @@ a dispute is overdue. Safety requirements are always 0.
 | `docs/requirements/*.feature.md` | TOR requirements — Gherkin feature files (written by `/capture-requirements`) |
 | `docs/requirements/*.feature.tracing.json` | TOR → vision/ConOps linkage (written by Haiku sub-agent) |
 | `docs/requirements/changes/*.toml` | Change Records — reword, supersede, retire, pending, uphold |
-| `docs/.peak-workflow.toml` | Format stamp and `[lifecycle]` settings |
+| `docs/.peak-workflow.toml` | Format stamp, `[lifecycle]` and `[agents]` settings |
+| `docs/doctor/doctor-cleanup/` | `/doctor`'s cleanup plan, report and rows per run, and reword review lists — the plan is the memory `/doctor continue` works from |
 | `docs/implementation-plan/phase-N-*/index.md` | Per-phase epic registry — append-only |
 | `docs/implementation-plan/status/epic-<id>.md` | Per-epic sidecar — status + requirements: field |
 | `docs/implementation-plan/phase-N-*/epic-<id>-*.md` | Epic specs (Requirements Anchors format) |
