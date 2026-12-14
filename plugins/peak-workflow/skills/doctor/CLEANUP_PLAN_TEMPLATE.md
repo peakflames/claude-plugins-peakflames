@@ -166,6 +166,11 @@ is not a plain approve included:>
   - an answer that only firms up or removes entries edits those steps' entries in place (an
     "only if Drop" entry goes or stays, its condition text removed) and takes the decision out
     of their `Needs:` lines — no new step;
+  - a **convention-check answer** (keep, move or delete) edits the entries of the next unticked
+    `Remove redundant tests — batch` step in place — `(convention; keep — label <CLAUDE.md
+    section>)`, `(convention; move — <script>)` or `(convention; owner decided)`, the script's
+    `CLAUDE.md` line going into the Hand edits step. When every Remove step is already ticked, it
+    adds a letter-ID step with the same `Remove redundant tests — batch` opening and that entry;
   - an answer that creates work adds a step with a letter ID, placed by the grouping rule;
   - a requirement a later step needs before it exists is written `TOR-NN-NEWk` (`k` = 1, 2, … in
     the plan); the step that creates it replaces every placeholder in the plan in the same commit;

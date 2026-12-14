@@ -442,7 +442,10 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
   any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
-  check script, or delete it). One labelled `// Convention check: <CLAUDE.md section>` on the
+  check script, or delete it). Each answer rides a **Remove redundant tests** step as an entry:
+  keep is `(convention; keep — label <CLAUDE.md section>)`, move is `(convention; move —
+  <script>)`, delete is `(convention; owner decided)` — the decision names the step number that
+  carries it. One labelled `// Convention check: <CLAUDE.md section>` on the
   line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
@@ -573,6 +576,9 @@ lists do not travel in entries: quick-fix's coverage guard is the authority, and
 up in the rows file's `cover` rows. Entries:
 - a whole file — `path (<kind>[ + <kind>…]; <N> tests)`;
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
+- a convention check the owner answered — `path::name (convention; keep — label <CLAUDE.md
+  section>)`, `path::name (convention; move — <script>)` or `path::name (convention; owner
+  decided)` (delete); recorded by the decision's answer, never written before it;
 - a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
 - a recite — `path::name (recite <old TOR> → <new TOR>[ (in part)])`;
 - a move — `move <path> → <other dir>[ (expect <values>)]` — only when the directory changes; never
@@ -750,7 +756,8 @@ line):
 - **A decision is a plain question about the product** — `Keep the 5-second limit in
   TOR-05-… — <title>?` — with each answer's label defined inside the decision: what it does to
   which files, what it costs, and what stops being checked (a convention check's keep / move /
-  delete included). The recommendation picks one of those answers and never contradicts it; an
+  delete included — each answer says "the answer rides step <N>", the Remove step that carries
+  it, or the letter-ID Remove step the template adds when none is left). The recommendation picks one of those answers and never contradicts it; an
   answer with sub-choices lists each with its cost. **Blocks:** the step whose entries hold the
   decision's TORs (a Borderline TOR blocks its reword batch's Draft step) — `nothing now` only
   when no step holds them.

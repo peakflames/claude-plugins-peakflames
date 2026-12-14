@@ -83,7 +83,17 @@ Follow these steps exactly:
      and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
      are not named — item 5c finds them. A template-title entry stands for every case its
      template generates. `(convention; owner decided)` is a convention check the plan records the
-     owner's decision to delete: delete it like any other entry. Entries that change a kept test:
+     owner's decision to delete: delete it like any other entry. The other two convention answers
+     are entries too, and the plan holds the owner's answer, so never ask again:
+     - **convention keep** `(convention; keep — label <CLAUDE.md section>)`: put `// Convention
+       check: CLAUDE.md <section>` on the line above the test, clear any TOR ID in its cite
+       comments that it does not check (as **Clearing retired citations** does), run it and keep it.
+     - **convention move** `(convention; move — <script>)`: write the check as that script (a lint
+       or check script the project already runs, or a new one beside them), run the script, then
+       delete the test like a delete entry (item 2's cleanup applies). The `CLAUDE.md` line naming
+       the script goes in the plan's Hand edits step (item 4).
+
+     Entries that change a kept test:
      - **cite** `(cite <TOR>[, <TOR>…])`: add those TOR IDs in a comment on the line above the test,
        never by renaming it (the block's **Citing**: above the `test.each` call for a parametrised
        test); a TOR the entry marks `(in part)` keeps that mark. Run the test and keep it — a cite
@@ -509,9 +519,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
 Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stages its new tests) for args recognised in Step 1 item 3; Step 2 (ship mode) and Step 3 (branch) stay, Step 4 item 4 (manual verification) runs inside item 5 below, and Step 4 items 6–7 inside item 6. There is no size limit on a delete batch (deleting whole files is mechanical, and item 1's guard keeps each safe); a convert batch takes at most 15 requirements. **Several batches in one session**: run them one after another, each on its own branch, commit and ship, asking the ship-mode question once (Step 2). **Board.** Any kept or new test in `tests/hil` — in a delete or a convert batch — needs the board and follows the **Bench only** rule (Step 4 item 3). Check the board as `start-epic` Step 2 does ("Hardware on the desk", item 3) (the `CLAUDE.md` Local Environment `HIL port:` line) in item 1, before any file changes; with none connected, change nothing, check out `<base-branch>`, delete the empty hotfix branch (`git branch -d`), and say the batch waits for the board — re-run the same hand-off once it is connected. The plan lists these numbered items:
 
-1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …` and `expect …` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite or move the guard then drops is undone.
+1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite or move the guard then drops is undone.
 2. **Delete batch** (`Remove redundant tests — batch k of n …`):
-   - The `(cite …)`, `(recite …)`, `move …` and `expect …` entries were applied in item 1, as Step 1 item 3 says; now the deletions. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
+   - The `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries were applied in item 1, as Step 1 item 3 says; now the deletions, a `(convention; move …)` entry's after its script runs. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
    - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file; a test a loop or `test.each` generates inside a `describe` of its own goes with that whole block — delete by the block's braces, not the rows' line numbers, and let the type check confirm no stray `});` is left) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
    - **Cleanup, on every batch** — delete and convert alike, including one that deletes tests from inside a kept file — in this order:
      0. **An emptied Test directory's tooling**, when the batch empties one: its preload, devDependencies, the build system's registration of it (a CMake `add_subdirectory`, a test target) and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing). **Before removing each piece, `git grep` the kept tests and their fixtures for it**: a piece they still use (a fixture of a live requirement's test loading the same preload or testing library) stays, and the report names it, the test and its requirement. After removing a devDependency, run the install and the type check again: a type the removed package brought in by accident (Node's type definitions, say) is now declared directly.
@@ -533,6 +543,7 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - `Removed: <path> — <kind>; <N> tests; TORs kept by <kept test files>` for a whole file — name the kept test files, not each test; write a full `path::name` only for a TOR with a single kept test (`<TOR> kept only by <path::name>`). TORs kept by the same tests share one line;
    - `Removed: <path::name> — <kind>; <TOR> kept by <path::name>` (one test);
    - `Removed: <path::name> — orphan, cites no live TOR`;
+   - `Labelled: <path::name> — convention check, CLAUDE.md <section>`; `Moved to script: <path::name> → <script>`;
    - `Cited: <path::name> — <TOR>[, <TOR>…]`; `Recited: <path::name> — <old> → <new>`; `Moved: <old path> → <new path> — asserts <what>`; `Tightened: <path::name> — <TOR>: <what it now asserts>`;
    - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports, emptied files and tooling lines;
