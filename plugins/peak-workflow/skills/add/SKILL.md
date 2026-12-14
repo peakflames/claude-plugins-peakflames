@@ -137,13 +137,21 @@ TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan 
 `continue --all`: it reads the step and the plan's answers from the plan file on the base branch
 and asks none of them again. It is the only form of this skill that commits.
 
+**A parked step resumed.** When a `docs/adopt-…` branch for this step exists and its tip is `wip:
+step <id> parked — …` (an operator-observed checklist, item 5), continue on it: check it out,
+keep its epic ID, branch and sidecar, and skip items 1–4 and the verifiers that already
+returned. The owner's answer in the brief is the checklist result — a PASS carrying
+`operator-observed: <their words>`, or `--fail <TOR> "NOT OBSERVED — <what a person must still
+do>"` — and the step goes on at item 5's `mark` call. Its commit (item 8) is made on top of the
+`wip:` commit.
+
 1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
    one left out, with its reason, under **Left out** in the Step 9 summary — with the plan suffix,
    in the step's `Done:` line too.
    - It must be live and unassigned, `state` `Specified`. Owned since the plan was written:
      `already owned by <id> (<slug>) — <Name>`. Disputed: `resolve with
      /peak-workflow:capture-requirements <TOR> first`. Retired or superseded: `no longer a
-     requirement (<CR-ID>)`.
+     requirement (<CR-ID>)`. Waived: `waived to <epic ref> — add it there (Step 1 item 4)`.
    - It must not be a `# Safety` requirement: Safety work is owner-run, so it gets a normal
      `/peak-workflow:add`.
    - At least one test must cite it: grep the `CLAUDE.md` Test directories, `tests/manual/` and
@@ -152,11 +160,15 @@ and asks none of them again. It is the only form of this skill that commits.
 
    For a Safety TOR, or one with no citing test, add a no-command letter-ID step to the plan
    before the Hand edits step, `run /peak-workflow:add for <TOR>` (one per TOR), in this step's
-   commit. For a Disputed TOR, add a no-command letter-ID step there too: `after
-   /peak-workflow:capture-requirements <TOR> settles it, run /peak-workflow:add adopt <TOR> —
-   <what>`. Without the plan suffix, print those commands instead. When every TOR is left out, write
-   no epic: with the plan suffix, tick the box in a `docs:` commit of the plan alone (with those
-   no-command steps), its `Done:` line saying why; without it, print the reasons and stop.
+   commit. For a Disputed TOR, add a no-command letter-ID step there too, its command carrying that
+   step's own plan suffix so the run ticks it: `after /peak-workflow:capture-requirements <TOR>
+   settles it, run /peak-workflow:add adopt <TOR> — <what> (plan <path>, step <new id>)` — when
+   that step is itself the one running and the TOR is still Disputed, stop with the reason and
+   add no further step. Without the plan suffix, print those commands instead. When every TOR is
+   left out, write no epic: with the plan suffix, tick the box in a `docs:` commit of the plan
+   alone (with those no-command steps), its `Done:` line saying why — on the base in Solo ship
+   mode, or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor
+   Continue Mode item 5 does for a no-command tick; without it, print the reasons and stop.
 2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and
    are unassigned. Generate the epic ID as Step 2.2 does. Skip the whole-capability check and the
    Screens rows (the screens are already built and owned by the epics that built them). Steps 3–5
@@ -208,7 +220,8 @@ and asks none of them again. It is the only form of this skill that commits.
    ## Adoption
 
    **Adopted:** built and tested before any epic owned it — <plan <stamp>, step <id> | the request>.
-   Nothing to build; verified by a fresh agent on <YYYY-MM-DD><; <n> marked unverified: <TORs>>.
+   Nothing to build; verified by a fresh agent on <YYYY-MM-DD><; <n> marked unverified: <TORs>><;
+   <TOR> operator-observed: <their words>>.
    ```
 
    Key Components lists the code and tests the verifier cites, from its file:line answers.
@@ -219,7 +232,8 @@ and asks none of them again. It is the only form of this skill that commits.
 8. **With the plan suffix**, commit by path `docs(plan): adopt <N> requirement(s) as epic <id>
    (plan <stamp>, step <id>)` — the spec, sidecar, phase index and the plan with the step's box
    ticked and its `Done:` line (`Done: epic <id> (<slug>) — <Name> adopts <TORs>, Complete;
-   <verdicts>; left out: <TORs and reasons | none>`) — with `Refs #N` (or `Closes #N`) per the
+   <verdicts, an operator-observed PASS with `operator-observed: <their words>`>; left out: <TORs
+   and reasons | none>`) — with `Refs #N` (or `Closes #N`) per the
    protocol. Ship it per the plan's ship mode as `quick-fix` Step 4 item 6 does, with this branch:
    Solo merges `--no-ff` into the base locally and deletes the branch; Team pushes and opens a PR
    (under Delegated mode a push is owner-only: commit, then park it). Finish with the orientation
