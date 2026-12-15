@@ -16,6 +16,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.11.0] — 2026-12-14
+
+### Added
+
+- **Bundles `peak-workflow` v3.5.0** — task epics and platform checks, the `/add` adopt form, capture-requirements Add mode. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+- **Bundles `scripts/claude-code-setup` v0.3.0** — status line shows effort and a prompt-cache countdown, refreshing every 30 s. See the [scripts changelog](scripts/CHANGELOG.md).
+
 ## [1.10.0] — 2026-12-13
 
 ### Added
