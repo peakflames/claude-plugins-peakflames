@@ -4,8 +4,15 @@ A single, standardized Claude Code status line that renders identically on macOS
 Windows:
 
 ```
-Opus 5 | ~/github/peakflames/workbench | main | 45% [████▌░░░░░] | $1.23
+Opus 5 | High | 45% | $1.23 | 🔥 1h·48m | ~/github/peakflames/workbench | main
 ```
+
+The items are the model, the effort level, context used (green below 20%, orange to 25%, red
+with ☠️ above), session cost, the prompt cache, the folder and the git branch. The cache item
+counts down until the cache expires — `🔥 1h·48m` in green, orange near the end, `❄ cold` in red
+once it has expired; it is left out before the first reply. It needs Claude Code v2.1.251 or
+later. The installer sets `refreshInterval: 30`, so the countdown keeps moving while a session
+is idle.
 
 Installing also sets team-standard permission defaults in `settings.json`:
 `permissions.defaultMode` is set to `"bypassPermissions"` and
@@ -33,7 +40,7 @@ Either one downloads `setupHelper.js` to a temp directory and runs it there — 
 touches `~/.claude` itself. `setupHelper.js` then:
 
 1. downloads `statusline.js` and writes it to `~/.claude/statusline.js`,
-2. patches `~/.claude/settings.json` to point `statusLine` at it and to set the
+2. patches `~/.claude/settings.json` to point `statusLine` at it (refreshing every 30 s) and to set the
    permission defaults described above, preserving every other key (`theme`, `model`,
    existing `permissions.allow`/`deny` lists, …) and taking a timestamped backup
    (`settings.json.bak.<timestamp>`) first.
