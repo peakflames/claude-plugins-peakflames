@@ -80,8 +80,9 @@ Follow these steps exactly:
 4. Read the epic spec file (e.g., `docs/implementation-plan/phase-N-*/epic-<id>-*.md`).
 4a. **Load TOR Requirements.** Read the epic's sidecar (`docs/implementation-plan/status/epic-<id>.md`,
     from the feature branch when it exists — Step 2.5 says how). It is a **removal epic** when it
-    has a `retires:` line.
-    - **No Requirements Anchors** — the epic is not a removal epic, and its spec has no
+    has a `retires:` line, a **task epic** when it has `kind: task`, and a **platform check** when
+    a task epic also has `platform:` and `checks:` lines.
+    - **No Requirements Anchors** — the epic is not a removal epic or a task epic, and its spec has no
       `## Requirements Anchors` section or the section lists no TOR ID: stop.
       > Epic <id> (<slug>) — <Name> has no Requirements Anchors, so there is nothing to build
       > against or verify. Re-plan it with `/peak-workflow:add <description>` (it picks the
@@ -96,6 +97,30 @@ Follow these steps exactly:
       the code to remove, and the done-when line) and carry it into Step 4. Its Requirements
       Anchors hold only guard requirements, or the line `None — a removal epic; see Removal.`
       (zero anchors is valid here).
+    - **Task epic** — work with no requirement of its own (`/peak-workflow:add` Step 2.0d). Its
+      Requirements Anchors hold the line `None — a task epic; see Done When.`; zero anchors is
+      valid here, and item 6 does not apply. Read its `## Done When` items: together they are its
+      definition of done, carried into Step 4 as `<done-when-items>`. With no `## Done When`
+      section or no item in it, stop: `Epic <id> (<slug>) — <Name> is a task epic with no Done
+      When items, so nothing says when it is finished. Add them to its spec's ## Done When
+      section on a docs/ branch, then start it again.` A task epic that lists requirements in its
+      sidecar or anchors table is a planning error: stop with `Epic <id> is a task epic but lists
+      requirements. A task epic has none of its own: remove kind: task, or move the requirements
+      with /peak-workflow:add.`
+    - **Platform check** — a task epic that re-checks, on the system its `platform:` line names,
+      requirements Complete epics own. First compare that system with this computer's. The
+      `platform:` words name Windows (`Windows`, `Win11`), macOS (`macOS`, `Mac`, `OS X`) or Linux
+      (`Linux`, or a distribution: Ubuntu, Debian, Fedora, Arch, Mint, RHEL, CentOS); `uname -s`
+      gives `Darwin` (macOS), `Linux`, or `MINGW…`/`MSYS…`/`CYGWIN…` (Windows; so does `$OS` =
+      `Windows_NT`). When they name a different one of the three, or none of them, stop: `Epic <id> (<slug>) — <Name> is a platform check on <platform>;
+      this computer runs <OS>. Start it on a <platform> computer.` Then run
+      `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" checks <id> --json`. Exit 1: stop with
+      each of its `problems` and `A platform check re-checks requirements Complete epics own: fix
+      its checks: line on a docs/ branch, or finish those epics first.` Otherwise its
+      `requirements` rows are the **checked requirements** (`<checked-list>`): for each, read the
+      Given/When/Then from its feature file as for an anchor. They are not this epic's: never
+      settle, retarget or amend them here (item 6 does not apply), and their owners' files are
+      never edited. Titles come from the rows.
 
     Parse the `## Requirements Anchors` table (`TOR ID | Feature File`). For each row, extract
     the TOR ID and feature file path, then settle every ID with item 6 **before** reading any
@@ -173,7 +198,7 @@ Follow these steps exactly:
       with `Epic <id> is Implemented — /peak-workflow:wrapup-epic <id> checks its anchors and offers
       the successor swap there.` After a Replace or Drop, the remaining anchors (plus the guard
       requirements of a removal epic) must not be empty — if they are and this is not a removal
-      epic, stop with the item 4a "No Requirements Anchors" message.
+      epic or a task epic, stop with the item 4a "No Requirements Anchors" message.
    3. **Retargets.** For each `sweep` row whose `successors` include one of this epic's anchors
       (after the item above), carry a plan step `Retarget or delete tests citing <old TOR>
       (successor <new TOR>): <path:line, …>` into Step 4 — a test that checks behavior the
@@ -260,6 +285,8 @@ Dependencies:  <dep-id (dep-slug) — status>, … (or —)
 Owner:         <sidecar owner: value, or —>
 Scope:         <N> TOR(s); screens <S-NN list from ## Screens, or —>
                (removal epic: removal — retires <retired IDs> (<CR-ID>); <N> guard TOR(s))
+               (task epic: task — <N> Done When item(s), <k> a person's look)
+               (platform check: checks <N> requirement(s) of <owning epic IDs> on <platform>)
                (<N> counts the anchors as listed now; append "(<M> superseded/retired — settled
                next)" when Step 1 item 6 has questions)
 Purpose:       <first sentence of the spec's ## Description>
@@ -359,6 +386,8 @@ Build the plan from:
 - Any reference materials surfaced by Step 1 item 12
 - Step 1 item 6: the anchor decisions (applied in opening step 2), the retarget steps, and — for
   a removal epic — the code and tests to delete
+- For a task epic: its Done When items (Step 1 item 4a), each a middle step; for a platform
+  check, also the checked requirements' Given/When/Then and the template's **Platform check** step
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
 - The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
@@ -372,7 +401,7 @@ those commands for the user to run instead (with `git checkout -- CLAUDE.md` fir
 called for the restore). Step 3's Leftover check (under item 2) also removes such a leftover the next
 time this epic is started, so a closed session does not leave a trap.
 
-**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
+**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Task epic** paragraph (task epics only), **Platform check** step (platform checks only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`, `<done-when-items>`, `<platform>`, `<checked-list>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
 
 ## Step 5: Execute the Plan
 

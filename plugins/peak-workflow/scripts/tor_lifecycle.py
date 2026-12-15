@@ -579,13 +579,26 @@ class Sidecar:
     unconfirmed: dict[str, str] = field(default_factory=dict)       # TOR -> "YYYY-MM-DD what a person should still confirm"
     retires: list[str] = field(default_factory=list)                # CR IDs
     reverified: str = "—"
+    kind: str = ""                                                  # "task": an epic with no requirements of its own
+    platform: str = ""                                              # a platform check: the system it checks on
+    checks: list[str] = field(default_factory=list)                 # TOR IDs and epic IDs it checks, not owns
+    checked: dict[str, str] = field(default_factory=dict)           # checked-TOR-…: "YYYY-MM-DD <fingerprint>" | "… FAIL — why"
     extra: dict[str, str] = field(default_factory=dict)             # unknown keys, verbatim
     malformed: list[str] = field(default_factory=list)              # bad `requirements:` entries (lenient)
     comments: list[tuple[int, str]] = field(default_factory=list)   # (first line, text) per run of `#` lines
 
 
-SIDECAR_SCALARS = ("status", "owner", "implemented", "completed", "handoff", "reverified")
+SIDECAR_SCALARS = ("status", "owner", "implemented", "completed", "handoff", "reverified", "kind", "platform")
 SIDECAR_BLOCKS = ("verified", "unverified")
+# The epic kinds a `kind:` line may name. A task epic has no requirements of its own: its spec's `## Done When`
+# says when it is finished. With `platform:` and `checks:` it is a platform check, re-checking on another system
+# requirements other epics own; its results go in `checked-TOR-…:` lines, which no state, finding or owner reads.
+EPIC_KINDS = ("task",)
+# One plain line per requirement a platform check ran, `checked-TOR-NN-XXXXXXX: <value>`: a key of its own (like
+# `unconfirmed-…`), so a reader that does not know it keeps it verbatim. The value is "YYYY-MM-DD <fingerprint>"
+# (it passed on the epic's platform) or "YYYY-MM-DD FAIL — <why>".
+CHECKED_KEY = re.compile(r"^checked-(TOR-\d{2}-[A-Za-z0-9]{7})$")
+CHECKED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\s+(?:([0-9a-f]{12})|FAIL\s*[—–-]+\s*(\S.*))$")
 # An `unverified:` line that records a look nobody gave: "YYYY-MM-DD NOT OBSERVED — <what a person must still do>".
 NOT_OBSERVED_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\s+NOT OBSERVED\b\s*[—–-]*\s*(.*)$", re.S)
 # What a person should still confirm about a requirement that passed (a reviewer's note): one plain line per
@@ -669,6 +682,8 @@ def parse_sidecar(epic: str, text: str, where: str = "", lenient: bool = False) 
                 sc.requirements = [t for t in sc.requirements if TOR_RE.match(t)]
             elif bad:
                 problems.append(f"{prefix}line {n}: `requirements:` has non-TOR entries: {', '.join(bad)}")
+        elif key == "checks":
+            sc.checks = _id_list(value)
         elif key == "retires":
             sc.retires = _id_list(value)
             bad = [c for c in sc.retires if not CR_RE.match(c)]
@@ -684,8 +699,22 @@ def parse_sidecar(epic: str, text: str, where: str = "", lenient: bool = False) 
         elif (um := UNCONFIRMED_KEY.match(key)) is not None:
             if value:
                 sc.unconfirmed[um.group(1)] = value
+        elif (cm := CHECKED_KEY.match(key)) is not None:
+            if not CHECKED_RE.match(value):
+                problems.append(f"{prefix}line {n}: `{key}:` needs `YYYY-MM-DD <fingerprint>` or "
+                                f"`YYYY-MM-DD FAIL — <why>`, got {value!r}")
+            else:
+                sc.checked[cm.group(1)] = value
         else:
             sc.extra[key] = value
+    if sc.kind and sc.kind not in EPIC_KINDS:
+        problems.append(f"{prefix}`kind: {sc.kind}` is not an epic kind (known: {', '.join(EPIC_KINDS)})")
+    if (sc.platform in EMPTY_VALUES) != (not sc.checks):
+        problems.append(f"{prefix}a platform check needs both `platform:` and `checks:` lines")
+    elif sc.checks and sc.kind != "task":
+        problems.append(f"{prefix}`platform:` and `checks:` belong to a task epic: add `kind: task`")
+    if sc.checked and not sc.checks:
+        problems.append(f"{prefix}`checked-TOR-…:` lines belong to a platform check (`platform:` and `checks:` lines)")
     if problems:
         raise DataError(problems)
     return sc
@@ -895,6 +924,68 @@ class Project:
 def load_project(root: Path, today: dt.date | None = None) -> Project:
     return Project(root, load_stamp(root), live_requirements(root), load_records(root),
                    load_sidecars(root, lenient=True), today or dt.date.today())
+
+
+def resolve_checks(project: Project, sc: Sidecar) -> tuple[list[str], list[str]]:
+    """The requirements a platform check re-checks, and what is wrong with its `checks:` line.
+
+    A TOR ID stands for itself; an epic ID for that epic's live, unwaived requirements. Each must be owned
+    by a Complete epic: a platform check re-checks on a second system what was verified on the first.
+    """
+    tors: list[str] = []
+    problems: list[str] = []
+
+    def owned_by_complete(tor: str, via: str = "") -> bool:
+        owners = project.owners(tor)
+        if not owners:
+            problems.append(f"{tor}{via}: no epic owns it")
+            return False
+        open_ = [o for o in owners if o.status != "Complete"]
+        if open_:
+            problems.append(f"{tor}{via}: owned by epic {open_[0].epic}, which is {open_[0].status or 'without a status'}, "
+                            f"not Complete")
+            return False
+        return True
+
+    for entry in sc.checks:
+        if TOR_RE.match(entry):
+            if entry not in project.live:
+                problems.append(f"{entry}: not a live requirement")
+            elif owned_by_complete(entry):
+                tors.append(entry)
+        elif entry == sc.epic:
+            problems.append(f"{entry}: a platform check cannot check itself")
+        elif entry in project.sidecars:
+            owner = project.sidecars[entry]
+            mine = [t for t in owner.requirements if t not in owner.waived and t in project.live]
+            if not mine:
+                problems.append(f"{entry}: epic {entry} has no live requirement of its own")
+            elif owner.status != "Complete":
+                problems.append(f"{entry}: epic {entry} is {owner.status or 'without a status'}, not Complete")
+            else:
+                tors += [t for t in mine if owned_by_complete(t, f" (from epic {entry})")]
+        else:
+            problems.append(f"{entry}: neither a TOR ID nor an epic with a status sidecar")
+    return list(dict.fromkeys(tors)), problems
+
+
+def check_rows(project: Project, sc: Sidecar, tors: list[str]) -> list[dict]:
+    """One row per checked requirement: its owner and where its platform check stands."""
+    rows = []
+    for tor in tors:
+        req = project.live[tor]
+        owner = project.owners(tor)[0].epic
+        row = {"tor": tor, "title": req.title, "feature_file": req.feature_file, "owner": owner,
+               "state": "not checked", "date": None, "reason": None}
+        m = CHECKED_RE.match(sc.checked.get(tor, ""))
+        if m:
+            row["date"] = m.group(1)
+            if m.group(2):
+                row["state"] = "passed" if m.group(2) == req.fingerprint else "passed (stale)"
+            else:
+                row["state"], row["reason"] = "failed", m.group(3)
+        rows.append(row)
+    return rows
 
 
 def requirement_state(project: Project, tor: str) -> dict:
@@ -1302,15 +1393,17 @@ def run_seed(project: Project) -> list[dict]:
 
 def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unverified: dict[str, str],
                  reverified: str | None, unconfirmed: dict[str, str] | None = None,
-                 confirmed: list[str] | None = None) -> str:
+                 confirmed: list[str] | None = None, checked: dict[str, str] | None = None) -> str:
     """Rewrite a sidecar's `requirements:` (append only), `verified:`, `unverified:`, and
     `reverified:` lines; every other line stays as it was. `verified` maps TOR -> fingerprint (a
     PASS: drops its `unverified:` line); `unverified` maps TOR -> "YYYY-MM-DD reason" (a FAIL:
-    drops its `verified:` line)."""
+    drops its `verified:` line). `checked` maps TOR -> a platform check's `checked-TOR-…:` value (it
+    replaces that requirement's line)."""
     rows = text.rstrip("\n").split("\n")
     out: list[str] = []
-    blocks: dict[str, dict[str, str]] = {"verified": {}, "unverified": {}}
+    blocks: dict[str, dict[str, str]] = {key: {} for key in SIDECAR_BLOCKS}
     notes: dict[str, str] = {}  # TOR -> what a person should still confirm
+    checks: dict[str, str] = {}  # TOR -> a platform check's result
     i = 0
     while i < len(rows):
         line = rows[i]
@@ -1326,6 +1419,10 @@ def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unve
         if key and (um := UNCONFIRMED_KEY.match(key)) is not None:  # lifted out; re-emitted below
             if m.group(2):
                 notes[um.group(1)] = m.group(2)
+            i += 1
+            continue
+        if key and (cm := CHECKED_KEY.match(key)) is not None:  # lifted out; re-emitted below
+            checks[cm.group(1)] = m.group(2)
             i += 1
             continue
         if key == "requirements" and append:
@@ -1350,6 +1447,7 @@ def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unve
     for tor, why in unverified.items():
         blocks["unverified"][tor] = why
         blocks["verified"].pop(tor, None)
+    checks.update(checked or {})
     for tor in confirmed or []:
         notes.pop(tor, None)
     for tor, what in (unconfirmed or {}).items():
@@ -1358,6 +1456,7 @@ def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unve
         if blocks[key]:
             out += [f"{key}:"] + [f"  {tor}: {value}" for tor, value in blocks[key].items()]
     out += [f"unconfirmed-{tor}: {what}" for tor, what in notes.items()]
+    out += [f"checked-{tor}: {value}" for tor, value in checks.items()]
     return "\n".join(out) + "\n"
 
 
@@ -3052,11 +3151,17 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
         if what.strip():
             notes[tor] = f"{notes[tor]} | {' '.join(what.split())}" if tor in notes else " ".join(what.split())
     confirmed = ids(args.confirmed)
+    checked_pass = ids(args.checked_pass)
+    checked_fail = {tor: reason.strip() for tor, reason in args.checked_fail}
+    if checked_pass or checked_fail:
+        return mark_checked(args, root, checked_pass, checked_fail,
+                            mixed=bool(append or passes or fails or args.unconfirmed or confirmed or args.reverified))
     # A note may outlive its requirement (superseded or retired since): it can still be confirmed and removed.
     named = append + passes + list(fails) + [t for t in notes if t != WHOLE_EPIC]
     anything = named or notes or confirmed or blank
     if not anything and not args.reverified:
-        raise DataError("nothing to do: give --append, --pass, --fail, --unconfirmed, --confirmed, or --reverified")
+        raise DataError("nothing to do: give --append, --pass, --fail, --unconfirmed, --confirmed, --reverified, "
+                        "--checked-pass or --checked-fail")
     live = live_requirements(root)
     owned = set(sc.requirements) | set(append)
     problems = [f"{t}: not a TOR-NN-XXXXXXX ID" for t in named if not TOR_RE.match(t)]
@@ -3093,6 +3198,65 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
     if args.reverified:
         print(f"{epic}\treverified\t{today}")
     return EXIT_OK
+
+
+def mark_checked(args: argparse.Namespace, root: Path, passes: list[str], fails: dict[str, str], mixed: bool) -> int:
+    """A platform check's results: `checked-TOR-…:` lines in its own sidecar, never `verified:` or `unverified:`."""
+    epic = args.epic
+    if mixed:
+        raise DataError("--checked-pass and --checked-fail record a platform check; give them on their own")
+    project = load_project(root, _today(args))
+    sc = platform_check(project, epic)
+    tors, _ = resolve_checks(project, sc)
+    named = passes + list(fails)
+    problems = [f"{t}: not among the requirements epic {epic} checks (`tor-lifecycle checks {epic}` lists them)"
+                for t in named if t not in tors]
+    problems += [f"{t}: both --checked-pass and --checked-fail" for t in passes if t in fails]
+    problems += [f"{t}: --checked-fail needs a reason" for t, why in fails.items() if not why]
+    if problems:
+        raise DataError(problems)
+    today = project.today.isoformat()
+    values = {t: f"{today} {project.live[t].fingerprint}" for t in passes}
+    values.update({t: f"{today} FAIL — {' '.join(why.split())}" for t, why in fails.items()})
+    path = root / STATUS_DIR / f"epic-{epic}.md"
+    new = mark_sidecar(path.read_text(encoding="utf-8"), append=[], verified={}, unverified={}, reverified=None,
+                       checked=values)
+    parse_sidecar(epic, new, f"{STATUS_DIR}/epic-{epic}.md")  # never write a sidecar we cannot read
+    write_text(path, new)
+    for t, value in values.items():
+        print(f"{epic}\tchecked\t{t}: {value}")
+    return EXIT_OK
+
+
+def platform_check(project: Project, epic: str) -> Sidecar:
+    sc = project.sidecars.get(epic)
+    if sc is None:
+        raise DataError(f"{STATUS_DIR}/epic-{epic}.md does not exist")
+    if sc.kind != "task" or not sc.checks:
+        raise DataError(f"epic {epic} is not a platform check (it needs `kind: task`, `platform:` and `checks:`)")
+    return sc
+
+
+def cmd_checks(args: argparse.Namespace, root: Path) -> int:
+    """A platform check's requirements: what `checks:` resolves to, who owns each, and its `checked-TOR-…:` state."""
+    project = load_project(root)
+    sc = platform_check(project, args.epic)
+    tors, problems = resolve_checks(project, sc)
+    rows = check_rows(project, sc, tors)
+    summary = {state: sum(r["state"] == state for r in rows)
+               for state in ("passed", "passed (stale)", "failed", "not checked")}
+    if args.json:
+        _print_json({"epic": sc.epic, "platform": sc.platform, "checks": sc.checks, "requirements": rows,
+                     "problems": problems, "summary": summary})
+    else:
+        for r in rows:
+            state = f"failed — {r['reason']}" if r["state"] == "failed" else r["state"]
+            print("\t".join([r["tor"], state, r["owner"], r["title"]]))
+        for problem in problems:
+            print(f"problem\t{problem}")
+        counts = ", ".join(f"{n} {k}" for k, n in summary.items() if n) or "nothing to check"
+        print(f"Platform check {epic_label(root, sc.epic)} on {sc.platform}: {len(rows)} requirement(s) — {counts}.")
+    return EXIT_FINDINGS if problems else EXIT_OK
 
 
 def cmd_format(args: argparse.Namespace, root: Path) -> int:
@@ -3758,8 +3922,19 @@ def build_parser() -> argparse.ArgumentParser:
     mk.add_argument("--confirmed", action="extend", nargs="+", default=[], metavar="TOR",
                     help="a person confirmed it: remove the requirement's unconfirmed note")
     mk.add_argument("--reverified", action="store_true", help="set reverified: to today")
+    mk.add_argument("--checked-pass", action="extend", nargs="+", default=[], metavar="TOR",
+                    help="a platform check: the requirement passed on its platform (a checked-TOR-…: line with "
+                         "today's date and the current fingerprint)")
+    mk.add_argument("--checked-fail", action="append", nargs=2, default=[], metavar=("TOR", "REASON"),
+                    help="a platform check: the requirement failed on its platform (checked-TOR-…: YYYY-MM-DD FAIL — REASON)")
     mk.add_argument("--today", help=argparse.SUPPRESS)
     mk.set_defaults(func=cmd_mark)
+
+    ck = sub.add_parser("checks", help="a platform check's requirements: what its checks: line names, each owner, "
+                                       "and its checked-TOR-…: state (exit 1 when a target is unknown or not Complete)")
+    ck.add_argument("epic", help="the platform check's epic ID")
+    ck.add_argument("--json", action="store_true")
+    ck.set_defaults(func=cmd_checks)
 
     fo = sub.add_parser("format", help="compare the project's format stamp with this plugin's (exit 1 unless current or new)")
     mode = fo.add_mutually_exclusive_group()

@@ -13,15 +13,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`capture-requirements` Add mode** — runs doctor plan steps that add requirements, on its own `docs/add-<stamp>` branch.
 - **Convention keep and move entries** — quick-fix Remove batches label or move a convention check as the owner decided.
 - **`/add` adopt form** — an already-built, tested requirement no epic owns becomes a Complete epic, verified by a fresh agent.
+- **Task epics** — `/add task — <what>` plans work with no requirement of its own, verified against its `## Done When` checklist (#63).
+- **Platform checks** — `/add platform check <system> — <IDs>` re-checks Complete epics' requirements on another OS, run only there (#63).
+- **`tor-lifecycle checks` and `mark --checked-pass/--checked-fail`** — resolve a platform check's requirements and record results in its own `checked-TOR-…:` lines.
+- **Failures left for later** — wrapup can ship a platform-check failure; its tests skip on that OS only; status lists it; wrapup offers a GitHub issue.
 
 ### Changed
 
 - **A requirement a plan adds joins the epic that built it** — a fresh agent verifies it, then it is appended to that epic.
 - **Doctor plans adopt unassigned requirements in one step** — it runs under `--all`; no `/add`, `start-epic` or `wrapup-epic` steps.
+- **Autopilot runs task epics** — a platform check only on a matching OS; its merge gate wants a `checked-TOR-…:` line per requirement.
 
 ### Fixed
 
 - **Narrowing rule refuses a widened scope** — a Then or When covering more things is a supersede, whatever the title promises.
+
+### Documentation
+
+- **Task epics need 3.5.0 on every computer** — an older plugin stops on a task epic with no anchors; update before running one.
 
 ## [3.4.0] — 2026-12-13
 

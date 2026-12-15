@@ -518,6 +518,16 @@ reports every record that has none as an F finding with `kind: removal-missing`
 A record whose removal epic already exists (any status) needs nothing here. Retire records with
 `removal = "none"` never get an epic.
 
+**Task epics.** Epics are formed from TOR IDs, so work with no requirement of its own — a build
+pipeline, a toolchain upgrade, re-running finished epics on another operating system — is planned
+here only when the user names it (now, or in Step 4's rounds). Plan it as `/peak-workflow:add`
+Step 2.0d describes: it changes nothing a user or another system can observe (otherwise it needs
+a requirement first), its spec gets a `## Done When` checklist, its sidecar `kind: task`, and a
+**platform check** adds `platform:` and `checks:` naming epics or TOR IDs that are Complete. A
+platform check of epics this plan creates cannot be planned yet: say so, and name
+`/peak-workflow:add platform check <system> — <epic IDs>` as the step to run once they are
+Complete.
+
 Proceed to Step 4.
 
 ## Step 4: Negotiate with the User
@@ -630,6 +640,12 @@ epic addresses, drawn from the feature files and tracing sidecars.}
 | TOR-{NN}-{XXXXXXX} | `docs/requirements/{NN}-{name}.feature.md` |
 | TOR-{NN}-{XXXXXXX} | `docs/requirements/{NN}-{name}.feature.md` |
 
+## Done When
+
+**Platform:** {system} — re-checks {target list}; `tor-lifecycle checks {id}` lists the {N} requirements
+
+- [ ] {what must be true} ({command | file | look})
+
 ## Removal
 
 **Retires:** {CR-ID} — {record title} ({record date})
@@ -660,6 +676,7 @@ skeleton's app shell and design system — no new component library, no new toke
 - Include the `**Walking skeleton:** yes` line only on a walking-skeleton epic: the greenfield Foundation epic (3A.1), or the first epic of a brownfield change of stack (3B.3). Omit it entirely otherwise. `/peak-workflow:autopilot` reads it to let that epic, and no other, write the new stack into `CLAUDE.md`.
 - Include the `**Source:** Issue #{N}` line only when the epic was spawned from a specific GitHub issue — rare from `/plan-project`, more common from `/add` after `/triage`. Omit it entirely otherwise.
 - Include the `## Removal` section only for a removal epic (Step 3C). Omit it entirely otherwise. A removal epic with no guard requirements keeps the Requirements Anchors heading with the line `None — a removal epic; see Removal.` in place of the table.
+- Include the `## Done When` section only for a task epic (Step 3C, "Task epics"), with the items the user confirmed; its `**Platform:**` line only for a platform check. A task epic keeps the Requirements Anchors heading with the line `None — a task epic; see Done When.` in place of the table.
 - Include the `## Screens` section only for a UI epic when `screens_present = true` (Step 1 item 6). Omit it entirely otherwise. A screen appears in **exactly one** epic's Screens table — the skeleton owns every `S-NN` the `# Note: reference screen` line names (the list screen and, when listed, its form screen); a slice owns the other screens its TORs name, and a slice that extends a skeleton-owned screen does not re-list it as owner. Brownfield: a slice that extends an existing screen may list it with `extends — <what changes>` in the States column (Step 4); that row is not ownership. Copy the name verbatim from `ux/screens.md`, and the wireframe path verbatim from its `Wireframe` column, resolved under `docs/product-vision-planning/ux/`; a screen marked `n/a — not data-bearing` lists `populated` only. The Application menu and Window rows (desktop apps) carry `—` in that column and write `—` here — `mockup` draws no wireframe for them; their contract is the `ux/screens.md` row and the Desktop conventions TORs. `/peak-workflow:start-epic` reads the wireframes as the layout contract and `/peak-workflow:wrapup-epic` checks fidelity against them.
 
 **Populating Requirements Anchors:**
@@ -711,10 +728,16 @@ completed: —
 handoff: —
 requirements: TOR-{NN}-{XXXXXXX}, TOR-{NN}-{XXXXXXX}
 retires: CR-{XXXXXXX}
+kind: task
+platform: {system}
+checks: {epic IDs or TOR IDs}
 ```
 
 The `retires:` line is written only for a removal epic (Step 3C), naming its record; omit it for
-every other epic. The `requirements:` field lists every TOR ID covered by this epic (verbatim from the Requirements
+every other epic. `kind: task` is written only for a task epic (with `requirements: —`), and
+`platform:` and `checks:` only for a platform check; omit them for every other epic. After writing
+a platform check's sidecar, `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" checks <id>` must
+exit 0. The `requirements:` field lists every TOR ID covered by this epic (verbatim from the Requirements
 Anchors table). This is the mechanism by which `/peak-workflow:status` derives requirements
 coverage. For epics with no TOR IDs (rare — implementation-only utility epics), use `requirements: —`.
 The `owner:` field stays `—` until `/peak-workflow:start-epic` sets it to the person who starts the
@@ -914,6 +937,7 @@ instructions are printed), not a silent action taken on the skill's own initiati
 - TOR requirements covered: [K] of [total in baseline] — brownfield: [planned this run] of [unassigned + Waived at start] ([N] deferred), then [now owned] of [summary.live] overall
 - TOR requirements deferred: [N] (see Self-Check table)
 - Removal epics: [N] (retiring {CR-ID list}) [omit when 0]
+- Task epics: [N] ([P] platform checks, on {systems}) [omit when 0]
 
 ### Requirements Coverage
 - [K] TOR IDs assigned to epics in this plan

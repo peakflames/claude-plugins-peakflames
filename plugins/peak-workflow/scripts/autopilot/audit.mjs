@@ -97,6 +97,16 @@ ${lines.join('\n')}
 `;
 }
 
+/** A platform check's requirements (owned by other epics, re-checked on its system): their code is in scope. */
+function checkedText(clone, pluginDir, epic) {
+  if (!epic.checked?.length) return '';
+  const blocks = epic.checked.map((tor) => {
+    const r = run('sh', [path.join(pluginDir, 'scripts', 'tor-lifecycle'), '--root', clone, 'text', tor], clone);
+    return r.ok ? r.out.trimEnd() : `Scenario: [${tor}] (tor-lifecycle text could not print this requirement: ${r.err || 'not found'})`;
+  });
+  return `\n# Re-checked on ${epic.platform} (owned by other, Complete epics; fixing their code on ${epic.platform} is this epic's work)\n\n${blocks.join('\n\n')}\n`;
+}
+
 export function buildBundle({ clone, pluginDir, bundleDir, epic, integration, base = null, steps = [], amendments = [] }) {
   fs.mkdirSync(bundleDir, { recursive: true });
   const tip = run('git', ['rev-parse', epic.branch], clone).out.trim();
@@ -113,7 +123,7 @@ export function buildBundle({ clone, pluginDir, bundleDir, epic, integration, ba
   const files = {
     'diff.patch': diff.out,
     'spec.md': show(clone, epic.branch, epic.spec) ?? '(the epic spec is missing on the branch)\n',
-    'tors.md': `# Anchor requirements of ${epic.label}\n\n${tors.join('\n\n')}\n`,
+    'tors.md': `# Anchor requirements of ${epic.label}\n\n${tors.join('\n\n')}\n${checkedText(clone, pluginDir, epic)}`,
     'handoff.md': show(clone, epic.branch, `${PLAN_DIR}/session-handoffs/epic-${epic.id}-implemented.md`) ?? '(the build left no handoff file on the branch)\n',
     'digest.md': digest.text,
     'test-changes.jsonl': show(clone, epic.branch, '.autopilot/test-changes.jsonl') ?? '',
