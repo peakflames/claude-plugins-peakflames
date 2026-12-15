@@ -70,6 +70,7 @@ async function main() {
   settings.statusLine = {
     type: 'command',
     command: `node "${statuslinePath.replace(/\\/g, '/')}"`,
+    refreshInterval: 30,
   };
 
   settings.permissions = settings.permissions || {};

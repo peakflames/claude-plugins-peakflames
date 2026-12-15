@@ -9,6 +9,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [0.3.0] — UNDER DEVELOPMENT
 
+### Changed
+
+- **Status line shows effort and a prompt-cache countdown** — order is Model | Effort | context % | cost | cache | folder | branch (#57).
+- **Context bar removed** — the context item is the coloured percentage alone, with ☠️ above 25%.
+- **Installer sets `refreshInterval: 30`** — the cache countdown keeps moving while a session is idle.
+
 ## [0.2.0] — 2026-12-09
 
 ### Added
