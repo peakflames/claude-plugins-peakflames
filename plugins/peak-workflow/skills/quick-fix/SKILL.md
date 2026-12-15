@@ -69,7 +69,8 @@ Follow these steps exactly:
    - **Test batch.** Args starting `Remove redundant tests — batch` (a **delete batch**),
      `Convert tests to system level —` (a **convert batch**) or `Tighten partly testing tests` (a
      **tighten batch**) come from `/peak-workflow:doctor`. Follow **Test-Batch Mode** (below)
-     instead of Step 4's fix plan; slug `remove-redundant-tests-<k>`,
+     instead of Step 4's fix plan; slug `remove-redundant-tests-<k>` (`<k>` is the batch number, or
+     a letter-ID step's own ID, `7a`),
      `convert-tests-<first TOR suffix>` or `tighten-tests-<first TOR suffix>`. A plan step's
      entries are the lines of its entries block in the plan file; older hand-offs list them in the
      args after the colon. The amendment path (item 6) never applies — stop if item 3 stripped an
@@ -83,7 +84,19 @@ Follow these steps exactly:
      and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
      are not named — item 5c finds them. A template-title entry stands for every case its
      template generates. `(convention; owner decided)` is a convention check the plan records the
-     owner's decision to delete: delete it like any other entry. Entries that change a kept test:
+     owner's decision to delete: delete it like any other entry. The other two convention answers
+     are entries too, and the plan holds the owner's answer, so never ask again:
+     - **convention keep** `(convention; keep — label <CLAUDE.md section>)`: put `// Convention
+       check: CLAUDE.md <section>` on the line above the test, clear any TOR ID in its cite
+       comments that it does not check (as **Clearing retired citations** does), run it and keep it.
+     - **convention move** `(convention; move — <script>)`: write the check as that script (a lint
+       or check script the project already runs, or a new one beside them), run the script, then
+       delete the test like a delete entry (item 2's cleanup applies). Wire it into the project's
+       check gate so it keeps running; the `CLAUDE.md` line naming the script goes in the plan's
+       Hand edits step (item 4 adds it there unless the plan already has it). The script is not a test, so the
+       no-new-tests rule does not apply to it. Recompute the step's counts and `empties` line.
+
+     Entries that change a kept test:
      - **cite** `(cite <TOR>[, <TOR>…])`: add those TOR IDs in a comment on the line above the test,
        never by renaming it (the block's **Citing**: above the `test.each` call for a parametrised
        test); a TOR the entry marks `(in part)` keeps that mark. Run the test and keep it — a cite
@@ -106,7 +119,9 @@ Follow these steps exactly:
 4. Compose a **one-line summary** of the fix — this becomes the commit subject and (in team mode) the PR title.
 4a. **Size** (apply after item 5 has shown whether a requirement changes). When none does, the
    fix must be about two hours or less, however mechanical; if it is not, stop before any branch
-   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches). Item
+   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches) —
+   for a requirement a platform check left failing (item 5), `/peak-workflow:add task — make <TOR>
+   hold on <platform>` instead, built there, then the platform check's reverify. Item
    6 sizes a fix that does change one. A doctor test batch is already sized: skip this rule.
 5. **Requirements in play.** The helper is always called as
    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
@@ -129,6 +144,11 @@ Follow these steps exactly:
      <TOR>` (Uphold) does.
    - **Changed since verified** or **Verification failed** — note it for Step 4 item 7 (the
      reverify command after the fix).
+   - **Left failing by a platform check** — `git grep -n "checked-<TOR>: .* FAIL"
+     docs/implementation-plan/status/` names the platform check; its sidecar's `platform:` line
+     names the system. `states` still shows the requirement Verified (on its owner's system).
+     Note it for items 2, 3 and 7: the fix runs there and switches its skipped tests back on. A
+     `(#<N>)` at the end of that line is the issue for it: the commit carries `Refs #<N>`.
    - **Copy or layout only** (skip for a `/peak-workflow:doctor` batch — its copy does not
      change) — the fix changes visible text, a control label, or layout. Find
      what quotes the old text: `git grep -n -F '<old text>' -- 'docs/requirements/*.feature.md'
@@ -173,7 +193,10 @@ Follow these steps exactly:
    body names them). A test skipped on some platforms
    still counts: name those platforms in the report (`<TOR> kept by <path::name> (skipped on
    Windows)`). An item whose test is a **convention check** (as the block's `orphan` kind defines it) is dropped as
-   `Dropped: <entry> — enforces a CLAUDE.md convention; owner decides`, whatever its kind. A
+   `Dropped: <entry> — enforces a CLAUDE.md convention; owner decides`, whatever its kind — except an
+   entry that carries the owner's answer (`(convention; keep …)`, `(convention; move …)` or
+   `(convention; owner decided)`), which is applied as written; the guard still checks any live TOR
+   such a test cites. A
    helper-check entry whose helper a kept test still uses is dropped as `Dropped: <entry> — helper
    check; <helper> still used by <path::name>`; a helper check is never an orphan. Drop each item that fails, list it as `Dropped: <item> — <TOR> would be left untested`, and
    continue with the rest; when none is left, stop. When an item fails only because a TOR
@@ -235,7 +258,7 @@ Follow these steps exactly:
      On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
      (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on each
      current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
-     **narrowing-eligible** (L3 step 4: it only removes or generalises detail — a quoted text
+     **narrowing-eligible** (L3 step 4: it only removes detail or changes how it is reached — a quoted text
      replaced by what it means is the usual copy lift) → a **narrowing reword**, same ID, used in
      place of a supersede: no successor, no test retargeted, no reverify (item 5a); **meaning
      change** → a **supersede**. A copy lift may mix them: one `reword` record for the narrowing
@@ -291,7 +314,10 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - **Behavior no requirement states** (item 5 found no TOR for it; a purely cosmetic or layout change is not a behavior and does not print the suggestion) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
 2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors (none, for a narrowing reword — it keeps the IDs). Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
-   its successor or deleted as part of the fix — a test-and-comment-only change.
+   its successor or deleted as part of the fix — a test-and-comment-only change. A requirement in
+   play that a platform check left failing (a sidecar's `checked-<TOR>:` line reads `FAIL`): run
+   the fix on that platform, and remove its `Deferred: <TOR> on <platform>` skips (changing a test,
+   not adding one); item 3 must show those tests run and pass there, not skipped.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
    `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules" L4 and L5;
    `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`; the record's `CR-`
@@ -496,6 +522,11 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - For each requirement in play that was **Changed since verified** or **Verification failed**
      (Step 1 item 5), or a successor shipped marked unverified: `Re-check it in a fresh context (a new session, or a new agent):
      /peak-workflow:wrapup-epic <owning epic> reverify <TOR>` (after a team-mode PR merges).
+   - For each requirement in play that a platform check left failing (Step 1 item 5): `On
+     <platform>, re-check it in a fresh context (a new session, or a new agent):
+     /peak-workflow:wrapup-epic <platform check> reverify <TOR>` (after a team-mode PR merges) — and
+     `Run the Tests command on the other systems CLAUDE.md's Target OS names too: this fix was
+     only run on <platform>.`
    - Behavior with no requirement (item 1a): `No requirement states this behavior — capture it: /peak-workflow:capture-requirements <behavior>`.
    - An unassigned successor: `Plan it: /peak-workflow:add <what it does> (<successor>)`.
    - A plan step: the orientation block of `CLEANUP_PLAN_TEMPLATE.md`, read from the plan file
@@ -509,9 +540,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
 Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stages its new tests) for args recognised in Step 1 item 3; Step 2 (ship mode) and Step 3 (branch) stay, Step 4 item 4 (manual verification) runs inside item 5 below, and Step 4 items 6–7 inside item 6. There is no size limit on a delete batch (deleting whole files is mechanical, and item 1's guard keeps each safe); a convert batch takes at most 15 requirements. **Several batches in one session**: run them one after another, each on its own branch, commit and ship, asking the ship-mode question once (Step 2). **Board.** Any kept or new test in `tests/hil` — in a delete or a convert batch — needs the board and follows the **Bench only** rule (Step 4 item 3). Check the board as `start-epic` Step 2 does ("Hardware on the desk", item 3) (the `CLAUDE.md` Local Environment `HIL port:` line) in item 1, before any file changes; with none connected, change nothing, check out `<base-branch>`, delete the empty hotfix branch (`git branch -d`), and say the batch waits for the board — re-run the same hand-off once it is connected. The plan lists these numbered items:
 
-1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …` and `expect …` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite or move the guard then drops is undone.
+1. **Check the board** when the batch needs it (above), then apply the batch's `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries (item 2's first bullet) — so the guard and `tor-lifecycle cover` see the cover they add — then **re-check the coverage guard** (Step 1 item 5c) and print what was dropped. A recite, move or convention keep the guard then drops is undone.
 2. **Delete batch** (`Remove redundant tests — batch k of n …`):
-   - The `(cite …)`, `(recite …)`, `move …` and `expect …` entries were applied in item 1, as Step 1 item 3 says; now the deletions. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
+   - The `(cite …)`, `(recite …)`, `move …`, `expect …` and `(convention; keep …)` entries were applied in item 1, as Step 1 item 3 says; now the deletions, a `(convention; move …)` entry's after its script is written, wired into the check gate and run; a script that cannot reproduce the check, or fails against the product, asks `"<entry>: the check script <reason>. How to proceed?"` with `["Drop this entry", "Stop"]` (delegated: Drop, listed under "Choices made for you") and leaves the test in place. Before deleting a `duplicate-case`, `same-level` or `overlap` test, note what it checks beyond the TOR's Then (an extra field, a key name): the report lists each as `Not carried over: <check> — <path::name>`.
    - Delete the named tests (a `path::name` entry removes that test only; a bare path removes the file; a test a loop or `test.each` generates inside a `describe` of its own goes with that whole block — delete by the block's braces, not the rows' line numbers, and let the type check confirm no stray `});` is left) and the helpers only they use (`git grep` first — a helper any kept test other than its own helper checks imports stays, and so does one a tooling file such as `bunfig.toml` or `package.json` still names: remove that reference too, or keep the helper). A deleted helper takes its helper checks with it. **A file the batch empties** — every test left in it was an entry, whatever the step said — is removed too; say so in the report (`Also removed: <path> — emptied by this batch`).
    - **Cleanup, on every batch** — delete and convert alike, including one that deletes tests from inside a kept file — in this order:
      0. **An emptied Test directory's tooling**, when the batch empties one: its preload, devDependencies, the build system's registration of it (a CMake `add_subdirectory`, a test target) and the `test` script's path — as doctor Step 4 lists it (the whole `test` script and its call from `check` when no unit-runner directory is left; Knip `entry` globs that now match nothing). **Before removing each piece, `git grep` the kept tests and their fixtures for it**: a piece they still use (a fixture of a live requirement's test loading the same preload or testing library) stays, and the report names it, the test and its requirement. After removing a devDependency, run the install and the type check again: a type the removed package brought in by accident (Node's type definitions, say) is now declared directly.
@@ -526,17 +557,19 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - **Fails** → first decide whether the new test or the product is wrong: a wrong locator, setup or wait is the test's own mistake — fix it and run again, at most two more tries. A failure that reproduces against the product (the old test's expectation, run by hand, also fails), or one still unexplained after the retries, goes on: ask `"<TOR>: the new <level> test fails: <reason>. How to proceed?"` with `["Drop <TOR>", "Stop"]`; on Drop, delete the failing new test file, leave its old tests in place and print a `/peak-workflow:quick-fix <bug>` line for the failure.
    - **Collides with another requirement** — the new test needs something a second live TOR forbids (an isolated home it rules out, a seam it bans): ask `"Converting <TOR> needs <what>, which <other TOR> — <title> forbids. How to proceed?"` with `["Drop <TOR> for now", "Amend or retire <other TOR> first", "Stop"]`. The second option leaves the entry undone and prints `/peak-workflow:capture-requirements <other TOR>` to run before this step again.
 
-   These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch (a plan step ticks its box in a `docs:` commit saying why). When the args carry no batch number, use `batch 1` in the subject.
+   These are the only tests a quick-fix ever writes. When every TOR is dropped and nothing changed, go back to the base branch and delete the hotfix branch (a plan step ticks its box in a `docs:` commit saying why). When the args carry no batch number and no plan step, use `batch 1` in the subject (a plan step's ID wins).
 3a. **Tighten batch** (`Tighten partly testing tests …`) — per entry, add the named assertions to the existing test, drop its `(in part)` mark, and run it. A tightened test that fails against the product is a real bug, not a test mistake: ask `"<path::name> now fails: <reason>. How to proceed?"` with `["Drop this entry", "Stop"]` and print a `/peak-workflow:quick-fix <bug>` line. No test is deleted, so item 1's guard does not apply. The reverify each TOR needs is the plan's next step, in a fresh session; outside a plan, print `/peak-workflow:wrapup-epic <owning epic> reverify <TOR>` per TOR.
-4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.` For each `CLAUDE.md` line that names a deleted test, file, helper or export (`git grep -n -F '<name>' -- CLAUDE.md`), print `CLAUDE.md:<line>: names <what went> — update it by hand.` A plan step also adds each to the plan's last step, Hand edits to `CLAUDE.md`.
+4. **Never edit `CLAUDE.md`.** When a directory was emptied, print the hand edit instead: `CLAUDE.md: remove <dir> from the Test directories line and any Tests entry naming it.` For a convention move, also print `CLAUDE.md: name <script> as the check for <section> — add it by hand.` (a plan step adds it to the Hand edits step unless already there). For each `CLAUDE.md` line that names a deleted test, file, helper or export (`git grep -n -F '<name>' -- CLAUDE.md`), print `CLAUDE.md:<line>: names <what went> — update it by hand.` A plan step also adds each to the plan's last step, Hand edits to `CLAUDE.md`.
 5. **Commit** — run the fast gates (Step 4 item 3) first; they must pass. Run `tor-lifecycle check --base <base-branch> --json` and fix any blocking C finding (a cite this batch added names an ID that is neither live nor in a Change Record). Ask Step 4 item 4's manual-verification question (skipped as it says). Run `git branch --show-current` (must equal the hotfix branch), stage by specific path (deletions included; check `git status` shows every deletion staged; a plan step's plan file with its box ticked, per the Plan-step protocol), and commit `test: remove <N> redundant tests (doctor batch k)` — N counts test definitions removed, a whole file counting each test in it (convert batch: `test: convert <N> TORs to system-level tests (doctor batch k)`; tighten batch: `test: tighten <N> tests of partly tested requirements (doctor step <id>)`). Body, one line each (`kept by` comes from item 5c's result, not the args); keep it short — group what repeats. A long test name may be shortened in the body to its first words and `…` while it stays unique in its file (entries never shorten one: they locate tests by it):
    - `Removed: <path> — <kind>; <N> tests; TORs kept by <kept test files>` for a whole file — name the kept test files, not each test; write a full `path::name` only for a TOR with a single kept test (`<TOR> kept only by <path::name>`). TORs kept by the same tests share one line;
    - `Removed: <path::name> — <kind>; <TOR> kept by <path::name>` (one test);
    - `Removed: <path::name> — orphan, cites no live TOR`;
+   - `Labelled: <path::name> — convention check, CLAUDE.md <section>`; `Moved to script: <path::name> → <script>`;
    - `Cited: <path::name> — <TOR>[, <TOR>…]`; `Recited: <path::name> — <old> → <new>`; `Moved: <old path> → <new path> — asserts <what>`; `Tightened: <path::name> — <TOR>: <what it now asserts>`;
    - `Skipped convert: <TOR> — already has <path::name>`;
    - `Also removed: <path or symbol>` for helpers, exports, emptied files and tooling lines;
    - convert: `Converted: <TOR> — <old entries> → <path::name>`, or `Converted: <TOR> — <path::name> (old tests stay until the step that empties <old file>)` when the old file stays for a later step; `Deferred: <entry> — needs <computer>`; `Not carried over: <case> — <old test>`.
+   - a delete batch whose N is 0 (convention keeps, cites, recites, file moves and expects only) uses the subject `test: update <M> kept tests (doctor batch k)`, M counting the tests changed; `k` is the step's batch number, or a letter-ID step's own ID (`7a`);
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
    No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply.
@@ -553,7 +586,7 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** update `docs/implementation-plan/index.md` — quick-fixes are not tracked there.
 - Do **NOT** assign an epic ID. Quick-fixes have no epic ID.
 - Do **NOT** run `gh pr merge` in team mode.
-- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need (Test-Batch Mode).
+- Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need, and a convention move's check script (Test-Batch Mode).
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
   one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval

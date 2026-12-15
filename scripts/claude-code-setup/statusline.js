@@ -107,25 +107,6 @@ function getBranch(cwd) {
   }
 }
 
-function buildBar(pct) {
-  const cells = 10;
-  const clamped = Math.max(0, Math.min(100, pct));
-  const filled = (clamped / 100) * cells;
-  let full = Math.floor(filled);
-  let eighths = Math.round((filled - full) * 8);
-  const PARTIALS = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
-
-  if (eighths === 8) {
-    full += 1;
-    eighths = 0;
-  }
-  if (full > cells) full = cells;
-
-  const partial = eighths > 0 && full < cells ? PARTIALS[eighths] : '';
-  const emptyCount = cells - full - (partial ? 1 : 0);
-  return '█'.repeat(full) + partial + '░'.repeat(Math.max(0, emptyCount));
-}
-
 function colorize(text, pct) {
   if (process.env.NO_COLOR) return text;
   let code;
@@ -133,6 +114,27 @@ function colorize(text, pct) {
   else if (pct <= 25) code = '\x1b[38;5;208m';
   else code = '\x1b[31m';
   return `${code}${text}\x1b[0m`;
+}
+
+function cacheSegment(cache) {
+  if (!cache || typeof cache !== 'object') return null;
+  const noColor = !!process.env.NO_COLOR;
+  const paint = (text, code) => (noColor ? text : `${code}${text}\x1b[0m`);
+
+  const expiresAt = cache.expires_at;
+  const hasExpiry = typeof expiresAt === 'number' && Number.isFinite(expiresAt);
+  const remaining = hasExpiry ? expiresAt - Math.floor(Date.now() / 1000) : null;
+
+  if (cache.warm !== true || (hasExpiry && remaining <= 0)) {
+    return paint('❄ cold', '\x1b[31m');
+  }
+  if (!hasExpiry) return null;
+
+  const ttl = cache.ttl === '1h' || cache.ttl === '5m' ? cache.ttl : '';
+  const left = remaining >= 60 ? `${Math.floor(remaining / 60)}m` : '<1m';
+  const threshold = cache.ttl === '1h' ? 600 : 120;
+  const code = remaining < threshold ? '\x1b[38;5;208m' : '\x1b[32m';
+  return paint(`🔥 ${ttl}${ttl ? '·' : ''}${left}`, code);
 }
 
 function render() {
@@ -159,6 +161,32 @@ function render() {
     }
   } catch {}
 
+  try {
+    const level = data?.effort?.level;
+    if (level) {
+      segments.push(level.charAt(0).toUpperCase() + level.slice(1));
+    }
+  } catch {}
+
+  try {
+    const pct = data?.context_window?.used_percentage;
+    if (pct !== null && pct !== undefined) {
+      const skull = pct > 25 ? ' ☠️' : '';
+      const text = `${Math.round(pct)}%${skull}`;
+      segments.push(colorize(text, pct));
+    }
+  } catch {}
+
+  try {
+    const cost = data?.cost?.total_cost_usd ?? 0;
+    segments.push(`$${cost.toFixed(2)}`);
+  } catch {}
+
+  try {
+    const cache = cacheSegment(data?.prompt_cache);
+    if (cache) segments.push(cache);
+  } catch {}
+
   let cwd;
   try {
     cwd = data?.workspace?.current_dir ?? data?.cwd;
@@ -172,21 +200,6 @@ function render() {
       const branch = getBranch(cwd);
       if (branch) segments.push(branch);
     }
-  } catch {}
-
-  try {
-    const pct = data?.context_window?.used_percentage;
-    if (pct !== null && pct !== undefined) {
-      const bar = buildBar(pct);
-      const skull = pct > 25 ? ' ☠️' : '';
-      const text = `${Math.round(pct)}% [${bar}]${skull}`;
-      segments.push(colorize(text, pct));
-    }
-  } catch {}
-
-  try {
-    const cost = data?.cost?.total_cost_usd ?? 0;
-    segments.push(`$${cost.toFixed(2)}`);
   } catch {}
 
   if (segments.length > 0) {

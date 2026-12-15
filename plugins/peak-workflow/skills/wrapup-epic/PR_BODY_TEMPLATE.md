@@ -48,6 +48,19 @@ Count: N (undisclosed: M, waived: W, fixed at wrapup: F, amended: A, pending: P)
 - Epic <id>: <Name> — `docs/implementation-plan/phase-*/epic-<id>-*.md`
 - Handoff — `docs/implementation-plan/session-handoffs/epic-<id>-complete.md`
 
+## Task
+
+<task epics only — omit otherwise; lifted from the Step 1.5 report:>
+- <Done When item>: PASS (<evidence>)
+- No new behavior: PASS
+- Regression floor: PASS (full suite)
+
+## Platform check
+
+<platform checks only — omit otherwise; lifted from the Step 1.5 report:>
+On <platform>, re-checking <N> requirement(s) of <owning epic labels>:
+- <TOR> — <title>: PASS / FIXED DURING WRAPUP / LEFT FOR LATER — <what differs> (#<N> | no issue yet)
+
 ## Removal
 
 <removal epics only — omit otherwise; lifted from the Step 1.5 report:>

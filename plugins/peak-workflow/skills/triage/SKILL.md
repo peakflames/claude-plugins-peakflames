@@ -119,6 +119,14 @@ Apply this rubric — pick exactly one verdict:
 **TOR-awareness check (applies before finalizing any verdict):**
 - If the request adds new user behavior not covered by any existing TOR ID → **HEAVY** (needs requirements capture).
 - If the request implements existing but unplanned TOR IDs → **EPIC**.
+- If the request is work whose subject is not what the product does — a build pipeline, a
+  toolchain or dependency upgrade, a refactor, running finished epics on another operating
+  system — and it changes nothing a user or another system can observe → **EPIC** as a task
+  epic: `/add`'s args are `task — <what>`, or `platform check <system> — <TOR or epic IDs>` for a
+  re-run on another system (those epics must be Complete). Too small for an epic spec (about two
+  hours) → **TRIVIAL** instead — but a platform check is always **EPIC** (only a platform check
+  records results per system). When the vision, ConOps or `CLAUDE.md` names the systems the
+  product supports and this one is not among them, supporting it is a scope change → **HEAVY**.
 - If the request fixes broken implementation of a correctly-specified TOR → **TRIVIAL**.
 - If the request changes one existing TOR's Given/When/Then (3.2) and the vision and ConOps
   still hold → **AMEND**. If it changes the vision or ConOps, or several requirements across
@@ -242,7 +250,8 @@ On confirm, invoke:
 Skill({ skill: "peak-workflow:add", args: "<args>" })
 ```
 
-Constructing `<args>`:
+Constructing `<args>` (a task epic or platform check keeps its form from the TOR-awareness
+check — `task — <what>` / `platform check <system> — <IDs>` — after any issue prefix):
 
 - **If triage loaded a GitHub issue in Step 2** (i.e. `$ARGUMENTS` resolved to an issue number `<N>`), prefix the args with the issue-number marker so `/add` can carry the linkage forward:
   ```
@@ -266,6 +275,9 @@ Run the following in a fresh session from your base branch (develop / main / mas
 2. /peak-workflow:mockup                        — (UI projects — skip for CLI / Service / Library / Embedded) screen inventory, flows, wireframes; concretizes ConOps steps
 3. /peak-workflow:capture-requirements          — derive new TOR IDs from updated vision/ConOps
 4. /peak-workflow:plan-project                  — derive new epics from the new TOR requirements
+[Only when HEAVY came from the unsupported-system rule:]
+   On the same docs/ branch, also add <system> to CLAUDE.md's `Target OS` row (or the line naming the supported systems).
+5. /peak-workflow:add platform check <system> — <Complete epic IDs>  — after the docs/ branch merges; run it on a <system> computer
 
 The branch merge (solo or team PR) is the approval gate for the new requirements and plan
 baseline. A fresh session keeps their context clean.

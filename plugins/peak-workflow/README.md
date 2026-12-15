@@ -242,9 +242,9 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 |---|---|---|
 | `/discover` | Adaptive interview that produces `product-vision.md` + `concept-of-operations.md` | Creates `docs/{task-short-name}` branch |
 | `/mockup [scenario]` | Low-fidelity UX prototyping for Web / Desktop / UI-Hybrid projects — derives an `S-NN` screen inventory, per-scenario flows, and grayscale HTML wireframes (shadcn app-shell layouts, reviewed in the browser) from the ConOps, then rewrites ConOps steps to name screens and controls so TORs cite them | Continues on `docs/` branch |
-| `/capture-requirements [TOR-ID \| reword-batch …]` | Derives TOR requirements (`.feature.md` files + `.feature.tracing.json` sidecars) from vision + ConOps; amends, retires, or records pending changes with Change Records. With a TOR ID, settles one requirement (changed since verified, edited without a record, disputed, or a requested change), or retires several for one reason. `reword-batch` drafts one review list for many requirements that say too much, then applies the ones you approve — same IDs when the new text only removes detail | Continues on `docs/` branch (TOR-ID mode: its own `docs/amend-<tor-id>`; reword batch: `docs/reword-<stamp>`) |
+| `/capture-requirements [TOR-ID \| reword-batch … \| Add requirements …]` | Derives TOR requirements (`.feature.md` files + `.feature.tracing.json` sidecars) from vision + ConOps; amends, retires, or records pending changes with Change Records. With a TOR ID, settles one requirement (changed since verified, edited without a record, disputed, or a requested change), or retires several for one reason. `reword-batch` drafts one review list for many requirements that say too much, then applies the ones you approve — same IDs when the new text only removes detail. `Add requirements …` is a doctor plan step: it writes the requirements a decision promises and joins each to the epic that built it for a fresh check | Continues on `docs/` branch (TOR-ID mode: its own `docs/amend-<tor-id>`; reword batch: `docs/reword-<stamp>`; add: `docs/add-<stamp>`) |
 | `/plan-project` | Derives implementation plan (phases, epics, Requirements Anchors specs) from TOR requirements | Continues on `docs/` branch |
-| `/add <description>` | Adds new epic(s) referencing existing TOR IDs | — (writes planning docs) |
+| `/add <description>` | Adds new epic(s) referencing existing TOR IDs. `adopt <TOR>… — <what>` is a doctor plan step: it writes a Complete epic for requirements already built and tested that no epic owns, checked by a fresh agent | — (writes planning docs; adopt: `docs/adopt-<id>-<kebab>`) |
 | `/triage <issue\|description>` | Advisory routing — HEAVY (needs new TOR IDs) / AMEND (changes one existing requirement, no vision or ConOps impact → `/capture-requirements <TOR-ID>`) / EPIC (implements existing TOR IDs) / TRIVIAL (bug in an already-implemented TOR) | — (writes no files) |
 
 ### Implement
@@ -412,6 +412,35 @@ The `waived:` line is optional — `wrapup-epic` writes it when a TOR was waived
 epic, and `status` credits that TOR's coverage to the successor.
 
 The `requirements:` field is how `/peak-workflow:status` computes the Requirements Coverage dashboard.
+
+### Task epics and platform checks
+
+Some work needs an epic's spec, branch, plan and independent check but has no requirement of its
+own: a build pipeline, a toolchain upgrade, a refactor. That is a **task epic**:
+`/peak-workflow:add task — <what>`. Its sidecar has `requirements: —` and `kind: task`, and its
+spec has a `## Done When` checklist; each item says how it is checked, `(command)`, `(file)` or
+`(look)`. `wrapup-epic` checks each item itself. It also fails the epic if the change adds
+anything a user or another system can observe, since that needs a requirement first.
+
+A **platform check** is a task epic that runs requirements other epics already verified on one
+more operating system, and fixes what differs there:
+`/peak-workflow:add platform check Windows 11 — <epic or TOR IDs>`.
+
+```
+requirements: —
+kind: task
+platform: Windows 11
+checks: B9xQr2z
+checked-TOR-01-Afs657G: 2026-12-20 3f9a0c21d7be
+checked-TOR-01-Bcd2345: 2026-12-20 FAIL — path uses '/' (#12)
+```
+
+- **Running it:** `start-epic`, `wrapup-epic` and autopilot run it only on that system.
+- **What it checks:** `tor-lifecycle checks <id>` lists the requirements; an epic ID stands for its live, unwaived requirements.
+- **Results:** they go only in its own `checked-TOR-…:` lines, through `tor-lifecycle mark <id> --checked-pass/--checked-fail`. The checked requirements' owners, states and `check` findings never change.
+- **Failures:** a failure the owner leaves for later has its tests skipped on that system only (`Deferred: <TOR> on <system>`), and `status` lists it under Left for Later. When the project is on GitHub, wrapup offers to open an issue for it.
+
+Everyone on the project needs peak-workflow 3.5.0 or later before running a task epic: an older version stops on its empty anchors table.
 
 ## Artifact Hierarchy
 

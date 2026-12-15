@@ -634,6 +634,8 @@ test('R8 parks every owner decision and every unmatched question, with a gate fi
     [`${E1.tors[0]} was superseded in CR-1 (2026-11-01) by TOR-01-Aaaaaa1 — x. Update this epic's anchors?`, ['Replace with successor (recommended)', 'Drop (superseded in CR-1)', 'Stop'], 'anchor-superseded'],
     ['Which directories hold tests? (space-separated, E2E last)', ['test/', 'Other'], 'test-directories'],
     ['Which colour should the chart bars be?', ['Blue', 'Green'], 'unmatched'],
+    // A platform check's failure parks whatever the recommendation, even when its evidence says a test "failed: ".
+    ...['Fix now', 'Leave it for later', 'Stop'].map((rec) => [`${E1.tors[0]} fails on Windows 11: 1 test failed: path uses '/'. Recommendation: ${rec} — x. How to proceed?`, ['Fix now', 'Leave it for later — ship with the failure recorded', 'Stop — epic FAILs'], 'platform-check-fail']),
   ];
   parks.forEach(([q, opts, kind], i) => { parked(h.ask(q, opts)); assert.equal(h.gate(i + 2).kind, kind, q); });
   // One unmatched question parks the whole call, even beside a matched one.

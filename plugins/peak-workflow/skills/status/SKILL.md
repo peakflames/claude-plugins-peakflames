@@ -156,6 +156,14 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
 - `handoff:` link (if set)
 - `owner:` line: the person working on it (set by `start-epic`). `—` means unclaimed.
 - `retires:` line (optional): the Change Record(s) a removal epic carries out.
+- `kind: task` line (optional): a **task epic** — work with no requirement of its own, done when
+  its spec's Done When items are. With `platform:` and `checks:` lines it is a **platform check**:
+  requirements other epics own, re-checked on the system `platform:` names. For each platform
+  check, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" checks <id> --json` once: its
+  `requirements` rows (state `passed`, `passed (stale)`, `failed` with a `reason`, or `not
+  checked`) feed the Platform Checks section and Left for Later; its `problems` are shown under
+  that epic in Platform Checks. Wherever the dashboard names a task epic (Active Work, Ready to
+  Start, Recently Completed), append `· task` to its reference, or `· platform check on <platform>`.
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose `feature/epic-<id>-*` branch exists locally (`git branch --list
@@ -229,7 +237,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
 2.5. **Left for later.** What earlier work knowingly left undone, each with the one thing that
    clears it. This is the single list of it: whichever way the work was done (by hand, an
    autopilot full run, an autopilot provisional run), it is read from the project's own files, so
-   it is the same list for everyone and an entry disappears by itself once it is cleared. Five
+   it is the same list for everyone and an entry disappears by itself once it is cleared. Six
    kinds, in this order:
    - **A requirement was corrected and nobody approved it** — every live row with
      `unapproved_change`. Later work may be built on it, so it comes first. Read the record
@@ -254,6 +262,17 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      `state` is `Waived` (no epic lists it) belongs here too, first in the group: "no epic has
      picked it up — add it to <waived_to>'s spec and status file, or plan it with
      `/peak-workflow:add`".
+   - **Fails on another system** — every `failed` row of a Complete platform check (Step 2): the
+     requirement is verified where its owner verified it, but not on the platform check's
+     system, and the owner chose to ship it left for later. Say what differs in the row's own
+     `reason` words; a `(#<N>)` there is the GitHub issue for it. Its tests are skipped on that
+     system only (`Deferred: <TOR> on <platform>`). What clears it: on a <platform> computer, the
+     code is fixed and those tests switched back on (the issue, or `/peak-workflow:quick-fix`
+     there), then someone runs
+     `/peak-workflow:wrapup-epic <platform check id> reverify <TOR>`, which records the new
+     result. A `passed (stale)` row (the requirement changed since it was checked there) or a `not
+     checked` row (its owner gained it after the check) of a Complete platform check belongs here
+     too; nothing needs fixing first: on a <platform> computer, the same reverify checks it.
    - **A test is still switched off** — for each live row with `deferred_from` whose `state`
      now counts as verified, run `git grep -n -F "Deferred: <TOR>" -- <test directories>` (the
      `**Test directories:**` line of `CLAUDE.md`). A hit is a test the earlier epic skipped
@@ -431,6 +450,16 @@ with removal pending.
 - TOR-… — <title> [— verification failed: fix the code first with `/peak-workflow:quick-fix`] [— edited without a record: decide first whether its meaning changed with `/peak-workflow:capture-requirements <TOR>`] [— edited before 3.0 (<CR-IDs>): if its meaning changed, `/peak-workflow:capture-requirements <TOR>`; if not, re-check]
 - Re-check: `/peak-workflow:wrapup-epic <id> reverify`
 
+## Platform Checks
+
+[Skip when no sidecar is a platform check. One row per platform check, from Step 2's `checks` runs.]
+
+| Epic | On | Checks | Passed | Left for later | Changed since checked | Not checked yet |
+|------|----|--------|--------|----------------|-----------------------|-----------------|
+| <id> (<slug>) — <Name> (<status>) | <platform> | <N> requirement(s) of <owning epic IDs> | <n> | <n> | <n> | <n> |
+
+[Under the table, any `problems` the `checks` run reported, one line each, with: fix its `checks:` line on a `docs/` branch.]
+
 ## Left for Later
 
 [Skip when Step 4.5 item 2.5 found nothing. Otherwise one line first: "[N] thing(s) were left
@@ -450,6 +479,11 @@ from the list."]
 
 **Left for a later epic** [skip when none; one line per requirement]
 - TOR-… — <title>: <deferred_from epic `<id> (<slug>) — <Name>`> was finished without it; <owning epic `<id> (<slug>) — <Name>`> builds it. <the next step from item 2.5>
+
+**Fails on another system** [skip when none; one block per platform check]
+**<id> (<slug>) — <Name>** · on <platform>
+- TOR-… — <title>: <reason, as written> [or: changed since it was checked there / not checked there yet]
+- Next step: on a <platform> computer, [a failure only:] fix it and switch its skipped tests back on (`Deferred: <TOR-…> on <platform>`), then run `/peak-workflow:wrapup-epic <id> reverify <TOR-…>`.
 
 **A test is still switched off** [skip when none; one line per hit]
 - TOR-… — <title>: `<path:line>` still skips its test, though <owning epic> has built it. Next step: `/peak-workflow:quick-fix <TOR-…>: switch the skipped test at <path:line> back on`, then `/peak-workflow:wrapup-epic <owning epic id> reverify <TOR-…>`.
@@ -511,14 +545,15 @@ means the spec records no planner.]
    disputed TOR-… — <title> (<CR-ID>, <age> days of <threshold>): `/peak-workflow:capture-requirements <TOR>`" — the oldest one, after the re-check lines.
  - If Left for Later has a "Corrected, not approved yet" entry: "Decide the correction to TOR-… — <title>: `/peak-workflow:capture-requirements <TOR>`" — one line per requirement, at most three, before every other requirement line: later epics build on it.
  - If Left for Later has a "Nobody has seen it working" entry: "Have someone look at TOR-… — <title> (<what is still to see>): `/peak-workflow:wrapup-epic <id> reverify <TOR>`" — the list's top entry only, after the re-check lines. A "Left for a later epic" entry adds no line of its own: starting its owning epic is already a ready-to-start line.
+ - If Left for Later has a "Fails on another system" entry: "Fix TOR-… — <title> on <platform> (<reason>), then on a <platform> computer: `/peak-workflow:wrapup-epic <id> reverify <TOR>`" — the list's top entry only, after the line above.
  - If any epic has requirements to re-check (Step 4.5 item 2): "Re-check Epic <id> (<slug>) — <Name>: `/peak-workflow:wrapup-epic <id> reverify`" — one line per epic, at most three, each carrying its group's caveat first ("fix the code with `/peak-workflow:quick-fix`, then …" or "decide on TOR-… with `/peak-workflow:capture-requirements TOR-…` first" — also for an edit from before 3.0)
  - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days"
  - If `check` reported `removal-missing`: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
  - If there are "Specified" requirements (no epic): "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
- - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>"
+ - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>" (a platform check: add "on a <platform> computer")
  - If several epics are ready to start: do **not** pick one. Write "[N] epics are ready — choose from the Ready to Start table above", and add one line when the ready epics span more than one phase or more than one planner ("They come from phases 3 and 4; ⚑ rows were planned by someone else — check with them before starting"). Choosing among ready epics is the team's decision, not the dashboard's.
  - If `check` reported C or E findings: "Fix <N> housekeeping finding(s) under Requirements Health — each message names its fix" (E findings a planned epic will clear: name that epic instead).
  - If `tor-lifecycle provenance --base <base>` exits 1 and no in-flight branch names those epics: "Run `/peak-workflow:upgrade` — catch-up for <epic IDs> is pending."
- - If all epics are complete and every live requirement counts as verified with no findings: "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
+ - If all epics are complete and every live requirement counts as verified with no findings and nothing under "Fails on another system": "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
  - If all epics are complete but some requirements are still Implemented: "Run `/peak-workflow:wrapup-epic <id>` to complete independent verification of remaining epics."]
 ```

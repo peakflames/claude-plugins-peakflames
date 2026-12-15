@@ -101,7 +101,8 @@ Nothing here audits or re-plans.
    `## Steps`, from the top.
    Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
-   `CLAUDE.md` Local Environment lines); take the next one. When only skipped steps are left,
+   `CLAUDE.md` Local Environment lines), or a requirement `states` still shows Disputed (an
+   `Adopt requirements` step's `<TOR> settled by …` line); take the next one. When only skipped steps are left,
    print the orientation block and stop.
 4. **Fresh context.** When the step says `Fresh context` (or, in an older plan, `Run in a fresh
    session`) and this session has already run a plan step, do not run it: print the orientation
@@ -186,7 +187,10 @@ high); this is a recommendation, not enforced.
 
    - A reverify step: one agent per unticked sub-box, each new.
    - A review step: a new agent, which is never one that drafted the list (Delegated mode item 4).
-   - The Hand edits step, and a step whose action is a push: owner only. Park it without an agent.
+   - The Hand edits step, a step whose action is a push, and a no-command step (a
+     wrapup-then-verify note, or `run /peak-workflow:add for <TOR>` — written only for a `# Safety`
+     TOR, one no test cites, or a Waived one): owner only. Park it without an agent. An `Adopt requirements` step
+     has a command and runs in an agent like any other.
    - `NEEDS AGENT: <purpose> — <brief>`: start that agent (a new one, never the step's), then
      continue the step agent with SendMessage carrying its result, until the step agent ends.
 5. **Check** each result before the next step.
@@ -195,13 +199,14 @@ high); this is a recommendation, not enforced.
      branch is left (item 2).
    - `FAILED`, a merge conflict, a failed gate, or any check above missing: stop the run at this
      step and print the agent's report verbatim. Never repair, finish or revert its work.
-   - `PARKED`: record the gate — the question, its options, the step, its branch, and what
+   - `PARKED`: record the gate — the question, its options, the step, its branch (`none` when it
+     parked before writing anything, as `/add`'s adopt form does), and what
      "Decide later" costs — and go on. A parked step that blocks no later step stops nothing.
 6. **End**, when no step can run.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
-     with the answer in the brief, on its `wip:` branch, then go back to item 3. Decide later leaves
+     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3. Decide later leaves
      the step unticked and its branch in place.
    - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it
@@ -399,7 +404,8 @@ the tooling stays), in a fresh context — then a quick-fix step, `Clear the cit
 | No test or checklist names it (`git grep -l -w <TOR> -- <test dirs>` finds none; a `tests/manual` checklist counts — the owner performs it at the batch's Apply) | `/peak-workflow:capture-requirements <TOR>` — without tests no reword can be proven, so its lift is a supersede |
 | Owning epic Complete, or no owner | **Batchable** — the **reword batch** (`capture-requirements` Step 3D), every kind together: `copy`, `label`, `layout`, `diagnostic`, `procedure`, `over-constrained` and `bundled` |
 
-**What a batchable fix costs.** A lift that only removes or generalises detail is a *narrowing
+**What a batchable fix costs.** A lift that only removes detail or changes how it is reached — and
+widens no set of things the requirement covers (every table, not three) — is a *narrowing
 reword* (capture-requirements L3 step 4): same ID, no test's checks change, no reverify — one review
 list for the owner, one `docs/` branch, one run of the tests that name them. Only a bundled
 block whose second promise is behavior of its own costs more: a new requirement for that part,
@@ -433,16 +439,26 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   is settled (its `Settle first` step); list it with that route.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
-  matches no live TOR; when the latter checks behavior the product should keep, add
-  `/peak-workflow:capture-requirements <behavior>` to its row — but not when it checks a detail
-  3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
+  matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
+  `Must the product keep <behavior>?` — answers `Promise it` (a new requirement, below) or `Delete the
+  test` (an `orphan` deletion entry). `Promise it` is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
+  step …)` whose entries follow capture-requirements Step 3E's form (the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
+  this order: the epic that owns the TOR the test cited before; else the epic whose merge added
+  the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
+  agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by
+  that epic" — or, with no owning epic, "one epic written by the adopt step" (Step 3E adds an
+  `Adopt requirements` step for it). When the test cited a TOR that a retire record withdrew, the decision names that
+  record (`<CR-ID>`), so the owner knows "Promise it" reintroduces it. Never for a detail 3A.2a keeps out of requirements (layout polish, copy): its row says `UX Baseline <TOR>'s tests
   still guard <screen>` instead. Name the kept test that carries each TOR in the report (`<TOR>
   kept by <path::name>`).
 - **helper check** — kept with its helper; listed under Delete only when its helper goes (every
   test using the helper, its own helper checks aside, is deleted).
 - **convention check** — an orphan that is a convention check by the block's `orphan` rule, at
-  any level: never batched. It goes to the Convention checks table (keep it, move it to a lint or
-  check script, or delete it). One labelled `// Convention check: <CLAUDE.md section>` on the
+  any level: never batched without the owner's answer. It goes to the Convention checks table (keep it, move it to a lint or
+  check script, or delete it). Each answer rides a **Remove redundant tests** step as an entry:
+  keep is `(convention; keep — label <CLAUDE.md section>)`, move is `(convention; move —
+  <script>)`, delete is `(convention; owner decided)` — the decision rides the next unticked
+  Remove step (or a letter-ID one). One labelled `// Convention check:` (any text after the prefix) on the
   line above it was decided already (kept): count it in the TL;DR and list it nowhere else.
 - **convert** — a below-level test whose TOR has no other cover the block's **Coverage guard**
   counts. A cite of this run gives it cover only when the cited test checks the TOR's whole Then
@@ -485,11 +501,14 @@ batchable** with the reason.
 owner and is batchable; so are a cite, a recite, a move and a tighten. **Converts never become an
 epic of their own when a Complete epic owns their TORs**: `/peak-workflow:add` never edits a
 Complete epic and drops a requirement another epic owns, and `start-epic` and `wrapup-epic` stop
-on an epic with no requirements — so they stay quick-fix convert batches, and the plan says why
-in one line. Only converts of unassigned TORs (no owning epic) above one batch's size become one
-`/peak-workflow:add` step — then `start-epic` and `wrapup-epic` steps, each in a fresh context.
-Each plan step says whether it needs the epic machinery. Price each batchable item: files deleted, tests deleted,
-helpers only those tests use (with their helper checks), tests cited, and for a convert the
+on an epic with no requirements unless it is a task epic, and a convert's coverage guard lives in
+`quick-fix` — so they stay quick-fix convert batches, and the plan says why
+in one line. **Converts of unassigned TORs** (no owning epic) are convert batches too, as many as
+the batch size needs, followed by one `Adopt requirements — <what>` step for all their TORs:
+`/peak-workflow:add adopt <TOR>, <TOR>… — <what> (plan <path>, step <id>)`, costed "one epic
+written, one check of it". It writes a Complete epic for them, verified by a fresh agent, and runs
+under `continue --all`; they never become `/add`, `start-epic` or `wrapup-epic` steps.
+Price each batchable item: files deleted, tests deleted, helpers only those tests use (with their helper checks), tests cited, and for a convert the
 system-level test to write. Exports and types left unused: for a whole-file deletion, name those
 only the deleted file imports; a test deleted from inside a kept file can strand an export only
 the project's `deadcode` gate finds — write `found at apply time` (quick-fix runs that gate on
@@ -573,6 +592,9 @@ lists do not travel in entries: quick-fix's coverage guard is the authority, and
 up in the rows file's `cover` rows. Entries:
 - a whole file — `path (<kind>[ + <kind>…]; <N> tests)`;
 - one test — `path::name (<kind>; <TOR>[, <TOR>…])`, an orphan `path::name (orphan; no TOR)`;
+- a convention check the owner answered — `path::name (convention; keep — label <CLAUDE.md
+  section>)`, `path::name (convention; move — <script>)` or `path::name (convention; owner
+  decided)` (delete); recorded by the decision's answer, never written before it;
 - a cite — `path::name (cite <TOR>[, <TOR> (in part)…])` — a partial cite marked as the block says;
 - a recite — `path::name (recite <old TOR> → <new TOR>[ (in part)])`;
 - a move — `move <path> → <other dir>[ (expect <values>)]` — only when the directory changes; never
@@ -743,14 +765,15 @@ source issue, the batch size and answers (Step 4), the grouping rule, every leve
 workers returned, one numbered step per batch in run order (tests first: a later lift then has
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements
 <TOR>` route of Not Batchable as a step of its own, a Decisions for the owner entry for every
-convention check not yet labelled and every Borderline item, and the Hand edits step last.
+convention check not yet labelled, every orphan whose behavior the product may keep (`Must the product keep <behavior>?`) and every Borderline item, and the Hand edits step last.
 
 **Writing the plan and report** (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md` governs every
 line):
 - **A decision is a plain question about the product** — `Keep the 5-second limit in
   TOR-05-… — <title>?` — with each answer's label defined inside the decision: what it does to
   which files, what it costs, and what stops being checked (a convention check's keep / move /
-  delete included). The recommendation picks one of those answers and never contradicts it; an
+  delete included — each answer says "the answer rides the next unticked Remove step, or a letter-ID Remove
+  step the template adds when none is left", and names that step's number once it exists). The recommendation picks one of those answers and never contradicts it; an
   answer with sub-choices lists each with its cost. **Blocks:** the step whose entries hold the
   decision's TORs (a Borderline TOR blocks its reword batch's Draft step) — `nothing now` only
   when no step holds them.

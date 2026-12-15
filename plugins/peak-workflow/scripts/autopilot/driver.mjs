@@ -449,9 +449,34 @@ export function readEpics(root, { sidecarText = null } = {}) {
       skeleton: /^\*\*Walking skeleton:\*\*\s*yes\b/im.test(spec),
       // A removal epic: the Change Records whose retired behavior it takes out of the code.
       retires: (sidecar.fields.retires ?? '').match(/CR-[A-Za-z0-9]{7}/g) ?? [],
+      // A task epic (`kind: task`): no requirement of its own; its spec's `## Done When` says when it is finished.
+      // With `platform:` and `checks:` it is a platform check: requirements other epics own, re-checked on that system.
+      kind: (sidecar.fields.kind ?? '').trim(),
+      platform: /^(—|-)?$/.test((sidecar.fields.platform ?? '').trim()) ? '' : sidecar.fields.platform.trim(),
+      checkTargets: (sidecar.fields.checks ?? '').split(',').map((x) => x.trim()).filter((x) => x && !/^(—|-)$/.test(x)),
+      doneWhenLooks: doneWhenItems(spec).filter((x) => /\(look\)/i.test(x)),
     };
   });
 }
+
+/** The checklist items of a spec's `## Done When` section (a task epic's definition of done), without the box. */
+export function doneWhenItems(spec) {
+  const at = String(spec ?? '').search(/^## Done When\b/m);
+  if (at < 0) return [];
+  const body = spec.slice(at).split(/\r?\n/).slice(1);
+  const end = body.findIndex((l) => /^#{1,2} /.test(l));
+  return (end < 0 ? body : body.slice(0, end)).map((l) => l.match(/^\s*[-*]\s+(?:\[[ xX]\]\s*)?(.+?)\s*$/)?.[1]).filter(Boolean);
+}
+
+/** The operating-system family (`process.platform` value) a sidecar's `platform:` words name, or null when unclear. */
+export function osFamily(words) {
+  const w = String(words ?? '');
+  if (/\bwin(dows)?\b|\bwin\d/i.test(w)) return 'win32';
+  if (/\bmac(os)?\b|\bos ?x\b|\bdarwin\b/i.test(w)) return 'darwin';
+  if (/\blinux\b|\bubuntu\b|\bdebian\b|\bfedora\b|\barch\b|\bmint\b|\brhel\b|\bcentos\b/i.test(w)) return 'linux';
+  return null;
+}
+const OS_NAMES = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 
 /**
  * The walking-skeleton epics of a plan: its first epic when that has no dependencies (greenfield), and every epic
@@ -1002,7 +1027,7 @@ const divergedText = (s, project, clone, integration) => `the project and the au
  * Preflight: which epics may run unattended. Reads only files (and `tor-lifecycle`), so it is
  * safe on the user's repository and in a dry run.
  */
-export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Map(), sidecarText = null } = {}) {
+export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Map(), sidecarText = null, host = process.platform } = {}) {
   const facts = readProjectFacts(root);
   const refuse = [];
   const noShell = shellProblem();
@@ -1048,14 +1073,33 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
     if (e.status !== 'Not Started' && !explicit.has(e.id) && !['resume', 'fresh', 'void'].includes(gate?.state)) set('skip', `status is ${e.status}: someone is part-way through it; queue it explicitly to have autopilot take it over`);
     // A removal epic (plan-project 3C) may have no requirement of its own: its done-when is mechanical. The build
     // check and the merge gate run `tor-lifecycle sweep` on what its records retired; the verifier runs the Removal gate.
-    if (!e.anchors.length && !e.retires.length) set('skip', 'no Requirements Anchors');
+    // A task epic has no requirement of its own either: its spec's Done When says when it is finished, and the verifier
+    // checks each item. A platform check runs only on the system it names; what it checks comes from `tor-lifecycle checks`.
+    let checked = [];
+    if (e.kind === 'task') {
+      reasons.push(e.checkTargets.length ? `a platform check on ${e.platform}: done when each requirement it checks passes there (or its failure is recorded) and its Done When items are met`
+        : 'a task epic: done when its Done When items are met');
+      if (e.platform) {
+        const fam = osFamily(e.platform);
+        if (!fam) set('skip', `a platform check on "${e.platform}": autopilot cannot tell which operating system that is`);
+        else if (fam !== host) set('skip', `needs ${e.platform}; this computer is ${OS_NAMES[host] ?? host}`);
+      }
+      if (e.checkTargets.length) {
+        const r = torLifecycle(pluginDir, root, 'checks', e.id, '--json');
+        let out = null; try { out = JSON.parse(r.out); } catch { /* reported below */ }
+        if (!out) set('skip', `tor-lifecycle checks ${e.id} failed: ${(r.err || r.out).split('\n').find((l) => l.trim()) ?? `exit ${r.code}`}`);
+        else if (out.problems?.length) set('skip', `its checks: line has a problem: ${out.problems.join('; ')}`);
+        else checked = out.requirements.map((x) => x.tor);
+      }
+      if (e.doneWhenLooks.length) { humanCheck = true; for (const item of e.doneWhenLooks) reasons.push(`Done When look: ${item} — parks for a person before verify`); }
+    } else if (!e.anchors.length && !e.retires.length) set('skip', 'no Requirements Anchors');
     else if (!e.anchors.length && !retiredTors(root, e.retires).length) set('skip', `a removal epic whose record (${e.retires.join(', ')}) names no retired requirement`);
     else if (e.retires.length) reasons.push(`a removal epic (retires ${e.retires.join(', ')}): done when nothing cites the retired requirements and their code is gone${e.anchors.length ? ', and its guard requirements pass' : ''}`);
     if (embedded) set('skip', 'hardware project: never unattended');
     for (const who of [e.owner, e.plannedBy]) {
       if (me && who && who !== '—' && who.toLowerCase() !== me && !explicit.has(e.id) && !['resume', 'fresh', 'void'].includes(gate?.state)) { set('skip', `belongs to ${who}; queue it explicitly to take it`); break; }
     }
-    for (const tor of e.anchors) {
+    for (const tor of [...e.anchors, ...checked]) {
       const r = reqs[tor]; const s = states[tor];
       if (!r || (s && s.live === false)) { set('park', `${tor} is superseded, retired or unknown: a requirements decision`); continue; }
       if (r.safety || s?.safety) set('skip', `${tor} is a Safety requirement (hardware-in-the-loop)`);
@@ -1063,7 +1107,7 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
     }
     // Screens alone park for the owner's look unless the project looks afterwards or the run is provisional (#41 B3).
     // A requirement a person must observe keeps its own reason above in every case.
-    const observedHere = e.anchors.some((tor) => /operator-observed/.test(reqs[tor]?.text ?? ''));
+    const observedHere = [...e.anchors, ...checked].some((tor) => /operator-observed/.test(reqs[tor]?.text ?? ''));
     if (ui && e.hasScreens) {
       if (!observedHere && isProvisional(config.mode)) reasons.push('UI epic: not stopped for a look (provisional run); listed at the end');
       else if (!observedHere && config.look === 'after') reasons.push('UI epic: screens listed for you to see after the run ("look": "after"); no stop');
@@ -1071,7 +1115,7 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
     }
     e = { ...e, scopeFlags: e.anchors.map((tor) => ({ tor, flags: scopeFlags(reqs[tor]?.text ?? '') })).filter((x) => x.flags.length) };
     // What a person is asked to confirm at the look: each Then / And line of an operator-observed requirement, in its own words.
-    e = { ...e, observed: e.anchors.filter((tor) => /operator-observed/.test(reqs[tor]?.text ?? '')).map((tor) => ({ tor, clauses: thenClauses(reqs[tor].text) })) };
+    e = { ...e, checked, observed: [...e.anchors, ...checked].filter((tor) => /operator-observed/.test(reqs[tor]?.text ?? '')).map((tor) => ({ tor, clauses: thenClauses(reqs[tor].text) })) };
     // Said only of an epic that runs: a park or a skip has its own reason.
     if (tbd && eligibility === 'eligible') reasons.push(e.id === skeletonId ? 'CLAUDE.md still has values to decide (TBD / Not decided yet): this epic, the walking skeleton, settles them; any that costs money or depends on your accounts is asked'
       : `CLAUDE.md still has values to decide (TBD / Not decided yet): ${skeletonLeft ? 'the walking skeleton settles them' : 'no epic in the plan is left to settle them, so a person must'}; this epic runs meanwhile and may not change them`);
@@ -1093,7 +1137,8 @@ export function capSize(minutes) { return minutes <= 15 ? 'XS' : minutes <= 30 ?
 
 /** What a verify session is told when the owner has already looked at this exact branch tip. */
 export function ownerLook(look, meta, caughtUp = null) {
-  const observed = meta.reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]);
+  const observed = meta.reasons.filter((r) => OBSERVED_REASON.test(r)).map((r) => r.split(' ')[0]);
+  const doneWhen = meta.reasons.filter((r) => /^Done When look: /.test(r)).map((r) => r.replace(/^Done When look: /, '').replace(/ — parks for a person before verify$/, ''));
   return `# The operator's observation is already recorded
 
 Before this session started, the project's owner looked at what was built and recorded what they saw. That record is the operator's
@@ -1103,7 +1148,7 @@ observation for this epic. It was made by a person; it is not your inference and
 - **What they looked at:** ${(look.artifacts ?? []).join(', ') || 'the build'} — branch tip ${look.branchTip}, ${caughtUp && caughtUp.from === look.branchTip ? `this epic's own work. Since then autopilot merged the integration line into the branch (other epics' merged work only), so the tip you are verifying is ${caughtUp.to}` : look.kept ? `the build before its repair. Since then a repair changed only ${look.kept.files.join(', ') || 'nothing'}, no file a screen is built from, so the owner was not asked to look again: their look stands for the screens, and the tip you are verifying is ${look.kept.to}` : 'the commit you are verifying'}
 - **Their answer:** "Looks right"${look.observations?.length ? `\n- **What they confirmed, one Then at a time** (each is the owner's own yes to that line, shown to them in the requirement's words):\n${look.observations.map((o) => `  - ${o.tor}: "${o.clause}" — ${o.answer === 'yes' ? `yes, I saw this${o.how === 'live' ? ' (for real, on the running build: not in a picture)' : ''}` : o.answer}${o.note ? ` (${o.note})` : ''}`).join('\n')}` : ''}
 - **Their words:** ${look.note ? `"${look.note}"` : '(none beyond the answer)'}
-${observed.length ? `- **Operator-observed requirements it covers:** ${observed.join(', ')}\n` : ''}
+${observed.length ? `- **Operator-observed requirements it covers:** ${observed.join(', ')}\n` : ''}${doneWhen.length ? `- **Done When items it covers** (the Task gate's \`(look)\` lines — they take this record; do not ask them again): ${doneWhen.map((x) => `"${x}"`).join('; ')}\n` : ''}
 "Looks right" is the owner's answer to the whole requirement: they were shown its Then lines and
 were asked whether what was built meets them. Their words add detail; they do not have to repeat
 every line. Treat a Then as observed unless their words contradict it or say they did not check it.
@@ -1348,13 +1393,18 @@ browser. They are not loaded at the start: find one with \`ToolSearch\` (for exa
 - A read through a connector is not a paid call; the rule on calls that cost real money is unchanged.
 `;
 
-const lookReasons = (reasons) => (reasons ?? []).filter((r) => /operator-observed|UI epic/.test(r));
+/** A reason preflight gives an operator-observed requirement (never a Done When look that happens to use the words). */
+const OBSERVED_REASON = /^TOR-\d{2}-[A-Za-z0-9]{7} is operator-observed: /;
+const lookReasons = (reasons) => (reasons ?? []).filter((r) => OBSERVED_REASON.test(r) || /UI epic|^Done When look: /.test(r));
 /** The look gate's question in the owner's words: "This epic changed screens; pictures of them are ready." and "<TOR> needs a person to check it." */
 export function lookAsk(reasons, pictures) {
   const rs = lookReasons(reasons);
-  const tors = rs.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]);
+  const tors = rs.filter((r) => OBSERVED_REASON.test(r)).map((r) => r.split(' ')[0]);
+  // A task epic's Done When items that are a person's look, in the spec's own words.
+  const items = rs.filter((r) => /^Done When look: /.test(r)).map((r) => r.replace(/^Done When look: /, '').replace(/ — parks for a person before verify$/, ''));
   return [rs.some((r) => /UI epic/.test(r)) ? `This epic changed screens; ${pictures ? 'pictures of them are ready' : 'no pictures of them could be made'}.` : null,
-    tors.length ? `${tors.join(', ')} ${tors.length > 1 ? 'need' : 'needs'} a person to check ${tors.length > 1 ? 'them' : 'it'}.` : null].filter(Boolean).join(' ');
+    tors.length ? `${tors.join(', ')} ${tors.length > 1 ? 'need' : 'needs'} a person to check ${tors.length > 1 ? 'them' : 'it'}.` : null,
+    items.length ? `Its Done When list asks a person to look: ${items.map((x) => `"${x}"`).join('; ')}.` : null].filter(Boolean).join(' ');
 }
 
 /**
@@ -1739,7 +1789,8 @@ export const verifyRules = () => `# Autopilot session rules
   tests on the base in a scratch worktree (\`git worktree add --detach "$AUTOPILOT_SCRATCH/wt-base" <base>\`:
   detached, so it never holds the integration branch), and when they fail the same way there, ask the question
   wrapup-epic Step 1.4b gives for it ("… fail the same way on <base>: …", options "Accept as
-  pre-existing", "Fix on this branch", "Stop — epic FAILs").
+  pre-existing", "Fix on this branch", "Stop — epic FAILs"). In a platform check, a failing test that cites a
+  requirement the epic checks is never asked that way: the Platform check gate decides it.
 - Change test files only with Edit or Write, never through a script or an interpreter (\`python\`,
   \`node -e\`, a heredoc). Before you change a test file that already exists on the integration line,
   append \`{"path":"<the file>","reason":"<why this change is right>"}\` to
@@ -3489,6 +3540,21 @@ class Run {
     return { pass: false, evidence: { stillCited: [...new Set(hits.map((l) => l.split('\t')[0]))], sweep: hits.slice(0, 30) } };
   }
 
+  /**
+   * A platform check's part of done (wrapup-epic's Platform check gate): every requirement it checks has a current
+   * `checked-TOR-…:` line — passed with today's fingerprint, or a failure the owner chose to leave for later.
+   */
+  checksRecorded(e) {
+    const r = torLifecycle(this.pluginDir, this.clone, 'checks', e.id, '--json');
+    let out = null; try { out = JSON.parse(r.out); } catch { /* below */ }
+    if (!out) return { pass: false, evidence: `tor-lifecycle checks exited ${r.code}: ${(r.err || r.out).split('\n')[0]}` };
+    const open = out.requirements.filter((x) => x.state === 'not checked' || x.state === 'passed (stale)').map((x) => `${x.tor} (${x.state})`);
+    const failed = out.requirements.filter((x) => x.state === 'failed').map((x) => `${x.tor}: ${x.reason}`);
+    const pass = !out.problems.length && !open.length && out.requirements.length > 0;
+    return { pass, evidence: pass ? { platform: out.platform, passed: out.summary.passed, ...(failed.length ? { failedLeftForLater: failed } : {}) }
+      : { platform: out.platform, ...(open.length ? { notRecorded: open } : {}), ...(out.problems.length ? { problems: out.problems } : {}) } };
+  }
+
   checkBuild(e) {
     const m = this.meta(e); const dev = this.state.integration; const b = m.branch;
     const checks = []; let parkOnly = null;
@@ -3541,7 +3607,7 @@ class Run {
     const dirs = this.pre.testDirs;
     // An operator-observed requirement is traced by its checklist under tests/manual/ (or tests/hil/),
     // whether or not those are on the Test directories line (wrapup-epic Step 1.2 item 2).
-    const observed = new Set(this.lookMeta(e).reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
+    const observed = new Set(this.lookMeta(e).reasons.filter((r) => OBSERVED_REASON.test(r)).map((r) => r.split(' ')[0]));
     const amended = this.approvedAmendments(e); const anchors = this.anchorsFor(e, sc);
     const untraced = anchors.filter((tor) => gitRun(this.clone, 'grep', '-l', '-F', tor, b, '--', ...dirs, ...(observed.has(tor) ? ['tests/manual', 'tests/hil'] : [])).code !== 0);
     add('traceability', untraced.length === 0, untraced.length ? { missingFromTests: untraced, testDirs: dirs } : `${anchors.length} anchors found under ${dirs.join(' ')}${amended.length ? ` (after the owner's approved amendment of ${amended.join(', ')})` : ''}`);
@@ -3550,7 +3616,10 @@ class Run {
       const { t, retried } = this.buildTests(e, `check-build-${e.attempts?.checkBuild ?? 1}`);
       const base = this.state.baseSkips;
       // A deferred requirement keeps its test, skipped with the reason `Deferred: <TOR>` (start-epic's rule): those skips, and no others, are allowed.
-      const deferSkips = deferOk ? rows.reduce((n, tor) => n + gitRun(this.clone, 'grep', '-h', '-F', `Deferred: ${tor}`, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length, 0) : 0; // the marker in a skip reason, not in a comment beside it
+      const skipLines = (marker) => gitRun(this.clone, 'grep', '-h', '-F', marker, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length; // the marker in a skip reason, not in a comment beside it
+      // A platform check skips, on its system only, the tests of a requirement it could not make hold there
+      // (`Deferred: <TOR> on <platform>`, its handoff's Platform differences): the final check decides them.
+      const deferSkips = (deferOk ? rows.reduce((n, tor) => n + skipLines(`Deferred: ${tor}`), 0) : 0) + (m.checked ?? []).reduce((n, tor) => n + skipLines(`Deferred: ${tor} on `), 0);
       // A count nobody can read does not fail the check (a false park costs more), but it is never silent (cause 16).
       const unread = t.pass && t.skips === null;
       if (unread) this.skipsUnread();
@@ -3745,7 +3814,7 @@ class Run {
     }
     // The owner chose to look afterwards ("look": "after"): an epic that parks only because it has screens goes on
     // to the final check, where the verifier judges the pictures. What a person must observe is still theirs alone.
-    if (this.config.look === 'after' && !(m.observed ?? []).length) {
+    if (this.config.look === 'after' && !(m.observed ?? []).length && !(m.doneWhenLooks ?? []).length) {
       e.unlooked = { pictures: lookPictures(this.lookStore(e)).map((p) => path.join(this.lookStore(e), p.file)), ...this.laterLookPage(e), ...(e.claudeMd ? { claudeMd: e.claudeMd } : {}) };
       this.log(`${e.id}: not parked for a look ("look": "after"); ${e.unlooked.pictures.length} picture(s) kept for the owner to review afterwards`);
       this.save();
@@ -3757,7 +3826,9 @@ class Run {
     e.look = null;
     // A provisional run does not stop for a look. Screens and a changed CLAUDE.md are kept for the owner to review
     // afterwards; what only a person can observe goes to the final check as not observed, and is never recorded as verified.
-    if (this.config.mode === 'provisional') {
+    // A task epic's Done When look is its definition of done: it parks for a person in every run. So does a platform
+    // check's operator-observed requirement: it owns no requirement, so it has no `unverified:` line to say "not observed".
+    if (this.config.mode === 'provisional' && !(m.doneWhenLooks ?? []).length && !((m.checked ?? []).length && (m.observed ?? []).length)) {
       const observed = (m.observed ?? []).map((o) => ({ tor: o.tor, clauses: o.clauses }));
       e.skippedLook = true; // carried to a later run: a full run that takes this epic up at the final check asks for the look first
       if (observed.length) e.unobserved = observed; else delete e.unobserved;
@@ -3856,13 +3927,14 @@ class Run {
    */
   produceArtifacts(e) {
     const m = this.lookMeta(e); const b = m.branch; const artifacts = []; const notes = [];
-    const manual = this.g('ls-tree', '-r', '--name-only', b, '--', 'tests/manual').split('\n').filter((f) => m.anchors.some((tor) => f.includes(tor)));
+    const manual = this.g('ls-tree', '-r', '--name-only', b, '--', 'tests/manual').split('\n').filter((f) => [...m.anchors, ...(m.checked ?? [])].some((tor) => f.includes(tor)));
     for (const f of manual) artifacts.push(`clone:${f}`);
     // The pictures the build left for this look, kept outside the clone.
     const pictures = this.hasScreens(e) ? lookPictures(this.lookStore(e)) : [];
     for (const p of pictures) artifacts.push(this.rel(path.join(this.lookStore(e), p.file)));
     if (this.hasScreens(e) && !pictures.length) notes.push(`the build left no pictures in ${LOOK_DIR}/`);
-    if (!manual.length && !pictures.length) notes.push('the build wrote no tests/manual/<TOR>.md file for this epic');
+    // A task epic's own looks are its Done When items, not checklists: no tests/manual file is expected for them.
+    if (!manual.length && !pictures.length && m.kind !== 'task') notes.push('the build wrote no tests/manual/<TOR>.md file for this epic');
     const cmd = this.config.humanCheck?.[e.id] ?? this.config.humanCheck?.['*'] ?? readProjectFacts(this.clone).runCommand;
     if (!cmd) { notes.push('CLAUDE.md has no **Run:** command and settings.json names no humanCheck command'); return { artifacts, notes, pictures: pictures.length }; }
     if (this.dirty()) { notes.push('the clone has uncommitted changes, so the run command was not run'); return { artifacts, notes, pictures: pictures.length }; }
@@ -4013,7 +4085,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     // the branch and stopped; and H1, Pilot Light GuvkSsu: the referee refused the Solo line's guarded pull). Nothing
     // failed and nothing needs repair: the branch says Complete with every anchor verified. The driver makes the one
     // --no-ff merge itself and the merge gate judges it, as for a verifier's own merge. Only a conflict parks.
-    if (sc.fields.status === 'Complete' && m.anchors.length > 0 && this.anchorsFor(e, sc).every((t) => sc.verified[t])) {
+    if (sc.fields.status === 'Complete' && (m.anchors.length > 0 ? this.anchorsFor(e, sc).every((t) => sc.verified[t]) : m.kind === 'task')) {
       const tip = this.branchTip(m.branch);
       if (this.mergeForCheck(e, tip, { branchTip: e.preVerify.branchTip, why: `${s.name} verified the epic and did not merge it`, keep: true })) {
         this.log(`${e.id}: ${s.name} verified every requirement and did not merge; autopilot merged ${m.branch} (${tip.slice(0, 9)}) into ${this.state.integration} itself and checks that merge`);
@@ -4068,7 +4140,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
   /** Operator-observed anchors the verify session reported CANNOT VERIFY, with its reason (from the question policy answered). */
   unsettledLook(e, s) {
     const m = this.meta(e);
-    const observed = new Set(this.lookMeta(e).reasons.filter((r) => /operator-observed/.test(r)).map((r) => r.split(' ')[0]));
+    const observed = new Set(this.lookMeta(e).reasons.filter((r) => OBSERVED_REASON.test(r)).map((r) => r.split(' ')[0]));
     const out = [];
     const file = path.join(s.stepDir, 'hooks.jsonl');
     for (const line of exists(file) ? read(file).split('\n').filter(Boolean) : []) {
@@ -4203,6 +4275,7 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       const { t, retried } = this.mergedTests(e);
       add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
+      if (m.checkTargets?.length) { const r = this.checksRecorded(e); add('checks-recorded', r.pass, r.evidence); }
       if (t.pass && t.skips !== null) this.state.baseSkips = t.skips;
     } else add('tests-green-on-integration', false, `not run: the clone is not a clean checkout of ${dev}`);
 
@@ -5745,7 +5818,7 @@ export function leftForYouList(project, ws, states, { unlooked = [], unobserved 
     const q = merged.get(id); const line = q?.integration ?? null;
     const here = mergedInProject(project, line, q?.mergeSha);
     const text = line ? gitShow(here ? project : path.join(ws, 'clone'), line, `${PLAN_DIR}/status/epic-${id}.md`) : null;
-    const f = { here, recorded: !!q?.record, sc: text ? parseSidecar(text) : null, deferred: q?.deferred ?? [] };
+    const f = { here, recorded: !!q?.record, sc: text ? parseSidecar(text) : null, text: text ?? '', deferred: q?.deferred ?? [] };
     facts.set(id, f); return f;
   };
   const notes = (sc) => Object.values(sc?.unconfirmed ?? {}).flat();
@@ -5781,6 +5854,15 @@ export function leftForYouList(project, ws, states, { unlooked = [], unobserved 
     const f = factsOf(u.epic); const head = norm(u.text).slice(0, 60);
     if (f.recorded && f.sc && !notes(f.sc).some((n) => norm(n).includes(head))) continue;
     add({ kind: 'unproven', epic: u.epic, label: u.label, what: u.text, see: u.text, clear: f.here ? `${reverify(u.epic)} (answer "Yes, acceptable" there to remove the note)` : 'say "acceptable", "not acceptable: <what>" or "later"', confirm: f.here ? null : 'epic-note' }, 'epic-note');
+  }
+  // A platform check the owner let merge with a requirement failing on its system (`checked-<TOR>: … FAIL — <why>`).
+  for (const [id, q] of merged) {
+    const f = factsOf(id);
+    const platform = f.sc?.fields?.platform ?? 'its system';
+    for (const m of f.text.matchAll(/^checked-(TOR-\d{2}-[A-Za-z0-9]{7}):\s*\S+\s+FAIL\s*[—–-]+\s*(.*)$/gm)) {
+      add({ kind: 'platform-fail', epic: id, label: q.label, tor: m[1], what: `${m[1]} fails on ${platform}: ${m[2]}`, see: m[2],
+        clear: `on ${platform}, fix it and switch its skipped tests back on (/peak-workflow:quick-fix ${m[1]}), then ${reverify(id)} ${m[1]}`, confirm: null }, null);
+    }
   }
   const decidedTors = new Set();
   for (const d of decidedForYou.filter((x) => !x.dropped)) {
