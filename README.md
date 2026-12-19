@@ -1,5 +1,7 @@
 # PeakFlames Claude Code Plugins
 
+[![Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/rXzph4Y5B)
+
 A plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) by PeakFlames.
 
 ## Plugins
