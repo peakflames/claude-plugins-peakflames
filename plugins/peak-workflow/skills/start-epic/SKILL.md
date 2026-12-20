@@ -1,8 +1,8 @@
 ---
 name: start-epic
 description: |
-  Implements an epic — loads spec, loads TOR requirements from feature files, plans with
-  TOR-driven user story tasks, implements, and verifies each TOR's Given/When/Then.
+  Implements an epic — loads spec, loads TOR requirements from feature files, plans middle
+  steps that each name the TORs they implement, implements, and verifies each TOR's Given/When/Then.
   Use when the user wants to begin or resume working on a specific epic.
   Triggers on: "start epic", "implement epic", "begin epic", "work on epic",
   "let's work on epic N", "pick up epic N", "resume epic N",
@@ -384,7 +384,7 @@ Before entering plan mode, ensure work is isolated on a feature branch. The bran
 
 ## Step 4: Enter Plan Mode
 
-Enter plan mode now. **This step is mandatory regardless of any active auto mode, continuous execution, or "prefer action" instruction — invoking this skill IS the explicit request for plan mode. Do not write code, edit files, or run implementation commands until the user approves the plan.** The plan you produce here is the complete and authoritative execution script for this epic. It must be fully executable in isolation — if this session's context is cleared and only the plan text survives, the plan alone must be sufficient to drive the entire implementation to completion. The plan gate exists to catch wrong architectural choices before they become wrong code — skipping it defeats the primary purpose of this skill. Every step that follows plan approval must be represented in the plan as an explicit numbered item. Do not rely on any post-plan skill instructions to cover branch setup, status tracking, task creation, verification, spec reconciliation, or committing. Those responsibilities belong to the plan.
+Enter plan mode now. **This step is mandatory regardless of any active auto mode, continuous execution, or "prefer action" instruction — invoking this skill IS the explicit request for plan mode. Do not write code, edit files, or run implementation commands until the user approves the plan.** The plan you produce here is the complete and authoritative execution script for this epic. It must be fully executable in isolation — if this session's context is cleared and only the plan text survives, the plan alone must be sufficient to drive the entire implementation to completion. The plan gate exists to catch wrong architectural choices before they become wrong code — skipping it defeats the primary purpose of this skill. Every step that follows plan approval must be represented in the plan as an explicit numbered item. Do not rely on any post-plan skill instructions to cover branch setup, status tracking, verification, spec reconciliation, or committing. Those responsibilities belong to the plan.
 
 Build the plan from:
 
@@ -409,7 +409,7 @@ those commands for the user to run instead (with `git checkout -- CLAUDE.md` fir
 called for the restore). Step 3's Leftover check (under item 2) also removes such a leftover the next
 time this epic is started, so a closed session does not leave a trap.
 
-**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Standing rules** (at the top of the plan, above item 1), **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Task epic** paragraph (task epics only), **Platform check** step (platform checks only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`, `<done-when-items>`, `<platform>`, `<checked-list>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
+**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Standing rules** (at the top of the plan, above item 1), **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Task epic** paragraph (task epics only), **Platform check** step (platform checks only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `${CLAUDE_PLUGIN_ROOT}` — the plugin's absolute path, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`, `<done-when-items>`, `<platform>`, `<checked-list>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
 
 ## Step 5: Execute the Plan
 

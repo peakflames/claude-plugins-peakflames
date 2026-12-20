@@ -12,8 +12,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Standing rules block in every skill and plan** — re-read the skill after compaction, say each step's result as you go, close with a recap.
 
+### Changed
+
+- **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
+- **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
+
+### Removed
+
+- **The plan's "Create tasks" step** — the task tools are off on 5.5 models; plans have three opening steps, and progress is said in the chat.
+
 ### Fixed
 
+- **`pause` reads the working-tree sidecar** — start-epic's uncommitted In Progress edit no longer reads as "Nothing to pause".
 - **wrapup-epic stops off the verifier model** — a session not on Opus (or `Verifier model:`) is told to restart; every turn re-checks.
 - **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.

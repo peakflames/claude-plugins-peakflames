@@ -1,13 +1,15 @@
 # Plan Template — `/peak-workflow:start-epic`
 
-This file is the lifecycle template that `start-epic` Step 4 plans must follow. Copy the Opening
-and Closing sections verbatim into your plan, substituting placeholders with values derived
-in Step 1. The Middle section ("Implementation work") is the only place where epic-specific
+This file is the lifecycle template that `start-epic` Step 4 plans must follow. Copy the sections
+that Step 4 lists (Standing rules, Opening and Closing steps, and the gates) verbatim into your
+plan, substituting placeholders with values derived in Step 1. The Middle section ("Implementation work") is the only place where epic-specific
 steps are authored.
 
 Placeholder reference:
 
 - `<id>` — the epic ID: the first word of `$ARGUMENTS`, verbatim (7-char alphanumeric)
+- `${CLAUDE_PLUGIN_ROOT}` — the plugin's absolute path, as `start-epic` sees it (the plan runs in a
+  session that loads no skill, so the variable is not filled in there)
 - `<short-name>` — extracted from the spec filename in Step 1
 - `<N>` — source issue number from Step 1 (omit announce/trailer if unknown)
 - `<base-branch>` — `develop` if it exists, else `main`, else `master`
@@ -38,15 +40,17 @@ paragraph verbatim…"); keep every rule.
 
 ## Standing rules (always at the top of the plan, above item 1)
 
-**Standing rules (whole run).** If this plan's text was cut short (a compaction note says so),
-read the full plan again before the next step: its plan file when a note names one, and
+**Standing rules (whole run).** Once after each compaction (a note says this conversation continues
+from an earlier one), or if this plan's text is cut short, read the full plan again before going on:
+the newest file in `~/.claude/plans/` that names this epic's branch
+(`ls -t ~/.claude/plans/*.md | xargs grep -l 'feature/epic-<id>' 2>/dev/null | head -1`), and
 `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md` for the steps and gates copied from it.
 The person watching may not see your tool results: before your first step, say in a line what
 you are about to do. As each step ends, say what you found and what's next in the same message
 as your next tool call, so the update doesn't end your turn. Close with a short recap that
 stands on its own: what was done, what was found, what needs the person, and the next command.
 
-## Opening steps (always the first four plan items)
+## Opening steps (always the first three plan items)
 
 1. **Create (or verify) feature branch** — run `git branch --show-current` to check the
    current branch. Then check whether the target branch already exists:
@@ -93,24 +97,6 @@ stands on its own: what was done, what was found, what needs the person, and the
    gh issue comment <N> --body "Epic <id> work has started on branch \`feature/epic-<id>-<short-name>\`. I'll follow up here when the PR opens."
    ```
    On `gh` failure, print a warning and continue — this is a courtesy, not a blocker.
-
-4. **Create tasks (user stories)** — create one task per TOR ID in the Requirements Anchors
-   table, or one task per small group of closely-related TOR IDs from the same feature file
-   (typically 5–10 tasks for a normal epic). Each task is a **user story** whose:
-   - **Subject** = the TOR ID + its title from the `tor-lifecycle titles` run (e.g., "TOR-01-Afs657G: tool shall report version to stdout")
-   - **Description** = the full Given/When/Then from the feature file, verbatim
-
-   Grouping guidance: TOR IDs that touch the same source file or module can be in one task.
-   TOR IDs that address entirely different surfaces (e.g., one CLI flag vs. one API endpoint)
-   should be separate tasks.
-
-   A removal epic adds one task, `<record title> (<CR-ID>)`, whose description is the
-   spec's `## Removal` section. A task epic has one task per Done When item (subject: the item;
-   description: how it is checked); a platform check adds one task per checked requirement, or
-   per small group, subject `<TOR> on <platform>`, the Given/When/Then as its description.
-
-   Issue a single batched `TaskCreate` call (one tool use creating all tasks) rather than
-   sequential calls — this is faster and keeps the task list atomic.
 
 ---
 
@@ -452,8 +438,7 @@ Rules:
      `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`.
   4. Swap the old ID for the successor in this epic's Requirements Anchors row and sidecar
      `requirements:` line — no other epic's files (another open epic still listing the old ID
-     shows as `check` F `open-epic-retired`; its own start-epic settles it). Update the task's
-     subject and description.
+     shows as `check` F `open-epic-retired`; its own start-epic settles it).
   5. Retarget this epic's tests from the old ID to the successor, then run
      `tor-lifecycle check --base <base-branch>`: no finding may be marked `[this branch, blocking]`.
   6. Continue the middle steps against the successor's Given/When/Then; the self-assessment checks
@@ -467,7 +452,7 @@ Rules:
 
 Middle step example:
 ```
-5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
+4. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
    - Modify `src/myapp/cli.py`: add `-v` / `--version` flag that writes "{name} v{version}" to stdout
    - Modify `src/myapp/cli.py`: add `--help` flag that writes the full usage message
    - Create `src/myapp/__main__.py` calling `sys.exit(cli.main())`, so `python -m myapp` runs the installed tool

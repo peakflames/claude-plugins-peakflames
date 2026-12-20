@@ -760,7 +760,7 @@ c. **README.md** — create `docs/implementation-plan/README.md` with the projec
 
 1. Run `/peak-workflow:status` for the live cross-phase dashboard (includes Requirements Coverage)
 2. Run `/peak-workflow:start-epic <id>` to begin an epic (use the 7-character alphanumeric ID from the phase index)
-3. Claude Code reads the epic spec, loads TOR requirements from feature files, enters plan mode, and creates tasks (one task per TOR ID or TOR group — these are user stories)
+3. Claude Code reads the epic spec, loads TOR requirements from feature files, enters plan mode, and plans the work from each TOR's Given/When/Then
 4. When implementation is done, open a new session: `/peak-workflow:wrapup-epic <id>`
 5. If stopping early: `/peak-workflow:pause`
 
