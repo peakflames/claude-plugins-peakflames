@@ -121,7 +121,9 @@ A free-plan private repository cannot be protected; that is a warning, not a fai
 is recorded as a `**Remote:**` line in the project's Git Workflow section.
 
 **Verification independence:** wrapup runs in a fresh session on a stronger model, blind to
-the implementer handoff until verdicts are recorded. `context: fork` is never used for
+the implementer handoff until verdicts are recorded. Its Session Guard stops a session not on the
+verifier model (the project's `Verifier model:` line, else Opus) and re-checks every later turn; it
+sets no frontmatter `model:`, which lasts only for the invoking turn. `context: fork` is never used for
 verification. A fix the verifier applies at wrapup is always recorded as `FIXED DURING WRAPUP`
 in the Deferrals table so the human sees the one place self-review occurs. That includes the
 conversions and redundant-test removals of Steps 1.4b–1.4c (`FIXED DURING WRAPUP — converted: …` /

@@ -8,6 +8,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.6.0] — UNDER DEVELOPMENT
 
+### Fixed
+
+- **wrapup-epic stops off the verifier model** — a session not on Opus (or `Verifier model:`) is told to restart; every turn re-checks.
+- **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
+- **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
+
 ## [3.5.0] — 2026-12-14
 
 ### Added

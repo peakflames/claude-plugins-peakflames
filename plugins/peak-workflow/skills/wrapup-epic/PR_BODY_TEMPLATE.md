@@ -9,6 +9,7 @@ it directly rather than re-reading `epic-<id>-complete.md` from disk.
 Placeholder reference:
 
 - `<id>`, `<Name>` — epic ID and epic name
+- `<model>` — as in `HANDOFF_TEMPLATE.md`: the model each phase ran on, never left out
 - `<N>` — source issue number from Step 1.1 item 4. **Omit the issue-link line entirely**
   if the spec has no `**Source:** Issue #<N>` header. Write `Closes #<N>` only when the
   Deferrals **waived** count is 0 (fixed-at-wrapup rows do not block closing); otherwise write
