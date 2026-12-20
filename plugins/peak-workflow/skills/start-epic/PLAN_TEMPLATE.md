@@ -386,7 +386,7 @@ Rules:
   TOR's test but mark it skip/xfail with reason
   `Deferred: <TOR-ID> — <why>` so the suite stays green and the ID stays greppable. Report the
   TOR as FAIL in the self-assessment.
-- **Fix now:** implement the fix, then re-run that TOR's test and the two mechanical checks
+- **Fix now:** implement the fix, then re-run that TOR's test and the mechanical checks
   from the self-assessment before continuing. If a Deferrals row was already written for this
   TOR (the gate fired during self-assessment), delete the row, decrement `Count:`, and remove
   the skip/xfail marking.

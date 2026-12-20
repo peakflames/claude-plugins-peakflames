@@ -28,6 +28,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
+### Documentation
+
+- **Deferral gate's Fix now re-runs all the mechanical checks** — it said "the two", but the self-assessment has five.
+- **`pause` description uses its own wrapup test** — every anchor PASS or CANNOT VERIFY, not "acceptance criteria".
+
 ## [3.5.0] — 2026-12-14
 
 ### Added

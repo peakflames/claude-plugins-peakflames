@@ -6,7 +6,7 @@ description: |
   Triggers on: "pause epic", "stop epic", "save progress",
   "I need to stop for today", "save my progress", "I'm done for now",
   "let's pick this up later".
-  Note: If the user says "I'm done with epic N", check whether they mean pause (stopping mid-work) or wrapup (finished implementation). If all acceptance criteria are checked, suggest /peak-workflow:wrapup-epic instead.
+  Note: If the user says "I'm done with epic N", check whether they mean pause (stopping mid-work) or wrapup (finished implementation). If every TOR in the epic's Requirements Anchors already shows PASS or CANNOT VERIFY in its implemented handoff, suggest /peak-workflow:wrapup-epic instead.
 ---
 
 **Standing rules (whole run).** If this skill's text was cut short (a compaction note says
