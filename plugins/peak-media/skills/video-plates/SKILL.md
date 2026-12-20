@@ -5,6 +5,14 @@ description: Build and render motion and slide plates for a peak-media video —
 
 # video-plates
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/video-plates/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 A **plate** is one visual beat: a short, self-contained HTML composition that HyperFrames renders
 frame by frame into `renders/plates/<id>.mp4`, exactly `durationMs` long. `motion` plates are
 invented visuals (kinetic type, diagrams, zooms over real screenshots); `slide` plates are motion

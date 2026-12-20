@@ -6,6 +6,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.5.0] — UNDER DEVELOPMENT
+
+### Added
+
+- **Standing rules block in every skill** — re-read the skill after compaction, say each step's result as you go, close with a recap.
+
 ## [0.4.0] — 2026-12-11
 
 ### Added

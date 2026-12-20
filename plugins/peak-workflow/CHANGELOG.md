@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.6.0] — UNDER DEVELOPMENT
 
+### Added
+
+- **Standing rules block in every skill and plan** — re-read the skill after compaction, say each step's result as you go, close with a recap.
+
 ### Fixed
 
 - **wrapup-epic stops off the verifier model** — a session not on Opus (or `Verifier model:`) is told to restart; every turn re-checks.
