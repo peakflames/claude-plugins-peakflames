@@ -56,7 +56,7 @@ its verification procedure.
 /peak-workflow:capture-requirements  → derives TOR requirements on the same docs/ branch
 /peak-workflow:plan-project          → derives epics from TOR IDs on the same docs/ branch
 [merge docs/ branch]                 → requirements and plan baseline approved
-/peak-workflow:start-epic <id>       → implement first epic (tasks = user stories per TOR ID)
+/peak-workflow:start-epic <id>       → implement first epic (plan steps per TOR ID)
 /peak-workflow:wrapup-epic <id>      → independent TOR verification, ship
 ```
 
@@ -251,7 +251,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 
 | Command | Purpose | Branch / Status |
 |---|---|---|
-| `/start-epic <id>` | Implement the epic — shows an epic card (who planned it, phase, owner) and confirms before branching, loads TOR Given/When/Then, creates user-story tasks, implements, verifies | Not Started → In Progress → **Implemented** |
+| `/start-epic <id>` | Implement the epic — shows an epic card (who planned it, phase, owner) and confirms before branching, loads TOR Given/When/Then, plans steps that name the TORs they implement, implements, verifies | Not Started → In Progress → **Implemented** |
 | `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs in a fresh session on the verifier model (Opus unless `CLAUDE.md` names another), and stops on any other | Implemented → **Complete** |
 | `/wrapup-epic <id> reverify [TOR-…]` | Re-checks a Complete epic's stale requirements (Changed since verified or Verification failed) and updates their `verified:` / `unverified:` lines; the epic stays Complete | `hotfix/verify-epic-<id>-<short-name>` |
 | `/pause` | Stop mid-epic, save progress | In Progress → **Paused** |
