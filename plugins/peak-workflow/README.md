@@ -252,7 +252,7 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 | Command | Purpose | Branch / Status |
 |---|---|---|
 | `/start-epic <id>` | Implement the epic — shows an epic card (who planned it, phase, owner) and confirms before branching, loads TOR Given/When/Then, creates user-story tasks, implements, verifies | Not Started → In Progress → **Implemented** |
-| `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs on Opus in a fresh session | Implemented → **Complete** |
+| `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs in a fresh session on the verifier model (Opus unless `CLAUDE.md` names another), and stops on any other | Implemented → **Complete** |
 | `/wrapup-epic <id> reverify [TOR-…]` | Re-checks a Complete epic's stale requirements (Changed since verified or Verification failed) and updates their `verified:` / `unverified:` lines; the epic stays Complete | `hotfix/verify-epic-<id>-<short-name>` |
 | `/pause` | Stop mid-epic, save progress | In Progress → **Paused** |
 | `/quick-fix <issue\|description>` | Lightweight path for trivial bugs in already-implemented TORs — creates `hotfix/` branch, implements, ships. May carry one owner-approved, non-Safety requirement change (reword, or supersede + same-branch reverify). Also runs the test steps of a `/doctor` cleanup plan, ticking each off in its own commit | Not tracked in implementation plan |

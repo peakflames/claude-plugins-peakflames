@@ -8,8 +8,9 @@ list — not shortcodes (`:white_check_mark:` etc.) which don't render in many m
 Placeholder reference:
 
 - `<id>`, `<Name>` — epic ID and epic name from the spec
-- `<model>` — the model this wrapup session actually ran on (SKILL.md explains when it differs from
-  the project's `Verifier model:` line)
+- `<model>` — the model this wrapup ran on, never left out: one model ID when every turn ran on it;
+  when it changed mid-run, the model of each phase and the verdicts the other model gave (SKILL.md,
+  Verifier model)
 - Deferrals table — lifted from the Step 1.5 report verbatim, including waiver annotations and
   any `FIXED DURING WRAPUP` rows. Always present; `Count: 0` + `None` if empty.
 - TOR Counts, Highlights, Conclusion — lifted from the Step 1.5 verification report

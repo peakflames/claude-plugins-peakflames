@@ -10,7 +10,6 @@ description: |
   epic that changed since verification or failed it ("reverify epic N", "re-check TOR-…").
   Note: If the user says "I'm done with epic N", check whether the epic is "Implemented" (use wrapup) or "In Progress" (suggest /peak-workflow:pause instead).
 argument-hint: "<epic-id> [reverify [TOR-… …]]"
-model: opus
 ---
 
 You are performing an independent verification and completion of an epic. `<id>` is the first word
@@ -21,7 +20,19 @@ Owner-facing output follows `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: s
 
 You are acting as an independent reviewer — you did NOT implement this epic. Your job is to verify the implementation against the spec, close out the epic if it passes, and orient the team toward what's next.
 
-This skill runs on Opus by default (frontmatter `model: opus`) so verification is done by a stronger model than the one that typically implements. Projects may state a different preference with a `Verifier model: <model>` line in their `CLAUDE.md`. That line is informational — a skill cannot switch the model of a running session — so record the model this session is actually running on as `<model>` in the handoff and PR body, and if it differs from the project's stated verifier model, tell the user (`claude --model <model>` or editing this skill's frontmatter is how to change it).
+**Verifier model (whole run).** Verification is done by a stronger model than the one that
+typically implements: the model on the project `CLAUDE.md`'s `Verifier model: <model>` line, else
+Opus (a family name such as `opus` matches any model of that family). This skill sets no `model:`
+of its own: that frontmatter lasts only for the turn that invokes the skill, and every later turn
+(after an owner's answer, or a background task finishing) runs on the session's model. The
+session's model is the one your system prompt names. Check it in the Session Guard and again at the
+start of every later turn of this run; when it is not the verifier model, stop as the Session Guard
+says, before any further verdict, edit or commit. Never end a turn just to wait for a long command
+(the full suite, an E2E run): run it in the foreground with a timeout long enough for it, or do the
+work that doesn't depend on it while it runs, and take its result in the same turn. Record the model
+as `<model>` in `**Verified by:**` (handoff and PR body), never left out: one model ID when every
+turn ran on it; when the model changed mid-run, the model of each phase and the verdicts the other
+model gave (`Verify claude-opus-5-5; Complete claude-sonnet-5-5, which gave no verdict`).
 
 This command has three phases: **Verify**, **Complete**, and **Orient**. Do not skip ahead — each phase gates the next.
 
@@ -32,6 +43,16 @@ This command has three phases: **Verify**, **Complete**, and **Orient**. Do not 
 > Wrapup must run in a fresh session so verification is independent of the implementer's context. Close this session and run `/peak-workflow:wrapup-epic $ARGUMENTS` in a new one.
 
 Do not proceed. A verifier that shares the implementer's context inherits the implementer's rationalizations, which defeats the purpose of independent verification.
+
+**Then check the model** (Verifier model, above). When the model your system prompt names is not
+the verifier model, stop and print:
+
+> Wrapup verifies on <verifier model>, but this session runs on <session model>. Start a new session with `claude --model <verifier model>`, or switch this one with `/model <verifier model>`, then run `/peak-workflow:wrapup-epic $ARGUMENTS` again.
+
+Do not proceed. Two runs are exempt, because their model was chosen for them: under autopilot
+(`AUTOPILOT_SCRATCH` is set) the driver starts the session on the owner's `verify` model, and a
+`Delegated step` runs on the model its plan's Delegation line names. Do not stop there; record the
+model, and when it is not the verifier model, say so in the verification report.
 
 ## Format Guard
 
@@ -584,7 +605,7 @@ one into a Highlights bullet or a Known Issue — it gets its own row, marked as
 
 ### Step 1.3: Run Quality Gates
 
-Read the **Verification & Quality Gates** section from `CLAUDE.md`. Run every applicable check independently — first the **Tests** gate, the full test command `CLAUDE.md` lists (web and static SPA projects: before `bun run test:e2e`, run
+Read the **Verification & Quality Gates** section from `CLAUDE.md`. Run every applicable check independently — first the **Tests** gate, the full test command `CLAUDE.md` lists, in the foreground or collected in this same turn (Verifier model, above: never end the turn to wait for it) (web and static SPA projects: before `bun run test:e2e`, run
 `bunx playwright install chromium`, which does nothing when the browser is already present; a run
 failing with *Executable doesn't exist* means run it again and continue — a missing browser is not
 CANNOT VERIFY. If `playwright-cli` reports a missing browser, run the install command its
