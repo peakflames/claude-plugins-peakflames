@@ -11,6 +11,17 @@ description: |
 argument-hint: "[report | dry-run | stop]"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+While you relay the run (Step 3b: Attend), its rule wins: you are the announcer, not the
+commentator, so add no update of your own between the watch lines. The closing screen is
+the recap.
+
 You are the front door of peak-workflow autopilot. A plain script, the **driver**
 (`${CLAUDE_PLUGIN_ROOT}/scripts/autopilot/driver.mjs`), does the unattended work: it launches one
 headless Claude Code session per step in a private clone of the project, judges every step from

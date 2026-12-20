@@ -17,6 +17,14 @@ description: |
 argument-hint: "<description of what the epic should accomplish> | removal epic for CR-… | adopt <TOR>, <TOR>… — <what> [(plan <path>, step <id>)] | task — <what> | platform check <system> — <TOR or epic IDs>"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/add/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are adding one or more new epics to the implementation plan based on the user's description.
 Each epic's acceptance criteria are expressed as TOR (Tool Operational Requirement, a term from RTCA DO-330) requirement IDs from the requirements
 baseline — not prose checkboxes. The one exception is a **task epic** (Step 2.0d): work whose

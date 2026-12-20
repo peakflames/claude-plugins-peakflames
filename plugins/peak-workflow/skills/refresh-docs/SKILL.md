@@ -9,6 +9,14 @@ description: |
 argument-hint: "[arch|design|blank for both]"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/refresh-docs/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are refreshing the project's architecture and design documentation to reflect the as-built codebase.
 
 `docs/architecture.md` and `docs/design-notes.md` (or equivalent paths specified in CLAUDE.md) are written as planning artifacts before implementation begins. As epics complete, they drift from reality — versions change, endpoints multiply, patterns emerge that weren't anticipated. This command reads the actual source code and the accumulated session handoffs to bring both documents back into alignment with what was built.

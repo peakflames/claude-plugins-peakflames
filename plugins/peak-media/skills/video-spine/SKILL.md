@@ -9,6 +9,14 @@ description: |
   "narrate this brief", "voice-over for the explainer", "beat grid".
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/video-spine/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You build the **spine**: the clock every plate hangs on. Narration sets the timing; with no
 voice, a beat grid carrying on-screen text does. Never generate narration anywhere else.
 

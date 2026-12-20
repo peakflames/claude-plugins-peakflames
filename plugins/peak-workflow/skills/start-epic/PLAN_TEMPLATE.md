@@ -36,6 +36,16 @@ paragraph verbatim…"); keep every rule.
 
 ---
 
+## Standing rules (always at the top of the plan, above item 1)
+
+**Standing rules (whole run).** If this plan's text was cut short (a compaction note says so),
+read the full plan again before the next step: its plan file when a note names one, and
+`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md` for the steps and gates copied from it.
+The person watching may not see your tool results: before your first step, say in a line what
+you are about to do. As each step ends, say what you found and what's next in the same message
+as your next tool call, so the update doesn't end your turn. Close with a short recap that
+stands on its own: what was done, what was found, what needs the person, and the next command.
+
 ## Opening steps (always the first four plan items)
 
 1. **Create (or verify) feature branch** — run `git branch --show-current` to check the

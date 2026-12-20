@@ -11,6 +11,14 @@ description: |
 argument-hint: "[scenario title or blank for all scenarios]"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/mockup/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are producing low-fidelity UX mockups for the project's operational scenarios: a screen
 inventory (`ux/screens.md`), one screen flow per scenario, and one grayscale wireframe per
 screen. You then rewrite the ConOps scenario steps so each names the screen and the action taken

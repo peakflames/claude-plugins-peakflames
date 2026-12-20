@@ -248,6 +248,12 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
 
 ## Skill File Rules
 
+- Every `SKILL.md` (and `start-epic/PLAN_TEMPLATE.md`, so it lands in every plan) starts with the
+  **Standing rules (whole run)** block, after the frontmatter and any `#` title, above the first
+  guard: re-read the skill after compaction, a line before the first step and after each one
+  (sent with the next tool call), and a recap that stands on its own. Autopilot adds that its
+  announcer rule wins while relaying. Sub-agent briefs never carry it: nobody sees an agent's
+  in-between text. `tests/peak-workflow/test_skill_files.py` checks it
 - `SKILL.md` is the sole source of truth for skill behavior — no logic elsewhere, with two
   exceptions below (`scripts/` and upgrade steps)
 - `scripts/` holds deterministic mechanics only — hashing, parsing, and history reads a prompt
