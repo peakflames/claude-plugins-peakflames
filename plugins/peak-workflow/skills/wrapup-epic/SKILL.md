@@ -193,11 +193,12 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
     task epic with no Done When item stops with start-epic Step 1 item 4a's message. A task epic
     with `platform:` and `checks:` lines is a **platform check**:
     - Its checked requirements are handled as `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/EPIC_KINDS.md` item 4a says.
-    - **No Requirements Anchors** — not a removal epic or a task epic, and the spec has no
-      `## Requirements Anchors` section or the section lists no TOR ID: stop. `Epic <id> (<slug>) —
-      <Name> has no Requirements Anchors, so there is nothing to verify it against. Re-plan it with
-      /peak-workflow:add <description> (or add the requirements first with
-      /peak-workflow:capture-requirements).`
+
+    **No Requirements Anchors** — not a removal epic or a task epic, and the spec has no
+    `## Requirements Anchors` section or the section lists no TOR ID: stop. `Epic <id> (<slug>) —
+    <Name> has no Requirements Anchors, so there is nothing to verify it against. Re-plan it with
+    /peak-workflow:add <description> (or add the requirements first with
+    /peak-workflow:capture-requirements).`
 
     Parse the `## Requirements Anchors` table (`TOR ID | Feature File`). Settle every ID with item 5
     first; then, for each anchor, open its feature file and locate the `Scenario: [TOR-NN-XXXXXXX]`
@@ -422,7 +423,9 @@ user answers Stop.
   complete.
 
 An undisclosed deferral **may** be fixed, waived, amended, or recorded as pending, but its `Disclosed: **no**` mark stays in
-the table permanently — fixing or waiving forgives the gap, not the silence.
+the table permanently — fixing or waiving forgives the gap, not the silence. The one exception is a TOR
+converted for only below-level tests: its conversion row replaces its Step 1.2b row and is not counted
+as undisclosed (`TEST_CLEANUP.md` item 4).
 
 ### Step 1.4c: Remove Redundant Tests
 In `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/TEST_CLEANUP.md`: skipped in Reverify Mode, and when Step 1.4b

@@ -23,7 +23,8 @@ implement this epic. Do not trust the implementer's self-assessment.
 
 **For each TOR ID:**
 
-1. **Read the Given/When/Then** (loaded in Step 1.1 item 4a).
+1. **Read the Given/When/Then** (loaded in Step 1.1 item 4a; for a platform check's checked
+   requirements, and in Reverify Mode, read it with `tor-lifecycle text <TOR>`).
 2. **Locate the test(s)** for this TOR ID by grep only:
    ```bash
    for d in <test-directories>; do grep -rl --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=out --exclude-dir=build --exclude-dir=__pycache__ --exclude-dir=.pytest_cache --exclude-dir=.venv "<TOR-ID>" "$d"; done

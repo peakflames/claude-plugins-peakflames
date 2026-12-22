@@ -188,5 +188,7 @@ and deletes the branch, team pushes and opens a PR (title
 - For each Disputed requirement in scope: `<TOR> is still disputed (<CR-ID>) — settle it with
   /peak-workflow:capture-requirements <TOR>` (after a PASS, **Uphold** closes it when the
   requirement stands).
+- A platform check whose PASS replaced a `FAIL … (#<N>)` line: the close-issue question in R1's
+  **Platform check** paragraph.
 - `Run /peak-workflow:status to see the updated Requirements Coverage.`
 - A plan step: the orientation block of the plan template, read from the plan file after its tick.
