@@ -108,6 +108,8 @@ This section is a record, not a decision point. It may list only:
 - A platform check's requirements left for later (`TOR-… — fails on <platform>: <what differs>;
   on <platform>, fix it with /peak-workflow:quick-fix and switch its skipped tests back on, then
   /peak-workflow:wrapup-epic <id> reverify TOR-…`)
+- The reverify an Uphold here asked for (`/peak-workflow:wrapup-epic <owning epic> reverify <TOR>`,
+  Step 1.1 item 3a.2)
 - Non-TOR observations from the Step 1.4 code review (tech debt, refactors) — never a defect a
   user would see in this epic's work, which is a Step 1.4b "Seen but not fixed yet" question
 

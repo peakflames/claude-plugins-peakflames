@@ -18,7 +18,7 @@ rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md
 3. Only then delete the below-level tests it replaces (the coverage guard of Step 1.4c holds),
    and the helpers only they used, apply Step 1.4c items 4–5 to those deletions (dead exports,
    emptied-directory tooling, the deadcode gate), then re-run the **Tests** gate (Step 1.3).
-4. Record one Deferrals row: Disclosed `n/a (converted)`, Verifier finding
+4. Record one Deferrals row, in place of the row Step 1.2b gave this TOR: Disclosed `n/a (converted)`, Verifier finding
    `FIXED DURING WRAPUP — converted: <TOR> had only below-level tests; <level> test <path:line>
    now covers it; removed <old paths>`, `Waived by / Date / Reason` `—`; Unmet and Implementer decision are `—` (as on every
    redundant row below). The row counts in `Count:` and `fixed at wrapup` only, and the TOR shows `PASS` in Requirements Implemented. Write each

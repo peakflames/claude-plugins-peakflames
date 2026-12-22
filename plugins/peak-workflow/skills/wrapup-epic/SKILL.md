@@ -246,7 +246,8 @@ Only now, with every per-TOR verdict recorded, read
    misfiled branch still applies). The warning itself does not affect the epic verdict (legacy
    handoffs pre-date this section).
 2. **For each TOR whose verdict is FAIL or CANNOT VERIFY** (one Deferrals-table row each;
-   `Count:` is the number of rows — a row survives a later Step 1.4b fix):
+   `Count:` is the number of rows — a row survives a later Step 1.4b fix; not a platform check's checked
+   requirements, which the Platform check gate alone decides, `EPIC_KINDS.md` item 4a):
    - If the TOR ID appears as a row in the implementer's Deferrals table → `Disclosed: yes`.
      Map the implementer's `Unmet` into `Unmet` (amend if your finding differs) and
      `Decision — Why → Successor epic (By, Date)` into `Implementer decision`. If the
@@ -387,7 +388,8 @@ machine, an earlier epic, test data) is not asked: list it there with where it c
 applies to a manual wrapup too. A defect is never a reason to change the epic verdict unless the
 user answers Stop.
 
-- **Fix now** — always offered; the human decides. Apply the fix, remove any
+- **Fix now** — always offered; the human decides. For an anchor gap (Step 1.1 item 5), Fix now is the
+  one item 5.2 names in `REQUIREMENT_CHANGES.md`, and Defer is not offered. Otherwise apply the fix, remove any
   `Deferred: <TOR-ID>` skip/xfail marking the implementer left on the test, re-run Step 1.3
   for the affected gates, then re-run Step 1.2 for this TOR only and replace its verdict. The TOR's
   Deferrals row is **kept** with Verifier finding `FIXED DURING WRAPUP — <what changed>` and

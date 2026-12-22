@@ -132,7 +132,8 @@ page with `SendUserFile` when the tool exists, otherwise name its path), and ask
 ### R4: Record
 
 Run `mark` once, repeating the flag per ID — `--pass` for each PASS, `--fail <TOR> "<reason>"` for
-each FAIL or CANNOT VERIFY (a CANNOT VERIFY reason starts `CANNOT VERIFY:`):
+each FAIL or CANNOT VERIFY (a CANNOT VERIFY reason starts `CANNOT VERIFY:`), plus R3.5's `--confirmed <TOR>` or
+`--confirmed epic`:
 
 ```bash
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass TOR-A --pass TOR-B --fail TOR-C "<reason>" --reverified
