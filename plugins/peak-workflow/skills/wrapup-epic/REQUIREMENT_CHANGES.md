@@ -50,7 +50,8 @@ Contents: Step 1.1 item 3a.2: Disputed requirements this epic touches · Step 1.
 ## Step 1.1 item 5.2: Not live
 
    2. **Not live** — this TOR is a **FAIL** (an anchor gap); run `tor-lifecycle titles <TOR>` and
-      put it to Step 1.4b with the matching **Fix now**:
+      put it to Step 1.4b with the matching **Fix now** (it is fixed there, not here: until then it has no
+      block to read, and Step 1.2 skips it):
       - **Superseded** (`superseded in CR-… by TOR-…`; follow the chain to live successors) —
         `Fix now` = **replace with successor** (recommended): put the successor(s) in its place in
         this epic's spec anchors and sidecar `requirements:` line (unless a successor's `states`
