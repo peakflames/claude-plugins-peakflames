@@ -9,7 +9,7 @@ Contents: Lifecycle Rules (used by Steps 3A, 3B, 3C, and 4) · L1: Where the rul
 
 ## Lifecycle Rules (used by Steps 3A, 3B, 3C, and 4)
 
-Every rule here is stated once; the steps below point at it by number. The helper is always
+Every rule here is stated once; this skill's steps point at it by number. The helper is always
 called as `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle`
 below). A `tor-lifecycle` exit 2 or 3 is a data or install problem: print its output and stop.
 

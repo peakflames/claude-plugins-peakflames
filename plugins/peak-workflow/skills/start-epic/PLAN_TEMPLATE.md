@@ -414,7 +414,7 @@ Rules:
 - **Only an option the user selects counts**, as for the Deferral gate. Plan approval does not
   pre-authorize an amendment.
 - **Amend** is a supersede, decided and written as `capture-requirements` states it once
-  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
+  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`), with these
   differences:
   1. Run L3 on the current block vs the proposed one. **Reword-eligible** (same meaning) → this is

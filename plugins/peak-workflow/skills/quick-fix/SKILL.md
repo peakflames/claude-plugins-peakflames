@@ -264,7 +264,7 @@ Follow these steps exactly:
        only" would leave them quoting text the product no longer shows.
 
      On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
-     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on each
+     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules", L3) on each
      current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
      **narrowing-eligible** (L3 step 4: it only removes detail or changes how it is reached — a quoted text
      replaced by what it means is the usual copy lift) → a **narrowing reword**, same ID, used in
@@ -327,7 +327,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    the fix on that platform, and remove its `Deferred: <TOR> on <platform>` skips (changing a test,
    not adding one); item 3 must show those tests run and pass there, not skipped.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
-   `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules" L4 and L5;
+   `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules" L4 and L5;
    `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`; the record's `CR-`
    suffix is generated like the successor's),
    with `approved_via = "quick-fix"`, `approved_by` = `git config user.name`, and `refs` naming the

@@ -44,7 +44,7 @@ the same commit as its work and closes with the orientation block).
 - What stays exact and what moves to the outcome form — including the kinds `copy`, `procedure`, `over-constrained` and
   `bundled`, which this audit reports with `copy` split into its forms `copy` (quoted copy),
   `label`, `layout` and `diagnostic` (an error or hint's wording) — is defined once, in
-  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md` Step 3A.2a (its table and "How to
+  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/OUTCOME_RULES.md` Step 3A.2a (its table and "How to
   write the outcome form").
 - What a test may be — the levels, the doubles, citing, the over-testing kinds (`orphan`,
   `below-level`, `duplicate-case`, `same-level`, `overlap`), convert-then-delete, and the

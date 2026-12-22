@@ -902,7 +902,7 @@ user answers Stop.
   Ask what the requirement should say (draft it from the finding, and check its literals against
   the Given; write it in the outcome form — capture-requirements 3A.2a: no quoted copy or
   labels, no procedure of keys or clicks, no count, order, timing or internal detail the title
-  does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`,
+  does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`,
   "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`):
   Where these steps differ from L5 choice 3, these win: this epic is edited although Implemented,
   its tests are retargeted, and the tracing entry is replaced here. As L5 says, also swap the old ID
