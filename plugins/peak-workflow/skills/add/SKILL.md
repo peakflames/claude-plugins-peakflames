@@ -227,7 +227,8 @@ item 0's freshness check, so item 1 below reads the current `states`.
    "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass <TOR>… --fail <TOR>
    "<reason>"` (each TOR in `--pass` or `--fail`, never both).
 
-   A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does (this form
+   A FAIL or CANNOT VERIFY result offers, as capture-requirements Step 3E item 3 does
+   (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`; this form
    changes no code), only "Ship it marked unverified" (`--fail` with the verifier's reason) and
    "Stop". Delegated mode takes the first, names each one in the `Done:` line, and adds a line
    under `## Choices made for you` (`Step <id> — ship <TOR> marked unverified: yes — <the

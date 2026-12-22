@@ -117,7 +117,7 @@ Components. Each middle step must:
   else. If the Then names a quantity or boundary (e.g., 10,000 rows), the test's Given must
   construct it; a test that only checks a flag is accepted does not mirror the Then. When the
   Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
-  3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
+  3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`), the test asserts the exact text from that screen's `ux/screens.md` States block and
   wireframe, and finds controls by role plus that exact name; placeholders in that copy
   (`<folder>`) are filled with the Given's test data. With no `ux/screens.md` (CLI, Service,
   Library, Embedded), the test pins the text itself. A paraphrase, a loose regex, or a
@@ -147,7 +147,7 @@ next to the middle steps.
     through its own entry point, fed through faked hardware (a sensor reading) or its command
     interface, and observed at faked hardware (a motor output) or the command interface. Calling
     one firmware function from the test is below level.
-  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
+  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`), a `# Safety` TOR, and the
     device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil` (a `tests/host` test
     may add cases); every other TOR in `tests/host`, plus `tests/hil` where the epic also wants it
     on the board.
@@ -169,13 +169,13 @@ next to the middle steps.
   the test suite runs, test doubles and fixtures, lint or build output, repository layout, a
   release workflow that only static files describe — drives no running product, so no test of it
   is system level and none can be converted to one. It is not a requirement of the product
-  (capture-requirements 3A.2): route it to `/peak-workflow:capture-requirements <TOR>` to retire
+  (capture-requirements 3A.2, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): route it to `/peak-workflow:capture-requirements <TOR>` to retire
   it (the rule moves to `CLAUDE.md`) or to restate it as something the product does.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
   against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
-  only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
+  only evidence (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`) — one per doubled OS dialog. Emulating a
   media query (`page.emulateMedia` for reduced motion) is not a double. A seam that draws
   another platform's chrome (Windows menus on a Mac run) still runs on the host's framework, which
   keeps the host's defaults (a role's accelerator, a menu bar that is always visible): a test
@@ -414,7 +414,7 @@ Rules:
 - **Only an option the user selects counts**, as for the Deferral gate. Plan approval does not
   pre-authorize an amendment.
 - **Amend** is a supersede, decided and written as `capture-requirements` states it once
-  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
+  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`), with these
   differences:
   1. Run L3 on the current block vs the proposed one. **Reword-eligible** (same meaning) → this is
@@ -444,7 +444,7 @@ Rules:
   6. Continue the middle steps against the successor's Given/When/Then; the self-assessment checks
      the successor. Reconcile spec records a Spec Deviations row citing the record.
   7. Rewrite each vision or ConOps line that states the replaced detail, and each copied tracing
-     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5).
+     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/AMEND_MODE.md`).
   A split (several successors) applies items 3–5 to each successor.
 - **Implement as written** — continue; never narrow the Then clause to fit what was built (that
   is a Deferral gate event).

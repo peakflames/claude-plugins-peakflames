@@ -345,8 +345,8 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
        - **Overdue** (`dispute.overdue: true`) — ask
          `"<TOR> — <title> has been disputed for <N> days (<CR-ID>: <record title>). It must be settled before this epic ships."`
          with `["Uphold it — the requirement stands as written", "Amend it on this branch (owner approval)", "Renew the pending record", "Stop — epic FAILs"]`.
-         **Uphold** writes an `uphold` record (`capture-requirements` L5 choice 6; the
-         `CHANGE_RECORD_TEMPLATE.md` uphold shape) with `approved_via = "wrapup"`, `approved_by` =
+         **Uphold** writes an `uphold` record (`capture-requirements` L5 choice 6, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`; the
+         `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md` uphold shape) with `approved_via = "wrapup"`, `approved_by` =
          `git config user.name`, `refs = ["<open CR-ID>", "epic <id>"]`, `fingerprint` from
          `tor-lifecycle text <TOR> --json`, `title` = what stands (one line), the open record's
          `keywords` plus 1–3 from the reason, a `CR-` suffix generated as in Step 1.4b Amend item 2,
@@ -900,9 +900,9 @@ user answers Stop.
   a display state for a waived FAIL / CANNOT VERIFY, not a fourth verdict.
 - **Amend requirement (owner-approved)** — the owner's answer is the approval the record cites.
   Ask what the requirement should say (draft it from the finding, and check its literals against
-  the Given; write it in the outcome form — capture-requirements 3A.2a: no quoted copy or
+  the Given; write it in the outcome form — capture-requirements 3A.2a (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): no quoted copy or
   labels, no procedure of keys or clicks, no count, order, timing or internal detail the title
-  does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`,
+  does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`,
   "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`):
   Where these steps differ from L5 choice 3, these win: this epic is edited although Implemented,
   its tests are retargeted, and the tracing entry is replaced here. As L5 says, also swap the old ID

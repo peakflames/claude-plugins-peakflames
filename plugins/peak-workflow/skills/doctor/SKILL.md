@@ -44,8 +44,9 @@ the same commit as its work and closes with the orientation block).
 - What stays exact and what moves to the outcome form — including the kinds `copy`, `procedure`, `over-constrained` and
   `bundled`, which this audit reports with `copy` split into its forms `copy` (quoted copy),
   `label`, `layout` and `diagnostic` (an error or hint's wording) — is defined once, in
-  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md` Step 3A.2a (its table and "How to
-  write the outcome form").
+  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` Step 3A.2a (its table and "How to
+  write the outcome form"). The lifecycle rules it cites (L1, L3, L5) are in
+  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`.
 - What a test may be — the levels, the doubles, citing, the over-testing kinds (`orphan`,
   `below-level`, `duplicate-case`, `same-level`, `overlap`), convert-then-delete, and the
   coverage guard — is defined once, in `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`,
@@ -307,7 +308,7 @@ For each live `Scenario:` block, find every **candidate**:
   (`over-constrained`);
 - a second When/Then, or a Then about behavior the title does not state (`bundled`) — and
   whether that second promise repeats another live TOR (name it);
-- a subject that is not the product (capture-requirements 3A.2, **About the product**): the test
+- a subject that is not the product (capture-requirements 3A.2, **About the product**, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): the test
   suite, test doubles or fixtures, lint or build output, the CI and release pipeline, the
   repository, the developer workflow (`not about the product`; what the installed package does
   stays about the product) — a kind of its own, reported apart from wording.
@@ -450,7 +451,7 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
   `Must the product keep <behavior>?` — answers `Promise it` (a new requirement, below) or `Delete the
   test` (an `orphan` deletion entry). `Promise it` is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
-  step …)` whose entries follow capture-requirements Step 3E's form (the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
+  step …)` whose entries follow capture-requirements Step 3E's form (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`; the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
   agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by

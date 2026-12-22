@@ -168,7 +168,7 @@ Follow these steps exactly:
      changed counts as a hit.
      - Feature-file hits → a **copy lift**: take the amendment path (item 6) for every quoting
        requirement together, proposing each in the outcome form (`capture-requirements` Step
-       3A.2a). Lift every quoted copy or control label in each block, not only the changed text —
+       3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`). Lift every quoted copy or control label in each block, not only the changed text —
        the supersede costs the same.
      - A ConOps hit → the plan rewrites that step to name the action instead (`mockup` Step 7).
      - An architecture, design-notes, or other `docs/*.md` hit → the plan updates that line to
@@ -264,7 +264,7 @@ Follow these steps exactly:
        only" would leave them quoting text the product no longer shows.
 
      On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
-     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules", L3) on each
+     (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules", L3) on each
      current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
      **narrowing-eligible** (L3 step 4: it only removes detail or changes how it is reached — a quoted text
      replaced by what it means is the usual copy lift) → a **narrowing reword**, same ID, used in
@@ -279,7 +279,7 @@ Follow these steps exactly:
      timing or internal detail the title does not promise, and one When/Then. When the block
      also holds a `procedure`, `over-constrained` or `bundled` detail, this path never lifts it:
      stop with `/peak-workflow:capture-requirements <TOR>` (capture-requirements' "A requirement that
-     quotes UI copy" rule). A title that itself promises several behaviors, with one When/Then for
+     quotes UI copy" rule, end of L5 in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`). A title that itself promises several behaviors, with one When/Then for
      each, is **not** bundled (3A.2a): lift its copy and keep every pair; splitting it is a
      capture-requirements matter. A plan step's entries give each requirement's proposed outcome
      wording: propose exactly that.
@@ -327,7 +327,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    the fix on that platform, and remove its `Deferred: <TOR> on <platform>` skips (changing a test,
    not adding one); item 3 must show those tests run and pass there, not skipped.
 2a. **Amend the requirement** (amendment path only — omit otherwise). Written as
-   `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules" L4 and L5;
+   `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules" L4 and L5;
    `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`; the record's `CR-`
    suffix is generated like the successor's),
    with `approved_via = "quick-fix"`, `approved_by` = `git config user.name`, and `refs` naming the
@@ -350,7 +350,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
      unassigned: Step 4 item 7 prints `/peak-workflow:add` for it. The successor's `rationale`
      keeps the old entry's rationale first when it still holds.
    - **Disputed** (the requirement has an open `pending` record): ask capture-requirements 3C step
-     3's settle question. Yes → `refs` also lists the pending record's ID. No → also write the
+     3's settle question (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/AMEND_MODE.md`). Yes → `refs` also lists the pending record's ID. No → also write the
      renewed `pending` record on the requirement that now carries the dispute, as 3C step 3 says.
    - **Vision and ConOps** (reword or supersede): if a vision or ConOps line states the detail
      this change replaced, rewrite it to the current state on this branch — no record — and list

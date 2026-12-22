@@ -14,7 +14,7 @@ Fix every problem it prints (exit 1) and run it again until it prints `ok`.
 
 | Field | Where the value comes from |
 |---|---|
-| file name, `id`, `date` | `date` = today (`date +%Y-%m-%d`); `<suffix>` = 7 characters generated exactly like a TOR suffix (capture-requirements Step 3A.3; regenerate when all digits or already used in `changes/`); `id = "CR-<suffix>"` |
+| file name, `id`, `date` | `date` = today (`date +%Y-%m-%d`); `<suffix>` = 7 characters generated exactly like a TOR suffix (capture-requirements Step 3A.3, `WRITING_RULES.md`; regenerate when all digits or already used in `changes/`); `id = "CR-<suffix>"` |
 | `approved_via` | `"docs-branch"` for every record capture-requirements writes (start-epic writes `"epic-branch"`, wrapup-epic `"wrapup"`, quick-fix `"quick-fix"`) |
 | `approved_by` | `git config user.name` — never ask the user to type a name |
 | `refs` | Issues, epics (`"epic <id>"`), and other records (`"CR-…"`) this one answers. A record that resolves or renews a `pending` record **must** list that record's ID. May be empty |
