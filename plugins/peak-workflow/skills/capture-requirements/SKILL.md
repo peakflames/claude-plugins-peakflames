@@ -155,7 +155,8 @@ item 1's missing-section questions and the Tool Hygiene and UX baselines; it rea
 the test command and the `**Test directories:**` line, and the vision and ConOps only where an
 entry's requirement is unclear. A missing or thin vision or ConOps is not a stop.
 
-1. Read `CLAUDE.md` at the repo root. Capture: project name, tech stack, any custom
+1. Read `CLAUDE.md` at the repo root. Capture: project name, tech stack, the test command and the
+   `**Test directories:**` line (L3 step 3 and a reword's proof use them), any custom
    `docs/requirements/` path override (default is `docs/requirements/`). Do not re-read if
    already in context. Specifically capture, if present:
    - **`Tool Hygiene & Operability` section** — Project type and the active (non-`N/A`)

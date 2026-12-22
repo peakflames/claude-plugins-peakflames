@@ -25,8 +25,7 @@ own agents — the Draft's independent check (item 4), a Split's verifier (Apply
 tracing sub-agent — are each asked for with `NEEDS AGENT`, never done inline, each brief opening
 with the protocol's trusted-agent paragraph. Judgment calls, each
 recorded under the plan's "Choices made for you": a branch that already exists for this step →
-continue on it; L4's "Reintroduce it anyway?" → Drop, the earlier decision stands; Step 7.1's
-removal-epic offer → leave it for later. Owner only — park: a checklist at the Apply (item 3),
+continue on it; L4's "Reintroduce it anyway?" → Drop, the earlier decision stands. Owner only — park: a checklist at the Apply (item 3),
 a Disputed requirement's decision, a correction nobody approved, and any `gh issue create`.
 
 **Ship mode.** A plan step ships as the plan's answers say. A direct request (no plan) asks once
@@ -148,7 +147,8 @@ request", "Leave it on the branch"]`.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
    verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
    epic. Splits of a requirement no epic owns get one `Adopt requirements` step, as 3E item 3's
-   "No owning epic" says (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`), in this commit.
+   "No owning epic" says (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`), in this commit;
+   a direct request with no plan prints that case's `/peak-workflow:add adopt` command instead.
 7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
    over-specified requirement(s), keeping their IDs (<CR-ID>)` (singular when N is 1) (a plan step ticks its box in it),
    and ship it (ship mode above).

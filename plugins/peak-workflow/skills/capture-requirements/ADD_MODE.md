@@ -34,12 +34,12 @@ questions again.
    (not a dropped one — see below) with the new ID, in the plan, in the same commit.
 3. **Join the owning epic.** First put `// Cites <new TOR>` on the line above the test each entry
    names, whatever the epic's status, so a verifier finds it (replace a retired cite on that line, as
-   Clearing retired citations does, rather than leave it). The epic is the one the entry names;
+   quick-fix's **Clearing retired citations** does in `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`, rather than leave it). The epic is the one the entry names;
    an entry that names none is derived in this order — the epic that owns the TOR the test cited
    before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h --
    <test file>`, then the merge that carries it), else none. By that epic's status:
    - **Complete:** one fresh verifier sub-agent per epic, with the brief of `quick-fix` Step 4
-     item 2b (it checks each new requirement's Given/When/Then against the product and the
+     item 2b (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`; it checks each new requirement's Given/When/Then against the product and the
      citing test), then — only after every epic's verifier has returned — one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
      `--fail <new> "<reason>"`) per epic. On a FAIL or CANNOT VERIFY result this branch may change no
      code, so the options are only "Ship it marked unverified" (`--fail` with the reason) and "Stop"

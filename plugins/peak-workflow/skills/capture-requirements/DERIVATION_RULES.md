@@ -66,7 +66,7 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
    the unobservable part to a person in `wrapup-epic`.
 
 0d. **Faked boundaries.** Automated tests drive the real product and fake only the boundaries
-   the **Doubles** bullet of `start-epic`'s PLAN_TEMPLATE.md, "Requirements-based tests", allows. For each boundary the ConOps or `CLAUDE.md` implies such a test
+   the **Doubles** bullet of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`, "Requirements-based tests", allows. For each boundary the ConOps or `CLAUDE.md` implies such a test
    will fake, write one TOR for the real thing: the product working against the live provider,
    tenant, service, dialog, or board — *"The product shall deliver the invitation email through
    the configured mail provider"*. Tag it `# Verification: operator-observed` (0c) when no

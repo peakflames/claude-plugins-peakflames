@@ -84,7 +84,7 @@ existing TOR are skipped.
   fresh 7-char suffixes per 3A.3 rules.
 - New **functional area** with no existing file: assign `{NN}` = (highest existing feature
   number + 1), create a new `.feature.md` file from `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/FEATURE_TEMPLATE.md`, keeping
-  the area capability-shaped, not layer-shaped (3A.1, `GREENFIELD.md`).
+  the area capability-shaped, not layer-shaped (as in 3A.1; no need to open `GREENFIELD.md`).
 - Append new `Scenario:` blocks at the **bottom** of the relevant feature file, under a new
   section banner (`FEATURE_TEMPLATE.md` "Brownfield Append Note"). A supersede successor goes in
   its predecessor's place instead (L5 choice 3). Never reorder scenarios; change a merged one

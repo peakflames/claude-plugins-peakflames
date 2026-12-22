@@ -35,7 +35,7 @@ greenfield files.
    | **Disputed** | State `Disputed` (an open `pending` record) | The current block | The description's change, if any (step 4 asks first whether it stands) |
    | **Requested change** | Anything else, with a description | The current block | The description's change |
 
-   For the first two cases the old text may be the right one — the vision, the ConOps, or the
+   For the **Changed since verified** and **Edited without a record** cases the old text may be the right one — the vision, the ConOps, or the
    description still says what the verified (or merged) text said. Then the fix is **Restore**:
    write the old block back in place, same ID, no record (`check` accepts a requirement returned
    to its text as first merged, and its saved fingerprint matches again). When the description
@@ -59,7 +59,7 @@ greenfield files.
    A requested change with no description: stop and ask for one
    (`/peak-workflow:capture-requirements <TOR-ID> <what should change>`). A requirement that is
    not merged (L1) is edited freely — apply the description and skip to Step 5 (Quality Checks, `SKILL.md`).
-   When a requirement in the first two cases also has an open `pending` record, drop `Record as
+   When a requirement in the **Changed since verified** and **Edited without a record** cases also has an open `pending` record, drop `Record as
    pending` from step 4's options (it is already pending) and do not offer `Uphold` — an uphold
    keeps today's text, which would endorse the unrecorded edit. A Restore writes no record, so say
    the dispute stays open: once the restore merges, `/peak-workflow:capture-requirements <TOR>`
@@ -75,7 +75,7 @@ greenfield files.
    "The requirement's text should change" row — except for a **Requested change** whose
    description withdraws the capability (skip L3; use the `Removed` row, Retire recommended) or
    raises a change without deciding it ("not sure", "maybe", "ops wants"; skip L3; use the
-   `Pending` row) — and, for the first two cases, with these four
+   `Pending` row) — and, for the **Changed since verified** and **Edited without a record** cases, with these four
    options instead: `Restore the verified text` (recommended when the vision, ConOps, or
    description matches the old text), `Supersede` (or `Reword` when L3 found it reword-eligible),
    `Record as pending`, and `"Meaning unchanged — re-verify instead"` (when L3 found a meaning change, say first: "L3 found a meaning change (<detail>); re-verifying accepts it as same meaning"; it ends this mode: print

@@ -231,8 +231,8 @@ recommended choice first. Which choices appear depends on what the input says an
 Question: `"<TOR-ID> — <title>: <what the input changes, one line>. How should it change?"`.
 Each option's description says what it does, in plain words (`references/plain-words.md`): Reword —
 `edit the text in <feature file>, same ID; the tests that name it must pass unchanged`;
-Supersede — `a new requirement with a new ID replaces it; <n> tests and the docs naming the old ID
-move to the new one, and it is checked again`; Split — `same ID for the main promise; the second
+Supersede — `a new requirement with a new ID replaces it; open epics switch to the new ID now, and
+the <n> tests naming the old one move when its epic is built, then it is checked again`; Split — `same ID for the main promise; the second
 promise becomes a new requirement, and only its <n> tests name it`; Add alongside — `this one
 stays; a new requirement is added`; Retire — `withdrawn for good; its tests (and code) go
 afterwards`; Record as pending — `nothing changes yet; a note records that it is wrong`.
