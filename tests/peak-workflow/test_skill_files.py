@@ -16,7 +16,7 @@ MAX_LINES, MAX_CHARS = 500, 40_000
 # with the (lines, characters) it may not grow past. Take a skill off when its split lands. To let
 # one grow before then, raise its numbers here, on purpose, in the same commit.
 ALLOWLIST = {
-    "peak-workflow/add": (733, 49305),
+    "peak-workflow/add": (734, 49373),
     "peak-workflow/autopilot": (1397, 106603),
     "peak-workflow/discover": (600, 39112),
     "peak-workflow/doctor": (866, 64032),
@@ -25,7 +25,7 @@ ALLOWLIST = {
     "peak-workflow/quick-fix": (606, 64856),
     "peak-workflow/setup": (1881, 122914),
     "peak-workflow/status": (567, 37953),
-    "peak-workflow/wrapup-epic": (1388, 107068),
+    "peak-workflow/wrapup-epic": (1388, 107118),
 }
 
 

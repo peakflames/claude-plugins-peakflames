@@ -346,7 +346,7 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
          `"<TOR> — <title> has been disputed for <N> days (<CR-ID>: <record title>). It must be settled before this epic ships."`
          with `["Uphold it — the requirement stands as written", "Amend it on this branch (owner approval)", "Renew the pending record", "Stop — epic FAILs"]`.
          **Uphold** writes an `uphold` record (`capture-requirements` L5 choice 6, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`; the
-         `CHANGE_RECORD_TEMPLATE.md` uphold shape) with `approved_via = "wrapup"`, `approved_by` =
+         `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md` uphold shape) with `approved_via = "wrapup"`, `approved_by` =
          `git config user.name`, `refs = ["<open CR-ID>", "epic <id>"]`, `fingerprint` from
          `tor-lifecycle text <TOR> --json`, `title` = what stands (one line), the open record's
          `keywords` plus 1–3 from the reason, a `CR-` suffix generated as in Step 1.4b Amend item 2,

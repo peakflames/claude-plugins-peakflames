@@ -481,5 +481,5 @@ After printing the summary, follow **7.1: Follow-up Offers** in
 the user merges. The merge (solo or team PR) is the approval gate for the entire requirements
 and plan as a unit. TOR-ID mode: nothing else follows; the user commits and merges — except a
 **plan step** (Add mode's commits in 3E item 4 are one), which commits its files by path on its `docs/amend-…` (Add: `docs/add-…`) branch with the plan's tick
-(`docs(requirements): <what> (<CR-ID>)`, `Refs #N`), ships as the plan's answers say, and closes
+(`docs(requirements): <what> (<CR-ID>)`; Add mode's subject is in 3E item 4; `Refs #N`), ships as the plan's answers say, and closes
 with the orientation block (or, delegated, its report).
