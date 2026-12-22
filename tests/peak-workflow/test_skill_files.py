@@ -25,7 +25,6 @@ ALLOWLIST = {
     "peak-workflow/quick-fix": (606, 64856),
     "peak-workflow/setup": (1881, 122914),
     "peak-workflow/status": (567, 37953),
-    "peak-workflow/wrapup-epic": (1388, 107118),
 }
 
 

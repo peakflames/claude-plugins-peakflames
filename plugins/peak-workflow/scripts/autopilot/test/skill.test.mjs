@@ -40,7 +40,7 @@ function confirm(launch, project, queue, extra = {}) {
 const preflight = (p, ...more) => driver('preflight', '--project', p.project, '--json', ...more).json();
 
 test('wrapup-epic lists the design choices the requirements did not dictate, in its report and the handoff, without judging them', () => {
-  const wrapup = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'SKILL.md'), 'utf8');
+  const wrapup = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'REPORT_TEMPLATE.md'), 'utf8');
   const handoff = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'HANDOFF_TEMPLATE.md'), 'utf8');
   assert.match(wrapup, /^## Design choices the requirements didn't dictate$/m);
   assert.match(wrapup.replace(/\s+/g, ' '), /Do not judge them and do not ask about them: this is a list for a person to review, and it never changes a verdict\./);
