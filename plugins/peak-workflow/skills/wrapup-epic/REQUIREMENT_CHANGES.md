@@ -12,7 +12,9 @@ Read when a `states` row from Step 1.1 item 3a is Disputed, when an anchor is no
        `requirements:` lists it, or the branch changed a test that cites it
        — a line the branch added cites it:
        `git diff -U0 <base>...HEAD -- <test-directories> | grep '^+' | grep -oE 'TOR-[0-9]{2}-[A-Za-z0-9]{7}' | sort -u`
-       (`<test-directories>` as in Step 1.2 item 2).
+       (`<test-directories>` as in Step 1.2 item 2: every directory on `CLAUDE.md`'s
+       `**Test directories:**` line, else the single test directory its Verification & Quality Gates
+       section names).
        For each touched requirement whose `states` row is Disputed:
        - **Safety** (`dispute.safety: true`) — stop, epic FAILs: `<TOR> is a Safety requirement
          known to be wrong (<CR-ID>). This branch touches it, so it cannot ship until the

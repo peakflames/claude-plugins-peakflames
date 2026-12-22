@@ -49,9 +49,9 @@ has findings). Run these steps instead of Phases
    - Default scope empty and no note to confirm → stop: `Every requirement Epic <id> owns is verified — nothing to
      re-check.` (Run the sidecar C check below first; when it fires, print its message instead.)
    - A named ID that is Verified is allowed: re-checking it records a past false PASS as data.
-   - A scoped ID whose `states` row has `historical_records` → say `<TOR> was edited before 3.0
-     (<CR-IDs>) without test evidence; a PASS accepts that edit as same meaning` and ask via
-     `AskUserQuestion` `["Meaning unchanged — re-verify", "Stop — decide it with
+   - A scoped ID whose `states` row has `historical_records` → ask via `AskUserQuestion`
+     `"<TOR> was edited before 3.0 (<CR-IDs>) without test evidence; a PASS accepts that edit as same
+     meaning. Meaning unchanged?"` with `["Meaning unchanged — re-verify", "Stop — decide it with
      /peak-workflow:capture-requirements <TOR>"]` (skip the question when capture-requirements' "Meaning unchanged — re-verify
      instead" was chosen for that TOR — in this session, or as the command the user is running).
    - A Disputed requirement in scope → say it is known to be wrong (`<CR-ID>`, `<N>` days) and

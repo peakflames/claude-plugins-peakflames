@@ -80,7 +80,7 @@ R3, Step 2.2) means: read it in the file this table names.
 |---|---|---|
 | `REVERIFY_MODE.md` | Reverify Mode, R1–R6 | a `reverify` run, in place of Phases 1–3 and Steps 4–5 |
 | `VERIFY_REQUIREMENTS.md` | Step 1.2 | Step 1.2, and every step that re-runs it (a Fix now, an amendment's successor, R3) |
-| `EPIC_KINDS.md` | Step 1.1 item 0 and item 4a's platform check; Step 1.3's Removal, Task and Platform check gates | a removal epic, a task epic, a platform check (R1 and R3 too) |
+| `EPIC_KINDS.md` | Step 1.1 item 0 and item 4a's platform check; Step 1.3's Removal, Task and Platform check gates | a removal epic, a task epic, a platform check (R1 and R4 too) |
 | `ACCESS_AND_UX_CHECKS.md` | Step 1.3's Access-control check and UX Baseline check | Step 1.3, when either applies; R3 |
 | `REQUIREMENT_CHANGES.md` | Step 1.1 items 3a.2 (Disputed) and 5.2 (not live), Step 1.4b Amend requirement and Record as pending | a Disputed requirement, an anchor not live, an owner choosing Amend or Record as pending |
 | `TEST_CLEANUP.md` | Step 1.4b's below-level conversion, Step 1.4c | a TOR failing only for below-level tests; Step 1.4c |
@@ -353,7 +353,9 @@ branch** fixes it as Fix now does. If they pass on the base, or this epic's chan
 is this epic's failure: ask the question above. This applies to an interactive wrapup too.
 
 **Only below-level tests — converted without asking.** A TOR whose verdict is FAIL for this one
-cause (`only below-level tests`, Step 1.2 item 3 **Level**) is not put to the user: convert it as
+cause (`only below-level tests`, Step 1.2 item 3 **Level**; a below-level test that itself fails, for
+example a component test run in a directory with no DOM, is the same single cause) is not put to
+the user: convert it as
 `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/TEST_CLEANUP.md` says.
 
 A substantive finding is never filed as a follow-up by default — it is put to the user as a
