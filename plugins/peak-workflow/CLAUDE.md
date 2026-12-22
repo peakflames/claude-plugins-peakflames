@@ -254,8 +254,18 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   (sent with the next tool call), and a recap that stands on its own. Autopilot adds that its
   announcer rule wins while relaying. Sub-agent briefs never carry it: nobody sees an agent's
   in-between text. `tests/peak-workflow/test_skill_files.py` checks it
-- `SKILL.md` is the sole source of truth for skill behavior — no logic elsewhere, with two
-  exceptions below (`scripts/` and upgrade steps)
+- A skill's **folder** is the source of truth for its behavior. `SKILL.md` holds the standing block,
+  the guards, the main path, and a short map of its other files saying when to read each. Mode
+  branches, output templates and rarely run paths live in files one level deep in the folder, each
+  read as `${CLAUDE_PLUGIN_ROOT}/skills/<name>/<FILE>.md` at the step that needs it (a subfolder,
+  like upgrade's `steps/`, is named as a folder). A file over 100 lines starts with a table of
+  contents. Logic shared by skills lives in `references/`. Outside skill folders and `references/`,
+  only `scripts/` and upgrade steps hold logic (below)
+- **Size:** each `SKILL.md` is at most 500 lines and 40,000 characters, with the standing block,
+  guards and main path inside its first 20,000 characters (what Claude Code re-attaches after
+  compaction: about 5,000 tokens). `tests/peak-workflow/test_skill_files.py` reports each skill over
+  target; one on its allowlist may not grow, and leaves the list when its split lands (Splitting a
+  Skill, below)
 - `scripts/` holds deterministic mechanics only — hashing, parsing, and history reads a prompt
   would get wrong at scale. `tor_lifecycle.py` (Python 3.11+, standard library only) is the
   **only** implementation of the fingerprint normalization; no skill restates or re-derives it.
@@ -281,7 +291,9 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   is applied as one commit, `chore(upgrade): step NNNN <name>` — or, when its **Commits** line says
   so, one commit per phase (`… — <phase>`) with the last phase committed together with the stamp
 - Template files (`PLAN_TEMPLATE.md`, `HANDOFF_TEMPLATE.md`, etc.) live alongside SKILL.md in the skill directory
-- Sibling template files are referenced by path in SKILL.md; Claude Code makes them available at skill load time
+- Claude Code loads only `SKILL.md`. Every other Markdown file in the folder is read only when
+  `SKILL.md` says to read it, so each one is named there by path, at the step that reads it (the
+  test checks that each is named; scripts and the assets they copy are exempt)
 - `references/` holds the three stack sheets (Bun static SPA, Bun web, Bun + Electron desktop).
   They are the single source of truth for the greenfield stack: `setup` offers a sheet's
   Section 2 and `plan-project` builds the skeleton from its Sections 3-4 (minus what Section 2.1
@@ -293,6 +305,28 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   For an **existing** project they are reference only — no skill may treat divergence from a
   sheet as a finding, a TOR, or a reason to re-platform
 - `[Greenfield only:]` and `[Brownfield only:]` tags inside code-block templates are conditional — the LLM interprets them, not renders them. Tags that must not render go *outside* fenced template blocks as plain prose conditionals.
+
+## Splitting a Skill
+
+Move a large skill's mode branches, output templates and rarely run paths into files in its folder:
+
+1. **List the skill's contract strings first** (status values, headings, line labels such as
+   `**Verified by:**`, commit subjects: anything another skill, script or test greps for). Every
+   one must still be found after the split.
+2. **Keep every step name and number.** A moved section keeps its heading in the new file, and
+   `SKILL.md` keeps a one-line stub with the same heading naming the file to read. Other skills and
+   the autopilot driver cite steps by name ("wrapup-epic Step 1.4b").
+3. **Move whole sections**; don't reword them in the same commit.
+4. **Name each new file in `SKILL.md`** at the step that reads it, as
+   `${CLAUDE_PLUGIN_ROOT}/skills/<name>/<FILE>.md`.
+5. **Keep the standing block, guards and main path inside the first 20,000 characters.**
+6. **Run the dry-run simulation** (Validating Changes, below) on the split skill until two runs
+   come back clean.
+7. **Run the skill's own tests**, if it has any, and take the skill off the size allowlist in
+   `tests/peak-workflow/test_skill_files.py`.
+
+The standing block needs no change: after compaction Claude re-reads `SKILL.md`, and the step it is
+on names the file to read.
 
 ## Validating Changes
 
