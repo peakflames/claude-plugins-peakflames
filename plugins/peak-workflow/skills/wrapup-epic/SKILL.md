@@ -79,7 +79,7 @@ R3, Step 2.2) means: read it in the file this table names.
 | File | Holds | Read by |
 |---|---|---|
 | `REVERIFY_MODE.md` | Reverify Mode, R1–R6 | a `reverify` run, in place of Phases 1–3 and Steps 4–5 |
-| `VERIFY_REQUIREMENTS.md` | Step 1.2 | Step 1.2, and every step that re-runs it (a Fix now, an amendment's successor, R3) |
+| `VERIFY_REQUIREMENTS.md` | Step 1.2 | Step 1.2, and every step that re-runs it (a Fix now, an amendment's successor, R3); Step 1.3's Tests gate for **Bench only**; the Task gate's `(look)` items (item 7) |
 | `EPIC_KINDS.md` | Step 1.1 item 0 and item 4a's platform check; Step 1.3's Removal, Task and Platform check gates | a removal epic, a task epic, a platform check (R1 and R4 too) |
 | `ACCESS_AND_UX_CHECKS.md` | Step 1.3's Access-control check and UX Baseline check | Step 1.3, when either applies; R3 |
 | `REQUIREMENT_CHANGES.md` | Step 1.1 items 3a.2 (Disputed) and 5.2 (not live), Step 1.4b Amend requirement and Record as pending | a Disputed requirement, an anchor not live, an owner choosing Amend or Record as pending |
@@ -210,7 +210,7 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
     Wireframe is `—` (the Application menu and Window rows — their contract is the
     `ux/screens.md` row and the Desktop conventions TORs). Wireframes are planning artifacts
     approved by the `docs/` branch merge, not the implementer's handoff — safe to read blind.
-    Step 1.3's **Wireframe fidelity** line checks the built screens against them, and takes the
+    The UX Baseline check's **Wireframe fidelity** line (Step 1.3, `ACCESS_AND_UX_CHECKS.md`) checks the built screens against them, and takes the
     wireframe path verbatim from the `Wireframe` column of
     `docs/product-vision-planning/ux/screens.md` (resolved under `docs/product-vision-planning/ux/`)
     for a screen this epic changes but another epic's `## Screens` table owns — read

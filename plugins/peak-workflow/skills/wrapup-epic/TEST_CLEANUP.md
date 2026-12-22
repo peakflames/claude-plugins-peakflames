@@ -56,8 +56,9 @@ mirrors its Given/When/Then, and an extra test that checks a different case is k
    never an `(in part)` cite or a helper check) and the `# Safety` TOR's last `tests/hil` test. A
    deletion that would fail it is not made (the TOR needs the Step 1.4b conversion first).
 4. **Dead exports and tooling** (also after Step 1.4b's conversion deletions). When the deletions
-   empty a test directory, remove its tooling as doctor Step 4 lists it
-   (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/SKILL.md`), and name any
+   empty a test directory, remove its tooling as doctor Step 4 lists it (the paragraph
+   **The step that empties a directory also removes its tooling** in
+   `${CLAUDE_PLUGIN_ROOT}/skills/doctor/SKILL.md`: grep for it, do not read the whole file), and name any
    `CLAUDE.md` Test directories / Tests line to change in the report as a hand edit. Remove an export, or a helper, that no remaining test or code (its own helper checks aside) imports once
    the deleted tests are gone — in this epic's diff, or older when the deadcode gate (item 5)
    reports it; leave any other older code alone. (A helper is
