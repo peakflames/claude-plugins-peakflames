@@ -425,7 +425,7 @@ user answers Stop.
 An undisclosed deferral **may** be fixed, waived, amended, or recorded as pending, but its `Disclosed: **no**` mark stays in
 the table permanently — fixing or waiving forgives the gap, not the silence. The one exception is a TOR
 converted for only below-level tests: its conversion row replaces its Step 1.2b row and is not counted
-as undisclosed (`TEST_CLEANUP.md` item 4).
+as undisclosed (`TEST_CLEANUP.md`, the conversion's item 4).
 
 ### Step 1.4c: Remove Redundant Tests
 In `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/TEST_CLEANUP.md`: skipped in Reverify Mode, and when Step 1.4b
