@@ -69,5 +69,5 @@ questions again.
    this mode; of Step 5 the items TOR-ID mode keeps apply (ID format, Lifecycle Rules, sidecar,
    `validate`/`check`, and the outcome-form items for what item 1 wrote). Commit by path
    `docs(requirements): add <N> requirement(s) (plan <stamp>, step <id>)` with the plan's box
-   ticked and its `Done:` line, `Refs #N` per the protocol, and ship it (ship mode as in 3D).
+   ticked and its `Done:` line, `Refs #N` per the protocol, and ship it (ship mode as in 3D, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/REWORD_BATCH_MODE.md`).
 5. **Summary:** each new ID and how it joined (epic and verdict, or the step that will place it).

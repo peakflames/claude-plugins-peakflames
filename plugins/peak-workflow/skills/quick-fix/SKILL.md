@@ -279,7 +279,7 @@ Follow these steps exactly:
      timing or internal detail the title does not promise, and one When/Then. When the block
      also holds a `procedure`, `over-constrained` or `bundled` detail, this path never lifts it:
      stop with `/peak-workflow:capture-requirements <TOR>` (capture-requirements' "A requirement that
-     quotes UI copy" rule). A title that itself promises several behaviors, with one When/Then for
+     quotes UI copy" rule, end of L5 in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`). A title that itself promises several behaviors, with one When/Then for
      each, is **not** bundled (3A.2a): lift its copy and keep every pair; splitting it is a
      capture-requirements matter. A plan step's entries give each requirement's proposed outcome
      wording: propose exactly that.

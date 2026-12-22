@@ -1,7 +1,8 @@
 # capture-requirements — Step 3B: Brownfield — delta derivation
 
-Step 2 sends a brownfield run here. Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`
-(Step 1 items 0–0e) first.
+Step 2 sends a brownfield run here. Before 3B.1 read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`
+(Step 1 items 0–0e) and `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2, 3A.2a, 3A.3). Its persona is the one
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/GREENFIELD.md` opens with.
 
 Contents: Step 3B: Brownfield — Delta Derivation · 3B.1: Source the Deltas · 3B.2: Map Against Existing Requirements · 3B.3: Assign IDs for New Requirements · 3B.3b: Brownfield Grouping Review Gate · 3B.4: Invoke Haiku Sub-Agent
 
@@ -58,7 +59,7 @@ Read all existing `.feature.md` files. For each input from 3B.1:
   decision test (L3), and ask the L5 question for that requirement. Record the answer; apply it
   per L5 after the 3B.3b gate approves (the citing-test run for a reword happens then too). When
   the requirement is **Disputed** (an open `pending` record), also ask Step 3C step 3's settle
-  question and follow its renewal rule.
+  question (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/AMEND_MODE.md`) and follow its renewal rule.
   There is no silent defer: a change the user does not want to make now is **Record as
   pending**.
 - **Changes a requirement created on this branch?** → Edit it freely (L1).
@@ -70,7 +71,7 @@ Read all existing `.feature.md` files. For each input from 3B.1:
 **UX Baseline added after the baseline (UI projects only).** If
 `ux_baseline_section_present = true` and no existing TOR traces to any `UX Baseline` line
 (the project added the section after its first requirements capture), treat every active
-TOR line of the section as part of the delta: derive TORs per Step 3A.2.2 and append them per
+TOR line of the section as part of the delta: derive TORs per Step 3A.2.2 (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/BASELINE_TORS.md`) and append them per
 3B.3 under a `# UX Baseline` section banner in the first feature file, or in a new
 `NN-ux-baseline.feature.md` if the user prefers at the 3B.3b gate. Lines already covered by an
 existing TOR are skipped.
@@ -116,14 +117,7 @@ Use `AskUserQuestion`:
 If the user chooses Adjust, incorporate the change, re-present once, and proceed.
 One adjustment round maximum.
 
+
 ### 3B.4: Invoke Haiku Sub-Agent
 
-Before invoking it, delete the tracing entries of every requirement retired or superseded in
-3B.2 yourself (their sources are already copied into the records). Then brief the sub-agent as
-in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
-`uncovered_source` gaps only for sources this run's inputs touch (older gaps are listed in the
-summary, not written), and: add
-entries for new and successor TOR IDs at the bottom of the `requirements` array, keep every
-other existing entry unchanged, and drop `coverage_gaps` entries naming an ID that is no longer
-in the feature file. A whole-file retirement has no sidecar left to update. Skip the sub-agent
-when this run added no new or successor ID (only rewords, retires, or pending records).
+In `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/TRACING_STEPS.md`.

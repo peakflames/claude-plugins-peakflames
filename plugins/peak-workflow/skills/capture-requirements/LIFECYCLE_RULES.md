@@ -139,7 +139,7 @@ that resolves or renews a `pending` record lists that record's ID in `refs`.
    above, and write the second promise as a new requirement (choice 1, Add alongside: L4, a fresh
    ID). Only the tests of that part get the new ID — a `// Cites <new TOR>` comment above each,
    leaving their old cite — and the new requirement joins the old one's owning epic by
-   Step 3E item 3's rule (the one definition of joining): a fresh sub-agent verifies it, then
+   Step 3E item 3's rule (the one definition of joining, in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`): a fresh sub-agent verifies it, then
    `tor-lifecycle mark <epic> --append <new> --pass <new>` (or `--fail`). With no owning epic it
    stays unassigned until `/add`'s adopt form gives it one (3E item 3 adds that step in a plan,
    and prints its command outside one); outside a plan, an Implemented epic's follow-up is

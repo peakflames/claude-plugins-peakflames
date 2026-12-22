@@ -59,8 +59,9 @@ request", "Leave it on the branch"]`.
      rest; when every requirement asked for is in an open list (one or several), stop and name
      those lists instead of drafting another (Step 1's cleanup removes the empty branch).
 2. **Draft each entry** — with more than about 20 requirements, one `general-purpose` sub-agent
-   per feature file (or group), launched together, told to change nothing, given 3A.2a, L3 and
-   `REWORD_REVIEW_TEMPLATE.md`. Per requirement: the proposed block in the outcome form, same ID;
+   per feature file (or group), launched together, told to change nothing, given the paths of
+   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2a), `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md` (L3) and
+   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/REWORD_REVIEW_TEMPLATE.md`. Per requirement: the proposed block in the outcome form, same ID;
    every clause removed or generalised; L3 step 4's narrowing verdict under the project's
    `generalised_when` setting; for a `bundled` one, whether the second promise repeats another
    live TOR, is worth dropping, or is behavior of its own. **Repeats** is judged on the other
@@ -146,7 +147,7 @@ request", "Leave it on the branch"]`.
 6. **Splits under a Complete epic** join it as L5 choice 2 says: one fresh sub-agent per epic
    verifies its new requirements, then one `tor-lifecycle mark <epic> --append … --pass …` per
    epic. Splits of a requirement no epic owns get one `Adopt requirements` step, as 3E item 3's
-   "No owning epic" says, in this commit.
+   "No owning epic" says (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`), in this commit.
 7. Step 4.2's health check and Step 5's checks, then commit `docs(requirements): reword <N>
    over-specified requirement(s), keeping their IDs (<CR-ID>)` (singular when N is 1) (a plan step ticks its box in it),
    and ship it (ship mode above).

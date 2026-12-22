@@ -46,19 +46,21 @@ it is first used.
 ## Files in this skill
 
 `SKILL.md` holds the guards, the mode chooser (Step 2) and the steps every run takes. The rest is in
-files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/<FILE>` at the step that names it:
+files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/<FILE>`. A step that cites a section by number (3A.3, 3B.4,
+L5) means: read it in the file this table names.
 
-| File | Holds | Read |
+| File | Holds | Read by |
 |---|---|---|
 | `DERIVATION_RULES.md` | Step 1 items 0–0e | Greenfield and Brownfield, before their first step |
-| `LIFECYCLE_RULES.md` | L1–L5 | when a step cites L1–L5 |
+| `WRITING_RULES.md` | 3A.2, 3A.2a, 3A.3 | every mode, before writing or changing requirement text or making an ID |
+| `LIFECYCLE_RULES.md` | L1–L5 | any step that cites L1–L5 (not Greenfield with no Change Records) |
 | `GREENFIELD.md` | Step 3A | a greenfield run |
-| `OUTCOME_RULES.md` | 3A.2a | before writing or changing requirement text |
-| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield, at those steps |
-| `BROWNFIELD.md` | Step 3B | a brownfield run |
-| `AMEND_MODE.md` | Step 3C | TOR-ID mode |
-| `REWORD_BATCH_MODE.md` | Step 3D | Reword Batch mode |
-| `ADD_MODE.md` | Step 3E | Add mode |
+| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1; Brownfield when a `CLAUDE.md` section was added later |
+| `BROWNFIELD.md` | Step 3B (3B.1–3B.3b) | a brownfield run |
+| `TRACING_STEPS.md` | 3A.5, 3B.4 | any step that runs the traceability sub-agent |
+| `AMEND_MODE.md` | Step 3C | TOR-ID mode; Brownfield 3B.2 for a Disputed requirement (3C step 3) |
+| `REWORD_BATCH_MODE.md` | Step 3D | Reword Batch mode; Add mode for its ship mode |
+| `ADD_MODE.md` | Step 3E | Add mode; an L5 Split or Reword Apply for item 3 (joining an epic) |
 | `SUMMARY.md` | Step 4 trace table, Step 7 summaries, 7.1 offers | Steps 4 and 7 |
 | `FEATURE_TEMPLATE.md`, `TRACING_TEMPLATE.md`, `CHANGE_RECORD_TEMPLATE.md`, `REWORD_REVIEW_TEMPLATE.md` | file templates | where a step names them |
 
@@ -70,7 +72,8 @@ files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements
 On exit 0 (`verdict: current`, or `new` for a project with no peak-workflow files yet), continue.
 On any other exit, print its output and stop — it names the fix (`/peak-workflow:upgrade`, a
 plugin update, or a Python install). After this guard, read the project's files only in the
-current format.
+current format. In this skill's files the helper is written `tor-lifecycle`; an exit 2 or 3 from it
+is a data or install problem: print its output and stop.
 
 ## Step 0: Branch Guard
 
@@ -276,13 +279,13 @@ merged requirement.
 
 ## Step 3A: Greenfield — Full Derivation
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/GREENFIELD.md` and follow it. Its steps: 3A.1: Functional Decomposition · 3A.1b: Grouping Review Gate · 3A.2: Requirement Derivation · 3A.2a: Specify the Outcome, Not the Wording or the Procedure (`OUTCOME_RULES.md`) · 3A.2.1: Baseline Tool Hygiene TORs and 3A.2.2: Baseline UX TORs (`BASELINE_TORS.md`) · 3A.3: TOR ID Generation · 3A.4: Write Feature Files · 3A.5: Invoke Haiku Sub-Agent for Traceability.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/GREENFIELD.md` and follow it. Its steps: 3A.1: Functional Decomposition · 3A.1b: Grouping Review Gate · 3A.2: Requirement Derivation, 3A.2a: Specify the Outcome, Not the Wording or the Procedure and 3A.3: TOR ID Generation (`WRITING_RULES.md`) · 3A.2.1: Baseline Tool Hygiene TORs and 3A.2.2: Baseline UX TORs (`BASELINE_TORS.md`) · 3A.4: Write Feature Files · 3A.5: Invoke Haiku Sub-Agent for Traceability (`TRACING_STEPS.md`).
 
 ---
 
 ## Step 3B: Brownfield — Delta Derivation
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/BROWNFIELD.md` and follow it. Its steps: 3B.1: Source the Deltas · 3B.2: Map Against Existing Requirements · 3B.3: Assign IDs for New Requirements · 3B.3b: Brownfield Grouping Review Gate · 3B.4: Invoke Haiku Sub-Agent.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/BROWNFIELD.md` and follow it. Its steps: 3B.1: Source the Deltas · 3B.2: Map Against Existing Requirements · 3B.3: Assign IDs for New Requirements · 3B.3b: Brownfield Grouping Review Gate · 3B.4: Invoke Haiku Sub-Agent (`TRACING_STEPS.md`).
 
 ---
 
@@ -325,7 +328,7 @@ table** in `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SUMMARY.md`.
   gap by lifting the TOR to the outcome form (3A.2a) and making sure the detail is in
   `ux/screens.md` or the wireframe (when the project has them). The two checks pull against each other on purpose: a row
   passes when the TOR pins every outcome and nothing else.
-- For every gap: add or tighten the requirement, then re-run the affected row. A TOR added here after 3A.5 is traced by re-running the sub-agent on that one feature file, as in 3B.4. Tightening a
+- For every gap: add or tighten the requirement, then re-run the affected row. A TOR added here after 3A.5 is traced by re-running the sub-agent on that one feature file, as in 3B.4 (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/TRACING_STEPS.md`). Tightening a
   merged requirement is a change like any other (L1 → L3 → L5). Do not present the summary with
   unresolved gaps (only explicit deferrals are acceptable).
 - `Removed`, `Modified`, and `Pending` changelog rows are inputs too: one row each, captured as

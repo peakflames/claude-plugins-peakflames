@@ -164,7 +164,7 @@ summary):
 - **Each unassigned supersede successor** (L5 choice 3 — no open epic took it):
   - Question: `"<successor ID> (<title>) replaces <old ID> and no epic owns it yet. Plan it now with /peak-workflow:add?"`
     When the old ID's epic is Complete and the code may already do what the successor says (the
-    TOR-ID mode's first two cases), add: `"The code may already satisfy it, so the epic can be
+    TOR-ID mode's first two cases: Changed since verified, Edited without a record), add: `"The code may already satisfy it, so the epic can be
     small — verify and retarget the tests."`
   - Options: `["Run /peak-workflow:add now", "Leave it for /peak-workflow:plan-project", "I'll do it later"]`
 - **Each `removal = "code"` retire record**:
