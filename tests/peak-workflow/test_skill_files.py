@@ -19,13 +19,13 @@ ALLOWLIST = {
     "peak-workflow/add": (733, 49305),
     "peak-workflow/autopilot": (1397, 106603),
     "peak-workflow/discover": (600, 39112),
-    "peak-workflow/doctor": (865, 63839),
+    "peak-workflow/doctor": (865, 63909),
     "peak-workflow/mockup": (719, 41386),
     "peak-workflow/plan-project": (1013, 66723),
-    "peak-workflow/quick-fix": (606, 64786),
+    "peak-workflow/quick-fix": (606, 64856),
     "peak-workflow/setup": (1881, 122914),
     "peak-workflow/status": (567, 37953),
-    "peak-workflow/wrapup-epic": (1388, 106997),
+    "peak-workflow/wrapup-epic": (1388, 107068),
 }
 
 

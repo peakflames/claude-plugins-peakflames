@@ -11,7 +11,7 @@ Contents: Step 3C: TOR-ID Mode — Amend One Requirement
 
 The request = `<TOR-ID> [<TOR-ID> …] [description]`. This mode changes one requirement (or
 retires several for one reason, each step below applied to every ID, one record for all): one that changed
-since it was verified (Re-verification path 1), one edited without a record, one recorded as
+since it was verified (finding D), one edited without a record, one recorded as
 pending, or one the description asks to change. It reads no changelog and writes no
 greenfield files.
 
@@ -123,7 +123,8 @@ greenfield files.
    - **Vision and ConOps:** if a vision or ConOps line states the detail this change replaced
      (e.g. "10 per page"), rewrite that line to the current state on this branch — no record, no
      changelog — and list it in the summary.
-6. **Trace.** Delete the retired or superseded entry from the tracing sidecar yourself, then run
+6. **Trace.** Delete a retired entry from the tracing sidecar yourself (`tor-lifecycle supersede` has
+   already swapped a superseded one in place, L5 choice 3), then run
    the sub-agent as in 3B.4 for that one feature file (skip it for a reword, retire, renewal,
    restore, uphold, or pending record).
 7. Continue at Step 4 with a one-row trace table (the TOR-ID and the description — or, with none,

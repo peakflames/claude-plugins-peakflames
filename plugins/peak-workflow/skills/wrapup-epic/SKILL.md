@@ -900,7 +900,7 @@ user answers Stop.
   a display state for a waived FAIL / CANNOT VERIFY, not a fourth verdict.
 - **Amend requirement (owner-approved)** — the owner's answer is the approval the record cites.
   Ask what the requirement should say (draft it from the finding, and check its literals against
-  the Given; write it in the outcome form — capture-requirements 3A.2a: no quoted copy or
+  the Given; write it in the outcome form — capture-requirements 3A.2a (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): no quoted copy or
   labels, no procedure of keys or clicks, no count, order, timing or internal detail the title
   does not promise, and one When/Then), then decide and write it as `capture-requirements` states it once (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`,
   "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`):

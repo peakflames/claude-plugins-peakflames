@@ -262,7 +262,7 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   contents. Logic shared by skills lives in `references/`. Outside skill folders and `references/`,
   only `scripts/` and upgrade steps hold logic (below)
 - **Size:** each `SKILL.md` is at most 500 lines and 40,000 characters, with the standing block,
-  guards and main path inside its first 20,000 characters (what Claude Code re-attaches after
+  guards, file map and mode chooser inside its first 20,000 characters (what Claude Code re-attaches after
   compaction: about 5,000 tokens). `tests/peak-workflow/test_skill_files.py` reports each skill over
   target; one on its allowlist may not grow, and leaves the list when its split lands (Splitting a
   Skill, below)
@@ -319,7 +319,8 @@ Move a large skill's mode branches, output templates and rarely run paths into f
 3. **Move whole sections**; don't reword them in the same commit.
 4. **Name each new file in `SKILL.md`** at the step that reads it, as
    `${CLAUDE_PLUGIN_ROOT}/skills/<name>/<FILE>.md`.
-5. **Keep the standing block, guards and main path inside the first 20,000 characters.**
+5. **Keep the standing block, guards, file map and mode chooser inside the first 20,000
+   characters**, with the main path as close behind as it fits.
 6. **Run the dry-run simulation** (Validating Changes, below) on the split skill until two runs
    come back clean.
 7. **Run the skill's own tests**, if it has any, and take the skill off the size allowlist in

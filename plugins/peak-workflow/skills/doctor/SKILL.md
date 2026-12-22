@@ -307,7 +307,7 @@ For each live `Scenario:` block, find every **candidate**:
   (`over-constrained`);
 - a second When/Then, or a Then about behavior the title does not state (`bundled`) — and
   whether that second promise repeats another live TOR (name it);
-- a subject that is not the product (capture-requirements 3A.2, **About the product**): the test
+- a subject that is not the product (capture-requirements 3A.2, **About the product**, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): the test
   suite, test doubles or fixtures, lint or build output, the CI and release pipeline, the
   repository, the developer workflow (`not about the product`; what the installed package does
   stays about the product) — a kind of its own, reported apart from wording.

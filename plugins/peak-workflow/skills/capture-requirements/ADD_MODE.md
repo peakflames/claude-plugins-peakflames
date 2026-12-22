@@ -65,7 +65,8 @@ questions again.
    name it in the `Done:` line and under Coverage Gaps (`dropped — <CR-ID> stands`). When every
    entry is dropped, the step ticks its box in a `docs:` commit of the plan alone, saying why. A
    stop after a verifier's FAIL or CANNOT VERIFY leaves no half-written files: `git checkout -- docs/
-   <the entries' test files>`, then remove the `docs/add-<stamp>` branch as Step 0 does.
+   <the entries' test files>`, then remove the `docs/add-<stamp>` branch as Step 1's Add-mode paragraph says (`git checkout <base>`,
+   `git branch -D docs/add-<stamp>`).
 4. `tor-lifecycle validate`, then Step 4.2's health check. Step 4's trace table does not run in
    this mode; of Step 5 the items TOR-ID mode keeps apply (ID format, Lifecycle Rules, sidecar,
    `validate`/`check`, and the outcome-form items for what item 1 wrote). Commit by path

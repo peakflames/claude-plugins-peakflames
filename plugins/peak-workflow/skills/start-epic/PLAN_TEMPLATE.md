@@ -117,7 +117,7 @@ Components. Each middle step must:
   else. If the Then names a quantity or boundary (e.g., 10,000 rows), the test's Given must
   construct it; a test that only checks a flag is accepted does not mirror the Then. When the
   Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
-  3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
+  3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`), the test asserts the exact text from that screen's `ux/screens.md` States block and
   wireframe, and finds controls by role plus that exact name; placeholders in that copy
   (`<folder>`) are filled with the Given's test data. With no `ux/screens.md` (CLI, Service,
   Library, Embedded), the test pins the text itself. A paraphrase, a loose regex, or a

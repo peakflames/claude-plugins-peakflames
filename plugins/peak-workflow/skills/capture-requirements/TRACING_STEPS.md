@@ -53,8 +53,9 @@ Wait for the sub-agent to complete before proceeding to Step 4.
 
 ### 3B.4: Invoke Haiku Sub-Agent
 
-Before invoking it, delete the tracing entries of every requirement retired or superseded in
-3B.2 yourself (their sources are already copied into the records). Then brief the sub-agent as
+Before invoking it, delete the tracing entries of every requirement retired in 3B.2 yourself
+(their sources are already copied into the records); `tor-lifecycle supersede` has already
+swapped a superseded one in place (L5 choice 3). Then brief the sub-agent as
 in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote, and its static-SPA line
 appears only when this run wrote the backup round-trip TOR, Step 1 item 0e), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
 `uncovered_source` gaps only for sources this run's inputs touch (older gaps are listed in the

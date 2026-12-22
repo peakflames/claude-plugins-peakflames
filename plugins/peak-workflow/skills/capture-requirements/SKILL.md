@@ -379,10 +379,10 @@ epic's spec or sidecar to make a finding go away.
 
 ## Step 5: Quality Checks
 
-Before presenting the summary, verify (in TOR-ID mode and Add mode only the ID-format, Lifecycle Rules,
+Before presenting the summary, verify (in TOR-ID mode, Add mode and a Reword Batch Apply only the ID-format, Lifecycle Rules,
 tracing-sidecar, and `validate` / `check` items apply — nothing new was derived — plus the
 `ux/screens.md` copy item and the outcome-form items below (no key/click/focus wording, no
-unpromised count/order/timing/internal detail, one When/Then) when a successor or an Add-mode requirement is written; in Add mode the `orphan_requirement` item below is waived — the entry's `rationale` addresses it):
+unpromised count/order/timing/internal detail, one When/Then) when a successor, an Add-mode requirement or a Split's new requirement is written; in Add mode the `orphan_requirement` item below is waived — the entry's `rationale` addresses it):
 
 - [ ] Every TOR ID follows the format `TOR-{NN}-{XXXXXXX}` where `{NN}` matches the feature
   file's numeric prefix.
@@ -466,7 +466,8 @@ Preserve the original timestamp. The `.processed` suffix prevents re-consumption
 ## Step 7: Present Summary
 
 Print the summary for this run's mode from **Step 7 summaries** in
-`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SUMMARY.md` (a full run, Add mode, or TOR-ID mode).
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SUMMARY.md` (a full run, Add mode, or TOR-ID mode). A Reword Batch prints its own
+summary instead (Step 3D: Draft item 5, Apply item 8).
 
 ### 7.1: Follow-up Offers
 

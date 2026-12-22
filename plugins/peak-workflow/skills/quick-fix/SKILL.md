@@ -168,7 +168,7 @@ Follow these steps exactly:
      changed counts as a hit.
      - Feature-file hits → a **copy lift**: take the amendment path (item 6) for every quoting
        requirement together, proposing each in the outcome form (`capture-requirements` Step
-       3A.2a). Lift every quoted copy or control label in each block, not only the changed text —
+       3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`). Lift every quoted copy or control label in each block, not only the changed text —
        the supersede costs the same.
      - A ConOps hit → the plan rewrites that step to name the action instead (`mockup` Step 7).
      - An architecture, design-notes, or other `docs/*.md` hit → the plan updates that line to
