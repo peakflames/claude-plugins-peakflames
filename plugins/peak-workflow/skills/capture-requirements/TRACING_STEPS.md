@@ -53,14 +53,15 @@ Wait for the sub-agent to complete before proceeding to Step 4.
 
 ### 3B.4: Invoke Haiku Sub-Agent
 
-Before invoking it, delete the tracing entries of every requirement retired in 3B.2 yourself
+Before invoking it, delete the tracing entries of every requirement this run retired (3B.2, or 3C in TOR-ID mode) yourself
 (their sources are already copied into the records); `tor-lifecycle supersede` has already
 swapped a superseded one in place (L5 choice 3). Then brief the sub-agent as
 in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote, and its static-SPA line
 appears only when this run wrote the backup round-trip TOR, Step 1 item 0e), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
 `uncovered_source` gaps only for sources this run's inputs touch (older gaps are listed in the
 summary, not written), and: add
-entries for new and successor TOR IDs at the bottom of the `requirements` array, keep every
-other existing entry unchanged, and drop `coverage_gaps` entries naming an ID that is no longer
+entries for new TOR IDs at the bottom of the `requirements` array; a successor's entry is already in
+place (`tor-lifecycle supersede` swapped it), so rewrite only its paraphrases for the new block,
+keeping its `traces_to` sources and its rationale; keep every other existing entry unchanged, and drop `coverage_gaps` entries naming an ID that is no longer
 in the feature file. A whole-file retirement has no sidecar left to update. Skip the sub-agent
 when this run added no new or successor ID (only rewords, retires, or pending records).

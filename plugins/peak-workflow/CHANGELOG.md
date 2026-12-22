@@ -15,7 +15,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **capture-requirements split by mode** — `SKILL.md` keeps guards, mode chooser and shared steps (475 lines); each mode and rule set is its own file.
+- **capture-requirements split by mode** — `SKILL.md` keeps guards, mode chooser and shared steps (485 lines); each mode and rule set is its own file.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
 
@@ -28,6 +28,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`pause` reads the working-tree sidecar** — start-epic's uncommitted In Progress edit no longer reads as "Nothing to pause".
 - **wrapup-epic stops off the verifier model** — a session not on Opus (or `Verifier model:`) is told to restart; every turn re-checks.
 - **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
+- **Supersede tracing kept in place** — capture-requirements' tracing sub-agent rewrites the swapped successor entry's paraphrases instead of adding a duplicate.
+- **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation
