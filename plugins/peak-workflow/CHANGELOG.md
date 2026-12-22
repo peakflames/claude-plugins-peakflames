@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Skill size report** — `test_skill_files.py` fails a `SKILL.md` over 500 lines or 40,000 characters, unless allowlisted at a size it may not exceed.
 - **Standing rules block in every skill and plan** — re-read the skill after compaction, say each step's result as you go, close with a recap.
 
 ### Changed
@@ -30,6 +31,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 
+- **Skills may split into files in their folder** — `SKILL.md` keeps the guards and main path; a checklist in the plugin `CLAUDE.md` says how to split.
 - **Deferral gate's Fix now re-runs all the mechanical checks** — it said "the two", but the self-assessment has five.
 - **`pause` description uses its own wrapup test** — every anchor PASS or CANNOT VERIFY, not "acceptance criteria".
 
