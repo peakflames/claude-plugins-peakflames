@@ -155,7 +155,7 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
 2. Read `docs/implementation-plan/status/epic-<id>.md` to get the epic's current status. Phase 3 (Orient) loads all phase indexes and sidecars when it walks the dependency graph — Step 1.1 only needs this epic's sidecar.
 3. Check the sidecar: if `status: Implemented`, proceed. If `status: In Progress`, `status: Paused`, or `status: Not Started`, inform the user that `/peak-workflow:start-epic <id>` must finish first and stop. If `status: Complete`, inform the user it has already been wrapped up — and, when any requirement it owns changed since verification or failed it, that `/peak-workflow:wrapup-epic <id> reverify` re-checks those.
 3a. **Requirements Health.** The helper is always called as
-    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
+    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` in this skill's files);
     exit 2 or 3 from it is a data or install problem — print its output and stop (exit 1 from
     `check` or `sweep` only means findings). Run once each
     and keep the output: `tor-lifecycle states --json`,
@@ -273,7 +273,7 @@ one into a Highlights bullet or a Known Issue — it gets its own row, marked as
 
 ### Step 1.3: Run Quality Gates
 
-Read the **Verification & Quality Gates** section from `CLAUDE.md`. Run every applicable check independently — first the **Tests** gate, the full test command `CLAUDE.md` lists, in the foreground or collected in this same turn (Verifier model, above: never end the turn to wait for it) (web and static SPA projects: before `bun run test:e2e`, run
+Read the **Verification & Quality Gates** section from `CLAUDE.md`. Run every applicable check independently — first the **Tests** gate, the full test command `CLAUDE.md` lists, in the foreground or collected in this same turn (Verifier model, above: never end the turn to wait for it); a run that flashes or drives a board, or runs `tests/hil/`, first follows **Bench only** in `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/VERIFY_REQUIREMENTS.md`, even when Step 1.2 had nothing to check (web and static SPA projects: before `bun run test:e2e`, run
 `bunx playwright install chromium`, which does nothing when the browser is already present; a run
 failing with *Executable doesn't exist* means run it again and continue — a missing browser is not
 CANNOT VERIFY. If `playwright-cli` reports a missing browser, run the install command its

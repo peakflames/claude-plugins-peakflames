@@ -2,6 +2,8 @@
 
 Read when a `states` row from Step 1.1 item 3a is Disputed, when an anchor is not live (Step 1.1 item 5), and when the owner chooses Amend or Record as pending (Step 1.4b, or a Step 1.1 item 3a question). Sections it cites by number are in files beside it: Steps 1.1, 1.2b, 1.3 (its list, Tests gate and gate discrepancies), 1.4, 1.4b and 1.5 in `SKILL.md`; Step 1.2 in `VERIFY_REQUIREMENTS.md`; Step 1.1 items 0 and 4a's platform check, and the Removal, Task and Platform check gates, in `EPIC_KINDS.md`; the Access-control check and the UX Baseline check in `ACCESS_AND_UX_CHECKS.md`; Step 1.1 items 3a.2 and 5.2 and Step 1.4b's Amend requirement and Record as pending in `REQUIREMENT_CHANGES.md`; Step 1.4b's below-level conversion and Step 1.4c in `TEST_CLEANUP.md`; the report in `REPORT_TEMPLATE.md`; Phases 2–3 and Steps 4–5 in `COMPLETE_AND_SHIP.md`.
 
+Contents: Step 1.1 item 3a.2: Disputed requirements this epic touches · Step 1.1 item 5.2: Not live · Step 1.4b: Amend requirement and Record as pending
+
 ---
 
 ## Step 1.1 item 3a.2: Disputed requirements this epic touches
