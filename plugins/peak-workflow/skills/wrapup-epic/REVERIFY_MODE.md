@@ -16,7 +16,7 @@ for Later), to have a person confirm what a reviewer or the final check noted as
 (an `unconfirmed-…:` line in the sidecar; `states` row `unconfirmed`, or `unconfirmed_epics`),
 or to record that an earlier PASS was wrong. It never reopens the epic: the sidecar's `status:` line does not change.
 
-The Session Guard and Format Guard above apply unchanged (verification stays independent: a
+The Session Guard and Format Guard (`SKILL.md`) apply unchanged (verification stays independent: a
 fresh session, blind to the implementer handoff — reverify never reads one). The helper is called
 as `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle`); exit 2
 or 3 is a data or install problem — print its output and stop (exit 1 from `check` only means it

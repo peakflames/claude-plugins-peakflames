@@ -283,13 +283,13 @@ own `--help` gives):
 - Visual verification (if UI was changed) — web: `playwright-cli`; desktop: the Playwright Electron harness
 - Brand compliance via the project's brand guidelines skill (if UI was changed and a brand skill is configured)
 - Console check (if UI was changed) — web: `playwright-cli`; desktop: the renderer console captured by the Playwright Electron harness
-- UX Baseline check (if UI was changed and `CLAUDE.md` has a **UX Baseline** section) — see below
+- UX Baseline check (if UI was changed and `CLAUDE.md` has a **UX Baseline** section) — see `ACCESS_AND_UX_CHECKS.md`
 - Access-control check — on routes that return or change records (if `CLAUDE.md`'s `**Product shape:**` block records
   `**Access rule:** owner-or-permitted-role`, or its Tech Stack records
-  `Auth: local accounts now, org SSO deferred`, and this epic touched user data) — see below
-- Removal gate (removal epics only) — see below
-- Task gate (task epics only) — see below
-- Platform check gate (platform checks only) — see below
+  `Auth: local accounts now, org SSO deferred`, and this epic touched user data) — see `ACCESS_AND_UX_CHECKS.md`
+- Removal gate (removal epics only) — see `EPIC_KINDS.md`
+- Task gate (task epics only) — see `EPIC_KINDS.md`
+- Platform check gate (platform checks only) — see `EPIC_KINDS.md`
 - Deferred-value check (walking-skeleton epic only): `grep -nE 'TBD — set by the walking-skeleton epic|— unconfirmed|Board: not chosen|\*\*Not decided yet:\*\*' CLAUDE.md`
   on the feature branch must return nothing. Any hit is a FAIL — the skeleton owns resolving
   every one

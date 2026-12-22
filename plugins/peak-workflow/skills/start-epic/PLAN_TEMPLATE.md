@@ -475,7 +475,8 @@ Middle step example:
      that doesn't exercise the requirement is a FAIL).
   4. Also run the project's Verification & Quality Gates from `CLAUDE.md` (build, lint, console
      errors, brand audit if UI, and for a UI epic the UX Baseline check — every active line of
-     the UX Baseline section, exactly as `/peak-workflow:wrapup-epic` Step 1.3 lists them).
+     the UX Baseline section, exactly as `/peak-workflow:wrapup-epic` Step 1.3 lists them in
+     `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/ACCESS_AND_UX_CHECKS.md`).
      Report each gate as PASS / FAIL / CANNOT VERIFY. On a web or static-SPA project, before
      `bun run test:e2e`, run `bunx playwright install chromium` (it does nothing when the browser
      is already present); a run failing with *Executable doesn't exist* means run it again and

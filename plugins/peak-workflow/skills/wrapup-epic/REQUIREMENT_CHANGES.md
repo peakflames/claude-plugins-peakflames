@@ -79,7 +79,7 @@ Read when a `states` row from Step 1.1 item 3a is Disputed, when an anchor is no
   in any other Not Started / In Progress / Paused epic that lists it. Ask the owner for one line on
   why the requirement is wrong (the record's `reason`); write `title` and 3–6 `keywords` from it.
   1. Run L3 on the current block vs the proposed one. **Reword-eligible** → the wording is not what
-     failed: say so and re-ask the first question without this option. **Meaning change** →
+     failed: say so and re-ask Step 1.4b's first question without this option. **Meaning change** →
      continue.
   2. Run L4 for the successor. Generate its ID in the same feature number — generate each 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — and write its
      block in place of the old one, in the outcome form (3A.2a: state plus one domain action, a
@@ -99,7 +99,7 @@ Read when a `states` row from Step 1.1 item 3a is Disputed, when an anchor is no
      that cite the old ID to the successor.
   5. Re-run Step 1.2 for the successor and use its verdict. The Deferrals row reads
      `AMENDED AT WRAPUP — <CR-ID>: <old> → <successor>; successor <verdict>`. A successor that is
-     not PASS goes back to the first question, without `The requirement may be wrong, not the code`.
+     not PASS goes back to Step 1.4b's first question, without `The requirement may be wrong, not the code`.
      A successor brought to PASS by Fix now keeps that one row:
      `AMENDED AT WRAPUP — <CR-ID>: <old> → <successor>; successor PASS after FIXED DURING WRAPUP — <what changed>`,
      counted in both `amended` and `fixed at wrapup`.

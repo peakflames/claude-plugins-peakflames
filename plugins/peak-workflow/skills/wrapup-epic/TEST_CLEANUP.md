@@ -13,7 +13,7 @@ rule is the project's (`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md
 "Requirements-based tests"), not a judgment call. Convert it, in this order:
 1. Write the system-level test that mirrors the TOR's Given/When/Then, with the TOR ID in it.
 2. Re-run Step 1.2 for this TOR only. A pass replaces the verdict; if the new test fails because
-   the implementation does not satisfy the Then, that is an ordinary FAIL — ask as above and keep
+   the implementation does not satisfy the Then, that is an ordinary FAIL — ask Step 1.4b's per-TOR question and keep
    the old tests.
 3. Only then delete the below-level tests it replaces (the coverage guard of Step 1.4c holds),
    and the helpers only they used, apply Step 1.4c items 4–5 to those deletions (dead exports,
