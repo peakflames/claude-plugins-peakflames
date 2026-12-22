@@ -1,7 +1,10 @@
 # capture-requirements — Lifecycle Rules L1–L5
 
 Read when a step cites L1–L5. `start-epic`, `wrapup-epic` and `quick-fix` read it for their
-amendment paths.
+amendment paths. Sections it cites by number are in files beside it: 3A.2, 3A.2a, 3A.3 in
+`WRITING_RULES.md`; 3B.4 in `TRACING_STEPS.md`; Step 3C in `AMEND_MODE.md`; Step 3D in
+`REWORD_BATCH_MODE.md`; Step 3E in `ADD_MODE.md`; Steps 4–7 in `SKILL.md` (7's summaries in
+`SUMMARY.md`).
 
 Contents: Lifecycle Rules (used by Steps 3A, 3B, 3C, and 4) · L1: Where the rule starts · L2: Fingerprints · L3: The decision test (one merged requirement, old text vs new text) · L4: Re-litigation check (before adding any requirement) · L5: The choices for a changed merged requirement
 

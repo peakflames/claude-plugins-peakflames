@@ -450,7 +450,7 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
   `Must the product keep <behavior>?` — answers `Promise it` (a new requirement, below) or `Delete the
   test` (an `orphan` deletion entry). `Promise it` is a plan step `/peak-workflow:capture-requirements Add requirements — <what> (plan …,
-  step …)` whose entries follow capture-requirements Step 3E's form (the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
+  step …)` whose entries follow capture-requirements Step 3E's form (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/ADD_MODE.md`; the `TOR-NN-NEWk` placeholder, behavior, feature file, test, TOR it cited before, **owning epic**); the epic is found in
   this order: the epic that owns the TOR the test cited before; else the epic whose merge added
   the test (git history); else `no owning epic`. The new requirement joins that epic and a fresh
   agent verifies it (capture-requirements Step 3E). Its cost line says so: "one check of it by

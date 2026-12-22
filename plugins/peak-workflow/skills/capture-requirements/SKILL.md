@@ -55,7 +55,7 @@ L5) means: read it in the file this table names.
 | `WRITING_RULES.md` | 3A.2, 3A.2a, 3A.3 | every mode, before writing or changing requirement text or making an ID |
 | `LIFECYCLE_RULES.md` | L1–L5 | any step that cites L1–L5 (not Greenfield with no Change Records) |
 | `GREENFIELD.md` | Step 3A | a greenfield run |
-| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1; Brownfield when the UX Baseline section was added after the first capture |
+| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1 (unless both `CLAUDE.md` sections are missing); Brownfield when the UX Baseline section was added after the first capture |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3b) | a brownfield run |
 | `TRACING_STEPS.md` | 3A.5, 3B.4 | any step that runs the traceability sub-agent |
 | `AMEND_MODE.md` | Step 3C | TOR-ID mode; Brownfield 3B.2 for a Disputed requirement (3C step 3) |
@@ -82,11 +82,13 @@ is a data or install problem: print its output and stop.
 1. Run `git branch --show-current`. Capture the result as `<current-branch>`. The mode comes
    from the request (Step 2): **TOR-ID mode** when it starts with a `TOR-NN-XXXXXXX` ID; **Reword
    Batch mode** (Step 3D) when it starts with `reword-batch`, or is a doctor plan step `Reword
-   over-specified requirements — draft | apply (plan …, step …)`; **Add mode** (Step 3E) when it
-   starts `Add requirements` and ends `(plan …, step …)`.
+   over-specified requirements — draft | apply (plan …, step …)` (an **Apply** is `reword-batch
+   <review file>` or `… — apply (plan …)`, its list a `rewording-review-*.md` file; anything else
+   starts the **Draft**); **Add mode** (Step 3E) when it starts `Add requirements` and ends
+   `(plan …, step …)`.
 1b. **Uncommitted work (TOR-ID, Reword Batch and Add modes, on any branch).** If `git status
    --porcelain` lists a change under `docs/requirements/`, `docs/product-vision-planning/` or
-   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs (Add mode: one of the entries' test files), stop,
+   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs (Add mode: the file of an entry's `test <path::name>`), stop,
    name those files and ask the user to commit or stash them first. Other uncommitted changes stay
    as they are (a new branch carries them, and this skill stages only its own files, by path).
 2. **TOR-ID, Reword Batch or Add mode, on `develop`, `main`, or `master`:** this change has a

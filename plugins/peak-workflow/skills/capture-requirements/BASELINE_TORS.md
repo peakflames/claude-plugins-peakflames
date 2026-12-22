@@ -1,7 +1,7 @@
 # capture-requirements — Steps 3A.2.1 and 3A.2.2: baseline TORs
 
 Greenfield reads this before 3A.1 (each part skipped when Step 1 found its `CLAUDE.md` section
-missing); Brownfield reads it when a `CLAUDE.md` section was added after the baseline (3B.2).
+missing); Brownfield reads it when the UX Baseline section was added after the first capture (3B.2).
 
 Contents: 3A.2.1: Baseline Tool Hygiene TORs · 3A.2.2: Baseline UX TORs
 

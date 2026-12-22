@@ -49,7 +49,7 @@ greenfield files.
    yet. Keep it?"` with `["Keep the correction", "Change it", "Leave it for now"]`.
    - **Keep the correction** → run `tor-lifecycle keep <TOR> --by "<git config user.name>"`
      (it writes the record that says a person kept it), `tor-lifecycle validate` until `ok`,
-     commit both on this branch, and go to Step 5. The requirement text does not change. When a
+     commit both on this branch, and go to Step 5 (Quality Checks, `SKILL.md`). The requirement text does not change. When a
      description was also given, continue with it as a **Requested change** instead of stopping.
    - **Change it** → ask what it should say (or use the description) and continue as a
      **Requested change**: the new record is theirs, and the requirement leaves the list.
@@ -58,7 +58,7 @@ greenfield files.
 
    A requested change with no description: stop and ask for one
    (`/peak-workflow:capture-requirements <TOR-ID> <what should change>`). A requirement that is
-   not merged (L1) is edited freely — apply the description and skip to Step 5.
+   not merged (L1) is edited freely — apply the description and skip to Step 5 (Quality Checks, `SKILL.md`).
    When a requirement in the first two cases also has an open `pending` record, drop `Record as
    pending` from step 4's options (it is already pending) and do not offer `Uphold` — an uphold
    keeps today's text, which would endorse the unrecorded edit. A Restore writes no record, so say

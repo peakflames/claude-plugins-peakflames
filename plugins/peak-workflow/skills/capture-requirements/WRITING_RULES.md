@@ -1,8 +1,8 @@
 # capture-requirements — Steps 3A.2, 3A.2a and 3A.3: writing requirements and their IDs
 
-Read before writing or changing any requirement's text or making a TOR ID, in every mode. `doctor`,
-`quick-fix`, `wrapup-epic` and `start-epic` read 3A.2a (the outcome form) and 3A.2 (About the
-product) here.
+Read before writing or changing any requirement's text or making a TOR ID, in every mode. `doctor`
+reads 3A.2a (the outcome form) here; `quick-fix`, `wrapup-epic` and `start-epic` cite 3A.2a and 3A.2
+(About the product) by number.
 
 Contents: 3A.2: Requirement Derivation · 3A.2a: Specify the Outcome, Not the Wording or the Procedure · 3A.3: TOR ID Generation
 
