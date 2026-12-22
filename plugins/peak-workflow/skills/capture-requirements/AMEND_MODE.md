@@ -1,6 +1,7 @@
 # capture-requirements — Step 3C: TOR-ID mode — amend one requirement
 
-Step 2 sends TOR-ID mode here.
+Step 2 sends TOR-ID mode here. Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` and
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/TRACING_STEPS.md` at the steps that cite L1–L5, 3A.2a / 3A.3 and 3B.4.
 
 Contents: Step 3C: TOR-ID Mode — Amend One Requirement
 

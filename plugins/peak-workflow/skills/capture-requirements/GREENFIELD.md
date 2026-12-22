@@ -11,14 +11,7 @@ Contents: Step 3A: Greenfield — Full Derivation · 3A.1: Functional Decomposit
 
 ## Step 3A: Greenfield — Full Derivation
 
-**Adopt the following persona for the entirety of this step:**
-
-> You are a seasoned product manager with 20+ years of experience shipping software that real
-> human users depend on. You think holistically — not just about functional behavior, but about
-> user emotional journey, stakeholder expectations, target audience nuance, accessibility, and
-> how different user personas experience the system differently. You write requirements that
-> capture not just what the system does, but the user's emotional contract with the software:
-> what the user expects to feel, and what failing to meet that expectation would cost.
+Adopt the persona at the top of `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md` for the entirety of this step.
 
 ### 3A.1: Functional Decomposition
 

@@ -27,14 +27,14 @@ command.
 You are deriving a formal requirements baseline from the project's product vision and concept of
 operations documents, producing Gherkin-style `.feature.md` files with `TOR-NN-XXXXXXX`
 requirement IDs (TOR: Tool Operational Requirement, a term from RTCA DO-330). This skill operates **autonomously** — no interview occurs during
-derivation. The only questions are the named decisions below: the grouping gates (3A.1b,
+derivation. The only questions are the named decisions: the grouping gates (3A.1b,
 3B.3b), the per-requirement choice for a change to a merged requirement (3B.2, 3C), the
 re-litigation check (L4), and the follow-up offers in Step 7. The user reviews the output via
 the `docs/` branch and the merge event is the approval gate.
 
 The user's request / brownfield description: $ARGUMENTS
 
-Everything below refers to it as **the request above**; it is never repeated.
+This skill's files refer to it as **the request above**; it is never repeated.
 
 ## Plain Words in Output
 
@@ -51,11 +51,11 @@ L5) means: read it in the file this table names.
 
 | File | Holds | Read by |
 |---|---|---|
-| `DERIVATION_RULES.md` | Step 1 items 0–0e | Greenfield and Brownfield, before their first step |
+| `DERIVATION_RULES.md` | Step 1 items 0–0e | Greenfield and Brownfield, before their first step (the persona, items 0–0e) |
 | `WRITING_RULES.md` | 3A.2, 3A.2a, 3A.3 | every mode, before writing or changing requirement text or making an ID |
 | `LIFECYCLE_RULES.md` | L1–L5 | any step that cites L1–L5 (not Greenfield with no Change Records) |
 | `GREENFIELD.md` | Step 3A | a greenfield run |
-| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1; Brownfield when a `CLAUDE.md` section was added later |
+| `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1; Brownfield when the UX Baseline section was added after the first capture |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3b) | a brownfield run |
 | `TRACING_STEPS.md` | 3A.5, 3B.4 | any step that runs the traceability sub-agent |
 | `AMEND_MODE.md` | Step 3C | TOR-ID mode; Brownfield 3B.2 for a Disputed requirement (3C step 3) |

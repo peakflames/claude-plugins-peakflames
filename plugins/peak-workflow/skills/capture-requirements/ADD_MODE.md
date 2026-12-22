@@ -1,6 +1,7 @@
 # capture-requirements — Step 3E: Plan-step Add
 
-Step 2 sends Add mode here.
+Step 2 sends Add mode here. Read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` and
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/TRACING_STEPS.md` at the steps that cite L1–L5, 3A.2a / 3A.3 and 3B.4.
 
 ---
 
@@ -70,4 +71,6 @@ questions again.
    `validate`/`check`, and the outcome-form items for what item 1 wrote). Commit by path
    `docs(requirements): add <N> requirement(s) (plan <stamp>, step <id>)` with the plan's box
    ticked and its `Done:` line, `Refs #N` per the protocol, and ship it (ship mode as in 3D, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/REWORD_BATCH_MODE.md`).
-5. **Summary:** each new ID and how it joined (epic and verdict, or the step that will place it).
+5. **Summary:** each new ID and how it joined (epic and verdict, or the step that will place it), printed as
+   Step 7's Add-mode summary (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SUMMARY.md`, Step 7 summaries); its Next Step is the plan step's
+   orientation block.

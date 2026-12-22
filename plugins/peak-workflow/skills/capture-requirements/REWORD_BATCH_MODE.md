@@ -80,8 +80,8 @@ request", "Leave it on the branch"]`.
    `generalised_when` yet — that setting, as the template's decision 1 (each such entry then also
    carries its "keeping the procedure" block).
 4. **Independent check.** Start a fresh sub-agent with the Agent tool (`general-purpose`, never a
-   fork) — the session that drafted the entries never checks them itself. Give it the list, L3
-   step 4 and the requirements' current text; for every entry it:
+   fork) — the session that drafted the entries never checks them itself. Give it the list, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`
+   (L3 step 4) and the requirements' current text; for every entry it:
    - says where a "narrowing: yes" adds, tightens or generalises anything, or widens the set of things a
    clause covers (L3 step 4's test, old set against new), naming each
      generalised When;

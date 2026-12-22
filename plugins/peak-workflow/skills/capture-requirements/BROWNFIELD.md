@@ -1,8 +1,8 @@
 # capture-requirements — Step 3B: Brownfield — delta derivation
 
 Step 2 sends a brownfield run here. Before 3B.1 read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`
-(Step 1 items 0–0e) and `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2, 3A.2a, 3A.3). Its persona is the one
-`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/GREENFIELD.md` opens with.
+(the persona and Step 1 items 0–0e), `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2, 3A.2a, 3A.3) and, when the
+delta touches a merged requirement or Change Records exist, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md` (L1–L5).
 
 Contents: Step 3B: Brownfield — Delta Derivation · 3B.1: Source the Deltas · 3B.2: Map Against Existing Requirements · 3B.3: Assign IDs for New Requirements · 3B.3b: Brownfield Grouping Review Gate · 3B.4: Invoke Haiku Sub-Agent
 
@@ -10,7 +10,7 @@ Contents: Step 3B: Brownfield — Delta Derivation · 3B.1: Source the Deltas ·
 
 ## Step 3B: Brownfield — Delta Derivation
 
-Adopt the same seasoned-PM persona as 3A. Differences from greenfield:
+Adopt the same seasoned-PM persona as 3A (top of `DERIVATION_RULES.md`). Differences from greenfield:
 
 ### 3B.1: Source the Deltas
 

@@ -147,7 +147,7 @@ next to the middle steps.
     through its own entry point, fed through faked hardware (a sensor reading) or its command
     interface, and observed at faked hardware (a motor output) or the command interface. Calling
     one firmware function from the test is below level.
-  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
+  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`), a `# Safety` TOR, and the
     device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil` (a `tests/host` test
     may add cases); every other TOR in `tests/host`, plus `tests/hil` where the epic also wants it
     on the board.
@@ -175,7 +175,7 @@ next to the middle steps.
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
   against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
-  only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
+  only evidence (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`) — one per doubled OS dialog. Emulating a
   media query (`page.emulateMedia` for reduced motion) is not a double. A seam that draws
   another platform's chrome (Windows menus on a Mac run) still runs on the host's framework, which
   keeps the host's defaults (a role's accelerator, a menu bar that is always visible): a test
@@ -444,7 +444,7 @@ Rules:
   6. Continue the middle steps against the successor's Given/When/Then; the self-assessment checks
      the successor. Reconcile spec records a Spec Deviations row citing the record.
   7. Rewrite each vision or ConOps line that states the replaced detail, and each copied tracing
-     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5).
+     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/AMEND_MODE.md`).
   A split (several successors) applies items 3–5 to each successor.
 - **Implement as written** — continue; never narrow the Then clause to fit what was built (that
   is a Deferral gate event).
