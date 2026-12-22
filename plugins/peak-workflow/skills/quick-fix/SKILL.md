@@ -375,7 +375,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - **Operator-observed successor** (its block carries `# Verification: operator-observed`): its
      check is a checklist in `tests/manual/` (or `tests/hil/`), not an automated test — give the
      sub-agent those directories too, and ask the owner to perform the checklist now, as
-     `wrapup-epic` Step 1.2 item 7 does. A match is a PASS with the annotation
+     `wrapup-epic` Step 1.2 item 7 does (`${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/VERIFY_REQUIREMENTS.md`). A match is a PASS with the annotation
      `operator-observed: <their words>`, carried on its `Reverified:` commit body line. When nobody
      can look now, `--fail <successor> "NOT OBSERVED — <what a person must still do>"`: it shows
      under Left for Later in `status`, not as a failure to fix.
