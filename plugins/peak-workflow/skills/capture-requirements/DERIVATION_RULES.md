@@ -44,9 +44,9 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
    skeleton's hardware fault fixture or debug-build fault command decides how. Place the banner
    in the feature file of the capability that drives the output, directly after any baseline
    banners and before domain TORs. A hazard with no number the user gave (a limit, a time) gets
-   the TOR anyway: at the 3A.1b grouping gate, ask for the value in plain words and offer a
+   the TOR anyway: at the grouping gate (3A.1b; 3B.3b in brownfield), ask for the value in plain words and offer a
    conservative default — never drop the TOR. If the section is missing on such a product, warn
-   at 3A.1b and list the gap under Coverage Gaps. Safety TORs are never deferrable in
+   at that gate and list the gap under Coverage Gaps. Safety TORs are never deferrable in
    `start-epic` or `wrapup-epic`, so every one must be something this product's own software can
    do and a test can check: a row marked `Assumption — hardware, outside the software` (a thermal
    fuse, a limit switch) is **not** a TOR — when the row is marked `— confirmed by the owner`, list

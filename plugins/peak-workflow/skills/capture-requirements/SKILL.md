@@ -53,7 +53,7 @@ L5) means: read it in the file this table names.
 |---|---|---|
 | `DERIVATION_RULES.md` | Step 1 items 0–0e | Greenfield and Brownfield, before their first step (the persona, items 0–0e) |
 | `WRITING_RULES.md` | 3A.2, 3A.2a, 3A.3 | every mode, before writing or changing requirement text or making an ID |
-| `LIFECYCLE_RULES.md` | L1–L5 | any step that cites L1–L5 (not Greenfield with no Change Records) |
+| `LIFECYCLE_RULES.md` | L1–L5 | a run with Change Records, or one that changes, withdraws or extends a merged requirement (with no records, L4's search can only come back empty) |
 | `GREENFIELD.md` | Step 3A | a greenfield run |
 | `BASELINE_TORS.md` | 3A.2.1, 3A.2.2 | Greenfield before 3A.1 (unless both `CLAUDE.md` sections are missing); Brownfield when the UX Baseline section was added after the first capture |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3b) | a brownfield run |
@@ -159,7 +159,8 @@ entry's requirement is unclear. A missing or thin vision or ConOps is not a stop
    `docs/requirements/` path override (default is `docs/requirements/`). Do not re-read if
    already in context. Specifically capture, if present:
    - **`Tool Hygiene & Operability` section** — Project type and the active (non-`N/A`)
-     mechanism declarations. These drive the baseline TORs in Step 3A.2.1. Record the
+     mechanism declarations. These drive the baseline TORs in Step 3A.2.1; set
+     `tool_hygiene_section_present = true` when the section exists. Record the
      Project type; if the section is absent, infer it from the Tech Stack section
      (Electron / Tauri → Desktop app; web framework or "frontend" → Web app; otherwise treat the
      project as non-UI — CLI tool, Service, Library, or Embedded — and set

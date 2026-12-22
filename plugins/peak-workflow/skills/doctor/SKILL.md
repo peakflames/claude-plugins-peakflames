@@ -45,7 +45,8 @@ the same commit as its work and closes with the orientation block).
   `bundled`, which this audit reports with `copy` split into its forms `copy` (quoted copy),
   `label`, `layout` and `diagnostic` (an error or hint's wording) — is defined once, in
   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` Step 3A.2a (its table and "How to
-  write the outcome form").
+  write the outcome form"). The lifecycle rules it cites (L1, L3, L5) are in
+  `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`.
 - What a test may be — the levels, the doubles, citing, the over-testing kinds (`orphan`,
   `below-level`, `duplicate-case`, `same-level`, `overlap`), convert-then-delete, and the
   coverage guard — is defined once, in `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`,

@@ -2,9 +2,9 @@
 
 Step 2 sends a brownfield run here. Before 3B.1 read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`
 (the persona and Step 1 items 0–0e), `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2, 3A.2a, 3A.3) and
-`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md` (L1–L5): before 3B.1 when Change Records exist (L4 needs it), otherwise at
-3B.2, before the first input (from any 3B.1 source) that changes, withdraws or extends a merged
-requirement.
+`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md` (L1–L5): before 3B.1 when Change Records exist (L4 needs it), otherwise as
+soon as 3B.1 finds an input (from any of its sources) that changes, withdraws or extends a merged
+requirement — a Modified, Removed or Pending row, or a Modified or Removed `UX Changes` row.
 
 Contents: Step 3B: Brownfield — Delta Derivation · 3B.1: Source the Deltas · 3B.2: Map Against Existing Requirements · 3B.3: Assign IDs for New Requirements · 3B.3b: Brownfield Grouping Review Gate · 3B.4: Invoke Haiku Sub-Agent
 
@@ -83,7 +83,8 @@ existing TOR are skipped.
 - New requirements added to an **existing feature file**: keep that file's `{NN}`, generate
   fresh 7-char suffixes per 3A.3 rules.
 - New **functional area** with no existing file: assign `{NN}` = (highest existing feature
-  number + 1), create a new `.feature.md` file.
+  number + 1), create a new `.feature.md` file from `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/FEATURE_TEMPLATE.md`, keeping
+  the area capability-shaped, not layer-shaped (3A.1, `GREENFIELD.md`).
 - Append new `Scenario:` blocks at the **bottom** of the relevant feature file, under a new
   section banner (`FEATURE_TEMPLATE.md` "Brownfield Append Note"). A supersede successor goes in
   its predecessor's place instead (L5 choice 3). Never reorder scenarios; change a merged one

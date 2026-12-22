@@ -169,7 +169,7 @@ next to the middle steps.
   the test suite runs, test doubles and fixtures, lint or build output, repository layout, a
   release workflow that only static files describe — drives no running product, so no test of it
   is system level and none can be converted to one. It is not a requirement of the product
-  (capture-requirements 3A.2): route it to `/peak-workflow:capture-requirements <TOR>` to retire
+  (capture-requirements 3A.2, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): route it to `/peak-workflow:capture-requirements <TOR>` to retire
   it (the rule moves to `CLAUDE.md`) or to restate it as something the product does.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
