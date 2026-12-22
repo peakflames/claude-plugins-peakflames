@@ -55,7 +55,8 @@ Wait for the sub-agent to complete before proceeding to Step 4.
 
 Before invoking it, delete the tracing entries of every requirement retired or superseded in
 3B.2 yourself (their sources are already copied into the records). Then brief the sub-agent as
-in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
+in 3A.5 (its faked-boundary list names only the real-thing TORs this run wrote, and its static-SPA line
+appears only when this run wrote the backup round-trip TOR, Step 1 item 0e), but instruct it to **update only the affected `.feature.tracing.json` files**, to record
 `uncovered_source` gaps only for sources this run's inputs touch (older gaps are listed in the
 summary, not written), and: add
 entries for new and successor TOR IDs at the bottom of the `requirements` array, keep every

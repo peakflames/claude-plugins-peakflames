@@ -32,7 +32,7 @@ requirement must be:
 - **Observable from the outside** — black-box, testable without reading source code.
 - **Traceable** — maps to at least one of: a ConOps scenario step, a PV section/goal, or a
   legitimate implicit user expectation surfaced by the PM persona.
-- **Faked boundaries and the other Step 1 items** — also write the TORs Step 1 items 0, 0b, 0d
+- **Faked boundaries and the other Step 1 items** (Greenfield and Brownfield only; `DERIVATION_RULES.md`) — also write the TORs Step 1 items 0, 0b, 0d
   and 0e require (a sign-in provider's round-trip, a hazard's Safety TOR, each faked boundary's
   real-thing TOR, a static SPA's backup round-trip); derivation from the ConOps alone does not reach them.
 - **Not an idea already decided against** — run the re-litigation check (L4) once per

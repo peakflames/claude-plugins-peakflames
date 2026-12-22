@@ -3,7 +3,7 @@
 Step 2 sends a greenfield run here. Before 3A.1 read `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`
 (Step 1 items 0–0e), `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md` (3A.2, 3A.2a, 3A.3) and, unless Step 1 found
 both `CLAUDE.md` sections missing, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/BASELINE_TORS.md` (its placement rules shape the
-3A.1b grouping).
+3A.1b grouping; read 3A.2.2 only when `ux_baseline_section_present = true`).
 
 Contents: Step 3A: Greenfield — Full Derivation · 3A.1: Functional Decomposition · 3A.1b: Grouping Review Gate · 3A.2: Requirement Derivation · 3A.2a: Specify the Outcome, Not the Wording or the Procedure · 3A.2.1: Baseline Tool Hygiene TORs · 3A.2.2: Baseline UX TORs · 3A.3: TOR ID Generation · 3A.4: Write Feature Files · 3A.5: Invoke Haiku Sub-Agent for Traceability
 

@@ -88,7 +88,9 @@ is a data or install problem: print its output and stop.
    `(plan …, step …)`.
 1b. **Uncommitted work (TOR-ID, Reword Batch and Add modes, on any branch).** If `git status
    --porcelain` lists a change under `docs/requirements/`, `docs/product-vision-planning/` or
-   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs (Add mode: the file of an entry's `test <path::name>`), stop,
+   `docs/implementation-plan/`, or in a test file that names one of the request's TOR IDs (Add mode: each entry's `test <path::name>` file, the entries being in the plan step the request
+   names — their form is in `ADD_MODE.md`; Reword Batch: the IDs in the plan step's entries, or in the
+   review list for an Apply), stop,
    name those files and ask the user to commit or stash them first. Other uncommitted changes stay
    as they are (a new branch carries them, and this skill stages only its own files, by path).
 2. **TOR-ID, Reword Batch or Add mode, on `develop`, `main`, or `master`:** this change has a
