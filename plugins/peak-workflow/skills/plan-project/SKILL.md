@@ -292,7 +292,7 @@ The "Screens" column appears only when `screens_present = true` — omit it othe
 `S-NN` IDs the epic delivers, or `—` for an epic with no screen. Greenfield: every screen in `ux/screens.md`
 appears in exactly one row (the Application menu and Window rows go to the skeleton; `mockup`
 draws no wireframe for them). Brownfield: only screens new on this branch (rows of `ux/screens.md`
-absent at `git merge-base <base> HEAD`) need an owner; the Application menu and Window rows go to a change of
+absent at `git merge-base <base> HEAD`, `<base>` being `develop` > `main` > `master`) need an owner; the Application menu and Window rows go to a change of
 stack's skeleton (3B.3). A new epic that extends an existing screen
 may list it with `extends — <what changes>` in the States column of its spec's `## Screens` table (Step 5.2), so start-epic gets the wireframe;
 an `extends` row is not ownership and the screen trace ignores it.

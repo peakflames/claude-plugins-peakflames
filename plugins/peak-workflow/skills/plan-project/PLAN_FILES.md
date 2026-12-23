@@ -201,3 +201,5 @@ docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md
 ```
 
 Do **not** re-timestamp the file — the original timestamp is the discovery time and carries historical meaning. The `.processed` suffix is the "consumed" marker. If Step 3B.1 read a changelog this branch had already archived, or fell through to delta analysis, skip this step — there is nothing to archive.
+
+Proceed to Step 6.
