@@ -131,8 +131,8 @@ high); this is a recommendation, not enforced.
 6. **End**, when no step can run.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. A step
-     parked without an agent (item 4) has no recorded question: ask Continue Mode item 5's no-command
-     question for it (Done / Not yet), and on Done tick it as that item says. Each option's description says what it does; Decide
+     parked without an agent (item 4) has no question and is not asked here: the run report lists
+     it under what waits for the owner, and a later `/peak-workflow:doctor continue` asks it. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
      with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3 (a parked decision has no step to run: record the owner's answer as the template's "Recording an
      answer" says, with no "Choices made for you" line, then go back to item 3). Decide later leaves
