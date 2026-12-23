@@ -22,7 +22,8 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
      is waiting for wrapup — run /peak-workflow:wrapup-epic <id>; its Step 1.4b can amend the
      requirement there.`
    - **Edited before it was settled** — its `states` row has `historical_records`, or `check` has an
-     **A** finding for it → stop: `<TOR> changed after it was verified (<CR-IDs>) — decide whether
+     **A** finding for it (in Step 1 item 5's run; at Step 4 item 5, an A finding this branch
+     introduced is the edit being settled, not this rule) → stop: `<TOR> changed after it was verified (<CR-IDs>) — decide whether
      its meaning changed first with /peak-workflow:capture-requirements <TOR>.`
    - **Owning epic's sidecar is malformed** — a `check --json` finding C whose `path` is that
      epic's sidecar (`docs/implementation-plan/status/epic-<epic>.md`) → stop and print its
@@ -159,5 +160,5 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
    Supersede runs items 2a–2b as a supersede, then item 5 again. On a reword, item 5's subject
    names only the code change; with no code change, skip item 5's commit (5a's evidence commit is
    HEAD) and put the `Closes #<N>` trailer on this commit instead. A copy lift's narrowing
-   rewords share one record and one commit, `docs: reword <N> requirements to the outcome form,
+   rewords (or two rewords in one fix, one of them from a health-check Amend) share one record and one commit, `docs: reword <N> requirements to the outcome form,
    keeping their IDs (<CR-ID>)`, with one `Amends: <TOR> reworded (<CR-ID>)` line each.

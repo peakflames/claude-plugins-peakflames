@@ -238,7 +238,8 @@ owner approved it with the plan — print the numbered items as text and go on. 
        with `["Restore <TOR> from <base-branch>", "Amend <TOR> (owner approval)", "Stop"]`, dropping
        **Amend** when the rules would stop. **Restore** writes the block back from
        `tor-lifecycle text <TOR> --rev <base-branch>` (re-add a deleted one at its old position).
-       **Amend** is Step 1 item 6's approval of record; run its decision test on the block, then items
+       **Amend** is Step 1 item 6's approval of record; run its decision test (`AMENDMENTS.md`) on the
+       base block (`tor-lifecycle text <TOR> --rev <base-branch>`) against the edited one, then items
        2a–2b, re-run item 3, and resume here (a reword then takes item 5a after this commit) — the one
        permitted insertion into the plan. When Amend was dropped, also print
        `To change the requirement, run /peak-workflow:capture-requirements <TOR> <change> from
@@ -368,7 +369,7 @@ Exit plan mode and execute every item in the plan in order. Do not add, skip, or
 - Do **NOT** add or commit a test, a screenshot or any image — except a doctor convert batch's system-level tests and the test helpers they need, and a convention move's check script (Test-Batch Mode).
 - Do **NOT** modify any `.feature.md` or `.feature.tracing.json` file in `docs/requirements/`, or
   any epic sidecar, outside the amendment path (Step 1 item 6, plan items 2a, 2b, and 5a). That path changes
-  one requirement — or a copy lift's quoting set — never a Safety one, with the owner's approval
+  one requirement (and any a health-check Amend, Step 4 item 5, adds) — or a copy lift's quoting set — never a Safety one, with the owner's approval
   and a Change Record. A larger
   requirements change is not a quick fix — re-triage it with `/peak-workflow:triage`.
 - Do **NOT** change a Complete epic's `status:` line, or remove anything from its `requirements:`
