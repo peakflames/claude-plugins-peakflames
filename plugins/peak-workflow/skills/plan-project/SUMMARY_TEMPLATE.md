@@ -77,8 +77,8 @@ Safety one first) and each `Verification failed` or `Changed since verified` row
 and `/peak-workflow:wrapup-epic <id> reverify`. End with one line counting the other `check`
 findings (A, B, C, E) and pointing to `/peak-workflow:status` for them. Omit when there are none.
 
-**`CLAUDE.md` follow-ups.** Under Recommended Next Steps, list the follow-ups Step 5.2's `CLAUDE.md`
-paragraph names. Omit when there are none.
+**`CLAUDE.md` follow-ups.** Under Recommended Next Steps, list the follow-ups the `CLAUDE.md`
+paragraph in `SKILL.md`'s Step 5.2 names. Omit when there are none.
 
 **Planning PR body.** For the team path, write the body to a temporary file outside the
 repository (`mktemp`) and print its path in place of `<body-file>`. It lists each new epic as

@@ -1,6 +1,6 @@
 # plan-project — Step 3C: removal epics and task epics
 
-Read at Step 3C when `check` has an F finding with `kind: removal-missing`, or when the user names work with no requirement of its own — now or in Step 4's rounds. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`. `states` and `check` are the lifecycle reports Step 1 item 4b loads; `screens_present` is Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
+Read at Step 3C, when its stub in `SKILL.md` says. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`. `states` and `check` are the lifecycle reports Step 1 item 4b loads; `screens_present` is Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
 
 ---
 

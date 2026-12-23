@@ -35,16 +35,16 @@ current format.
 
 ## Files in this skill
 
-`SKILL.md` holds the guards, Steps 1–2, Step 3A, Step 4, Step 5.1, Steps 6–7 and Step 8.1. The rest is
+`SKILL.md` holds the guards, Steps 1–2, Step 3A, Step 4, Step 5.1, Step 5.2's reading and `CLAUDE.md` rules, Steps 6–7 and Step 8.1. The rest is
 in files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/<FILE>`, and in one reference shared with
 `start-epic`. A section cited by number (Step 3C, 5.2) lives in the file this table names; open it
 when the step you are on needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; Step 5.2, for the skeleton spec; start-epic Step 2, on a walking-skeleton epic |
+| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 2's Brownfield |
-| `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when `check` has a `removal-missing` finding or the user names a task epic (also in Step 4's rounds) |
+| `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when its stub's conditions hold (also in Step 4's rounds) |
 | `PLAN_FILES.md` | Steps 5.2–5.4: the spec, phase index, sidecar, README and stub templates; changelog archival | Step 5.2; Step 6.3, for a new epic |
 | `SUMMARY_TEMPLATE.md` | Step 8.2: the summary, Needs attention, the planning PR body, the brownfield wording | Step 8.2 |
 
@@ -248,9 +248,10 @@ Proceed to Step 3C.
 
 ## Step 3C: Removal Epics (Both Modes)
 
-Removal epics (one per `check` F finding with `kind: removal-missing`) and task epics (work the user
-names that has no requirement of its own, now or in Step 4's rounds): in
-`${CLAUDE_PLUGIN_ROOT}/skills/plan-project/REMOVAL_AND_TASK_EPICS.md`. Read it when either applies; otherwise proceed to Step 4.
+Removal epics, requirements that only state a removal, and task epics: in
+`${CLAUDE_PLUGIN_ROOT}/skills/plan-project/REMOVAL_AND_TASK_EPICS.md`. Read it when `check` has an F finding
+with `kind: removal-missing`, a live unassigned row is satisfied only by code being absent, or the
+user names work with no requirement of its own (now or in Step 4's rounds); otherwise proceed to Step 4.
 
 ## Step 4: Negotiate with the User
 
@@ -324,8 +325,9 @@ Create `docs/implementation-plan/session-handoffs/` if it doesn't exist, with an
 
 ### 5.2: Write Epic Specs
 
-The spec template, its conditional lines, Requirements Anchors and the quality checks: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/PLAN_FILES.md`. The walking-skeleton spec also follows
-`${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` (3A.1); read it again if it is no longer in context.
+The spec template, its conditional lines, Requirements Anchors and the quality checks: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/PLAN_FILES.md`. The walking-skeleton spec, and the spec of
+any epic that drives an output that moves or heats (its **Bench only**), also follow
+`${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`; read it again if it is no longer in context.
 
 **`CLAUDE.md` belongs to the skeleton and the owner.** No other epic spec asks for a `CLAUDE.md`
 edit beyond the `**Test directories:**` line — `/peak-workflow:autopilot` refuses one, and a

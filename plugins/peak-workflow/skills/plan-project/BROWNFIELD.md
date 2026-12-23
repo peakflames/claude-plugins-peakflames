@@ -77,7 +77,6 @@ built, run or tested (the changelog's Product Shape Change table, for example a 
 a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
 Started epic, its spec carries `**Walking skeleton:** yes`, and it alone updates `CLAUDE.md`'s
 Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
-Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec (no sheet: see its **Reference stacks**), and for the **Bench
-only** rule any new epic that drives an output that moves or heats follows.
+Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec (no sheet: see its **Reference stacks**).
 
 Proceed to Step 3C.
