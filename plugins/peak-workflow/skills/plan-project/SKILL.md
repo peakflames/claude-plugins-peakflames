@@ -312,7 +312,7 @@ an `extends` row is not ownership and the screen trace ignores it.
 
 Ask: "Approve this plan, or tell me what to adjust — merge epics, split epics, reorder, add, or remove."
 
-Iterate until the user approves. Maximum 3 rounds — if the user is still adjusting after 3 rounds, write what's agreed and note open items.
+A task epic the user names in a round is planned by Step 3C. Iterate until the user approves. Maximum 3 rounds — if the user is still adjusting after 3 rounds, write what's agreed and note open items.
 
 ## Step 5: Write the Implementation Plan
 
