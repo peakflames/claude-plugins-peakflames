@@ -215,7 +215,7 @@ kind	path	name	line	level	tors	verdict	note
 | `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only`, `checklist` (an operator-observed TOR covered by its `tests/manual` checklist only) or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
 
 A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
-"Reusing a previous run"). A batch's coverage guard looks a TOR up in the `cover` rows and reads
+"Reusing a previous run", in its `TESTS_AUDIT.md`). A batch's coverage guard looks a TOR up in the `cover` rows and reads
 one kept test to confirm it, instead of searching every test directory (quick-fix Step 1 item 5c, in its `TEST_BATCHES.md`).
 
 ---
@@ -243,7 +243,7 @@ mode** below):
 
 ### Delegated mode (a step agent under `continue --all`)
 
-The coordinating session starts one agent per step (doctor Continue Mode, `--all`). Its brief
+The coordinating session starts one agent per step (doctor Continue Mode, `--all`, in `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`). Its brief
 says `Delegated step` and names the plan, the step (or the reverify sub-box), the plan's
 Delegation line and its Standard for the agents, and it says:
 
@@ -291,7 +291,7 @@ means licence to push. The skill runs as items 1–3 say, and:
    reverse" for the new state (after an Apply: `reword it again, or supersede it, with
    /peak-workflow:capture-requirements <TOR>`).
 5. **Never answers a plan decision.** A decision under `## Decisions for the owner` is the
-   coordinator's to answer (doctor Continue Mode `--all`, item 1b); a step that finds a new one
+   coordinator's to answer (doctor Continue Mode `--all`, item 1b, in its `CONTINUE_MODE.md`); a step that finds a new one
    adds it there, unanswered, in its own commit, and says so in its report.
 6. **Reports** instead of printing the orientation block: its commits, the gates it ran and their
    results, the choices it made, and one last line — `DONE`, `PARKED: …`, `NEEDS AGENT: …` or

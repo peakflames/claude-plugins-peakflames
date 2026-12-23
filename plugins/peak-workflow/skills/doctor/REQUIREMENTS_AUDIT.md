@@ -77,7 +77,7 @@ order is only for the owner's attention):
 1. **Draft** — `/peak-workflow:capture-requirements Reword over-specified requirements — draft
    (plan <plan path>, step <id>)`, fresh context; its entries are one line per requirement:
    `<TOR> — <kinds>: <candidates, quoted> → <proposed outcome wording>[; second promise repeats
-   <TOR> | is its own]`. It writes the review list (`REWORD_REVIEW_TEMPLATE.md`) and changes no
+   <TOR> | is its own]`. It writes the review list (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/REWORD_REVIEW_TEMPLATE.md`) and changes no
    requirement.
 2. **Review** — a step with no command: the owner reads the list, answers its decisions and
    marks each entry; `/peak-workflow:doctor continue` asks whether it is done.

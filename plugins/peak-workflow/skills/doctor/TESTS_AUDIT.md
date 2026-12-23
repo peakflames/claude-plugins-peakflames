@@ -152,7 +152,7 @@ as cover, and the `# Safety` TOR's last `tests/hil` test). Helpers are not tests
 becomes a **convert** (the TOR needs a system-level test first) or is dropped to **Not
 batchable** with the reason.
 
-**Route by owning epic**, with the same table as Step 3 — Not Started, In Progress or Paused
+**Route by owning epic**, with the same table as Step 3 (`REQUIREMENTS_AUDIT.md`) — Not Started, In Progress or Paused
 → that epic (its wrapup will remove them, or edit its plan); Implemented → after
 `/peak-workflow:wrapup-epic <id>`; Complete, or no owner → **batchable**. An orphan has no
 owner and is batchable; so are a cite, a recite, a move and a tighten. **Converts never become an

@@ -67,7 +67,7 @@ link to it; each decision also defines its own terms, since it may be read alone
 
 The scope: $ARGUMENTS
 
-`continue` as the first word runs **Continue Mode** (below) and nothing else — after the Format
+`continue` as the first word runs **Continue Mode** (`CONTINUE_MODE.md`) and nothing else — after the Format
 Guard, which every mode runs first. `requirements` or
 `tests` as the first word limits the run to that part; blank runs both. A `#N` (or `issue N`)
 anywhere in the arguments names the **source issue** the audit is run for: the plan records it,
@@ -124,13 +124,13 @@ In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`.
    <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
    again — a new plan replaces it"]`, each option's description saying what it does in plain
    words (Continue — `runs step <id> now: <what>; no new audit`). Counts are of numbered steps
-   only: a step with sub-boxes is one step, done when its own box is ticked. Continue → run Continue Mode. Audit again → go on; the new
+   only: a step with sub-boxes is one step, done when its own box is ticked. Continue → run Continue Mode (`CONTINUE_MODE.md`). Audit again → go on; the new
    plan's header names the one it replaces, and Continue Mode reads only the newest. A review
    list (`rewording-review-*.md`) that was a step of the replaced plan and has no `Applied in`
    line is closed by the replacement: the new plan's header names it, and its requirements are
    audited again like any other.
    **Rows of an earlier run.** The newest `rows-*.tsv` beside a plan, with the commit its header
-   names, is the earlier run Step 3b's "Reusing a previous run" may draw on.
+   names, is the earlier run Step 3b's "Reusing a previous run" (`TESTS_AUDIT.md`) may draw on.
 1. Read `CLAUDE.md` at the repo root: the Project type, the `Test directories` line (or the
    directory the Tests command names), the Tests line, and the `Tool Hygiene & Operability` and
    `UX Baseline` sections — declared formats and platform conventions there are exact by 3A.2a.
@@ -168,7 +168,9 @@ changes nothing. They read independent files and write nothing, so a cheaper
 model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-workflow.toml`'s
 `[agents]` table sets `audit_model` or `audit_effort` (`inherit` and `default` mean "set
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
-files it reads, and the row format below. With few enough scenarios and files, read them
+files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` or `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`,
+whose Step 2 section holds its row format. Read each part's file the run covers before the launch:
+it also holds that part's Steps 3 or 3b and its Step 4 batches. With few enough scenarios and files, read them
 yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
 reading every one, and say in the report that the audit was sampled and which directories were.
@@ -178,7 +180,7 @@ reading every one, and say in the report that the audit was sampled and which di
 - **Tests workers** — one per test directory, or per about 40 files; given the TOR citation map.
 - **Second wave (optional)** — after the first returns, one worker per feature file whose TORs
   have more than one test in the rows, to judge `duplicate-case`, `same-level` and `overlap`
-  (below). Skip it only when no TOR has more than one test in the rows. First-wave workers do not
+  (Step 2's Tests, `TESTS_AUDIT.md`). Skip it only when no TOR has more than one test in the rows. First-wave workers do not
   judge duplicates, so their finding none is no reason to skip it.
 
 ### Requirements
@@ -431,7 +433,7 @@ when the plan is on the base branch (Solo) and its step 1 may run in this sessio
 - Options: `["Run step 1 now (recommended)", "Run every step now, each in a fresh agent
   (continue --all)", "Later — the plan is in the repo"]`
 
-On **Run every step now**, run Continue Mode's `--all`. On **Run step 1 now**, run it as Continue
+On **Run every step now**, run Continue Mode's `--all` (`CONTINUE_MODE.md`). On **Run step 1 now**, run it as Continue
 Mode step 5 does. The step's own skill asks for the
 owner's approval where it needs one; this question is not that approval. Otherwise end: the plan
 file is the memory, and `/peak-workflow:doctor continue` in any later session runs the next step.

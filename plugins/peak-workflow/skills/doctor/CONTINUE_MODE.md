@@ -57,7 +57,7 @@ step and combines the results, so it is best run on the strongest model at high 
 high); this is a recommendation, not enforced.
 
 1. **Start.** Items 1–2 above, then item 2 below (Leftovers) before anything is written. A plan
-   with no `**Delegation:**` line: ask Step 4's delegation question once and write the answer —
+   with no `**Delegation:**` line: ask Step 4's delegation question (`SKILL.md`) once and write the answer —
    `none — each step asks you` when the owner declines — with the owner's standard (the default text in
    `CLEANUP_PLAN_TEMPLATE.md`, or theirs), into the plan header in a `docs(doctor): delegation for
    plan <stamp>` commit. Note `git rev-parse origin/<base>` (when it exists) for item 5.
