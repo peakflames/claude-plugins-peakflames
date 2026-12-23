@@ -251,7 +251,8 @@ Proceed to Step 3C.
 Removal epics, requirements that only state a removal, and task epics: in
 `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/REMOVAL_AND_TASK_EPICS.md`. Read it when `check` has an F finding
 with `kind: removal-missing`, a live unassigned row is satisfied only by code being absent, or the
-user names work with no requirement of its own (now or in Step 4's rounds); otherwise proceed to Step 4.
+user names work with no requirement of its own — a pipeline, a toolchain upgrade, or a platform check
+re-running Complete epics on another system (now or in Step 4's rounds); otherwise proceed to Step 4.
 
 ## Step 4: Negotiate with the User
 
@@ -314,7 +315,7 @@ an `extends` row is not ownership and the screen trace ignores it.
 
 Ask: "Approve this plan, or tell me what to adjust — merge epics, split epics, reorder, add, or remove."
 
-A task epic the user names in a round is planned by Step 3C. Iterate until the user approves. Maximum 3 rounds — if the user is still adjusting after 3 rounds, write what's agreed and note open items.
+A task epic (a platform check included) the user names in a round is planned by Step 3C. Iterate until the user approves. Maximum 3 rounds — if the user is still adjusting after 3 rounds, write what's agreed and note open items.
 
 ## Step 5: Write the Implementation Plan
 
