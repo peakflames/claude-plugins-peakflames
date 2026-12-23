@@ -17,6 +17,7 @@ Read at Step 8.2, after the Commit Gate. Step numbers with no skill name are pla
 - [N] epic spec files across [M] phases (Requirements Anchors format)
 - CLAUDE.md — [Updated with document references / Already up to date]
 [Brownfield only, if a changelog was consumed:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` marked processed (`.processed` suffix appended)
+[Brownfield only, if no changelog was found:] - No discovery changelog handoff found — the delta is the unassigned rows of `states` (Step 3B.1)
 
 ### By the Numbers
 - Phases: [N]
