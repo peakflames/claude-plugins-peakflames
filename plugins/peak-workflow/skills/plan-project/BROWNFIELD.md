@@ -1,0 +1,87 @@
+# plan-project — Step 3B: Brownfield delta derivation
+
+Read at Step 3B, when Step 2 detects Brownfield. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`. `states` and `check` are the lifecycle reports Step 1 item 4b loads; `screens_present` is Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
+
+---
+
+## Step 3B: Brownfield — Delta Derivation
+
+### 3B.1: Load the Delta
+
+**Primary source — unprocessed discovery changelog:**
+```bash
+find docs/product-vision-planning/changelogs -name 'discovery-changelog-*.md' 2>/dev/null
+```
+
+- **Exactly one unprocessed changelog:** Read it. The "New Capabilities Identified" section is
+  the primary input. "Priority Signal" guides epic ordering. Remember this path for Step 5.4.
+- **None unprocessed, but this branch archived one.** `capture-requirements` (Step 6) archives
+  the changelog it consumed before this skill runs on the same `docs/` branch. List the
+  changelogs that are new since the branch started (`<base>`: `develop` > `main` > `master`):
+  ```bash
+  mb=$(git merge-base <base> HEAD)
+  for f in docs/product-vision-planning/changelogs/discovery-changelog-*.md.processed; do
+    [ -e "$f" ] && ! git cat-file -e "$mb:$f" 2>/dev/null && echo "$f"
+  done
+  ```
+  Read the newest one listed the same way — its "Priority Signal" orders the epics — and treat
+  the unassigned rows of `states` as the delta. It is already archived; Step 5.4 skips it.
+- **Two or more unprocessed changelogs:** STOP. Inform the user:
+  > Found {N} unprocessed discovery changelogs: {list filenames}
+  >
+  > Reconcile before continuing — delete superseded ones, or merge their "New Capabilities
+  > Identified" sections into a single changelog and delete the others. Then re-run
+  > `/peak-workflow:plan-project`.
+- **No changelog at all:** the delta is the unassigned rows of `states` (Step 1 item 4b). Note
+  in the Step 8 summary that no changelog handoff was found and TOR-delta analysis was used
+  instead.
+
+### 3B.2: Map TOR Deltas Against Existing Plan
+
+The unplanned TOR IDs are the unassigned rows of `states` (Step 1 item 4b). Read all existing
+epic specs to understand what has already been planned. For each unplanned TOR ID:
+- Does its functional area overlap an existing epic? → Consider adding to that epic if it is
+  Not Started and the whole-capability rule still holds. Flag for user confirmation.
+- Is it a supersede successor whose predecessor's epic (the epic whose `requirements:` lists the
+  old ID) is Complete? → It needs a new epic. When the code may already do what the successor
+  says, the epic can be small: verify the successor and retarget the tests that cite the old ID.
+- Is it genuinely new capability in a new area? → Add to the new epic list.
+
+Leave two kinds of unassigned row for Step 3C, never for an ordinary epic: a row that guards a
+`removal-missing` record (it states what must stay true once that record's code is gone — match
+the record's `title` and `keywords`), and a row satisfied only by code being absent.
+
+Also take each live row whose `state` is `Waived`: the epic in `waived_to` was meant to deliver it
+but does not list it. If that epic is Not Started and the TOR fits it under the whole-capability
+rule, propose adding the TOR to it — its anchors, sidecar `requirements:`, and a Description /
+Key Components line for the behavior (Step 6.3 item 1 mechanics). Otherwise, or if the user
+declines, plan it like any unassigned row. The Complete epic that waived it
+keeps it in its files; its `waived:` line means it is not an owner.
+
+**Never edit an epic that is not Not Started** — no spec, sidecar, or phase-index change to an In
+Progress, Paused, Implemented, or Complete epic. A Complete epic keeps the IDs it verified, even
+superseded ones.
+
+### 3B.3: Form New Epics
+
+Apply the same epic formation rules as greenfield (vertical slice per capability, the
+whole-capability rule from 3A.3, exclusive TOR ownership, ~4–20 TOR IDs as a sanity check — in
+brownfield a smaller epic is fine when no Not Started epic can take its requirements). New
+epics are added to the phase whose milestone they extend, or to a new phase when they open a new
+ConOps scenario. Appending rows to a phase index is always allowed; existing rows stay as they are.
+
+**Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
+
+**A change of stack gets its own walking skeleton.** When the delta changes how the project is
+built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
+a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
+Started epic, its spec carries `**Walking skeleton:** yes`, and it alone updates `CLAUDE.md`'s
+Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
+
+**`CLAUDE.md` belongs to the skeleton and the owner.** No other epic spec asks for a `CLAUDE.md`
+edit beyond the `**Test directories:**` line — `/peak-workflow:autopilot` refuses one, and a
+person reviews the file every later session follows. A command or note another epic establishes
+goes in `docs/architecture.md`; a `CLAUDE.md` change it implies is listed in the Step 8 summary
+as a follow-up for the owner.
+
+Proceed to Step 3C.
