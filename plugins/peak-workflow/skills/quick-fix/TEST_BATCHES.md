@@ -58,7 +58,7 @@ files cite.
    When the plan step has a `rows-<stamp>.tsv` beside it, its `cover` rows name the kept tests the
    audit found: confirm the candidate list agrees, read one kept test per TOR to confirm it still
    checks the whole Then, and read further only where they disagree — and its `Already without
-   cover` line (`CLEANUP_PLAN_TEMPLATE.md` defines it) names the TORs that had no cover before
+   cover` line (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` defines it) names the TORs that had no cover before
    this step: report them; their items do not fail the guard for a cover this step never had. For **each** item the args name, read the test(s) it deletes and
    list every TOR they cite plus the TOR(s) the entry names, then check the **Coverage guard** in `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`'s **Requirements-based
    tests** block: after the deletion, each such live TOR must keep the cover it counts, and a `# Safety`
@@ -127,4 +127,4 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
    No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 (`AMENDMENTS.md`) do not apply.
-6. **Ship** and **present next steps** as Step 4 items 6–7 (subject prefix `test`; no `Closes` trailer unless an issue number was given or the plan step is the plan's last). Next steps print any `Dropped:`, `Deferred:` and `Not carried over:` items and the CLAUDE.md hand edits. A plan step then prints the orientation block of `CLEANUP_PLAN_TEMPLATE.md`, read from the plan file after its own tick.
+6. **Ship** and **present next steps** as Step 4 items 6–7 (subject prefix `test`; no `Closes` trailer unless an issue number was given or the plan step is the plan's last). Next steps print any `Dropped:`, `Deferred:` and `Not carried over:` items and the CLAUDE.md hand edits. A plan step then prints the orientation block of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, read from the plan file after its own tick.
