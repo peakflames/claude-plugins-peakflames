@@ -99,7 +99,7 @@ limits above>.
   Entries:
 
   ```text
-  <one entry per line, in the hand-off's entry form>
+  <one entry per line, in the hand-off's entry form (doctor Step 4's batches, in its REQUIREMENTS_AUDIT.md and TESTS_AUDIT.md)>
   ```
 
   Already without cover: <TORs, or "none"> — only on a step that deletes or changes tests.

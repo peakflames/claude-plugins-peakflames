@@ -174,8 +174,8 @@ model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-w
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
 files it reads, and its part's file's path,
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
-a first-wave tests worker skips its Second wave paragraph); first-wave workers return rows, not
-verdicts, and second-wave workers return what that paragraph asks. Before the launch, decide which
+a first-wave tests worker skips its two second-wave paragraphs); first-wave workers return rows,
+not verdicts, and second-wave workers return what those two paragraphs ask. Before the launch, decide which
 test files reuse an earlier run's rows, as Step 3b's "Reusing a previous run" says: those go to no
 worker, and their `file` and `test` rows, without the verdict column, go straight to Step 3b and
 the second wave; every other file goes to a worker. With few enough scenarios and files, read the
@@ -352,7 +352,9 @@ Advisory plan: <size> — about <n> files per delete step, at most <c> requireme
 - `CLAUDE.md` `Tests:` → <the line as it should read, or "unchanged">
 ```
 
-**The plan.** Write `plan-<stamp>.md` from `CLEANUP_PLAN_TEMPLATE.md`: the run's commit, the
+**The plan.** Each step's command and entries take the forms of Step 4's Requirements batches
+(`${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`) and Tests batches (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`); re-read those
+sections when they are no longer in context. Write `plan-<stamp>.md` from `CLEANUP_PLAN_TEMPLATE.md`: the run's commit, the
 source issue, the batch size and answers (Step 4), the grouping rule, every level ruling the
 workers returned, one numbered step per batch in run order (tests first: a later lift then has
 fewer tests to retarget; the requirements steps after them), each `/peak-workflow:capture-requirements

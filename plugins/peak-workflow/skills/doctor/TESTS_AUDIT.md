@@ -71,7 +71,7 @@ checks (a test's name mirrors its Given/When/Then; there is no case-label conven
   of one TOR (faked and real hardware);
 - `overlap` — TOR A's test fully exercises TOR B.
 
-A test that checks a distinct case of its TOR (a normal case and a robustness case, per the
+In the second wave, a test that checks a distinct case of its TOR (a normal case and a robustness case, per the
 block) is **not** a duplicate. A deletion needs its survivor to check what the TOR's Then asks,
 not everything the deleted test did: the deleted test's checks beyond the TOR's Then (a payload
 key name, an extra field) are listed in its row as `Not carried over: <check>`, for the owner.
