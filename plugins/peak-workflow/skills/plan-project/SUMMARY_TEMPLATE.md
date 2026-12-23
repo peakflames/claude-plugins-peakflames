@@ -58,7 +58,7 @@ Read at Step 8.2, after the Commit Gate. Step numbers with no skill name are pla
    ```
 
 2. **Run `/peak-workflow:start-epic <id>`** to begin the first epic (use the 7-character ID from
-   the Epic column above). If you have not yet run `/peak-workflow:setup`, do that first —
+   the Self-Check table above). If you have not yet run `/peak-workflow:setup`, do that first —
    setup populates the Verification & Quality Gates section that `start` and `wrapup` depend on.
 
 3. Run `/peak-workflow:status` at any time to see the live Requirements Coverage dashboard

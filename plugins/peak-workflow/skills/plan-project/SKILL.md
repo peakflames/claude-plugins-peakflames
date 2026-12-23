@@ -43,7 +43,7 @@ when the step you are on needs the cited text.
 | File | Holds | Read by |
 |---|---|---|
 | `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
-| `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 2's Brownfield |
+| `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 3B (Brownfield, from Step 2) |
 | `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when its stub's conditions hold (also in Step 4's rounds) |
 | `PLAN_FILES.md` | Steps 5.2–5.4: the spec, phase index, sidecar, README and stub templates; changelog archival | Step 5.2; Step 6.3, for a new epic |
 | `SUMMARY_TEMPLATE.md` | Step 8.2: the summary, Needs attention, the planning PR body, the brownfield wording | Step 8.2 |

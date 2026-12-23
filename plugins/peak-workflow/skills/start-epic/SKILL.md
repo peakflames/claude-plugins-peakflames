@@ -400,7 +400,8 @@ Build the plan from:
 - For a task epic: its Done When items (Step 1 item 4a), each a middle step; for a platform
   check, also the checked requirements' Given/When/Then and the template's **Platform check** step
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
-- For a walking-skeleton epic: `references/walking-skeleton.md` (Step 2)
+- For a walking-skeleton epic: `references/walking-skeleton.md` (Step 2); each step built from it
+  names `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, to re-read after a context clear
 - The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this
