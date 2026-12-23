@@ -82,7 +82,7 @@ Follow these steps exactly:
    - Otherwise, treat the request as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
    - **Clearing retired citations.** Args starting `Clear the citations of` (printed by
      `capture-requirements` for a `removal = "tests"` retire, or a doctor plan step) — a
-     test-and-comment-only fix: remove each retired ID from the cites `tor-lifecycle sweep <ID>`
+     test-and-comment-only fix: remove each retired ID from the cites `tor-lifecycle sweep <ID>` (the helper, as item 5 calls it)
      lists. A test left citing no live TOR is not deleted here: label it `// Convention check:
      CLAUDE.md <section>` when it checks the rule the retired requirement stated and the owner
      keeps it (ask once for all, naming each), else list it as `orphan` for a doctor delete step.
@@ -95,7 +95,8 @@ Follow these steps exactly:
      `convert-tests-<first TOR suffix>` or `tighten-tests-<first TOR suffix>`. A plan step's
      entries are the lines of its entries block in the plan file; older hand-offs list them in the
      args after the colon. The amendment path (item 6) never applies — stop if item 3 stripped an
-     `— amends` suffix from the args. A request to lift a *procedure*, *over-constrained* or *bundled* detail is not a quick-fix
+     `— amends` suffix from the args, printing `A test batch changes no requirement: re-run it without
+     the — amends suffix, and amend <TOR> with /peak-workflow:capture-requirements <TOR>.` A request to lift a *procedure*, *over-constrained* or *bundled* detail is not a quick-fix
      either: print `/peak-workflow:capture-requirements <TOR>` and stop.
      **Entries.** How to read each entry the batch names is in `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/TEST_BATCHES.md`.
      For a test batch, item 5 prints one line per TOR the batch touches (`TOR-… — <state>`), not
@@ -262,7 +263,8 @@ owner approved it with the plan — print the numbered items as text and go on. 
      they need, which are its point.
    - Commit message subject: `fix: <one-line summary>` (for a lift that changes no code —
      a `/peak-workflow:doctor` copy-lift batch, or the first command of a split rename —
-     `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode item 5)
+     `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode item 5, and so does **Clearing retired
+     citations**, Step 1 item 3)
    - If a GitHub issue number was provided, append a trailer line: `Closes #<N>`. If no issue number, omit the trailer.
    - **A plan step** (Step 1 item 3) also stages the plan file with its box ticked and a `Done:`
      line under the step, and ends the body `Refs #N` (`Closes #N` when it ticks the plan's last

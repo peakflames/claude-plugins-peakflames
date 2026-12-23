@@ -65,7 +65,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
      successor ID now, in the same feature number — generate the 7-character suffix with `LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 7` and regenerate it while it is all digits or `git grep --untracked -q <suffix>` finds it anywhere (feature files and `docs/requirements/changes/` included) — so the plan's tests cite it from the
      start.
      Every successor (and every reworded block) is written in the **outcome form** (`capture-requirements`
-     Step 3A.2a): the state plus **one domain action**, a Then that asserts **only what the title
+     Step 3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): the state plus **one domain action**, a Then that asserts **only what the title
      promises** — no key, click or focus-move procedure unless the title is about it, no count, order,
      timing or internal detail the title does not promise, and one When/Then. When the block
      also holds a `procedure`, `over-constrained` or `bundled` detail, this path never lifts it:
