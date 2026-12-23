@@ -3579,7 +3579,7 @@ def run_cover(root: Path, deleted: list[str], tors: list[str], drops: list[tuple
               test_dirs: list[str]) -> dict:
     """For every TOR a batch's deletions cite (or that `tors` names): the citing lines left outside
     them. Candidates only — which of them check the whole Then, at a level the testing rule allows,
-    is the reader's judgement (quick-fix Step 1 item 5c)."""
+    is the reader's judgement (quick-fix Step 1 item 5c, in its TEST_BATCHES.md)."""
     if not test_dirs:
         raise DataError("no test directories: pass --tests or add a **Test directories:** line to CLAUDE.md")
     proc = _run_git(root, ["grep", "--untracked", "-n", "-I", "-z", "-w", "-E", r"TOR-[0-9]{2}-[A-Za-z0-9]{7}",

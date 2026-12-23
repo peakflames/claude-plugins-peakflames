@@ -50,10 +50,10 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
        outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
        wording>` above the question `"<N> requirements quote <old text>. Reword them to say what
        the screen tells the user instead of quoting its words, with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
-       and screens the args name>). Reword them to say what the screen tells the user instead?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one), the first option described as `rewrites <N> requirements in <feature files>; <same IDs, no test changes | new IDs, <n> tests renamed and <e> epics re-checked>` — "Fix the code
+       and screens the args name>). Reword them to say what the screen tells the user instead?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one), the first option described as `rewrites <N> requirements in <feature files>; <same IDs, no test changes | new IDs, <n> tests renamed and <e> epics re-checked>`, filled from the decision test below, run before asking — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
-     On **Lift all** or **Amend**, run the decision test as `capture-requirements` states it once
+     On **Lift all** or **Amend**, run the decision test (a copy lift ran it before asking: use that result) as `capture-requirements` states it once
      (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules", L3) on each
      current block vs its proposed one: **reword-eligible** → the amendment is a **reword**;
      **narrowing-eligible** (L3 step 4: it only removes detail or changes how it is reached — a quoted text

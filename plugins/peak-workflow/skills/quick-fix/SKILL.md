@@ -57,7 +57,7 @@ Step 4 item 2b) means: read it in the file this table names.
 | File | Holds | Read by |
 |---|---|---|
 | `TEST_BATCHES.md` | Step 1 item 3's test-batch **Entries**, Step 1 item 5c (coverage guard), Test-Batch Mode | a `/peak-workflow:doctor` delete, convert or tighten batch |
-| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request, a copy lift, a requirement found wrong; Step 4 item 5's Amend |
+| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request, a copy lift, a requirement found wrong; Step 4 item 5's health check, on an A / B finding |
 
 ---
 
@@ -108,7 +108,7 @@ Follow these steps exactly:
    hold on <platform>` instead, built there, then the platform check's reverify. Item
    6 sizes a fix that does change one. A doctor test batch is already sized: skip this rule.
 5. **Requirements in play.** The helper is always called as
-   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below);
+   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>` (written `tor-lifecycle` below and in the files beside this one);
    exit 2 or 3 from it is a data or install problem — print its output and stop. Run
    `tor-lifecycle states --json` and `tor-lifecycle check --json` once each. The fix's **requirements** are the TOR IDs the request
    names, plus those cited by the test functions and source lines the fix will change (not every
@@ -233,13 +233,14 @@ owner approved it with the plan — print the numbered items as text and go on. 
      with `blocking: true` (A, B, or C this branch introduced) blocks the commit until fixed — offer
      the fix for each, plus `Stop`:
      - **A / B** — a merged requirement was edited or deleted on this branch without a record.
-       Apply Step 1 item 6's eligibility rules (`AMENDMENTS.md`) first. Ask
+       Apply Step 1 item 6's eligibility rules (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/AMENDMENTS.md`) first. Ask
        `"<TOR> — <title> was edited on this branch without a Change Record. Restore it or amend it?"`
        with `["Restore <TOR> from <base-branch>", "Amend <TOR> (owner approval)", "Stop"]`, dropping
        **Amend** when the rules would stop. **Restore** writes the block back from
        `tor-lifecycle text <TOR> --rev <base-branch>` (re-add a deleted one at its old position).
-       **Amend** is Step 1 item 6's approval of record; run items 2a–2b, re-run item 3, and resume
-       here — the one permitted insertion into the plan. When Amend was dropped, also print
+       **Amend** is Step 1 item 6's approval of record; run its decision test on the block, then items
+       2a–2b, re-run item 3, and resume here (a reword then takes item 5a after this commit) — the one
+       permitted insertion into the plan. When Amend was dropped, also print
        `To change the requirement, run /peak-workflow:capture-requirements <TOR> <change> from
        <base-branch> after this branch merges.` **Stop** says: `Uncommitted changes remain on
        <branch>; restore the feature file (git restore --source <base-branch> <file>) or discard
