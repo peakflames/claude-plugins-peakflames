@@ -408,8 +408,8 @@ plan covers what is still to do`, and names each review list of that plan it clo
 (`Closes <rewording-review-…md>, not applied — the file stays as history`), as the template's
 header shows.
 
-**The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows and
-Step 3b's verdicts, with one `cover` row per live TOR the run read.
+**The rows.** Write `rows-<stamp>.tsv` as the template defines it, from the workers' rows, the rows reused
+from the earlier run (Step 2's launch), and Step 3b's verdicts, with one `cover` row per live TOR the run read.
 
 **Commit and ship.** Nothing to fix (no step, no decision) → write nothing; say so and stop.
 Otherwise:
