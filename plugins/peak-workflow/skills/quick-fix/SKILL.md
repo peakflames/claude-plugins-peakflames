@@ -32,7 +32,7 @@ Everything this skill prints to the owner follows
 what it costs, and define a plugin term (lift, supersede, reword, convert, cite) where it is
 first used.
 
-A quick-fix **adds no tests** and commits no screenshots. Requirements-based testing — levels, doubles, citing, and the coverage guard — is defined once, in the **Requirements-based tests** block of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`; this file cites it. The only tests a quick-fix writes are the system-level tests of a doctor *convert* batch (Test-Batch Mode below).
+A quick-fix **adds no tests** and commits no screenshots. Requirements-based testing — levels, doubles, citing, and the coverage guard — is defined once, in the **Requirements-based tests** block of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`; this file cites it. The only tests a quick-fix writes are the system-level tests of a doctor *convert* batch (Test-Batch Mode, in `TEST_BATCHES.md`).
 
 The user's request: $ARGUMENTS
 
@@ -89,7 +89,7 @@ Follow these steps exactly:
      Commit `test: clear the citations of <N> retired requirements (<CR-ID>)`; no reverify.
    - **Test batch.** Args starting `Remove redundant tests — batch` (a **delete batch**),
      `Convert tests to system level —` (a **convert batch**) or `Tighten partly testing tests` (a
-     **tighten batch**) come from `/peak-workflow:doctor`. Follow **Test-Batch Mode** (below)
+     **tighten batch**) come from `/peak-workflow:doctor`. Follow **Test-Batch Mode** (`TEST_BATCHES.md`)
      instead of Step 4's fix plan; slug `remove-redundant-tests-<k>` (`<k>` is the batch number, or
      a letter-ID step's own ID, `7a`),
      `convert-tests-<first TOR suffix>` or `tighten-tests-<first TOR suffix>`. A plan step's
@@ -233,7 +233,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
      with `blocking: true` (A, B, or C this branch introduced) blocks the commit until fixed — offer
      the fix for each, plus `Stop`:
      - **A / B** — a merged requirement was edited or deleted on this branch without a record.
-       Apply Step 1 item 6's eligibility rules first. Ask
+       Apply Step 1 item 6's eligibility rules (`AMENDMENTS.md`) first. Ask
        `"<TOR> — <title> was edited on this branch without a Change Record. Restore it or amend it?"`
        with `["Restore <TOR> from <base-branch>", "Amend <TOR> (owner approval)", "Stop"]`, dropping
        **Amend** when the rules would stop. **Restore** writes the block back from
@@ -254,11 +254,11 @@ owner approved it with the plan — print the numbered items as text and go on. 
      `git rm <path>`, and chain staging and the commit with `&&`, never `;`, so a failed stage
      stops the commit.
    - Never stage a screenshot or any image from item 1a, nor a new test file — except the new
-     system-level tests of a doctor convert batch (Test-Batch Mode item 3), and the test helpers
+     system-level tests of a doctor convert batch (Test-Batch Mode item 3, `TEST_BATCHES.md`), and the test helpers
      they need, which are its point.
    - Commit message subject: `fix: <one-line summary>` (for a lift that changes no code —
      a `/peak-workflow:doctor` copy-lift batch, or the first command of a split rename —
-     `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode below)
+     `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode item 5)
    - If a GitHub issue number was provided, append a trailer line: `Closes #<N>`. If no issue number, omit the trailer.
    - **A plan step** (Step 1 item 3) also stages the plan file with its box ticked and a `Done:`
      line under the step, and ends the body `Refs #N` (`Closes #N` when it ticks the plan's last

@@ -216,7 +216,7 @@ kind	path	name	line	level	tors	verdict	note
 
 A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
 "Reusing a previous run"). A batch's coverage guard looks a TOR up in the `cover` rows and reads
-one kept test to confirm it, instead of searching every test directory (quick-fix Step 1 item 5c).
+one kept test to confirm it, instead of searching every test directory (quick-fix Step 1 item 5c, in its `TEST_BATCHES.md`).
 
 ---
 

@@ -204,7 +204,7 @@ item 0's freshness check, so item 1 below reads the current `states`.
    **verify**: fresh `general-purpose` verifier sub-agents (never a fork), one per feature file of
    the adopted TORs, split again past 15 TORs, each given its TORs' Scenario blocks
    (`tor-lifecycle text <TOR>`), the repository root, the Test directories and test command from
-   `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b (`<base-branch>` there is this
+   `CLAUDE.md`, and the brief of `quick-fix` Step 4 item 2b (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/AMENDMENTS.md`; `<base-branch>` there is this
    branch's base). Under Delegated mode each verifier is a `NEEDS AGENT: verify the adopted
    requirements <TORs> — <that brief>`, in turn, never done inline.
 

@@ -8,7 +8,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
 
 ## Step 1 item 6: Amendment path
 
-6. **Amendment path?** It applies when the request above ends with `— amends <TOR-ID>[, <TOR-ID>…]
+6. **Amendment path?** It applies when the request (`SKILL.md`, **the request above**) ends with `— amends <TOR-ID>[, <TOR-ID>…]
    (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
    code. Settle it here, before the branch. Apply the rules below to **each** requirement; in a
@@ -41,7 +41,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
      changes no requirement and needs no reverify — a mechanical rename, sized on its own by item
      4a.
 
-   These are the **eligibility rules**; Step 4 item 5 reuses them.
+   These are the **eligibility rules**; Step 4 item 5's health check (`SKILL.md`) reuses them.
    - Ask with `AskUserQuestion` — always, even after a triage hand-off: this answer is the owner
      approval the record cites (`approved_by` is `git config user.name` — the person answering):
      - Question: `"<TOR> — <title> looks wrong: <why, one line>. Proposed: <new wording, one line, in the outcome form>. Amend it with this fix?"`

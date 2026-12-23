@@ -39,7 +39,7 @@ questions again.
    before, else the epic whose merge added the test (`git log --diff-filter=A --format=%h --
    <test file>`, then the merge that carries it), else none. By that epic's status:
    - **Complete:** one fresh verifier sub-agent per epic, with the brief of `quick-fix` Step 4
-     item 2b (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`; it checks each new requirement's Given/When/Then against the product and the
+     item 2b (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/AMENDMENTS.md`; it checks each new requirement's Given/When/Then against the product and the
      citing test), then — only after every epic's verifier has returned — one `tor-lifecycle mark <epic> --append <new>… --pass <new>…` (or
      `--fail <new> "<reason>"`) per epic. On a FAIL or CANNOT VERIFY result this branch may change no
      code, so the options are only "Ship it marked unverified" (`--fail` with the reason) and "Stop"
@@ -49,7 +49,7 @@ questions again.
      verifies it.
    - **Implemented:** add a no-command step in the plan — after the epic's `wrapup-epic` step, else
      before the Hand edits step ("after `/peak-workflow:wrapup-epic <epic>`: a fresh agent, with `quick-fix` Step 4 item 2b's
-     brief, verifies <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
+     brief (quick-fix's `AMENDMENTS.md`), verifies <TOR>, then `tor-lifecycle mark <epic> --append <TOR> --pass <TOR>`") — in this commit. With no
      plan (L5 Split outside a plan), print that step instead. Never edit an Implemented epic's spec or sidecar.
    - **No owning epic:** add one letter-ID step, right after this step, covering all the
      no-owner entries together, in this commit: `Adopt requirements — <what>`, its command `/peak-workflow:add adopt

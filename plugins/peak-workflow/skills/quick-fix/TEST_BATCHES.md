@@ -8,44 +8,44 @@ Contents: Step 1 item 3: Entries · Step 1 item 5c: Coverage guard · Test-Batch
 
 ## Step 1 item 3: Entries
 
-     **Entries.** An entry names one test as `path::<full test name>` — locate it by that name; a
-     trailing `@L<line>` is only a hint, since an earlier batch may have moved it — or a whole file
-     as a bare `path`. A template name (`%s`, `${…}`) is given as the literal source title,
-     placeholder as written; locate it by that title. A delete-batch entry ends `(<kind>[ + <kind>…]; N tests)`
-     for a whole file, `(<kind>; <TOR>[, <TOR>…])` for one test, `(orphan; no TOR)` for an orphan,
-     and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
-     are not named — item 5c finds them. A template-title entry stands for every case its
-     template generates. `(convention; owner decided)` is a convention check the plan records the
-     owner's decision to delete: delete it like any other entry. The other two convention answers
-     are entries too, and the plan holds the owner's answer, so never ask again:
-     - **convention keep** `(convention; keep — label <CLAUDE.md section>)`: put `// Convention
-       check: CLAUDE.md <section>` on the line above the test, clear any TOR ID in its cite
-       comments that it does not check (as **Clearing retired citations** does), run it and keep it.
-     - **convention move** `(convention; move — <script>)`: write the check as that script (a lint
-       or check script the project already runs, or a new one beside them), run the script, then
-       delete the test like a delete entry (item 2's cleanup applies). Wire it into the project's
-       check gate so it keeps running; the `CLAUDE.md` line naming the script goes in the plan's
-       Hand edits step (item 4 adds it there unless the plan already has it). The script is not a test, so the
-       no-new-tests rule does not apply to it. Recompute the step's counts and `empties` line.
+**Entries.** An entry names one test as `path::<full test name>` — locate it by that name; a
+trailing `@L<line>` is only a hint, since an earlier batch may have moved it — or a whole file
+as a bare `path`. A template name (`%s`, `${…}`) is given as the literal source title,
+placeholder as written; locate it by that title. A delete-batch entry ends `(<kind>[ + <kind>…]; N tests)`
+for a whole file, `(<kind>; <TOR>[, <TOR>…])` for one test, `(orphan; no TOR)` for an orphan,
+and `(helper check; <helper>)` for a helper check (deleted only with its helper); the kept tests
+are not named — Step 1 item 5c (below) finds them. A template-title entry stands for every case its
+template generates. `(convention; owner decided)` is a convention check the plan records the
+owner's decision to delete: delete it like any other entry. The other two convention answers
+are entries too, and the plan holds the owner's answer, so never ask again:
+- **convention keep** `(convention; keep — label <CLAUDE.md section>)`: put `// Convention
+  check: CLAUDE.md <section>` on the line above the test, clear any TOR ID in its cite
+  comments that it does not check (as Step 1 item 3's **Clearing retired citations** does, in `SKILL.md`), run it and keep it.
+- **convention move** `(convention; move — <script>)`: write the check as that script (a lint
+  or check script the project already runs, or a new one beside them), run the script, then
+  delete the test like a delete entry (Test-Batch Mode item 2's cleanup applies). Wire it into the project's
+  check gate so it keeps running; the `CLAUDE.md` line naming the script goes in the plan's
+  Hand edits step (Test-Batch Mode item 4 adds it there unless the plan already has it). The script is not a test, so the
+  no-new-tests rule does not apply to it. Recompute the step's counts and `empties` line.
 
-     Entries that change a kept test:
-     - **cite** `(cite <TOR>[, <TOR>…])`: add those TOR IDs in a comment on the line above the test,
-       never by renaming it (the block's **Citing**: above the `test.each` call for a parametrised
-       test); a TOR the entry marks `(in part)` keeps that mark. Run the test and keep it — a cite
-       is not a deletion and needs no guard check.
-     - **recite** `(recite <old> → <new>[ (in part)])`: replace the old ID with the new one the
-       same way — where the old ID is in the test's name, swap it inside the name (the one case a
-       name changes). The old TOR goes through the item 5c guard, since the wrong cite may have been
-       counted as its cover.
-     - **move** `move <path> → <dir>[ (expect <values>)]` — the entry starts with `move`, never a bare path, so it cannot be read as a whole-file deletion: `git mv` the file to that test directory (an older plan's `move` to the file's own directory moves nothing: read it as an expect), apply any `expect` part as below, and run it there.
-     - **expect** `expect <path>[::<name>] (<values>)`: make the test assert the literal values the
-       entry names instead of importing them from the product, run it, and run the deadcode
-       cleanup (Test-Batch Mode item 2) for the export it no longer imports.
-     - **tighten** `(tighten <TOR>: <what it must also assert>)`: add the named assertions to that
-       existing test — changing an existing test is not adding one — and drop its `(in part)` mark.
-     A convert entry reads `<TOR> (<level> test in <file>[; needs <computer>]; then remove <entry>,
-     …)`, followed by `also cited: <TOR> kept by <path::name>` lines for the other TORs its removed
-     files cite.
+Entries that change a kept test:
+- **cite** `(cite <TOR>[, <TOR>…])`: add those TOR IDs in a comment on the line above the test,
+  never by renaming it (the block's **Citing**: above the `test.each` call for a parametrised
+  test); a TOR the entry marks `(in part)` keeps that mark. Run the test and keep it — a cite
+  is not a deletion and needs no guard check.
+- **recite** `(recite <old> → <new>[ (in part)])`: replace the old ID with the new one the
+  same way — where the old ID is in the test's name, swap it inside the name (the one case a
+  name changes). The old TOR goes through the item 5c guard, since the wrong cite may have been
+  counted as its cover.
+- **move** `move <path> → <dir>[ (expect <values>)]` — the entry starts with `move`, never a bare path, so it cannot be read as a whole-file deletion: `git mv` the file to that test directory (an older plan's `move` to the file's own directory moves nothing: read it as an expect), apply any `expect` part as below, and run it there.
+- **expect** `expect <path>[::<name>] (<values>)`: make the test assert the literal values the
+  entry names instead of importing them from the product, run it, and run the deadcode
+  cleanup (Test-Batch Mode item 2) for the export it no longer imports.
+- **tighten** `(tighten <TOR>: <what it must also assert>)`: add the named assertions to that
+  existing test — changing an existing test is not adding one — and drop its `(in part)` mark.
+A convert entry reads `<TOR> (<level> test in <file>[; needs <computer>]; then remove <entry>,
+…)`, followed by `also cited: <TOR> kept by <path::name>` lines for the other TORs its removed
+files cite.
 
 ## Step 1 item 5c: Coverage guard
 
@@ -126,5 +126,5 @@ Replaces Step 4's items 1a–5a (its commit rules included: a convert batch stag
    - a delete batch whose N is 0 (convention keeps, cites, recites, file moves and expects only) uses the subject `test: update <M> kept tests (doctor batch k)`, M counting the tests changed; `k` is the step's batch number, or a letter-ID step's own ID (`7a`);
    - a plan step: `Refs #N` (or `Closes #N` on the plan's last step) when the plan names a source issue.
 
-   No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 do not apply.
+   No requirement text changes, so there is **no reverify**, and the Change Record, feature-file and sidecar rules of Step 1 item 6 (`AMENDMENTS.md`) do not apply.
 6. **Ship** and **present next steps** as Step 4 items 6–7 (subject prefix `test`; no `Closes` trailer unless an issue number was given or the plan step is the plan's last). Next steps print any `Dropped:`, `Deferred:` and `Not carried over:` items and the CLAUDE.md hand edits. A plan step then prints the orientation block of `CLEANUP_PLAN_TEMPLATE.md`, read from the plan file after its own tick.
