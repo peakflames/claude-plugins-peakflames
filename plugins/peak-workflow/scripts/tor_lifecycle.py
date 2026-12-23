@@ -325,7 +325,7 @@ class Stamp:
 
 
 GENERALISED_WHEN = ("narrowing", "supersede")  # the default first
-# [agents]: which model and effort doctor's agents use (doctor Step 2; Continue Mode --all).
+# [agents]: which model and effort doctor's agents use (doctor Step 2; Continue Mode --all, in doctor's CONTINUE_MODE.md).
 AGENT_MODELS = ("inherit", "opus", "sonnet", "haiku", "fable")
 AGENT_EFFORTS = ("default", "low", "medium", "high", "xhigh", "max")
 AGENT_KEYS = {"audit_model": AGENT_MODELS, "step_model": AGENT_MODELS,

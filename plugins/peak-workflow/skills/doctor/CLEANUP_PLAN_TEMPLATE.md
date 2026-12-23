@@ -1,5 +1,9 @@
 # Cleanup Plan Template — `/peak-workflow:doctor`
 
+Contents: The plan file (the plan's sections in a fenced block, then its decisions, Recording an
+answer and Choices made for you) · The rows file · Plan-step protocol (Delegated mode, Orientation
+block)
+
 A doctor run that finds anything to fix writes three files to `docs/doctor/doctor-cleanup/`, all
 named with the run's stamp (`date +%Y-%m-%d-%H-%M`):
 
@@ -39,7 +43,7 @@ medium> — under `continue --all`, each step's agent answers the skills' questi
 you by the standard below and lists every choice under "Choices made for you"; pushes, checklists
 you perform and the board stay with you. With no model or effort named, the agents use the
 coordinating session's. A run with other settings updates this line in its first commit.
-**Standard for the agents:** <the owner's words, e.g. "Not perfection: sensible tracing and
+**Standard for the agents:** <the owner's words; the default text, offered when asking: "Not perfection: sensible tracing and
 breadcrumbs. Lean requirements and tests. Tests exist mainly for user-facing behavior and
 critically important robustness.">
 
@@ -99,7 +103,7 @@ limits above>.
   Entries:
 
   ```text
-  <one entry per line, in the hand-off's entry form>
+  <one entry per line, in the hand-off's entry form (doctor Step 4's batches, in its REQUIREMENTS_AUDIT.md and TESTS_AUDIT.md)>
   ```
 
   Already without cover: <TORs, or "none"> — only on a step that deletes or changes tests.
@@ -215,7 +219,7 @@ kind	path	name	line	level	tors	verdict	note
 | `cover` | live TOR the run read | `-` | `-` | the TOR | `covered`, `partial`, `below-only`, `checklist` (an operator-observed TOR covered by its `tests/manual` checklist only) or `none` | the kept tests that check its whole Then, `path::name` separated by ` ; ` |
 
 A later run reuses a row only for a test file unchanged since `<short sha>` (doctor Step 3b,
-"Reusing a previous run"). A batch's coverage guard looks a TOR up in the `cover` rows and reads
+"Reusing a previous run", in its `TESTS_AUDIT.md`). A batch's coverage guard looks a TOR up in the `cover` rows and reads
 one kept test to confirm it, instead of searching every test directory (quick-fix Step 1 item 5c, in its `TEST_BATCHES.md`).
 
 ---
@@ -243,7 +247,7 @@ mode** below):
 
 ### Delegated mode (a step agent under `continue --all`)
 
-The coordinating session starts one agent per step (doctor Continue Mode, `--all`). Its brief
+The coordinating session starts one agent per step (doctor Continue Mode, `--all`, in `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`). Its brief
 says `Delegated step` and names the plan, the step (or the reverify sub-box), the plan's
 Delegation line and its Standard for the agents, and it says:
 
@@ -291,7 +295,7 @@ means licence to push. The skill runs as items 1–3 say, and:
    reverse" for the new state (after an Apply: `reword it again, or supersede it, with
    /peak-workflow:capture-requirements <TOR>`).
 5. **Never answers a plan decision.** A decision under `## Decisions for the owner` is the
-   coordinator's to answer (doctor Continue Mode `--all`, item 1b); a step that finds a new one
+   coordinator's to answer (doctor Continue Mode `--all`, item 1b, in its `CONTINUE_MODE.md`); a step that finds a new one
    adds it there, unanswered, in its own commit, and says so in its report.
 6. **Reports** instead of printing the orientation block: its commits, the gates it ran and their
    results, the choices it made, and one last line — `DONE`, `PARKED: …`, `NEEDS AGENT: …` or
@@ -341,7 +345,7 @@ the prompt, with one plain label line above it — never separator or marker lin
   ```
 
 Under `continue --all` a step agent prints no orientation block: the coordinating session prints
-the run report instead (doctor Continue Mode).
+the run report instead (doctor `continue --all` item 6, in `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`).
 
 When every box is ticked, say the plan is done instead, and name what is left outside it (the
 hand edits, a push).
