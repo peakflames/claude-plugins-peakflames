@@ -1,5 +1,9 @@
 # Cleanup Plan Template — `/peak-workflow:doctor`
 
+Contents: The plan file (the plan's sections in a fenced block, then its decisions, Recording an
+answer and Choices made for you) · The rows file · Plan-step protocol (Delegated mode, Orientation
+block)
+
 A doctor run that finds anything to fix writes three files to `docs/doctor/doctor-cleanup/`, all
 named with the run's stamp (`date +%Y-%m-%d-%H-%M`):
 

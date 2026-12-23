@@ -40,7 +40,7 @@ Nothing here audits or re-plans.
      work, and prints the orientation block (the template's **Plan-step protocol**).
    - **A step with no command** (a hand edit, an owner decision, a push) — print what the owner
      does, in plain words, and ask `"Step <id>: <what>. Is it done?"` with `["Done", "Not yet"]`.
-     Each option's description says what it does, with no bare term (`references/plain-words.md`):
+     Each option's description says what it does, with no bare term (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`):
      Done — `marks step <id> finished in the plan file and commits that file alone<, on <base> |
      on a branch for a pull request>`; Not yet — `changes nothing; step <id> stays next`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
      step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
@@ -128,12 +128,14 @@ high); this is a recommendation, not enforced.
      "Decide later" costs — and go on. A parked step that blocks no later step stops nothing.
 6. **End**, when no step can run.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
-     options verbatim, plus `Decide later`. Each option's description says what it does; Decide
+     options verbatim, plus `Decide later`. A step
+     parked without an agent (item 4) has no recorded question: ask Continue Mode item 5's no-command
+     question for it (Done / Not yet), and on Done tick it as that item says. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
      with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3 (a parked decision has no step to run: record the owner's answer as the template's "Recording an
      answer" says, with no "Choices made for you" line, then go back to item 3). Decide later leaves
      the step unticked and its branch in place.
-   - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
+   - **Print the run report**, in plain words (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it
        finished the first time (or after a park, a `NEEDS AGENT` or a rerun) — so runs can be
        compared by what each finished step took, with no guessed cost figures;

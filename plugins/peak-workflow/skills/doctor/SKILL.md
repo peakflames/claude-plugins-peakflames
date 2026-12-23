@@ -195,7 +195,7 @@ reading every one, and say in the report that the audit was sampled and which di
 Skipped when the run is `tests`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
 
 ### Tests
-In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`.
+Skipped when the run is `requirements`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`.
 
 ## Step 3: Route and Price — Requirements
 Skipped when the run is `tests`, except that Step 3b reads its route table. In
@@ -214,7 +214,8 @@ the ship-mode question when `git remote` lists no `origin`: Solo):
 
 - `"How much should one session take on? The audit found <d> test deletions in <f> files, <c>
   requirements to convert and <r> requirements to reword: Small makes <s1> steps, Medium <s2>,
-  Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`;
+  Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`; count each size's steps by Step 4's
+  Requirements and Tests batches (the part files, re-read when no longer in context);
 - `"Ship mode for every step — solo (local merge, no push) or team (push + PR)?"` — `["Team — push
   and open PR", "Solo — local merge only"]` (neutral, as `quick-fix` Step 2 asks it);
 - `"After each batch, run the full test suite too?"` — `["No — the kept and new tests only
