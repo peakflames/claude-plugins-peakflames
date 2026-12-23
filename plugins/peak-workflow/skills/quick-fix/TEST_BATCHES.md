@@ -1,6 +1,6 @@
 # quick-fix — doctor test batches: entries, coverage guard, Test-Batch Mode
 
-Read when Step 1 item 3 finds a test batch (args starting `Remove redundant tests — batch`, `Convert tests to system level —` or `Tighten partly testing tests`). Sections it cites by number are in files beside it: Step 1 items 1–5 (item 3's plan step, **Clearing retired citations** and test-batch recognition included), Steps 2–3, Step 4's items other than 2a, 2b and 5a, and Steps 5–6 in `SKILL.md`; Step 1 item 3's test-batch **Entries**, Step 1 item 5c and Test-Batch Mode in `TEST_BATCHES.md`; Step 1 item 6 and Step 4 items 2a, 2b and 5a in `AMENDMENTS.md`.
+Read when Step 1 item 3 finds a test batch (args starting `Remove redundant tests — batch`, `Convert tests to system level —` or `Tighten partly testing tests`). Sections it cites by number are in files beside it: Step 1 items 1–5 (item 3's plan step, **Clearing retired citations** and test-batch recognition included), Steps 2–3, Step 4's items other than 2a, 2b and 5a, and Steps 5–6 in `SKILL.md`; Step 1 item 3's test-batch **Entries**, Step 1 item 5c and Test-Batch Mode in `TEST_BATCHES.md`; Step 1 item 6 and Step 4 items 2a, 2b and 5a in `AMENDMENTS.md`. "The block" is the **Requirements-based tests** block of `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.
 
 Contents: Step 1 item 3: Entries · Step 1 item 5c: Coverage guard · Test-Batch Mode (items 1–6)
 
