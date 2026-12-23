@@ -19,7 +19,6 @@ ALLOWLIST = {
     "peak-workflow/add": (734, 49429),
     "peak-workflow/autopilot": (1397, 106603),
     "peak-workflow/discover": (600, 39112),
-    "peak-workflow/doctor": (866, 64032),
     "peak-workflow/mockup": (719, 41386),
     "peak-workflow/plan-project": (1013, 66723),
     "peak-workflow/setup": (1881, 122914),
