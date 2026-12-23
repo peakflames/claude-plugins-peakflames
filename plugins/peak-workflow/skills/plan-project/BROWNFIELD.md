@@ -80,10 +80,4 @@ Tech Stack, Local Environment, and Verification & Quality Gates sections for the
 Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec (no sheet: see its **Reference stacks**), and for the **Bench
 only** rule any new epic that drives an output that moves or heats follows.
 
-**`CLAUDE.md` belongs to the skeleton and the owner.** No other epic spec asks for a `CLAUDE.md`
-edit beyond the `**Test directories:**` line — `/peak-workflow:autopilot` refuses one, and a
-person reviews the file every later session follows. A command or note another epic establishes
-goes in `docs/architecture.md`; a `CLAUDE.md` change it implies is listed in the Step 8 summary
-as a follow-up for the owner.
-
 Proceed to Step 3C.
