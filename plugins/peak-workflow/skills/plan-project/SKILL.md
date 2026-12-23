@@ -37,12 +37,12 @@ current format.
 
 `SKILL.md` holds the guards, Steps 1–2, Step 3A, Step 4, Step 5.1, Steps 6–7 and Step 8.1. The rest is
 in files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/<FILE>`, and in one reference shared with
-`start-epic`. A step that cites a section by number (Step 3C, 5.2) means: read it in the file this
-table names.
+`start-epic`. A section cited by number (Step 3C, 5.2) lives in the file this table names; open it
+when the step you are on needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; start-epic Step 2, on a walking-skeleton epic |
+| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; start-epic Step 2, on a walking-skeleton epic |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 2's Brownfield |
 | `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when `check` has a `removal-missing` finding or the user names a task epic (also in Step 4's rounds) |
 | `PLAN_FILES.md` | Steps 5.2–5.4: the spec, phase index, sidecar, README and stub templates; changelog archival | Step 5.2; Step 6.3, for a new epic |
@@ -433,7 +433,7 @@ Do NOT perform a full CLAUDE.md audit — that is `/peak-workflow:setup`'s job. 
 `plan-project` is normally the last skill in the `discover` → `capture-requirements` →
 `plan-project` chain, and all three explicitly avoid auto-committing. That means by the time
 this step runs, the working tree can hold uncommitted output from **all three** stages — not
-just what this run wrote. The "Recommended Next Steps" merge/push commands below only act on
+just what this run wrote. The merge/push commands in 8.2's "Recommended Next Steps" (`SUMMARY_TEMPLATE.md`) only act on
 what is committed, so run this gate before presenting them:
 
 1. Run `git status --short`. If the working tree is clean, skip straight to 8.2.
