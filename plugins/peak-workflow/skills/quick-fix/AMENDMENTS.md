@@ -148,7 +148,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
 
 5a. **Reword <TOR>** (reword amendments only — omit otherwise). With no uncommitted change outside
    `docs/`, run the citing tests (`git grep -l -w <TOR> -- <Test directories>`; a test that cites by a `// Cites` comment above it runs with its whole file, not a name filter). All pass → edit the block
-   in place, write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
+   in place (after a health-check Amend it is already edited: keep that edit as the new block), write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
    `tor-lifecycle fingerprint` of the new block, `[evidence]` `commit` = `git rev-parse --short
    HEAD`, `result = "pass"`, `tests` = the citing files, and an `equivalence` sentence — why no
    plausible implementation passes one version and fails the other; for a **narrowing** reword,

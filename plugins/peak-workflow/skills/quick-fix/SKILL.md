@@ -240,7 +240,8 @@ owner approved it with the plan — print the numbered items as text and go on. 
        `tor-lifecycle text <TOR> --rev <base-branch>` (re-add a deleted one at its old position).
        **Amend** is Step 1 item 6's approval of record; run its decision test (`AMENDMENTS.md`) on the
        base block (`tor-lifecycle text <TOR> --rev <base-branch>`) against the edited one, then items
-       2a–2b, re-run item 3, and resume here (a reword then takes item 5a after this commit) — the one
+       2a–2b, re-run item 3, and resume here (a reword then takes item 5a after this commit: leave its feature file unstaged here, and its
+       finding, which item 5a settles, no longer blocks this commit) — the one
        permitted insertion into the plan. When Amend was dropped, also print
        `To change the requirement, run /peak-workflow:capture-requirements <TOR> <change> from
        <base-branch> after this branch merges.` **Stop** says: `Uncommitted changes remain on

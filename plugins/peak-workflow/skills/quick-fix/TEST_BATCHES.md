@@ -60,7 +60,7 @@ files cite.
    checks the whole Then, and read further only where they disagree — and its `Already without
    cover` line (`CLEANUP_PLAN_TEMPLATE.md` defines it) names the TORs that had no cover before
    this step: report them; their items do not fail the guard for a cover this step never had. For **each** item the args name, read the test(s) it deletes and
-   list every TOR they cite plus the TOR(s) the entry names, then check the **Coverage guard** in `PLAN_TEMPLATE.md`'s **Requirements-based
+   list every TOR they cite plus the TOR(s) the entry names, then check the **Coverage guard** in `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`'s **Requirements-based
    tests** block: after the deletion, each such live TOR must keep the cover it counts, and a `# Safety`
    TOR its last automated `tests/hil` test. Find candidates with `git grep --untracked -n -w <TOR>` over the Test
    directories, `tests/manual` and `tests/hil` (a checklist is matched by its file name
