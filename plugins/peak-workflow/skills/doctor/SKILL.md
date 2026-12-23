@@ -170,11 +170,11 @@ model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-w
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
 files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` or `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`,
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
-a first-wave tests worker skips its Second wave paragraph) and to return rows, not verdicts. A test
-file unchanged since an earlier run's rows goes to no worker: its `file` and `test` rows, without
-the verdict column, go straight to Step 3b and the second wave (Step 3b's "Reusing a previous run") —
-unless its old verdict was an orphan, a cite, a recite, a tighten or a convention check, whose
-details the rows do not keep: that file goes to a worker. Read each part's file the run covers in full before the launch: it also holds that
+a first-wave tests worker skips its Second wave paragraph); first-wave workers return rows, not
+verdicts, and second-wave workers return what that paragraph asks. Before the launch, decide which
+test files reuse an earlier run's rows, as Step 3b's "Reusing a previous run" says: those go to no
+worker, and their `file` and `test` rows, without the verdict column, go straight to Step 3b and
+the second wave; every other file goes to a worker. Read each part's file the run covers in full before the launch: it also holds that
 part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read the
 scenarios and test files yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
@@ -435,7 +435,8 @@ deletion — the audit never makes coverage worse and says so when it finds a ga
 
 Print the orientation block (`CLEANUP_PLAN_TEMPLATE.md`, read from the plan just written). Then,
 when the plan is on the base branch (Solo) and its step 1 may run in this session (its `Needs:` names no open decision or
-other computer, and it does not say `Fresh context` — Continue Mode items 3–4, `CONTINUE_MODE.md`), ask with
+other computer — Continue Mode item 3, `CONTINUE_MODE.md`; this session has run no plan step, so item
+4's `Fresh context` does not stop it), ask with
 `AskUserQuestion`:
 - Question: `"Run step 1 now (<what>, <counts>)?"`
 - Options: `["Run step 1 now (recommended)", "Run every step now, each in a fresh agent

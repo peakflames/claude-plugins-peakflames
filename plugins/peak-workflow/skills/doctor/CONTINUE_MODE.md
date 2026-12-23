@@ -130,8 +130,8 @@ high); this is a recommendation, not enforced.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
-     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3 (a parked decision has no step to run: record its answer as item 1b does, then
-     go back to item 3). Decide later leaves
+     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3 (a parked decision has no step to run: record the owner's answer as the template's "Recording an
+     answer" says, with no "Choices made for you" line, then go back to item 3). Decide later leaves
      the step unticked and its branch in place.
    - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it

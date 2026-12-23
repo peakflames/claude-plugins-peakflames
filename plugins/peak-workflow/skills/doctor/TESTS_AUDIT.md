@@ -175,14 +175,15 @@ every batch).
 
 **Reusing a previous run.** Rows from an earlier doctor run — its `rows-<stamp>.tsv` (Step 1
 item 0), whose header names the commit it ran on — may be reused only for a test file unchanged
-since then (`git diff --quiet <run-sha> -- <file>` exits 0): use those rows instead of reading
-the files (Step 2's launch says where they go); every other file is read again. Only the reading is reused — what each test
+since then (`git diff --quiet <run-sha> -- <file>` exits 0) whose rows the rows file keeps enough
+of: every row's verdict is `keep`, `helper-check`, or `delete:` `below-level`, `duplicate-case`,
+`same-level` or `overlap`, and every TOR they cite is live in Step 1's `states`. Use those rows
+instead of reading the file (Step 2's launch says where they go); every other file is read again —
+an orphan's matching TORs, a convention-check flag, a wrong cite's right TOR, a move's place or an
+expect's values, what is missing, and what a test needs are not in the rows. Only the reading is reused — what each test
 drives, cites and asserts; every verdict (keep, cite, delete, convert, helper check, convention
 check) is judged again against the current rule, since the rule may have changed since. The rows
-file's layout is the template's **The rows file**; pass only its `file` and `test` rows. A reused row
-that lacks what Step 3b judges from (an orphan's matching TORs, a convention-check flag, a wrong
-cite's right TOR, what is missing) has that test's file read again: Step 2's launch sends it to a
-worker.
+file's layout is the template's **The rows file**; pass only its `file` and `test` rows.
 
 ## Step 4: Tests batches
 
