@@ -91,8 +91,7 @@ skeleton's app shell and design system — no new component library, no new toke
 capability slice. For each epic, list every TOR ID assigned to it:
 - Copy the TOR ID verbatim from the feature file.
 - Set Feature File to the relative path from the repo root (e.g., `docs/requirements/01-cli.feature.md`).
-- Write no title: titles live only in the feature file. Wherever this skill shows a title (Step 4,
-  Step 6, the Step 8 summary and PR body), it comes from `states` or `tor-lifecycle titles`.
+- Write no title: titles live only in the feature file (Step 1 item 4b says where shown titles come from).
 
 If a TOR ID from the feature file cannot be assigned to any epic in the plan, that is a
 coverage gap — raise it in the Step 6 self-check, do not silently omit it.

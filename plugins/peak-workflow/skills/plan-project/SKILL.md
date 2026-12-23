@@ -37,7 +37,7 @@ current format.
 
 `SKILL.md` holds the guards, Steps 1–2, Step 3A, Step 4, Step 5.1, Step 5.2's reading and `CLAUDE.md` rules, Steps 6–7 and Step 8.1. The rest is
 in files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/<FILE>`, and in one reference shared with
-`start-epic`. A section cited by number (Step 3C, 5.2) lives in the file this table names; open it
+`start-epic`. A section cited by number (Step 3C, 5.3) lives in the file this table names; open it
 when the step you are on needs the cited text.
 
 | File | Holds | Read by |
@@ -83,7 +83,8 @@ Follow these steps exactly:
      tell you which old ID a successor replaces.
    - `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" check --json` → **`check`** (exit 0 and 1
      are both success). Its F findings with `kind: removal-missing` drive Step 3C.
-   Exit 2 or 3 from either: print the output and stop — it names the fix.
+   Exit 2 or 3 from either: print the output and stop — it names the fix. Wherever this skill shows
+   a title (Step 4, Step 6, the Step 8 summary and PR body), it comes from `states` or `tor-lifecycle titles`.
    Planning against a `Disputed` requirement (known to be wrong) is allowed, but list it in Step
    4 with "Disputed — resolve with `/peak-workflow:capture-requirements <TOR>` before starting
    this epic".
@@ -280,7 +281,7 @@ Present the full epic breakdown for approval. Do NOT write any files yet.
 | ... | ... | ... | ... | ... | ... | ... | ... |
 
 Mark a removal epic `(retires <CR-ID>)` in its Name cell. Under the table, list any Disputed
-requirement an epic would own (Step 1 item 4b).
+requirement an epic would own (Step 1 item 4b), and for a brownfield change of stack, what 3B.3 leaves to the user.
 
 The "Layers touched" column is how the user checks that slices are vertical — a domain epic
 showing a single layer is a sign the clustering slipped back to layers. Derive the layer names
