@@ -98,7 +98,7 @@ Mode item 3) means: read it in the file this table names.
 
 | File | Holds | Read by |
 |---|---|---|
-| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's Continue; Step 6's run-now answers |
+| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6's run-now answers; add's adopt form, for item 5's no-command tick |
 | `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers; Step 3b of a `tests` run, for Step 3's route table |
 | `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers; quick-fix's `TEST_BATCHES.md` and wrapup-epic's `TEST_CLEANUP.md`, for its tooling paragraph (by grep) |
 | `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 2, when reusing an earlier run's rows (**The rows file**); Step 4 (delegation Yes: the default Standard; the Tests batches' `Already without cover` line), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |
@@ -119,8 +119,8 @@ In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`.
 ## Step 1: Load Context
 
 0. **An open plan already?** When a `docs/doctor/doctor-cleanup/plan-*.md` has an unticked box
-   under `## Steps`,
-   ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
+   under `## Steps`, read `CONTINUE_MODE.md` and find the step its items 2–4 would run (the
+   `<id>` below), then ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
    <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
    again — a new plan replaces it"]`, each option's description saying what it does in plain
    words (Continue — `runs step <id> now: <what>; no new audit`). Counts are of numbered steps
@@ -171,8 +171,8 @@ nothing"). The second wave's workers are launched the same way. Each is given th
 files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` or `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`,
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
 a first-wave tests worker skips its Second wave paragraph) and to return rows, not verdicts. A test
-file unchanged since an earlier run's rows is given as those rows instead (Step 3b's "Reusing a
-previous run"). Read each part's file the run covers in full before the launch: it also holds that
+file unchanged since an earlier run's rows goes to no worker: its `file` and `test` rows, without
+the verdict column, go straight to Step 3b and the second wave (Step 3b's "Reusing a previous run"). Read each part's file the run covers in full before the launch: it also holds that
 part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read them
 yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
@@ -187,13 +187,14 @@ reading every one, and say in the report that the audit was sampled and which di
   judge duplicates, so their finding none is no reason to skip it.
 
 ### Requirements
-In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
+Skipped when the run is `tests`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
 
 ### Tests
 In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`.
 
 ## Step 3: Route and Price — Requirements
-In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
+Skipped when the run is `tests`, except that Step 3b reads its route table. In
+`${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
 
 ## Step 3b: Classify and Route — Tests
 Skipped when the run is `requirements`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`.
@@ -235,7 +236,7 @@ the answers and the grouping rule, so a later session can regroup the unticked s
 owner wants more or less per session.
 
 ### Requirements batches
-In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
+Skipped when the run is `tests`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`.
 
 ### Tests batches
 Skipped when the run is `requirements`. In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`.
@@ -431,7 +432,8 @@ deletion — the audit never makes coverage worse and says so when it finds a ga
 ## Step 6: Hand-off
 
 Print the orientation block (`CLEANUP_PLAN_TEMPLATE.md`, read from the plan just written). Then,
-when the plan is on the base branch (Solo) and its step 1 may run in this session, ask with
+when the plan is on the base branch (Solo) and its step 1 may run in this session (its `Needs:` names no open decision or
+other computer, and it does not say `Fresh context` — Continue Mode items 3–4, `CONTINUE_MODE.md`), ask with
 `AskUserQuestion`:
 - Question: `"Run step 1 now (<what>, <counts>)?"`
 - Options: `["Run step 1 now (recommended)", "Run every step now, each in a fresh agent

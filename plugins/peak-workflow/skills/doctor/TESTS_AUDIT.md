@@ -175,8 +175,8 @@ every batch).
 
 **Reusing a previous run.** Rows from an earlier doctor run — its `rows-<stamp>.tsv` (Step 1
 item 0), whose header names the commit it ran on — may be reused only for a test file unchanged
-since then (`git diff --quiet <run-sha> -- <file>` exits 0): give the workers those rows instead
-of the files; every other file is read again. Only the reading is reused — what each test
+since then (`git diff --quiet <run-sha> -- <file>` exits 0): use those rows instead of reading
+the files (Step 2's launch says where they go); every other file is read again. Only the reading is reused — what each test
 drives, cites and asserts; every verdict (keep, cite, delete, convert, helper check, convention
 check) is judged again against the current rule, since the rule may have changed since. The rows
 file's layout is the template's **The rows file**; pass only its `file` and `test` rows. A reused row
