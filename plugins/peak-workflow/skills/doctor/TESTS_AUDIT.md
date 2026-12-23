@@ -128,7 +128,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   **Requirements with no system level**: its subject is the project's tooling, or its only tests
   read static files) is never converted. One whose subject is the project's tooling is `not about
   the product` and takes the `not about the product` row's retire route (Step 3's table,
-  `REQUIREMENTS_AUDIT.md`: a capture-requirements retire, then a quick-fix `Clear the citations of …` step); one that only lacks a system-level test goes to
+  `REQUIREMENTS_AUDIT.md`: a capture-requirements retire, then a quick-fix `Clear the citations of …` step, the pair placed first among
+  the requirements steps as Step 4's Requirements batches end by saying); one that only lacks a system-level test goes to
   Not batchable with `/peak-workflow:capture-requirements <TOR>` (restate it as product behavior,
   or retire it).
 - **recite** — a test that cites a TOR whose promise it does not check, but checks another live
