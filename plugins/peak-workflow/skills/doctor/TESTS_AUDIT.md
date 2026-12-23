@@ -181,7 +181,8 @@ drives, cites and asserts; every verdict (keep, cite, delete, convert, helper ch
 check) is judged again against the current rule, since the rule may have changed since. The rows
 file's layout is the template's **The rows file**; pass only its `file` and `test` rows. A reused row
 that lacks what Step 3b judges from (an orphan's matching TORs, a convention-check flag, a wrong
-cite's right TOR, what is missing) has that test's file read again.
+cite's right TOR, what is missing) has that test's file read again: Step 2's launch sends it to a
+worker.
 
 ## Step 4: Tests batches
 

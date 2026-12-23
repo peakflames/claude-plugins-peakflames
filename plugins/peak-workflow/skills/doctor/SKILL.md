@@ -101,7 +101,7 @@ Mode item 3) means: read it in the file this table names.
 | `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6's run-now answers; add's adopt form, for item 5's no-command tick |
 | `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers; Step 3b of a `tests` run, for Step 3's route table |
 | `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers; quick-fix's `TEST_BATCHES.md` and wrapup-epic's `TEST_CLEANUP.md`, for its tooling paragraph (by grep) |
-| `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 2, when reusing an earlier run's rows (**The rows file**); Step 4 (delegation Yes: the default Standard; the Tests batches' `Already without cover` line), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |
+| `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 2's launch, when reusing an earlier run's rows (**The rows file**, as Step 3b's "Reusing a previous run" says); Step 4 (delegation Yes: the default Standard; the Tests batches' `Already without cover` line), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |
 
 ---
 
@@ -172,9 +172,11 @@ files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIR
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
 a first-wave tests worker skips its Second wave paragraph) and to return rows, not verdicts. A test
 file unchanged since an earlier run's rows goes to no worker: its `file` and `test` rows, without
-the verdict column, go straight to Step 3b and the second wave (Step 3b's "Reusing a previous run"). Read each part's file the run covers in full before the launch: it also holds that
-part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read them
-yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
+the verdict column, go straight to Step 3b and the second wave (Step 3b's "Reusing a previous run") —
+unless its old verdict was an orphan, a cite, a recite, a tighten or a convention check, whose
+details the rows do not keep: that file goes to a worker. Read each part's file the run covers in full before the launch: it also holds that
+part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read the
+scenarios and test files yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
 reading every one, and say in the report that the audit was sampled and which directories were.
 
