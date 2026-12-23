@@ -43,7 +43,8 @@ Nothing here audits or re-plans.
      Each option's description says what it does, with no bare term (`${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`):
      Done — `marks step <id> finished in the plan file and commits that file alone<, on <base> |
      on a branch for a pull request>`; Not yet — `changes nothing; step <id> stays next`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
-     step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
+     step <id> — <what>` (with the plan's `Refs #N` line, or `Closes #N` when it ticks the plan's last box — the template's
+     Plan-step protocol item 3), on the base branch in
      Solo ship mode or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team
      mode (its Step 4 item 6, `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`); then print the orientation block. On Not yet, change nothing and commit nothing: print
      the orientation block with this step still next, and stop. Never push in Solo mode, and never
@@ -70,7 +71,8 @@ high); this is a recommendation, not enforced.
    placeholders) with a line under `## Choices made for you`, all in one `docs(doctor): decisions
    answered for <owner>` commit of the plan, and only then picks steps. A decision that is owner
    only by Delegated mode's rules (a `# Safety` change, no recommended answer the Standard
-   settles, anything needing a person's hands or eyes) is not answered: it becomes a parked gate,
+   settles, anything needing a person's hands or eyes) is not answered: it becomes a parked gate (its
+   question is the decision's own, its options the decision's answers),
    asked at item 6 with the others. A decision a step adds during the run is answered the same
    way before the next pick. Answering decisions is the coordinator's one write besides the
    Delegation line: it still does no step's work.
