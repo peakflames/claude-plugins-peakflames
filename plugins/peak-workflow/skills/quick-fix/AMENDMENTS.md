@@ -51,7 +51,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
        outcome form`) asks once for all: print each `<TOR> — <title>: <quoted text> → <outcome
        wording>` above the question `"<N> requirements quote <old text>. Reword them to say what
        the screen tells the user instead of quoting its words, with this fix?"` (singular wording for one) (a doctor batch: `"<N> requirements quote UI wording (<the texts
-       and screens the args name>). Reword them to say what the screen tells the user instead?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one), the first option described as `rewrites <N> requirements in <feature files>; <same IDs, no test changes | new IDs, <n> tests renamed and <e> epics re-checked>`, filled from the decision test below, run before asking — "Fix the code
+       and screens the args name>). Reword them to say what the screen tells the user instead?"`) with `["Lift all <N> (owner approval)", "Stop"]` (`Lift it (owner approval)` for one), the first option described as `rewrites <N> requirements in <feature files>; <same IDs, no test changes | new IDs, <n> tests renamed and <e> epics re-checked>` (a mixed lift gives both, `<r> keep their IDs; <s> new IDs, …`), filled from the decision test below, run before asking — "Fix the code
        only" would leave them quoting text the product no longer shows.
 
      On **Lift all** or **Amend**, run the decision test (a copy lift ran it before asking: use that result) as `capture-requirements` states it once
@@ -148,7 +148,7 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
 
 5a. **Reword <TOR>** (reword amendments only — omit otherwise). With no uncommitted change outside
    `docs/`, run the citing tests (`git grep -l -w <TOR> -- <Test directories>`; a test that cites by a `// Cites` comment above it runs with its whole file, not a name filter). All pass → edit the block
-   in place (after a health-check Amend it is already edited: keep that edit as the new block), write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
+   in place (after a health-check Amend, to the block Step 4 item 5 saved), write the `reword` record per item 2a (`from` = the old fingerprint, `to` =
    `tor-lifecycle fingerprint` of the new block, `[evidence]` `commit` = `git rev-parse --short
    HEAD`, `result = "pass"`, `tests` = the citing files, and an `equivalence` sentence — why no
    plausible implementation passes one version and fails the other; for a **narrowing** reword,

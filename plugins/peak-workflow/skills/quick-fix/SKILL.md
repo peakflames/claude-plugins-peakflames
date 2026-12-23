@@ -57,7 +57,7 @@ Step 4 item 2b) means: read it in the file this table names.
 | File | Holds | Read by |
 |---|---|---|
 | `TEST_BATCHES.md` | Step 1 item 3's test-batch **Entries**, Step 1 item 5c (coverage guard), Test-Batch Mode | a `/peak-workflow:doctor` delete, convert or tighten batch |
-| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request, a copy lift, a requirement found wrong; Step 4 item 5's health check, on an A / B finding |
+| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request (not a test batch, which stops at item 3), a copy lift, a requirement found wrong; Step 4 item 5's health check, on an A / B finding |
 
 ---
 
@@ -240,8 +240,9 @@ owner approved it with the plan — print the numbered items as text and go on. 
        `tor-lifecycle text <TOR> --rev <base-branch>` (re-add a deleted one at its old position).
        **Amend** is Step 1 item 6's approval of record; run its decision test (`AMENDMENTS.md`) on the
        base block (`tor-lifecycle text <TOR> --rev <base-branch>`) against the edited one, then items
-       2a–2b, re-run item 3, and resume here (a reword then takes item 5a after this commit: leave its feature file unstaged here, and its
-       finding, which item 5a settles, no longer blocks this commit) — the one
+       2a–2b, re-run item 3, and resume here (a reword: save the edited block to a scratch file and restore the
+       base block, `tor-lifecycle text <TOR> --rev <base-branch>`, so this commit carries no edit to it;
+       item 5a, after this commit, writes the saved block back as the new one) — the one
        permitted insertion into the plan. When Amend was dropped, also print
        `To change the requirement, run /peak-workflow:capture-requirements <TOR> <change> from
        <base-branch> after this branch merges.` **Stop** says: `Uncommitted changes remain on
