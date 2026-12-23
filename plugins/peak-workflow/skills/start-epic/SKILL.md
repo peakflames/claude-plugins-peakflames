@@ -227,7 +227,7 @@ Follow these steps exactly:
     - (c) the shadcn MCP tools (`mcp__shadcn__*`), if present.
 
     Exclude peak-workflow's own skills, test tools (`playwright-cli`), and migration skills (e.g. `migrate-radix-to-base`) — they change the component base, not the design; invoke one only in an epic whose spec explicitly calls for that migration. Record each skill by its exact invocable name (e.g. `frontend-design:frontend-design`).
-    - **shadcn project missing its tooling.** If `CLAUDE.md` has a `**shadcn tooling:**` line (without `not installed yet`) but the session lists no `shadcn` skill or no `mcp__shadcn__*` tools, the Design pass step says: *"shadcn tooling is part of this project but not loaded — restart Claude Code and approve the `shadcn` server before the next epic."* If the stack uses shadcn (a `components.json` exists) and `CLAUDE.md` has no such line, or the line says `not installed yet` (setup's install failed, or the project predates this), the step lists the install — `bunx skills add shadcn/ui -a claude-code -y --copy` plus the `.mcp.json` entry `"shadcn": { "command": "bunx", "args": ["--bun", "shadcn@latest", "mcp"] }` — with *"install, then restart before the next epic"*. Never install mid-epic (the tooling only loads in a new session) — except in the walking skeleton, whose plan installs it (`/peak-workflow:plan-project`) for the epics after it.
+    - **shadcn project missing its tooling.** If `CLAUDE.md` has a `**shadcn tooling:**` line (without `not installed yet`) but the session lists no `shadcn` skill or no `mcp__shadcn__*` tools, the Design pass step says: *"shadcn tooling is part of this project but not loaded — restart Claude Code and approve the `shadcn` server before the next epic."* If the stack uses shadcn (a `components.json` exists) and `CLAUDE.md` has no such line, or the line says `not installed yet` (setup's install failed, or the project predates this), the step lists the install — `bunx skills add shadcn/ui -a claude-code -y --copy` plus the `.mcp.json` entry `"shadcn": { "command": "bunx", "args": ["--bun", "shadcn@latest", "mcp"] }` — with *"install, then restart before the next epic"*. Never install mid-epic (the tooling only loads in a new session) — except in the walking skeleton, whose plan installs it (`references/walking-skeleton.md`, read at Step 2) for the epics after it.
     - **None found:** carry `none installed` and the hint *"Install `frontend-design@claude-plugins-official` for stronger visual design."* This never blocks.
 
     Carry the list into Step 4's Design pass step.
@@ -247,6 +247,9 @@ Proceed with the implementation, using git history and the current codebase to d
 ## Step 2: Verify Prerequisites
 
 Check the epic's Dependencies section (from the phase index row loaded in Step 1). For each prerequisite epic, verify that `docs/implementation-plan/status/epic-<dep-id>.md` has `status: Implemented` or `status: Complete` (both mean the code exists). If any dependency is not met, inform the user and suggest which epic to start instead.
+
+**Walking skeleton — build rules.** On a spec with `**Walking skeleton:** yes` (or phase 1's first epic, with no dependencies), read
+`${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` before planning; the plan follows it.
 
 **Walking skeleton — values that cost money or follow team policy.** Before planning, list the
 `CLAUDE.md` values this epic resolves that are a CI, hosting, or email delivery provider (from the
@@ -397,6 +400,8 @@ Build the plan from:
 - For a task epic: its Done When items (Step 1 item 4a), each a middle step; for a platform
   check, also the checked requirements' Given/When/Then and the template's **Platform check** step
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
+- For a walking-skeleton epic: `references/walking-skeleton.md` (Step 2); each step built from it
+  names its absolute path (`${CLAUDE_PLUGIN_ROOT}` filled in, as for PLAN_TEMPLATE's placeholders), to re-read after a context clear
 - The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this

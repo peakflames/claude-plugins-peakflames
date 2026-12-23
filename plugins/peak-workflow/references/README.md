@@ -1,7 +1,8 @@
 # Reference Stacks
 
-(Also here: [`plain-words.md`](plain-words.md), the output rule `capture-requirements`, `doctor`,
-`quick-fix` and `wrapup-epic` share — not a stack sheet.)
+(Also here, not stack sheets: [`plain-words.md`](plain-words.md), the output rule `capture-requirements`,
+`doctor`, `quick-fix` and `wrapup-epic` share; and [`walking-skeleton.md`](walking-skeleton.md), the
+walking-skeleton build rules `plan-project` and `start-epic` share.)
 
 Reference sheets for the three application shapes peak-workflow builds most often. For a **new**
 project they are the recommended stack `/setup` offers and the blueprint `/plan-project` builds
@@ -68,7 +69,7 @@ sheet only, where it runs `tests/api`; plus
 all three).
 `setup` and `plan-project` quote those script names in their quality-gate and verification
 defaults, so a change to a sheet's `package.json` section means updating the matching lines in
-`skills/setup/SKILL.md` and `skills/plan-project/SKILL.md` in the same commit. On the web sheet
+`skills/setup/SKILL.md` and `references/walking-skeleton.md` in the same commit. On the web sheet
 `check` calls `bun run test`, never bare `bun test`, which would also collect the Playwright specs;
 on the static and desktop sheets `check` is typecheck + lint + deadcode and runs no `bun test`.
 

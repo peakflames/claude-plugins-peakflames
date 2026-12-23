@@ -294,8 +294,9 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
 - Claude Code loads only `SKILL.md`. Every other Markdown file in the folder is read only when
   `SKILL.md` says to read it, so each one is named there by path, at the step that reads it (the
   test checks that each is named; scripts and the assets they copy are exempt)
-- `references/` holds the three stack sheets (Bun static SPA, Bun web, Bun + Electron desktop).
-  They are the single source of truth for the greenfield stack: `setup` offers a sheet's
+- `references/` holds the three stack sheets (Bun static SPA, Bun web, Bun + Electron desktop),
+  and files skills share: `plain-words.md` and `walking-skeleton.md` (plan-project and start-epic).
+  The sheets are the single source of truth for the greenfield stack: `setup` offers a sheet's
   Section 2 and `plan-project` builds the skeleton from its Sections 3-4 (minus what Section 2.1
   drops for `N/A` rows), so no skill keeps its
   own copy of a sheet's picks or script names. `setup`'s toolchain table is the one default list
