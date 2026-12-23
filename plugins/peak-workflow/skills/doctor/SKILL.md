@@ -98,7 +98,7 @@ Mode item 3) means: read it in the file this table names.
 
 | File | Holds | Read by |
 |---|---|---|
-| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6 (whether step 1 may run, and the run-now answers); add's adopt form, for item 5's no-command tick |
+| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6 in Solo (whether step 1 may run, and the run-now answers); add's adopt form, for item 5's no-command tick |
 | `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers; Step 3b of a `tests` run, for Step 3's route table |
 | `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers; quick-fix's `TEST_BATCHES.md` and wrapup-epic's `TEST_CLEANUP.md`, for its tooling paragraph (by grep) |
 | `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 2's launch, when reusing an earlier run's rows (**The rows file**, as Step 3b's "Reusing a previous run" says); Step 4 (delegation Yes: the default Standard; the Tests batches' `Already without cover` line), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |

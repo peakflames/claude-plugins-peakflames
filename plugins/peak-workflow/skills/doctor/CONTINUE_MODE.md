@@ -26,7 +26,7 @@ Nothing here audits or re-plans.
    Skip, saying why, a step whose `Needs:` names an open owner decision or a computer this is not
    (a different operating system, a missing shell or board — check with `uname`, `which` and the
    `CLAUDE.md` Local Environment lines), or a requirement `states` still shows Disputed (an
-   `Adopt requirements` step's `<TOR> settled by …` line); take the next one. When only skipped steps are left,
+   `Adopt requirements` step's `<TOR> settled by …` line; run `tor-lifecycle states --json` once for it); take the next one. When only skipped steps are left,
    print the orientation block and stop.
 4. **Fresh context.** When the step says `Fresh context` (or, in an older plan, `Run in a fresh
    session`) and this session has already run a plan step, do not run it: print the orientation
