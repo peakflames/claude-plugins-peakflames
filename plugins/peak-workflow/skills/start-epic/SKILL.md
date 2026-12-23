@@ -248,7 +248,7 @@ Proceed with the implementation, using git history and the current codebase to d
 
 Check the epic's Dependencies section (from the phase index row loaded in Step 1). For each prerequisite epic, verify that `docs/implementation-plan/status/epic-<dep-id>.md` has `status: Implemented` or `status: Complete` (both mean the code exists). If any dependency is not met, inform the user and suggest which epic to start instead.
 
-**Walking skeleton — build rules.** On a spec with `**Walking skeleton:** yes`, read
+**Walking skeleton — build rules.** On a spec with `**Walking skeleton:** yes` (or phase 1's first epic, with no dependencies), read
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` before planning; the plan follows it.
 
 **Walking skeleton — values that cost money or follow team policy.** Before planning, list the
@@ -401,7 +401,7 @@ Build the plan from:
   check, also the checked requirements' Given/When/Then and the template's **Platform check** step
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
 - For a walking-skeleton epic: `references/walking-skeleton.md` (Step 2); each step built from it
-  names `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, to re-read after a context clear
+  names its absolute path (`${CLAUDE_PLUGIN_ROOT}` filled in, as for PLAN_TEMPLATE's placeholders), to re-read after a context clear
 - The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this

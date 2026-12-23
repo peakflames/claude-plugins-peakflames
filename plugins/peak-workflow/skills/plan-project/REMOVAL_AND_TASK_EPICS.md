@@ -37,7 +37,7 @@ A record whose removal epic already exists (any status) needs nothing here. Reti
 **Task epics.** Epics are formed from TOR IDs, so work with no requirement of its own — a build
 pipeline, a toolchain upgrade, re-running finished epics on another operating system — is planned
 here only when the user names it (now, or in Step 4's rounds). Plan it as `/peak-workflow:add`
-Step 2.0d describes: it changes nothing a user or another system can observe (otherwise it needs
+Step 2.0d (`${CLAUDE_PLUGIN_ROOT}/skills/add/SKILL.md`) describes: it changes nothing a user or another system can observe (otherwise it needs
 a requirement first), its spec gets a `## Done When` checklist, its sidecar `kind: task`, and a
 **platform check** adds `platform:` and `checks:` naming epics or TOR IDs that are Complete. A
 platform check of epics this plan creates cannot be planned yet: say so, and name
