@@ -217,8 +217,8 @@ the ship-mode question when `git remote` lists no `origin`: Solo):
 
 - `"How much should one session take on? The audit found <d> test deletions in <f> files, <c>
   requirements to convert and <r> requirements to reword: Small makes <s1> steps, Medium <s2>,
-  Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`; count each size's steps by Step 4's
-  Requirements and Tests batches (the part files, re-read when no longer in context);
+  Large <s3>."` — `["Medium (recommended)", "Small", "Large"]`; count each size's steps by the Step 4
+  batches of the part(s) the run covers (their part files, re-read when no longer in context);
 - `"Ship mode for every step — solo (local merge, no push) or team (push + PR)?"` — `["Team — push
   and open PR", "Solo — local merge only"]` (neutral, as `quick-fix` Step 2 asks it);
 - `"After each batch, run the full test suite too?"` — `["No — the kept and new tests only
@@ -356,7 +356,8 @@ Advisory plan: <size> — about <n> files per delete step, at most <c> requireme
 - `CLAUDE.md` `Tests:` → <the line as it should read, or "unchanged">
 ```
 
-**The plan.** Each step's command and entries take the forms of Step 4's Requirements batches
+**The plan.** Each step's command and entries take the forms of the Step 4 batches of the part(s)
+the run covers — Requirements batches
 (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md`) and Tests batches (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`); re-read those
 sections when they are no longer in context. Write `plan-<stamp>.md` from `CLEANUP_PLAN_TEMPLATE.md`: the run's commit, the
 source issue, the batch size and answers (Step 4), the grouping rule, every level ruling the
