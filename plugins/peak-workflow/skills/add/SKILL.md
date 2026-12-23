@@ -179,8 +179,8 @@ item 0's freshness check, so item 1 below reads the current `states`.
    starts fresh). Without the plan suffix, print those commands instead. When every TOR is left
    out, write no epic: with the plan suffix, tick the box in a `docs:` commit of the plan alone
    (with those no-command steps), its `Done:` line saying why — on the base in Solo ship mode, or
-   on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor's `CONTINUE_MODE.md`
-   item 5 does for a no-command tick; without it, print the reasons and stop. Under Delegated
+   on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team, as doctor Continue Mode item 5
+   (`${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`) does for a no-command tick; without it, print the reasons and stop. Under Delegated
    mode, an operator-observed TOR whose look the brief does not carry parks the step after these
    checks and before these plan edits, so nothing is written (item 5).
 2. **No Step 2.2 confirmation and no Keep / Move question**: the TORs come from the arguments and

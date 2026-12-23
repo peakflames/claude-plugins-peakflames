@@ -45,7 +45,7 @@ Nothing here audits or re-plans.
      on a branch for a pull request>`; Not yet — `changes nothing; step <id> stays next`. On Done, tick the box in a commit of the plan file alone, `docs(doctor): tick
      step <id> — <what>` (with the plan's `Refs #N` / `Closes #N` line), on the base branch in
      Solo ship mode or on a `docs/doctor-tick-<id>` branch shipped as `quick-fix` ships in Team
-     mode; then print the orientation block. On Not yet, change nothing and commit nothing: print
+     mode (its Step 4 item 6, `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`); then print the orientation block. On Not yet, change nothing and commit nothing: print
      the orientation block with this step still next, and stop. Never push in Solo mode, and never
      push for a step whose action is the push itself — the owner does that.
 
@@ -130,7 +130,8 @@ high); this is a recommendation, not enforced.
    - **Ask the parked gates**: with `AskUserQuestion`, up to 4 per call, each question and its
      options verbatim, plus `Decide later`. Each option's description says what it does; Decide
      later's says what waiting costs. For an answered gate, run its step again in a new agent,
-     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3. Decide later leaves
+     with the answer in the brief, on its `wip:` branch when it has one (else from `<base>`), then go back to item 3 (a parked decision has no step to run: record its answer as item 1b does, then
+     go back to item 3). Decide later leaves
      the step unticked and its branch in place.
    - **Print the run report**, in plain words (`references/plain-words.md`), with no marker lines:
      - the steps done in this run, each with the model and effort its agent used and whether it
