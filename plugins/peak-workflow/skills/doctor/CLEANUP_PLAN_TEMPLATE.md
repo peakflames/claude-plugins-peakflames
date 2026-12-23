@@ -341,7 +341,7 @@ the prompt, with one plain label line above it — never separator or marker lin
   ```
 
 Under `continue --all` a step agent prints no orientation block: the coordinating session prints
-the run report instead (doctor Continue Mode).
+the run report instead (doctor `continue --all` item 6, in `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`).
 
 When every box is ticked, say the plan is done instead, and name what is left outside it (the
 hand edits, a push).

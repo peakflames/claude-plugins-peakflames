@@ -99,9 +99,9 @@ Mode item 3) means: read it in the file this table names.
 | File | Holds | Read by |
 |---|---|---|
 | `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's Continue; Step 6's run-now answers |
-| `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers |
-| `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers |
-| `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 5, Step 6, Continue Mode, and every plan step's skill |
+| `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers; Step 3b of a `tests` run, for Step 3's route table |
+| `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers; quick-fix's `TEST_BATCHES.md` and wrapup-epic's `TEST_CLEANUP.md`, for its tooling paragraph (by grep) |
+| `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 4 (delegation Yes: the default Standard), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |
 
 ---
 
@@ -169,8 +169,11 @@ model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-w
 `[agents]` table sets `audit_model` or `audit_effort` (`inherit` and `default` mean "set
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
 files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` or `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`,
-whose Step 2 section holds its row format. Read each part's file the run covers before the launch:
-it also holds that part's Steps 3 or 3b and its Step 4 batches. With few enough scenarios and files, read them
+told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
+a first-wave tests worker skips its Second wave paragraph) and to return rows, not verdicts. A test
+file unchanged since an earlier run's rows is given as those rows instead (Step 3b's "Reusing a
+previous run"). Read each part's file the run covers in full before the launch: it also holds that
+part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read them
 yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
 reading every one, and say in the report that the audit was sampled and which directories were.
@@ -216,7 +219,8 @@ the ship-mode question when `git remote` lists no `origin`: Solo):
   you perform stay with you` and `Each step asks you; with continue --all, every question waits
   for you until the end of the run`. On Yes, the plan's header records it — with the model and
   effort (`[agents]` `step_model` / `step_effort`, else `opus` at `medium`) and the owner's
-  standard (ask for it in plain words, offering the template's default text).
+  standard (ask for it in plain words, offering the default text of the Standard for the agents line in
+  `CLEANUP_PLAN_TEMPLATE.md`).
 
 | Batch size | Delete step | Convert step | Reword batch |
 |---|---|---|---|
@@ -434,6 +438,6 @@ when the plan is on the base branch (Solo) and its step 1 may run in this sessio
   (continue --all)", "Later — the plan is in the repo"]`
 
 On **Run every step now**, run Continue Mode's `--all` (`CONTINUE_MODE.md`). On **Run step 1 now**, run it as Continue
-Mode step 5 does. The step's own skill asks for the
+Mode item 5 does (`CONTINUE_MODE.md`). The step's own skill asks for the
 owner's approval where it needs one; this question is not that approval. Otherwise end: the plan
 file is the memory, and `/peak-workflow:doctor continue` in any later session runs the next step.

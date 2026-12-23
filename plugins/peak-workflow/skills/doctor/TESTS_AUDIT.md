@@ -93,7 +93,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   another orphan cited for the same case, is a `duplicate-case` deletion instead, per the block.
 - **Never for a requirement being settled**: a test citing a Disputed or Changed-since-verified
   requirement is not deleted, converted or recited by any step — it stays until that requirement
-  is settled (its `Settle first` step); list it with that route.
+  is settled (its `Settle first` step, `/peak-workflow:capture-requirements <TOR>` — Step 3's table in
+  `REQUIREMENTS_AUDIT.md`); list it with that route.
 - **delete** — with its kind: `orphan`, `below-level`, `duplicate-case`, `same-level`, or
   `overlap`. An `orphan` here is a below-level test citing no TOR, or a system-level one that
   matches no live TOR; when the latter checks behavior the product should keep, the plan holds a decision
@@ -126,7 +127,8 @@ Skipped when the run is `requirements`. Classify every test, from the Step 2 row
   convert to HIL, whatever other cover it has. A TOR with no system level (the block's
   **Requirements with no system level**: its subject is the project's tooling, or its only tests
   read static files) is never converted. One whose subject is the project's tooling is `not about
-  the product` and takes that row's retire route; one that only lacks a system-level test goes to
+  the product` and takes the `not about the product` row's retire route (Step 3's table,
+  `REQUIREMENTS_AUDIT.md`: a capture-requirements retire, then a quick-fix `Clear the citations of …` step); one that only lacks a system-level test goes to
   Not batchable with `/peak-workflow:capture-requirements <TOR>` (restate it as product behavior,
   or retire it).
 - **recite** — a test that cites a TOR whose promise it does not check, but checks another live
@@ -183,7 +185,8 @@ check) is judged again against the current rule, since the rule may have changed
 Skipped when the run is `requirements`. Each batch is a plan step whose command is one short line
 naming the plan and step — `/peak-workflow:quick-fix <hand-off> — batch k of n (plan <plan path>,
 step <id>)` — and whose entries go in the step's own fenced block, one per line (quick-fix reads
-them there). Advisory in the same sense as the requirements batches.
+them there). Advisory: any grouping within the batch size is valid, and a re-run may draw boundaries
+differently (Step 5's report).
 
 Every entry names a test by `path::<full test name>` — never truncated; `@L<line>` may follow as a
 hint only, since an earlier batch can move lines — or a whole file by its bare `path`. A test
