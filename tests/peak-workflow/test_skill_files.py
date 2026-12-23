@@ -22,7 +22,6 @@ ALLOWLIST = {
     "peak-workflow/doctor": (866, 64032),
     "peak-workflow/mockup": (719, 41386),
     "peak-workflow/plan-project": (1013, 66723),
-    "peak-workflow/quick-fix": (606, 64924),
     "peak-workflow/setup": (1881, 122914),
     "peak-workflow/status": (567, 37953),
 }
