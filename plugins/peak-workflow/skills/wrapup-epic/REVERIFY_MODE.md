@@ -175,7 +175,7 @@ Commit the sidecar and the reverified handoff (and, for a platform check, any te
 `chore(epic-<id>): reverify <TOR-list> — <N> PASS, <M> FAIL`. A plan step also ticks its
 sub-box for each re-checked TOR in the plan file (and the step's own box once every sub-box is
 ticked) in this commit, with the plan's `Refs #N` / `Closes #N` line. Then ship exactly as
-`/peak-workflow:quick-fix` Step 4 item 6 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) does — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`; a plan step uses the plan's answer instead); solo
+`/peak-workflow:quick-fix` Steps 2 and 4 item 6 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) do — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`; a plan step uses the plan's answer instead); solo
 merges `--no-ff` into the base (message `chore(epic-<id>): merge <branch> — reverify <TOR-list>`)
 and deletes the branch, team pushes and opens a PR (title
 `verify(epic-<id>): <TOR-list>`, body = the handoff's table plus `🤖 Generated via
