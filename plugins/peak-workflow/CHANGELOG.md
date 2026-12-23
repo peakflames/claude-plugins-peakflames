@@ -17,7 +17,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **capture-requirements split by mode** — `SKILL.md` keeps guards, mode chooser and shared steps (485 lines); each mode and rule set is its own file.
 - **wrapup-epic split by phase and path** — `SKILL.md` keeps guards and Phase 1 (481 lines); reverify, epic kinds, checks, report and Phases 2–5 are files.
-- **quick-fix split by path** — `SKILL.md` keeps guards and the main path (376 lines); doctor test batches and the amendment path are files.
+- **quick-fix split by path** — `SKILL.md` keeps guards and the main path (382 lines); doctor test batches and the amendment path are files.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
 
