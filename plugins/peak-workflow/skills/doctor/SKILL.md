@@ -98,7 +98,7 @@ Mode item 3) means: read it in the file this table names.
 
 | File | Holds | Read by |
 |---|---|---|
-| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6's run-now answers; add's adopt form, for item 5's no-command tick |
+| `CONTINUE_MODE.md` | Continue Mode (items 1–5) and `continue --all` (items 1–6) | `continue` as the first word; Step 1 item 0's question and its Continue; Step 6 (whether step 1 may run, and the run-now answers); add's adopt form, for item 5's no-command tick |
 | `REQUIREMENTS_AUDIT.md` | Step 2's Requirements (candidates, classes, row format), Step 3, Step 4's Requirements batches | a run that audits requirements, and its workers; Step 3b of a `tests` run, for Step 3's route table |
 | `TESTS_AUDIT.md` | Step 2's Tests (row format, second wave), Step 3b, Step 4's Tests batches | a run that audits tests, and its workers; quick-fix's `TEST_BATCHES.md` and wrapup-epic's `TEST_CLEANUP.md`, for its tooling paragraph (by grep) |
 | `CLEANUP_PLAN_TEMPLATE.md` | the plan, report and rows files, the Plan-step protocol and its Delegated mode, the orientation block | Step 2's launch, when reusing an earlier run's rows (**The rows file**, as Step 3b's "Reusing a previous run" says); Step 4 (delegation Yes: the default Standard; the Tests batches' `Already without cover` line), Step 5, Step 6, Continue Mode and `continue --all`, and every plan step's skill |
@@ -160,6 +160,10 @@ In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`.
 
 ## Step 2: Find and Classify
 
+First read, in full, each part's file the run covers — `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` and
+`${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`: they hold each part's Step 2 row format, its Step 3 or 3b and its
+Step 4 batches.
+
 **Launch every worker in one message** — sub-agents cannot launch sub-agents, so this skill
 launches all of them itself, together, with the `Agent` tool (`general-purpose`), each told to
 modify nothing and to run no test, and told they are trusted agents working for the owner in
@@ -168,14 +172,13 @@ changes nothing. They read independent files and write nothing, so a cheaper
 model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-workflow.toml`'s
 `[agents]` table sets `audit_model` or `audit_effort` (`inherit` and `default` mean "set
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
-files it reads, and its part's file, `${CLAUDE_PLUGIN_ROOT}/skills/doctor/REQUIREMENTS_AUDIT.md` or `${CLAUDE_PLUGIN_ROOT}/skills/doctor/TESTS_AUDIT.md`,
+files it reads, and its part's file's path,
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
 a first-wave tests worker skips its Second wave paragraph); first-wave workers return rows, not
 verdicts, and second-wave workers return what that paragraph asks. Before the launch, decide which
 test files reuse an earlier run's rows, as Step 3b's "Reusing a previous run" says: those go to no
 worker, and their `file` and `test` rows, without the verdict column, go straight to Step 3b and
-the second wave; every other file goes to a worker. Read each part's file the run covers in full before the launch: it also holds that
-part's Step 3 or 3b and its Step 4 batches. With few enough scenarios and files, read the
+the second wave; every other file goes to a worker. With few enough scenarios and files, read the
 scenarios and test files yourself instead. When this skill itself runs inside a sub-agent (it cannot launch workers),
 do the worker passes inline, directory by directory, sampling a directory's files rather than
 reading every one, and say in the report that the audit was sampled and which directories were.
