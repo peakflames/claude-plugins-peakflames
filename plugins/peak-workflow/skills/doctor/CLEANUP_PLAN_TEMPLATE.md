@@ -39,7 +39,7 @@ medium> — under `continue --all`, each step's agent answers the skills' questi
 you by the standard below and lists every choice under "Choices made for you"; pushes, checklists
 you perform and the board stay with you. With no model or effort named, the agents use the
 coordinating session's. A run with other settings updates this line in its first commit.
-**Standard for the agents:** <the owner's words, e.g. "Not perfection: sensible tracing and
+**Standard for the agents:** <the owner's words; the default text, offered when asking: "Not perfection: sensible tracing and
 breadcrumbs. Lean requirements and tests. Tests exist mainly for user-facing behavior and
 critically important robustness.">
 
