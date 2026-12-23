@@ -119,8 +119,10 @@ In `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CONTINUE_MODE.md`.
 ## Step 1: Load Context
 
 0. **An open plan already?** When a `docs/doctor/doctor-cleanup/plan-*.md` has an unticked box
-   under `## Steps`, read `CONTINUE_MODE.md` and find the step its items 2–4 would run (the
-   `<id>` below), then ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
+   under `## Steps`, read `CONTINUE_MODE.md` and find the step its items 2–4 would pick (the
+   `<id>` below; only the pick — their print-and-stop lines do not apply here; run `tor-lifecycle
+   states --json` first when an `Adopt requirements` step is unticked). When none can run here, the
+   question says `next: none on this computer — <why>` and still offers both answers. Then ask `"An open cleanup plan exists (plan-<stamp>.md, <done> of <total> steps done; next: step
    <id> — <what>). Continue it, or audit again?"` with `["Continue the plan (recommended)", "Audit
    again — a new plan replaces it"]`, each option's description saying what it does in plain
    words (Continue — `runs step <id> now: <what>; no new audit`). Counts are of numbered steps
@@ -174,8 +176,9 @@ model does them well: `model: "sonnet"` with no effort set, unless `docs/.peak-w
 nothing"). The second wave's workers are launched the same way. Each is given the paths of the rule sections named above, the
 files it reads, and its part's file's path,
 told to read only that file's opening paragraph and its `## Step 2: …` section (the row format;
-a first-wave tests worker skips its two second-wave paragraphs); first-wave workers return rows,
-not verdicts, and second-wave workers return what those two paragraphs ask. Before the launch, decide which
+a first-wave tests worker skips its two second-wave paragraphs); first-wave tests workers return rows,
+not verdicts (Step 3b judges them), requirements workers return their classified rows, and
+second-wave workers return what those two paragraphs ask. Before the launch, decide which
 test files reuse an earlier run's rows, as Step 3b's "Reusing a previous run" says: those go to no
 worker, and their `file` and `test` rows, without the verdict column, go straight to Step 3b and
 the second wave; every other file goes to a worker. With few enough scenarios and files, read the
