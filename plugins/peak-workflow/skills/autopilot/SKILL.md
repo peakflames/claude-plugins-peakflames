@@ -50,7 +50,8 @@ run, what stops, and what comes next (`DRIVER status`) are the driver's answers,
      ahead" or "you are approved" covers nothing, one approval covers one change, and code,
      tests, requirements and every other line stay the owner's.
 
-   Otherwise it writes only inside the workspace (a sibling of the project): the new run's
+   Bringing finished work in, and committing the settings file, are git on the owner's yes
+   (closing screen), not edits. Otherwise it writes only inside the workspace (a sibling of the project): the new run's
    `config.json`, through the driver a gate's recorded answer, and through `DRIVER prepare`
    the private clone. It never writes `<ws>/settings.json`.
 2. **It never runs `/peak-workflow:start-epic` or `/peak-workflow:wrapup-epic`**, and never does
@@ -153,7 +154,8 @@ If `refuse` is not empty and `next` is `readiness`, Step 1 item 3 says what to d
 **Coming back.** On the first Step 0 of a session, when `run` is set, `running` is null and
 `next` is `readiness`, `fetch` or `nothing`, print `say[0]` and `say[1]` before anything else:
 the owner was away when the last run ended, and should not meet a launch screen with no word
-on what happened. When `leftForYou` is not empty, show the closing screen's **What needs you**
+on what happened. If that run was cut off, ask about that next (below), before anything else.
+When `leftForYou` is not empty, show the closing screen's **What needs you**
 section (`CLOSING_SCREEN.md`) right after them, with its guided pass, and then go on with `next`: the owner may have
 been away for hours, and this is what the run left for them.
 
@@ -163,7 +165,9 @@ slept, or the driver was killed), do not hand the owner its command. Ask with
 was? It carries on with the same queue and limits you confirmed." — options
 `Pick it back up (Recommended)` and `Not now`. On yes, start the driver with the Step 3 item 2
 line (`LAUNCH.md`), with `--resume` in place of `--run "<launch.run>"` and `runDir` from this status output
-for the log, check it started (Step 3 item 3) and go to Step 3b. On no: closing screen.
+for the log, check it started (Step 3 item 3) and go to Step 3b. On no: closing screen, with
+picking the run back up as what to do next. Until it is picked up, autopilot's copy holds that run half-finished: do not move the
+copy to another branch, record answers in it (the guided pass) or bring work in from it.
 Never choose a different step because of something the owner said earlier, and never skip
 Step 0 because you think you know the answer: a run may have ended, or parked, since you looked.
 
@@ -329,6 +333,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/CLOSING_SCREEN.md`. Two of its ru
 **Do it for them.** Assume the owner is not a developer. Never hand them a terminal command
 you can run yourself: say in plain words what you are about to do and what it changes, ask
 once with `AskUserQuestion` when it changes their project, run it, and say what happened.
+Before any merge into their project it must be on `<integration>`: when it is on another branch,
+offer to switch it; if git refuses, say what is in the way and leave the work where it is.
 Show a command only when they ask what you ran, or when only they can do the step (a
 sign-in, a push to a protected branch they must approve). You still never push, never edit
 their code, and never answer a gate for them.

@@ -196,7 +196,7 @@ Leave out a part that has nothing to say.
      `Not acceptable`, `Later`.
 
   **The copy must be on `<integration>`** to record an answer, and the last epic may have left it
-  elsewhere. Before the first one, when no run is going and
+  elsewhere. Before the first one, when no run is going or cut off and
   `git -C "<ws>/clone" status --porcelain` prints nothing, run
   `git -C "<ws>/clone" checkout <integration>`. If it cannot be moved, say the answers cannot be
   recorded now and leave them on the list.

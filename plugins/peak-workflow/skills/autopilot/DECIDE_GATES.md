@@ -67,7 +67,8 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       pictures and report what it sees.
 
       **Before you start the app from autopilot's copy** (to take pictures, or for a live check):
-      there is one copy, and a run builds in it. While a run is going, do not start it: say in one
+      there is one copy, and a run builds in it. While a run is going, or was cut off and not picked
+      up, do not start it: say in one
       line that this question waits until the run has ended, leave the gate, and ask it when
       Step 0 lists it then. With no run going, first put the copy on the gate's `branch`:
       `git -C "<ws>/clone" checkout <branch>`. If the copy has uncommitted changes, or git refuses,

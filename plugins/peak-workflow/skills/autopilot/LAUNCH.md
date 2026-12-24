@@ -37,8 +37,7 @@ Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started 
 4. **Stay with it:** go to Step 3b. Do not end here, and do not hand the owner a command to
    watch the run or to come back with: this session is how they watch it.
 
-5. **Relaunch** (from Step 0, when `relaunch` is set after the owner answered a gate or a
-   technical stop was continued in this session). The owner already confirmed this queue: ask
+5. **Relaunch** (when Step 0 sends you here). The owner already confirmed this queue: ask
    nothing again — except what `relaunch.ask` names. It lists the launch questions this chain
    of runs never put to the owner: `attended` (whether they will be at the computer),
    `realSpend` (real money), `mode` (how careful the run is) and `budget`. `attended` is also listed when

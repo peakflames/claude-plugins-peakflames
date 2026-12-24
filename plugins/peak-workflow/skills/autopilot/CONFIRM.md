@@ -90,7 +90,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      (sessions will not be real Claude Code sessions); a `workspaceBudgets` value that
      overrides what the owner asked for; connectors that need a sign-in
      (`launch.connectors.list` entries with status `needs-sign-in`), as one line: "<names> need you to sign in before they can be used; they are skipped otherwise" (names up to 5, then
-     "and <N> more"). Nothing else.
+     "and <N> more"); and each line Step 1 puts there. Nothing else.
    - "Models" is from `launch.caps`, on one line: `plan`, `build`, `audit` (say "review") and
      `verify` (say "final check"), for example "plan sonnet (high), build opus (medium), …".
      A `null` model is "your default model"; leave out a `null` effort.

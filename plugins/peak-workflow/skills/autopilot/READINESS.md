@@ -32,11 +32,12 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    — options `Combine them for me (Recommended)`, with the description "I bring autopilot's
    finished work in and merge it with yours. If the two changed the same lines I stop, undo
    it, and tell you which files; nothing is pushed", and `Not now`. On yes, in the project:
-   the fetch command from the refusal (already run, when you come from the closing screen),
-   then `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
+   `git fetch "<ws>/clone" <integration>:autopilot/<integration>`, then
+   `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
    the merge reports conflicts, run `git merge --abort`, name the files in plain words and
-   stop: resolving them is a decision, not a chore. Then run item 1 again, or go back to the
-   closing screen's tidy-up (**Do this next** item 2) if you came from there.
+   stop: resolving them is a decision, not a chore. Then run item 1 again; or, if you came from
+   the closing screen, go back to it, say what came in, and offer to save the settings file
+   (**Do this next** item 2).
 
    **A test double.** If a refusal says `claudeBin` is not the real `claude`, `<ws>/settings.json`
    names a stand-in binary. If that is the only refusal and no epic is runnable, skip the
