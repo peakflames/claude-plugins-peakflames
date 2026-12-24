@@ -1,6 +1,6 @@
 # setup — Step 6: the stubs it writes
 
-Read when Step 6 finds a stub to write. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
+Read when Step 6 finds a stub to write, or for *Organization Sign-In Deferred* when sign-in was deferred. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
 
 Contents: `docs/requirements/README.md` · `docs/architecture.md` · `docs/design-notes.md` (Organization Sign-In Deferred) · After generating stubs
 

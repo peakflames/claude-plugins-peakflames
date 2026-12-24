@@ -31,12 +31,12 @@ table names; open it when the step you are on needs the cited text.
 | File | Holds | Read by |
 |---|---|---|
 | `SHAPE_QUESTIONS.md` | Step 3: the shape and sign-in questions, which reference sheet they choose, the `**Product shape:**` block | Step 3, Tech Stack — every type but CLI tool, Library, Embedded, unless `CLAUDE.md` already has the block; discover Step 4.5 |
-| `TOOL_HYGIENE.md` | Step 3: Tool Hygiene & Operability — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]` |
-| `UX_BASELINE.md` | Step 3: UX Baseline — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]` and the project has a user interface; Step 9.0, for the `**shadcn tooling:**` line |
-| `CLAUDE_SECTIONS.md` | Step 3: Local Environment, Security Baseline, Peak Workflow, Verification & Quality Gates, Important Reminders, Reference Materials, Git Workflow, Verification Before Commit Rule, Release Protocol | Step 3, when Step 2 reported any of them `[MISS]` or `[WEAK]`; the sign-in reminders, when `SHAPE_QUESTIONS.md` says so; Step 9.2, for the protection note |
+| `TOOL_HYGIENE.md` | Step 3: Tool Hygiene & Operability — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]`; discover Step 4.5, when the sheet changes |
+| `UX_BASELINE.md` | Step 3: UX Baseline — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]` and the project has a user interface; Step 9.0 and `references/walking-skeleton.md`, for the `**shadcn tooling:**` line; discover Step 4.5, when the sheet changes |
+| `CLAUDE_SECTIONS.md` | Step 3: Local Environment, Security Baseline, Peak Workflow, Verification & Quality Gates, Important Reminders, Reference Materials, Git Workflow, Verification Before Commit Rule, Release Protocol | Step 3, when Step 2 reported any of them `[MISS]` or `[WEAK]`; the sign-in reminders, when `SHAPE_QUESTIONS.md` says so; Step 9.2, for the protection note, when a branch was protected; discover Step 4.5, when the sheet changes |
 | `REPO_HYGIENE.md` | Step 7 (7.1–7.7) | Step 3, before the confirmation (7.4, 7.4b); Step 7 |
 | `COMPANION_TOOLING.md` | Step 8; Step 9.0's shadcn and Playwright installs | Step 3, before the confirmation (Step 8, 9.0's Detect); Steps 8 and 9.0 — projects with a user interface |
-| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing or sign-in was deferred |
+| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing or sign-in was deferred; discover Step 4.5, when sign-in is deferred there |
 | `GITHUB_PUBLISH.md` | Step 9.2 | Step 9.2 |
 
 Follow these steps exactly:
@@ -92,9 +92,6 @@ Report the result as a checklist:
 [WEAK] Important Reminders — section exists but has no content
 [N/A]  UX Baseline — no user interface
 ```
-
-A section written for a reference sheet or Product shape the project no longer has is `[WEAK]`:
-Step 4 replaces its outdated values.
 
 ## Step 3: Fix Missing/Weak Sections — Ask Little, Default the Rest
 
@@ -392,7 +389,9 @@ Step 3 confirmation).
 
 On a project with a user interface, follow 9.0 in
 `${CLAUDE_PLUGIN_ROOT}/skills/setup/COMPANION_TOOLING.md`: the shadcn skill and MCP server, and
-the Playwright browsers. Other projects skip it without comment.
+the Playwright browsers. Other projects skip those installs without comment.
+
+**The setup commit** — every project:
 
 **Unborn-HEAD check:** first run `git rev-parse --is-inside-work-tree`; if it fails, this is
 not a git repository — suggest `git init` and skip the rest of this check. Otherwise, if

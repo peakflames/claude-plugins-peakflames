@@ -146,8 +146,9 @@ resolved, no force-push, no deletion; admins may bypass).
 
 (or `— branch protection not available on this plan` in place of the protection clause). A branch
 left as it is reads `` `develop` protected by its own existing rules (left as it is) `` in place of
-its part of the clause. Add the
-*Protection note* (Release Protocol in `${CLAUDE_PLUGIN_ROOT}/skills/setup/CLAUDE_SECTIONS.md`) to the Release Protocol section, commit both on `develop` as
+its part of the clause. If a
+branch was protected, also add the *Protection note* (Release Protocol in `${CLAUDE_PLUGIN_ROOT}/skills/setup/CLAUDE_SECTIONS.md`)
+to the Release Protocol section. Commit on `develop` as
 `chore: record GitHub remote`, and `git push`. That push goes through the administrator bypass;
 GitHub printing *"Bypassed rule violations"* is expected and confirms the bypass works. On
 `develop` left as it is, its own rules decide; if they refuse the push, relay GitHub's message and
