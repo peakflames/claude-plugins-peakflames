@@ -379,7 +379,7 @@ Read the `**Product shape:**` block in `CLAUDE.md`'s Tech Stack section, then br
   questions. Skip in one line; offer nothing.
 - **No block, and `CLAUDE.md` has a populated Tech Stack** (an existing project from before shape
   questions existed) — do not re-derive a stack. Say in one line that no recorded shape exists to
-  check against, and offer to run the shape questions now only if the ConOps surfaced something
+  check against, and offer to run setup's shape questions (`SHAPE_QUESTIONS.md`, path below) now only if the ConOps surfaced something
   the stack may not cover.
 - **No block and no Tech Stack** — skip silently; `setup` has not run.
 
@@ -429,7 +429,8 @@ On *"update the stack"*: if only a row or two changes, re-run the shape question
 affected Stack Summary rows. **If the sheet itself changes** (static ↔ web, or desktop ↔ Hybrid
 with the web sheet's service layers), do that, and rewrite from the new sheet
 every value in `CLAUDE.md` that came from the old one, by the defaults in `CLAUDE_SECTIONS.md`,
-`TOOL_HYGIENE.md` and `UX_BASELINE.md` beside that file — a sheet change invalidates more than the
+`TOOL_HYGIENE.md` and `UX_BASELINE.md` beside that file, and the still-stub sections of
+`docs/architecture.md` by `DOC_STUBS.md` there — a sheet change invalidates more than the
 stack table, and each of these is load-bearing:
 
 | Section | Why it changes |

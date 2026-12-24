@@ -36,7 +36,7 @@ table names; open it when the step you are on needs the cited text.
 | `CLAUDE_SECTIONS.md` | Step 3: Local Environment, Security Baseline, Peak Workflow, Verification & Quality Gates, Important Reminders, Reference Materials, Git Workflow, Verification Before Commit Rule, Release Protocol | Step 3, when Step 2 reported any of them `[MISS]` or `[WEAK]`; the sign-in reminders, when `SHAPE_QUESTIONS.md` says so; Step 9.2, for the protection note, when a branch was protected; discover Step 4.5, when the sheet changes |
 | `REPO_HYGIENE.md` | Step 7 (7.1–7.7) | Step 3, before the confirmation (7.4, 7.4b); Step 7 |
 | `COMPANION_TOOLING.md` | Step 8; Step 9.0's shadcn and Playwright installs | Step 3, before the confirmation (Step 8, 9.0's Detect); Steps 8 and 9.0 — projects with a user interface |
-| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing or sign-in was deferred; discover Step 4.5, when sign-in is deferred there |
+| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing or sign-in was deferred; discover Step 4.5, when sign-in is deferred there or the sheet changes |
 | `GITHUB_PUBLISH.md` | Step 9.2 | Step 9.2 |
 
 Follow these steps exactly:
