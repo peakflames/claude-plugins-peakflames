@@ -24,14 +24,14 @@ Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started 
    On Linux or Windows (Git Bash, WSL), drop `caffeinate -i`. The redirect is `>>`, never `>`:
    the driver appends to `autopilot.log` itself, and `>` would truncate what it writes.
 
-3. **Check it started:** wait three seconds, then `cat "<launch.workspace>/lock"` and
-   `tail -n 5 "<launch.runDir>/autopilot.log"`. A `lock` file (JSON with a `pid`) means it is running.
+3. **Check it started:** wait three seconds, then run the Step 0 status and
+   `tail -n 5 "<launch.runDir>/autopilot.log"`. `running` set means it is running.
    The log's two `run <name>:` lines state the queue, in order, and the limits the run
    really has, ending with its `mode`. Hold them against what the owner confirmed. When they differ, stop the run
    (Step 5) and tell the owner what differs; relaunch only once the cause is found.
-   If there is no lock but the log tail has a `run ended:` line, the run already finished (a
-   short queue, or a red base): say so in one line and go to Step 0. If there
-   is no lock and no such line, show the log tail — it holds the reason — and stop; do not retry
+   If `running` is null but the log tail has a `run ended:` line, the run already finished (a
+   short queue, or a red base): say so in one line and go to Step 0. If it
+   is null and there is no such line, show the log tail — it holds the reason — and stop; do not retry
    blindly.
 
 4. **Stay with it:** go to Step 3b. Do not end here, and do not hand the owner a command to

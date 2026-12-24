@@ -205,7 +205,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
    d. **Say what the answer does, and what the owner will see**, from the command's output.
       When it has `noteGoesTo`, say who will read their note, in its words ("Your note goes to
       the final check that starts next, and every later session of this epic"); when it starts
-      with "nobody", say so plainly and that the note is kept:
+      with "nobody", say so plainly and that the note is kept. Then say:
       "Recorded. I'm continuing this epic from where it stopped." (While a run is still going:
       "Recorded. This run picks it up after the epic it is working on." For "Start over":
      "Recorded. It starts over once this run has ended.") The session that asked picks up

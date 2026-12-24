@@ -31,7 +31,7 @@ Leave out a part that has nothing to say.
 **Seen wrong and left as is:** <only when `left` has entries>
 - <epic, short> — <each line, as written>
 
-**Decided for you:** <only when `decidedForYou` has entries>
+**Decided for you:** <only when `decidedForYou` has entries without `prototype`>
 - <epic, short> — <why>, so autopilot <did>
 
 **Screens merged without your look:** <only when `unlooked` has entries without `prototype`>

@@ -31,7 +31,8 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    `AskUserQuestion`: "Your project and autopilot's copy have each moved on. Combine them now?"
    — options `Combine them for me (Recommended)`, with the description "I bring autopilot's
    finished work in and merge it with yours. If the two changed the same lines I stop, undo
-   it, and tell you which files; nothing is pushed", and `Not now`. On yes, in the project:
+   it, and tell you which files; nothing is pushed", and `Not now`. On `Not now`, say the work stays
+   safe in autopilot's copy and will be offered again, and stop. On yes, in the project:
    `git fetch "<ws>/clone" <integration>:autopilot/<integration>`, then
    `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
    the merge reports conflicts, run `git merge --abort`, name the files in plain words and

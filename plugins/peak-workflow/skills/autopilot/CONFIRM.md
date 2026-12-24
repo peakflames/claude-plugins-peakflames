@@ -285,5 +285,5 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    driver refuses to start.
    A run's `config.json` holds only what belongs to that run. A step's model, effort and caps
    live in the project's `autopilot.json` (saved through `DRIVER configure`); scope, audit and
-   the like live in `<ws>/settings.json`, which this skill never writes. This is the only file
-   this skill writes directly.
+   the like live in `<ws>/settings.json`, which this skill never writes. Apart from a project
+   fix the owner approved (rule 1), this is the only file this skill writes directly.
