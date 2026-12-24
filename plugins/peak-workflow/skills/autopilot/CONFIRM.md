@@ -1,6 +1,6 @@
 # autopilot — Step 2: Confirm
 
-Read at Step 2. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`.
+Read at Step 2. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `launch.…` is the `launch` block of the newest preflight output (Step 1 item 1).
 
 Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details, only when the owner asks) · 3 Ask (real money, whether they will be there, how careful the run is, Change, Cancel) · 4 Write the run's `config.json`
 
@@ -51,7 +51,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    is above 0:> These epics already cost $<total> in <runs> earlier run(s); that is not counted
    against this launch.
 
-   **Set up for you:** <one line: what item 5 saved, in plain words>. Autopilot's copy of your
+   **Set up for you:** <one line: what Step 1 item 5 saved, in plain words>. Autopilot's copy of your
    project builds and passes your tests.
 
    **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
@@ -176,7 +176,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    **Real money, only if Step 1 did not ask it.** Step 1 item 5c asks it before the launch
    check spends anything. When it was not asked there and `launch.env.copy` is not empty now
    (sessions will hold the project's real keys), add it as a second question to this same
-   `AskUserQuestion` call, worded and answered exactly as in item 5c. The answer is the run's
+   `AskUserQuestion` call, worded and answered exactly as in Step 1 item 5c. The answer is the run's
    `realSpend`. Without it a session decides nothing by itself: it stops and asks. Skip it
    when nothing is copied in (no session has a key to spend with), and in `dry-run` mode.
 
@@ -221,8 +221,8 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      show the dry run with the change applied in words only.) The owner may remove epics, reorder them (an
      epic never before one of its dependencies — refuse and say why), change the run budget
      for this launch (written into this run's `config.json` only; saved for the project only
-     when the owner says so, as a figure they name — see "The run budget" under the closing
-     screen),
+     when the owner says so, as a figure they name — see "The run budget" in
+     `CLOSING_SCREEN.md`),
      set an end time, turn the automatic continuing off ("always ask me") or change how many
      times it applies, or change a step's model, effort or cap. With it off, leave the second
      sentence out of the question when you ask again.

@@ -1,6 +1,6 @@
 # autopilot — Step 4 item 5: Decide the parked gates
 
-Read at Step 4 item 5. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`.
+Read at Step 4 item 5. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
 
 Contents: a What there is to look at (human-check, pictures, what must be seen for real) · b Ask (a technical stop at its limit, a requirement, thin-review, the human-check form) · c Record · d Say what the answer does
 

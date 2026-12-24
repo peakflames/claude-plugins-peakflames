@@ -1,6 +1,6 @@
 # autopilot — Closing screen
 
-Read at the Closing screen. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`.
+Read at the Closing screen. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
 
 Contents: The screen · What each part comes from · What needs you, and the guided pass · Do this next · When the owner asks for the full report
 
@@ -212,7 +212,7 @@ Leave out a part that has nothing to say.
   1. Questions still wait → "Run `/peak-workflow:autopilot` when you are ready to answer
      <n> question(s). Nothing else runs until then."
   2. `sync.fetch` has lines (merged work waits in autopilot's copy, whatever `next` says) →
-     do it for them (see "Do it for them" below). Offer, with `AskUserQuestion`: "The
+     do it for them ("Do it for them", in `SKILL.md`). Offer, with `AskUserQuestion`: "The
      finished work is in autopilot's private copy. Bring it into your project now?" —
      options `Bring it in for me (Recommended)`, with the description "I add it on top of
      your `<integration>`. Nothing of yours is changed or overwritten, and nothing is
@@ -233,7 +233,7 @@ Leave out a part that has nothing to say.
        `git add .claude/peak-workflow/autopilot.json && git commit -m "chore(autopilot): project settings" -- .claude/peak-workflow/autopilot.json`.
        Never stage anything else. If the second line refuses (the
      project has moved on, or a file is in the way), change nothing, say why in plain
-     words, and go to **Diverged** in Step 1. On `Not now`, say one line: the work stays
+     words, and go to **Diverged** (Step 1 item 3, `READINESS.md`). On `Not now`, say one line: the work stays
      safe in autopilot's copy, and `/peak-workflow:autopilot` offers this again.
   3. `next` is `readiness` (work remains that was not in this queue, or the run reached its
      budget) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
@@ -242,7 +242,7 @@ Leave out a part that has nothing to say.
 Then one line, and only this line, for everything else: "I can also walk you through the
 full report if you ask." Show the report's own "Do this next" list only when the owner
 asks. When they do ask:
-- **Bring the work in** (asked later): the same offer as item 2. Add that the private clone is the
+- **Bring the work in** (asked later): the same offer as item 2 of **Do this next**. Add that the private clone is the
   only copy of that work until it is fetched, so the workspace must not be deleted first; that
   a resumed epic's history includes a `wip(autopilot)` commit from its park, which is
   expected; and that decisions not yet used stay usable however the work is merged, as long

@@ -155,7 +155,7 @@ If `refuse` is not empty and `next` is `readiness`, Step 1 item 3 says what to d
 `next` is `readiness`, `fetch` or `nothing`, print `say[0]` and `say[1]` before anything else:
 the owner was away when the last run ended, and should not meet a launch screen with no word
 on what happened. When `leftForYou` is not empty, show the closing screen's **What needs you**
-section right after them, with its guided pass, and then go on with `next`: the owner may have
+section (`CLOSING_SCREEN.md`) right after them, with its guided pass, and then go on with `next`: the owner may have
 been away for hours, and this is what the run left for them.
 
 **A run that was cut off.** When a line of `refuse` says a run "did not finish" (the computer
@@ -163,7 +163,7 @@ slept, or the driver was killed), do not hand the owner its command. Ask with
 `AskUserQuestion`: "The last run was cut off before it finished. Pick it back up where it
 was? It carries on with the same queue and limits you confirmed." — options
 `Pick it back up (Recommended)` and `Not now`. On yes, start the driver with the Step 3 item 2
-line, with `--resume` in place of `--run "<launch.run>"` and `runDir` from this status output
+line (`LAUNCH.md`), with `--resume` in place of `--run "<launch.run>"` and `runDir` from this status output
 for the log, check it started (Step 3 item 3) and go to Step 3b. On no: closing screen.
 Never choose a different step because of something the owner said earlier, and never skip
 Step 0 because you think you know the answer: a run may have ended, or parked, since you looked.
@@ -261,6 +261,8 @@ A driver is running (you launched it, or Step 0 found it). Stay with it until it
    - "Stop" → Step 5.
    - Anything that is a decision about a gate, the queue or the code → it waits for the run
      to end or for Step 4; never act on it by editing a file or answering a gate from memory.
+   - A setting → `CLOSING_SCREEN.md` for the look at screens ("don't stop to show me screens")
+     or the project's run budget; `CONFIRM.md` item 3 for a step's model, effort or cap.
    - "Details" → what they ask for: the run's `autopilot.log`, the report, a session's files.
 
 5. **Call them back when it matters.** When the `PushNotification` tool exists, send one —
@@ -289,7 +291,11 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
    report's `sync` is how the project and the clone compared when the run started; for how they
    compare now, use `sync` from Step 0.
 
-4. **Present it** — follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/PRESENT_REPORT.md`.
+4. **Present it** — in full only when the owner asked for the report (the `report` shortcut,
+   or "what did autopilot do"), or was away while the run ended (you did not relay it in this
+   session): follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/PRESENT_REPORT.md`. When you
+   attended the run, they have already read what happened: say one line on why it stopped and
+   go to item 5.
 
 5. **Decide the parked gates** — follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/DECIDE_GATES.md`.
 
@@ -318,7 +324,7 @@ just stopped, and do not relaunch.
 
 ## Closing screen
 
-Follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/CLOSING_SCREEN.md`.
+Follow `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/CLOSING_SCREEN.md`. Two of its rules are here:
 
 **Do it for them.** Assume the owner is not a developer. Never hand them a terminal command
 you can run yourself: say in plain words what you are about to do and what it changes, ask

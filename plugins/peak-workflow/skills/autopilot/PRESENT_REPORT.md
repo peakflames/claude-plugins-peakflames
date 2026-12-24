@@ -1,16 +1,13 @@
 # autopilot — Step 4 item 4: Present the report
 
-Read at Step 4 item 4. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`.
+Read at Step 4 item 4, to present the report in full. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
 
 Contents: a TL;DR · b Orientation and the three lists · c Guardrails · d Terms
 
 ---
 
-4. **Present it** — in full only when the owner asked for the report (the `report` shortcut,
-   or "what did autopilot do"), or was away while the run ended (you did not relay it in this
-   session). When you attended the run, they have already read what happened: say one line on
-   why it stopped and go to item 5. In full, it is for someone who has never seen this report
-   and does not know the jargon.
+4. **Present it in full**, for someone who has never seen this report and does not know the
+   jargon.
    Lead with what happened and what they must do; keep file paths and IDs for the detail.
 
    a. **TL;DR first.** Print `report.json`'s `tldr` lines verbatim as a short bullet list under

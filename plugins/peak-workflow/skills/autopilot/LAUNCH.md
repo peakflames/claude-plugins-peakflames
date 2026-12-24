@@ -1,6 +1,6 @@
 # autopilot — Step 3: Launch
 
-Read at Step 3. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`.
+Read at Step 3. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `launch.…` is the `launch` block of the newest preflight output (Step 1 item 1).
 
 Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started · 4 Stay with it · 5 Relaunch
 
@@ -50,7 +50,8 @@ Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started 
    total?". On keep, add `"budgetConfirmed": true`. On a new total n, add `"chainBudgetUsd": n`,
    `"runBudgetUsd": n − spentUsd` and `"budgetConfirmed": true`; when n is not above
    `spentUsd`, say the chain has already spent $<spentUsd> and ask again. When `ask` is not empty, ask
-   exactly those, in one `AskUserQuestion` call, in the Step 2 wording, and add each answer to
+   exactly those, in one `AskUserQuestion` call, in the wording of Step 2 item 3 (`CONFIRM.md`;
+   for `realSpend`, Step 1 item 5c, `READINESS.md`), and add each answer to
    the config under that key (`true` or `false`; for `mode`, `"full"` or `"provisional"`) before
    writing it; every later relaunch then carries it. When it is empty, ask
    nothing. Write `relaunch.config` exactly as given to `<relaunch.runDir>/config.json`
