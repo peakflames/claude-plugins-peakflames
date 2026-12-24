@@ -36,6 +36,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
 - **Supersede tracing kept in place** — capture-requirements' tracing sub-agent rewrites the swapped successor entry's paraphrases instead of adding a duplicate.
 - **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
+- **discover's stack change rewrites all it affects** — every `CLAUDE.md` line the changed answer decides, the sign-in reminders, and setup's architecture and design notes.
+- **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation
