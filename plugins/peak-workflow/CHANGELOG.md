@@ -20,6 +20,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **quick-fix split by path** — `SKILL.md` keeps guards and the main path (382 lines); doctor test batches and the amendment path are files.
 - **doctor split by mode and part** — `SKILL.md` keeps guards, the audit's frame and the report (458 lines); continue mode and each audit part are files.
 - **plan-project split by path** — `SKILL.md` keeps guards and the main path (474 lines); brownfield, removal and task epics, file templates and the summary are files.
+- **setup split by section and step** — `SKILL.md` keeps the questions and confirmation (467 lines); shape questions, section templates, stubs, hygiene, tooling and publishing are files.
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
@@ -35,6 +36,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
 - **Supersede tracing kept in place** — capture-requirements' tracing sub-agent rewrites the swapped successor entry's paraphrases instead of adding a duplicate.
 - **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
+- **discover's stack change rewrites all it affects** — every `CLAUDE.md` line the changed answer decides, the sign-in reminders, and setup's architecture and design notes.
+- **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation

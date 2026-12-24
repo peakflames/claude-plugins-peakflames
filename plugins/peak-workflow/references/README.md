@@ -69,13 +69,13 @@ sheet only, where it runs `tests/api`; plus
 all three).
 `setup` and `plan-project` quote those script names in their quality-gate and verification
 defaults, so a change to a sheet's `package.json` section means updating the matching lines in
-`skills/setup/SKILL.md` and `references/walking-skeleton.md` in the same commit. On the web sheet
+`skills/setup/CLAUDE_SECTIONS.md`, the confirmation example in `skills/setup/SKILL.md`, and `references/walking-skeleton.md` in the same commit. On the web sheet
 `check` calls `bun run test`, never bare `bun test`, which would also collect the Playwright specs;
 on the static and desktop sheets `check` is typecheck + lint + deadcode and runs no `bun test`.
 
 `setup` maps shape answers onto named Stack Summary rows (on the web sheet: Auth, Object storage,
 Local S3, Live updates, Per-request streaming, Secrets; Email delivery follows Auth and is dropped only when the product sends no mail of its own (2.1); on the desktop sheet: Auto-update). Renaming or merging one of those rows means updating that mapping
-in `skills/setup/SKILL.md` in the same commit — otherwise an `N/A` has nowhere to land.
+in `skills/setup/SHAPE_QUESTIONS.md` in the same commit — otherwise an `N/A` has nowhere to land.
 
 Each sheet with droppable layers (web, desktop) has a **2.1 Dropping a layer** table directly after its
 Stack Summary. It lists, per droppable row, the tree entries, config lines, env vars, routes,
