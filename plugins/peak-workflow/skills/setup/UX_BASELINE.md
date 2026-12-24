@@ -1,6 +1,6 @@
 # setup — Step 3: the UX Baseline section
 
-Read when Step 2 reported that section `[MISS]` or `[WEAK]` and the project has a user interface, before the one confirmation. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
+Read when Step 2 reported that section `[MISS]` or `[WEAK]` and the project has a user interface, before the one confirmation; the file map lists its later readers. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
 
 Contents: Items 1–13 and their defaults · The section's template
 

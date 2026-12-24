@@ -122,7 +122,7 @@ the answers: `code_present = true` (the code is the stack — see *Existing proj
 required language or platform no sheet uses (take its toolchain-table row). The shape answers are
 still recorded in both cases; they decide which layers the project needs.
 
-| Answers | Reference sheet — read it before answering |
+| Answers | Reference sheet — read its Section 2 before offering a stack |
 |---|---|
 | Web app, **all five "no"** | `${CLAUDE_PLUGIN_ROOT}/references/bun-static-spa-stack.md` — browser-only SPA, data in IndexedDB, deployed to GitHub Pages |
 | Web app, **any "yes"** | `${CLAUDE_PLUGIN_ROOT}/references/bun-web-app-stack.md` |
