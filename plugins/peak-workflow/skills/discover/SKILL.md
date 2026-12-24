@@ -427,9 +427,10 @@ ask:
 On *"update the stack"*: if only a row or two changes, re-run the shape questions of
 `/peak-workflow:setup` (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SHAPE_QUESTIONS.md`) for the changed answers, rewrite the `**Product shape:**` block and the
 affected Stack Summary rows. **If the sheet itself changes** (static ↔ web, or desktop ↔ Hybrid
-with the web sheet's service layers), re-run
-`/peak-workflow:setup` wholesale instead of patching — a sheet change invalidates more than the
-stack table, and each of these is load-bearing:
+with the web sheet's service layers), do that and then Steps 1–4 of
+`${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` on this branch (not its Step 9, which commits and
+switches branch) — a sheet change invalidates more than the stack table, and each of these is
+load-bearing:
 
 | Section | Why it changes |
 |---|---|

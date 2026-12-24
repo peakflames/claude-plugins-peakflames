@@ -70,7 +70,8 @@ skeleton must:
   skeleton plan installs it as a named step, exactly as `/peak-workflow:setup` Step 9.0 does:
   `bunx skills add shadcn/ui -a claude-code -y --copy` (check against `--help` first) and
   the `shadcn` entry written directly into `.mcp.json` (never `shadcn mcp init`, which creates
-  root npm files). It writes or corrects the line in the UX Baseline section, commits
+  root npm files). It writes or corrects the line in the UX Baseline section (its text is in
+  `${CLAUDE_PLUGIN_ROOT}/skills/setup/UX_BASELINE.md`'s template), commits
   `.claude/skills/shadcn/`,
   `.claude/skills/migrate-radix-to-base/`, `skills-lock.json`, and `.mcp.json`, and tells the user to restart
   Claude Code and approve the `shadcn` server before the next epic.

@@ -1,6 +1,6 @@
 # setup — Step 3: the shape questions, sign-in, and the stack they choose
 
-Read under Tech Stack, before any stack is offered, for a Web app, Service or API, Desktop app, or Hybrid. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
+Read under Tech Stack, before any stack is offered, for a Web app, Service or API, Desktop app, or Hybrid; and by discover Step 4.5, for changed answers. Step numbers with no skill name are setup's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/setup/SKILL.md` says which file holds each. `code_present` is Step 1's flag, "the confirmation" is Step 3's one confirmation, "the sheet" is the reference sheet `SHAPE_QUESTIONS.md` chose, and "the toolchain table" is in Step 3 of `SKILL.md`.
 
 Contents: Shape questions · If question 2 is yes (separate accounts, provider answers, Deferred mode) · Every sign-in yes (items 1–5) · Route on the answers (which reference sheet) · Record the answers (the `**Product shape:**` block, dropped rows, the Stack Summary)
 
@@ -84,7 +84,9 @@ would be more work, less safe, and would make every later access-control test me
 **Every sign-in "yes" — named provider or deferred — records items 1–3 below** and writes the
 greppable line `**Access rule:** owner-or-permitted-role` in the `**Product shape:**` block. Other
 skills key their access-control TORs, skeleton work, and wrapup gate on that line, so keep it
-verbatim. **Deferred mode adds items 4 and 5.**
+verbatim. It also appends the *Sign-in projects only* reminders to `CLAUDE.md`'s Security Baseline
+when they are not there (`${CLAUDE_PLUGIN_ROOT}/skills/setup/CLAUDE_SECTIONS.md`).
+**Deferred mode adds items 4 and 5.**
 
 1. **Authentication is real from the first epic** — the sheet's auth layer, with email and password
    enabled at least for tests. No placeholder, no bypass, no "anonymous in development" default.
@@ -104,7 +106,9 @@ verbatim. **Deferred mode adds items 4 and 5.**
 5. **The deferral is an open decision**, recorded in the Tech Stack table as a row whose text
    begins with the exact greppable string `Auth: local accounts now, org SSO deferred` — other
    skills match on that string, so keep it verbatim — followed by the candidate provider and who
-   confirms it, when the user named one. Write the same decision into `docs/design-notes.md`.
+   confirms it, when the user named one. Write the same decision into `docs/design-notes.md`
+   (setup: at Step 6), as the *Organization Sign-In Deferred* section in
+   `${CLAUDE_PLUGIN_ROOT}/skills/setup/DOC_STUBS.md`.
    `/peak-workflow:plan-project` turns it into its own epic.
 
 Tell the user, in plain language, what this does and does not buy: *"You can build and use the

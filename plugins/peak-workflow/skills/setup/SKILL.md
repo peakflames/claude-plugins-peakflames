@@ -30,13 +30,13 @@ table names; open it when the step you are on needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `SHAPE_QUESTIONS.md` | Step 3: the shape and sign-in questions, which reference sheet they choose, the `**Product shape:**` block | Step 3, Tech Stack — every type but CLI tool, Library, Embedded |
+| `SHAPE_QUESTIONS.md` | Step 3: the shape and sign-in questions, which reference sheet they choose, the `**Product shape:**` block | Step 3, Tech Stack — every type but CLI tool, Library, Embedded, unless `CLAUDE.md` already has the block; discover Step 4.5 |
 | `TOOL_HYGIENE.md` | Step 3: Tool Hygiene & Operability — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]` |
 | `UX_BASELINE.md` | Step 3: UX Baseline — defaults and template | Step 3, when Step 2 reported it `[MISS]` or `[WEAK]` and the project has a user interface; Step 9.0, for the `**shadcn tooling:**` line |
-| `CLAUDE_SECTIONS.md` | Step 3: Local Environment, Security Baseline, Peak Workflow, Verification & Quality Gates, Important Reminders, Reference Materials, Git Workflow, Verification Before Commit Rule, Release Protocol | Step 3, when Step 2 reported any of them `[MISS]` or `[WEAK]` |
+| `CLAUDE_SECTIONS.md` | Step 3: Local Environment, Security Baseline, Peak Workflow, Verification & Quality Gates, Important Reminders, Reference Materials, Git Workflow, Verification Before Commit Rule, Release Protocol | Step 3, when Step 2 reported any of them `[MISS]` or `[WEAK]`; the sign-in reminders, when `SHAPE_QUESTIONS.md` says so; Step 9.2, for the protection note |
 | `REPO_HYGIENE.md` | Step 7 (7.1–7.7) | Step 3, before the confirmation (7.4, 7.4b); Step 7 |
 | `COMPANION_TOOLING.md` | Step 8; Step 9.0's shadcn and Playwright installs | Step 3, before the confirmation (Step 8, 9.0's Detect); Steps 8 and 9.0 — projects with a user interface |
-| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing |
+| `DOC_STUBS.md` | Step 6: `docs/requirements/README.md`, `docs/architecture.md` and `docs/design-notes.md` | Step 6, when one is missing or sign-in was deferred |
 | `GITHUB_PUBLISH.md` | Step 9.2 | Step 9.2 |
 
 Follow these steps exactly:
@@ -93,12 +93,15 @@ Report the result as a checklist:
 [N/A]  UX Baseline — no user interface
 ```
 
+A section written for a reference sheet or Product shape the project no longer has is `[WEAK]`:
+Step 4 replaces its outdated values.
+
 ## Step 3: Fix Missing/Weak Sections — Ask Little, Default the Rest
 
 Assume the person running this has never built or deployed software. Ask only what they alone
 can know. Everything else has a default, and a default is **applied, not asked**.
 
-Every value in every section below is one of three kinds:
+Every value in every section is one of three kinds:
 
 | Kind | What it is | How to handle it |
 |---|---|---|
@@ -128,14 +131,15 @@ that says "I think it's an ESP32 but I'm not sure" does not settle the device �
 
 The only follow-ups allowed are the ones these six items define: the phone-or-app-store check
 under Project type, the separate-accounts clarifier and the provider / audience / roles follow-ups
-under question 2, the internet / target-OS question for Desktop apps, and the organization and
-host follow-ups under Step 9.2.
+under question 2, the internet / target-OS question for Desktop apps, the exact-command question
+when the user changes a command at the confirmation, and the organization and host follow-ups under
+Step 9.2.
 
 Nothing else is a question. Do not ask how to run, build, test, or lint the project; where tests
 live; the logging format or file; where the version lives; the branch strategy, merge style, or
 push rule; files never to commit; the release branch, tag format, or CI behaviour; whether to
 create a CHANGELOG; whether to append missing `.gitignore` entries; whether to install a companion
-skill; or whether to make the first commit. Each has a default in its section below and appears
+skill; or whether to make the first commit. Each has a default in its section's file and appears
 in the confirmation. A user who already knows these and wants something else says so there.
 
 **Project Overview** (if missing):
@@ -190,7 +194,7 @@ resolving them, because choosing it means buying hardware.
 
 For **Desktop app**, also ask: *"Which computers will people run it on — Windows, Mac, or both?
 And will those computers have internet?"* Record `Target OS: …` in the Tech Stack table (the
-skeleton packages only for those) and the internet answer as shape **Q6** below. Installers are
+skeleton packages only for those) and the internet answer as shape **Q6** (`SHAPE_QUESTIONS.md`). Installers are
 built on the operating system they target: when the computer the user builds on is not a target
 (e.g. a Mac building for Windows), record `Build: CI runner for <target OS>` — the CI runner has
 internet even when the target computers do not — and the Release Protocol CI note names it.
@@ -198,8 +202,9 @@ internet even when the target computers do not — and the Release Protocol CI n
 **Shape questions — ask before offering any stack.** Web app, Service or API, Desktop app, and
 Hybrid: read `${CLAUDE_PLUGIN_ROOT}/skills/setup/SHAPE_QUESTIONS.md` now and follow it — the
 questions, the sign-in follow-ups, which reference sheet the answers choose, and the
-`**Product shape:**` block that records them. CLI tool, Library, and Embedded get no shape questions:
-go on with the toolchain table.
+`**Product shape:**` block that records them. Do this for existing code too, and
+skip it only when `CLAUDE.md` already has that block. CLI tool, Library, and Embedded get no shape
+questions: go on with the toolchain table.
 
 **Toolchain table — the defaults when no sheet applies** (CLI tool, Library, Embedded, or a
 language no sheet uses). With no language named, CLI tool and Library take TypeScript on Bun.
@@ -322,14 +327,16 @@ Adapt the example to the project type. A few lines that matter by type:
   for the device checks. Most build and flash commands are decided by that first epic."*
 
 Ask it once, with `AskUserQuestion` (options: `"Looks right — write it"`, `"I want to change
-something"`), and apply every change the user names in one pass. Do not walk the sections one at
+something"`), and apply every change the user names in one pass; check a changed command as
+Verification & Quality Gates in `CLAUDE_SECTIONS.md` says. Do not walk the sections one at
 a time, and do not re-confirm after applying changes unless a change alters the project type or
 a shape answer.
 
 ## Step 4: Apply Updates
 
 Add or update the missing sections in `CLAUDE.md` with the confirmed values. Preserve all existing
-content — only add or strengthen sections. Write `## Project Overview` first, directly under the
+content — only add or strengthen sections. Reopen a section's file (Step 3) if its template is no
+longer in your context. Write `## Project Overview` first, directly under the
 title.
 
 ## Step 5: Summary
@@ -358,7 +365,7 @@ Commit the stamp with the setup files (Step 9). Never edit `format` by hand.
 
 **Architecture/design-notes check:** Check whether `docs/architecture.md` and `docs/design-notes.md` exist.
 
-- If **both exist** and contain substantive content: Report `[PASS] Documentation stubs — both files exist` and skip to Step 7.
+- If **both exist** and contain substantive content: Report `[PASS] Documentation stubs — both files exist` and skip to Step 7 — after adding the *Organization Sign-In Deferred* section from `DOC_STUBS.md` if this run deferred sign-in and `docs/design-notes.md` lacks it.
 - If **either is missing or empty**: Generate stubs from the CLAUDE.md content you just audited, following the instructions below.
 
 ### Generating the `docs/architecture.md` and `docs/design-notes.md` stubs
