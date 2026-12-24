@@ -18,8 +18,8 @@ Contents: a TL;DR · b Orientation and the three lists · c Guardrails · d Term
       `epics`, each epic by `label`, under plain headings:
       - **Finished and merged** (`outcome: MERGED`) — with cost.
       - **Waiting for you** (`outcome: PARKED`) — in one plain sentence each: why it stopped
-        (`reason`, reworded if it is jargon) and the question you will be asked (the `question`
-        of each entry of the top-level `gates` whose `epic` is this epic's `id`). Give the
+        (`reason`, reworded if it is jargon) and the question you will be asked (`ask.question`
+        when `ask` is set, else `question`, of each entry of the top-level `gates` whose `epic` is this epic's `id`). Give the
         `evidence` path (relative to `<ws>`) last.
       - **Did not finish or did not start** (`FAILED`, `BLOCKED`, `SKIPPED`, `NOT STARTED`) —
         `outcome` in plain words and `reason`.

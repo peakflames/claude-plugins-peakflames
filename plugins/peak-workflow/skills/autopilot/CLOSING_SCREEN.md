@@ -230,9 +230,9 @@ Leave out a part that has nothing to say.
        `git add .claude/peak-workflow/autopilot.json && git commit -m "chore(autopilot): project settings" -- .claude/peak-workflow/autopilot.json`.
        Never stage anything else.
 
-     If the second line of `sync.fetch` refuses (the project has moved on, or a file is in the
-     way), change nothing, say why in plain words, and go to **Diverged** (Step 1 item 3,
-     `READINESS.md`). On `Not now` to bringing the work in, say one line: the work stays safe in
+     If the second line of `sync.fetch` refuses, change nothing and say why in plain words. When
+     the project has moved on, go to **Diverged** (Step 1 item 3, `READINESS.md`); when a file is
+     in the way, name it and stop. On `Not now` to bringing the work in, say one line: the work stays safe in
      autopilot's copy, and `/peak-workflow:autopilot` offers this again.
   3. `next` is `readiness` (work remains that was not in this queue, or the run reached its
      budget) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."

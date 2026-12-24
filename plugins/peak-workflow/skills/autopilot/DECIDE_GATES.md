@@ -11,7 +11,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
    `claudeMd`, `artifactNotes` and most of `live`. A gate listed under
    `autoContinue` is not asked: the owner's standing answer covers it and Step 0 continues it.
    Nor is a `human-check` gate with no `checks` when status says `look` is `after`: with no run
-   going, `DRIVER configure --project "<root>" --look after` answers it, then go to Step 0; while
+   going, `DRIVER configure --project "<root>" --look after` answers it, then go on to item 6; while
    a run is going, leave it until the run ends.
    Because the popup hides the chat, the question text itself must carry what stopped and
    what an answer does:
@@ -66,6 +66,13 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       exists, also send them in one call with the captions, for an owner on another device. Then
       list them, one line each: "<n>. <shows>". Say that the final check will look at the same
       pictures and report what it sees.
+
+      **Before you start the app from autopilot's copy** (to take pictures, or for a live check):
+      there is one copy, and a run builds in it. While a run is going, do not start it: say in one
+      line that this question waits until the run has ended, leave the gate, and ask it when
+      Step 0 lists it then. With no run going, first put the copy on the gate's `branch`
+      (`git -C "<ws>/clone" checkout <branch>`; the next run sets its own); if git refuses, say
+      so and treat the gate as `Decide later`.
 
       If the question says "UI epic" and `pictures` is empty, the build left nothing to judge
       (a build from before pictures were required, or one that failed to take them). Say so in

@@ -41,6 +41,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
 - **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
 - **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
+- **autopilot's live check opens the right build** — it waits for a run in progress, then puts the copy on the epic's branch.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation

@@ -52,7 +52,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    against this launch.
 
    **Set up for you:** <one line: what Step 1 item 5 saved, in plain words>. Autopilot's copy of your
-   project builds and passes your tests.
+   project builds and passes your tests. <in `dry-run` mode, instead: Autopilot's copy was not tried: this is a dry run.>
 
    **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
 
