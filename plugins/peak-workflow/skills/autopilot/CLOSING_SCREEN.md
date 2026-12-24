@@ -1,6 +1,6 @@
 # autopilot — Closing screen
 
-Read at the Closing screen. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
+Read at the Closing screen. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<runDir>` is the latest run's `runDir` (Step 4 item 1).
 
 Contents: The screen · What each part comes from · What needs you, and the guided pass · Do this next · When the owner asks for the full report
 
@@ -249,6 +249,6 @@ asks. When they do ask:
   as the parked branch still merges cleanly into `<integration>`.
 - **How long a decision holds**: while that branch is unchanged and still merges cleanly
   into the integration line; otherwise it is void and the epic is planned again.
-- **The full report**: `<run>/report.md`; its last section explains every term.
+- **The full report**: `<runDir>/report.md`; its last section explains every term.
 
 Then stop.

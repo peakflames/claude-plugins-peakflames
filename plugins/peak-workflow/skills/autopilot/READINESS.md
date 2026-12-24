@@ -32,9 +32,11 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    — options `Combine them for me (Recommended)`, with the description "I bring autopilot's
    finished work in and merge it with yours. If the two changed the same lines I stop, undo
    it, and tell you which files; nothing is pushed", and `Not now`. On yes, in the project:
-   the fetch command from the refusal, then `git merge --no-ff autopilot/<integration>`. If
+   the fetch command from the refusal (already run, when you come from the closing screen),
+   then `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
    the merge reports conflicts, run `git merge --abort`, name the files in plain words and
-   stop: resolving them is a decision, not a chore. Then run this again.
+   stop: resolving them is a decision, not a chore. Then run item 1 again, or go back to the
+   closing screen if you came from there.
 
    **A test double.** If a refusal says `claudeBin` is not the real `claude`, `<ws>/settings.json`
    names a stand-in binary. If that is the only refusal and no epic is runnable, skip the
@@ -263,5 +265,6 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    because its status is not `Not Started` or because it belongs to someone else (the two
    reasons Step 2 item 1 allows), list them and ask with `AskUserQuestion` (`multiSelect: true`, one option per
    epic, by label, plus `None — stop here`; a numbered plain-text list instead when there are
-   more than three) which the owner wants to queue explicitly; continue to Step 2 with those. Otherwise say that no
+   more than three) which the owner wants to queue explicitly. For those, do what was skipped while
+   nothing was runnable (the stand-in question in item 3, items 5 and 7), then go to Step 2. Otherwise say that no
    epic is runnable and go to the closing screen: nothing is launched for an empty queue.

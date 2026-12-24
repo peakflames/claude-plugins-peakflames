@@ -39,6 +39,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
 - **discover's stack change rewrites all it affects** — every `CLAUDE.md` line the changed answer decides, the sign-in reminders, and setup's architecture and design notes.
 - **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
+- **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
+- **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation

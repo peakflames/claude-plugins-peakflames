@@ -1,13 +1,14 @@
 # autopilot — Step 4 item 5: Decide the parked gates
 
-Read at Step 4 item 5. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
+Read at Step 4 item 5. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<runDir>` is the latest run's `runDir` (Step 4 item 1).
 
 Contents: a What there is to look at (human-check, pictures, what must be seen for real) · b Ask (a technical stop at its limit, a requirement, thin-review, the human-check form) · c Record · d Say what the answer does
 
 ---
 
-5. **Decide the parked gates.** For each gate in the status output's `waiting`, in order — its
-   full entry is the one in `report.json`'s `gates` with the same `file`. A gate listed under
+5. **Decide the parked gates.** For each gate in the status output's `waiting`, in order — read
+   the gate file itself, `<ws>/<file>`: `report.json`'s entry leaves out its pictures, `page`,
+   `claudeMd`, `artifactNotes` and most of `live`. A gate listed under
    `autoContinue` is not asked: the owner's standing answer covers it and Step 0 continues it.
    Because the popup hides the chat, the question text itself must carry what stopped and
    what an answer does:
@@ -72,8 +73,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       Taking them reads and runs autopilot's copy; it never changes a file there or in the
       project, and never needs a sign-in from the owner.
 
-      **What must be seen for real.** Read `live` from the gate file itself; `status` (`waiting`)
-      and `report.json` carry it only as a list of requirement IDs. When the gate has `live`, each entry names a requirement
+      **What must be seen for real.** When the gate has `live`, each entry names a requirement
       (`tor`) that only counts when the owner sees it on the running build, the way its
       checklist (`checklist`, printed above under "How to check it") says: a real sign-in, a
       real device, the real service. A picture does not count for it: the pictures were taken

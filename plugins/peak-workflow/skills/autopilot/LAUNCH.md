@@ -44,7 +44,7 @@ Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started 
    `realSpend` (real money), `mode` (how careful the run is) and `budget`. `attended` is also listed when
    the last run ended more than an hour ago: whether they are here is about now, not about
    the night before. `budget` is listed when the chain's budget came from the project's
-   autopilot.json and the owner never confirmed it (H5); `relaunch.budget` has `chainUsd`,
+   autopilot.json and the owner never confirmed it; `relaunch.budget` has `chainUsd`,
    `spentUsd` and `leftUsd`. Ask it as "Run budget $<chainUsd> (spent $<spentUsd>, $<leftUsd>
    left) comes from your project's autopilot.json, not a figure you gave. Keep it, or set a new
    total?". On keep, add `"budgetConfirmed": true`. On a new total n, add `"chainBudgetUsd": n`,

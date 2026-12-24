@@ -33,11 +33,10 @@ run, what stops, and what comes next (`DRIVER status`) are the driver's answers,
 
 1. **It never edits project code.** It changes a file in the project in two cases only, and
    never beyond them:
-   - **Autopilot's own settings** — the `setup`, `copy`, `readOnly`, `network` and `budgets`
-     entries of `<root>/.claude/peak-workflow/autopilot.json`, always through
-     `DRIVER configure`. What a run cannot work without (`setup`, `readOnly`, drafted from
+   - **Autopilot's own settings** — the entries of `<root>/.claude/peak-workflow/autopilot.json` that
+     `DRIVER configure` writes, and always through it. What a run cannot work without (`setup`, `readOnly`, drafted from
      the project's stack) is saved without asking and reported in one line. A
-     `copy` file may hold secrets and a budget is the owner's preference: those are saved
+     `copy` file may hold secrets, and the rest are the owner's preference: those are saved
      only on the owner's word (Step 1 item 5, Step 2 item 3).
    - **A project fix it has named itself** — the `**Tests:**` or `**Build:**` line of
      `CLAUDE.md`, or a `.gitignore` line — when readiness found that this line is what stops
@@ -114,12 +113,12 @@ is that path.
 `SKILL.md` holds the rules above, Step 0, the Format Guard, Step 3b, Step 4's frame and Step 5. The
 rest is in files beside it, each read as `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/<FILE>`. A step or section
 cited by name or number lives in the file this table names; open it when the step you are on
-needs the cited text, once per session unless it was cut short.
+needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `READINESS.md` | Step 1 | Step 1; **Diverged** (item 3), from the closing screen |
-| `CONFIRM.md` | Step 2 | Step 2; Step 3 item 5, for the wording of what `relaunch.ask` names; Step 3b item 4, for a step's model, effort or cap |
+| `READINESS.md` | Step 1 | Step 1; the closing screen, for **Diverged** (item 3); Step 3 item 5, for the real-money question (item 5c) |
+| `CONFIRM.md` | Step 2 | Step 2; Step 3 item 5, for the `attended` and `mode` questions; Step 3b item 4, for a step's model, effort or cap |
 | `LAUNCH.md` | Step 3 | Step 3; Step 0, to pick up a run that was cut off |
 | `PRESENT_REPORT.md` | Step 4 item 4 | Step 4 item 4, only when it says to present in full |
 | `DECIDE_GATES.md` | Step 4 item 5 | Step 4 item 5, when a gate waits |
@@ -236,7 +235,7 @@ A driver is running (you launched it, or Step 0 found it). Stay with it until it
      exception: `REFUSED 3 times …` is relayed once, as "A rule keeps stopping the build from
      <what, in plain words>; it is working around it."
    - `Waiting for you: …` while the run is still going (independent epics carry on): run
-     Step 0; when it lists the question in `waiting`, ask it now (Step 4 item 5) and keep
+     Step 0; when it lists the question in `waiting`, ask it now (Step 4 item 2) and keep
      attending. The run picks the answer up after the epic it is working on.
    - `NEEDS YOU: …` — a step is waiting for the owner at this computer right now (a sign-in
      in a browser, usually). Relay it at once, as "Needs you now: <what>", say they run
@@ -262,7 +261,8 @@ A driver is running (you launched it, or Step 0 found it). Stay with it until it
    - Anything that is a decision about a gate, the queue or the code → it waits for the run
      to end or for Step 4; never act on it by editing a file or answering a gate from memory.
    - A setting → `CLOSING_SCREEN.md` for the look at screens ("don't stop to show me screens")
-     or the project's run budget; `CONFIRM.md` item 3 for a step's model, effort or cap.
+     or the project's run budget; `CONFIRM.md` item 3 for a step's model, effort or cap (save it
+     and keep attending: no preflight and no launch question while a run is going).
    - "Details" → what they ask for: the run's `autopilot.log`, the report, a session's files.
 
 5. **Call them back when it matters.** When the `PushNotification` tool exists, send one —
@@ -278,14 +278,14 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
 1. **Find the run.** Use the Step 0 status output (run it now if you came by the `report`
    shortcut). If `run` is null: no run has started for this project — say so and stop. Below,
-   `<ws>` is `workspace` and `<run>` is `runDir` (the latest run, `<ws>/runs/<name>`).
+   `<ws>` is `workspace` and `<runDir>` is `runDir` (the latest run, `<ws>/runs/<name>`).
 
 2. **Still running** (`running` is not null): do item 3, ask only the gates in
    `waiting` (item 5), then go back to Step 3b. Item 4 is skipped unless the owner asked for
    the report: then present what has happened so far. With nothing in `waiting`, relay the
    three `say` lines and go back to Step 3b.
 
-3. **Refresh and read.** Run `DRIVER report --workspace "<ws>"`, then read `<run>/report.json`.
+3. **Refresh and read.** Run `DRIVER report --workspace "<ws>"`, then read `<runDir>/report.json`.
    If the run ended with no report (the driver was killed), this command writes one, and it
    writes the question for any epic that stopped without one. The
    report's `sync` is how the project and the clone compared when the run started; for how they
@@ -308,7 +308,7 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
      still continues (its `decide` row relaunches when `relaunch` is set, or offers the `ready`
      epics through Steps 1–3), and only when nothing else is ready either does the session end
      on the closing screen. Say "I'm continuing
-     this epic" (item d) only for an epic that will in fact relaunch.
+     this epic" (item 5d) only for an epic that will in fact relaunch.
    - You came by the `report` shortcut → never launch from a request to read: after the
      report and any answers, go to Step 3b if a run is going, otherwise to Step 0 only when
      the owner answered a gate just now, and to the closing screen when they did not.
@@ -317,7 +317,7 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 
 Run the Step 0 status; if `running` is null, say nothing is running and go to the closing
 screen. Otherwise run `DRIVER stop --workspace "<ws>"`. A watch that is still going will say
-`RUN ENDED: you asked it to stop`: relay it, and do not take it to Step 0. It writes the `STOP` file, waits for
+`RUN ENDED: you asked it to stop`: relay it, and do not take it to Step 0. The stop command writes the `STOP` file, waits for
 the driver to park the epic in flight and write its report, and removes the `STOP` file. Then
 the closing screen: the owner asked to stop, so do not ask now whether to continue what they
 just stopped, and do not relaunch.
@@ -357,4 +357,4 @@ Offer nothing to type: no command, no gate `resume` line, no other skill to run.
 | `lock`, `STOP` | The single-instance lock and the kill switch, one per workspace |
 | `prepare.json` | The latest proof from Step 1 item 5: what was copied, how `setup` and the tests ended, and the sandbox probe when one ran |
 | `probe/` | The latest sandbox probe's session files (its stream, referee log and settings) |
-| `<project>/.claude/peak-workflow/autopilot.json` | The owner's project settings, such as `"onPark": "continue"`. Autopilot writes only its `setup`, `copy`, `readOnly`, `network` and `budgets` entries, through `driver.mjs configure`, after the owner confirms them |
+| `<project>/.claude/peak-workflow/autopilot.json` | The owner's project settings, such as `"onPark": "continue"`. Autopilot writes it only through `driver.mjs configure`, as rule 1 says |

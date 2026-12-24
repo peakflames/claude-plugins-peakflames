@@ -72,7 +72,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      already spent on the epics that can run now; when the owner shortens the queue, sum
      `byEpic` over the epics left in it instead of `total`. Say it beside the budget so the owner
      never reads one as the other; leave the sentence out when it is 0. **Say where the budget
-     comes from** when `launch.budgetFrom` is not `default` (H5: a project's saved budget was
+     comes from** when `launch.budgetFrom` is not `default` (a project's saved budget was
      taken as tonight's answer): for `project autopilot.json` add "It comes from your project's
      autopilot.json — keep it or reset it?" (for `workspace settings`, "from autopilot's settings
      for this project"). On "reset", run `DRIVER configure --project "<root>" --run-budget ""`,

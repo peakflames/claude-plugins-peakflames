@@ -1,6 +1,6 @@
 # autopilot — Step 4 item 4: Present the report
 
-Read at Step 4 item 4, to present the report in full. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<run>` is Step 4 item 1's, in `SKILL.md`: the latest run's `runDir`.
+Read at Step 4 item 4, to present the report in full. Step numbers with no skill name are autopilot's; the file map in `${CLAUDE_PLUGIN_ROOT}/skills/autopilot/SKILL.md` says which file holds each. `<root>`, `<ws>`, `DRIVER` and rules 1–4 ("Four things this skill never does") are defined at the top of `SKILL.md`. `<runDir>` is the latest run's `runDir` (Step 4 item 1).
 
 Contents: a TL;DR · b Orientation and the three lists · c Guardrails · d Terms
 
@@ -35,5 +35,5 @@ Contents: a TL;DR · b Orientation and the three lists · c Guardrails · d Term
 
    d. The first time a term from the report's "Words used in this report" list appears in what
       you write (epic, parked, gate, merged, clone, integration line, referee, auditor), add a
-      few words saying what it means. Give the path `<run>/report.md` for the full detail and
+      few words saying what it means. Give the path `<runDir>/report.md` for the full detail and
       say that its last section explains every term.
