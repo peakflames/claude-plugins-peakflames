@@ -427,8 +427,9 @@ ask:
 On *"update the stack"*, work from setup's files in `${CLAUDE_PLUGIN_ROOT}/skills/setup/`:
 
 - **Only a row or two changes:** re-run the shape questions (`SHAPE_QUESTIONS.md`) for the changed
-  answers. Rewrite the `**Product shape:**` block, the affected Stack Summary rows, and any
-  Important Reminders line the old answer produced (`CLAUDE_SECTIONS.md`).
+  answers. Rewrite the `**Product shape:**` block, the affected Stack Summary rows, and every
+  other `CLAUDE.md` line the old or new answer decides, such as Local Environment and Important
+  Reminders (`CLAUDE_SECTIONS.md`).
 - **The sheet itself changes** (static ↔ web, or desktop ↔ Hybrid with the web sheet's service
   layers): do the same, then rewrite from the new sheet every value in `CLAUDE.md` that came from
   the old one (`CLAUDE_SECTIONS.md`, `TOOL_HYGIENE.md`, `UX_BASELINE.md`), and what setup wrote
