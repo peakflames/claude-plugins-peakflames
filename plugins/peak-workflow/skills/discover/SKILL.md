@@ -424,8 +424,8 @@ ask:
   - `"The stack is right — I'll simplify the scenario"`
   - `"Leave both for now — decide before planning"`
 
-On *"update the stack"*: if only a row or two changes, re-run the Tech Stack step of
-`/peak-workflow:setup` for the changed answers, rewrite the `**Product shape:**` block and the
+On *"update the stack"*: if only a row or two changes, re-run the shape questions of
+`/peak-workflow:setup` (`${CLAUDE_PLUGIN_ROOT}/skills/setup/SHAPE_QUESTIONS.md`) for the changed answers, rewrite the `**Product shape:**` block and the
 affected Stack Summary rows. **If the sheet itself changes** (static ↔ web, or desktop ↔ Hybrid
 with the web sheet's service layers), re-run
 `/peak-workflow:setup` wholesale instead of patching — a sheet change invalidates more than the

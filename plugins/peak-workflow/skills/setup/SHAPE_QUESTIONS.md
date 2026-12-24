@@ -114,7 +114,7 @@ of work later, usually a week or more with your IT people involved. Doing it thi
 are not blocked on them now; it does not make that work smaller."*
 
 **Route on the answers, not on the project type alone.** Two things skip every sheet, whatever
-the answers: `code_present = true` (the code is the stack — see *Existing projects* below), and a
+the answers: `code_present = true` (the code is the stack — see *Existing projects* in `SKILL.md`), and a
 required language or platform no sheet uses (take its toolchain-table row). The shape answers are
 still recorded in both cases; they decide which layers the project needs.
 
@@ -125,7 +125,7 @@ still recorded in both cases; they decide which layers the project needs.
 | **Service or API** | `${CLAUDE_PLUGIN_ROOT}/references/bun-web-app-stack.md` (same sheet; skip Section 7 Frontend Wiring and the SPA half of Section 8). Ask questions 2–4 phrased for callers — *"Must callers identify themselves?"*, *"Will callers upload files?"*, *"Must callers be told about changes as they happen?"* |
 | **Desktop app** | `${CLAUDE_PLUGIN_ROOT}/references/bun-electron-desktop-stack.md` — ask questions 1–3 (question 1 as *"…on another computer?"*) and record Q6; a "yes" to any of 1–3 means the desktop app also needs the web sheet's service layers, which makes it a Hybrid |
 | **Hybrid** | The sheet matching the primary interface, plus the other sheet's layers for the secondary one |
-| **CLI tool / Library / Embedded** | No sheet, and no shape questions — the toolchain table below |
+| **CLI tool / Library / Embedded** | No sheet, and no shape questions — the toolchain table |
 
 Paths are relative to the installed plugin, not the user's repository. If `${CLAUDE_PLUGIN_ROOT}`
 does not resolve in this session, locate the sheet under the plugin's own `references/` directory
@@ -173,7 +173,7 @@ block **is** the record; do not invent a row to carry the `N/A`.
 Read the matching sheet's **Section 2 Stack Summary** and take that table as the stack, with any
 shape-dropped rows already marked `N/A`. Do not invent, substitute, or "modernize" a pick, and
 do not paraphrase from memory — the sheet is the single source of truth. The stack is shown to
-the user in the single confirmation at the end of this step as a few short plain lines (where it
+the user in the confirmation as a few short plain lines (where it
 runs, where data lives, how people sign in, how it is checked — technical names in parentheses),
 not as its own question and not as one line per layer. Record the accepted picks in
 `CLAUDE.md`'s Tech Stack table, and note in the section which sheet it came from so

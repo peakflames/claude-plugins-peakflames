@@ -96,7 +96,7 @@ Embedded projects, or UI stacks without shadcn, skip without comment.
    `[MISS] shadcn skill/MCP — <reason>`, print the skill command and the `.mcp.json` entry for the
    user to add later, and continue.
 4. **Record** — unless `CLAUDE.md` already has it, add the `**shadcn tooling:**` line to the UX
-   Baseline section (template in Step 3), with `<name>` = `shadcn`. If the install failed, append
+   Baseline section (the line is in `UX_BASELINE.md`'s template). If the install failed, append
    `— not installed yet: <the skill command and the .mcp.json entry>` so the gap stays visible
    (downstream skills treat that suffix as "not installed"). `/peak-workflow:start-epic` reads this
    line.

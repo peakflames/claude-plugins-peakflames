@@ -18,7 +18,7 @@ MAX_LINES, MAX_CHARS = 500, 40_000
 ALLOWLIST = {
     "peak-workflow/add": (734, 49486),
     "peak-workflow/autopilot": (1397, 106603),
-    "peak-workflow/discover": (600, 39112),
+    "peak-workflow/discover": (600, 39170),
     "peak-workflow/mockup": (719, 41386),
     "peak-workflow/status": (567, 37953),
 }
