@@ -51,7 +51,8 @@ Contents: 1 `dry-run` mode · 2 Start the driver detached · 3 Check it started 
    `"runBudgetUsd": n − spentUsd` and `"budgetConfirmed": true`; when n is not above
    `spentUsd`, say the chain has already spent $<spentUsd> and ask again. When `ask` is not empty, ask
    exactly those, in one `AskUserQuestion` call, in the wording of Step 2 item 3 (`CONFIRM.md`;
-   for `realSpend`, Step 1 item 5c, `READINESS.md`), and add each answer to
+   for `realSpend`, Step 1 item 5c, `READINESS.md`, naming the `copy` files of the project's
+   `autopilot.json`), and add each answer to
    the config under that key (`true` or `false`; for `mode`, `"full"` or `"provisional"`) before
    writing it; every later relaunch then carries it. When it is empty, ask
    nothing. Write `relaunch.config` exactly as given to `<relaunch.runDir>/config.json`

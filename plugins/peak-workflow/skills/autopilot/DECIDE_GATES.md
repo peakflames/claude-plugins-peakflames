@@ -10,6 +10,9 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
    the gate file itself, `<ws>/<file>`: `report.json`'s entry leaves out its pictures, `page`,
    `claudeMd`, `artifactNotes` and most of `live`. A gate listed under
    `autoContinue` is not asked: the owner's standing answer covers it and Step 0 continues it.
+   Nor is a `human-check` gate with no `checks` when status says `look` is `after`: with no run
+   going, `DRIVER configure --project "<root>" --look after` answers it, then go to Step 0; while
+   a run is going, leave it until the run ends.
    Because the popup hides the chat, the question text itself must carry what stopped and
    what an answer does:
 
@@ -123,7 +126,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
 
       **A `thin-review` gate, in plain words.** Only a run before 3.1.0 asks this: a thin
       review is now one line in the report and never stops an epic. The independent reviewer, run twice, opened
-      too little of the work to vouch for it (its `review`: `read` of `of` changed code files;
+      too little of the work to vouch for it (`read` of `of` changed code files;
       `unread` names the files it left). Before asking, say in two short lines: "The reviewer barely looked:
       it opened <read> of <of> changed files." and what each answer does — "Verify as built:
       the final check runs on the work as it is, without a real review. Review again: a new

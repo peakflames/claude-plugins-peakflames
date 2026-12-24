@@ -36,7 +36,7 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    then `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
    the merge reports conflicts, run `git merge --abort`, name the files in plain words and
    stop: resolving them is a decision, not a chore. Then run item 1 again, or go back to the
-   closing screen if you came from there.
+   closing screen's tidy-up (**Do this next** item 2) if you came from there.
 
    **A test double.** If a refusal says `claudeBin` is not the real `claude`, `<ws>/settings.json`
    names a stand-in binary. If that is the only refusal and no epic is runnable, skip the

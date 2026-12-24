@@ -85,6 +85,8 @@ Leave out a part that has nothing to say.
   how to clear it. To turn it on or off the owner
   says so in plain words ("don't stop to show me screens"): run
   `DRIVER configure --project "<root>" --look after` (or `before`); never set it unasked.
+  Turning it on also answers a look at screens that is already waiting (the output's
+  `answered`): go to Step 0, which relaunches. It never answers a line a person must observe.
   **The run budget** works the same way: it is per launch, $250 by default, and "make the
   budget $<n>" for the project is `DRIVER configure --project "<root>" --run-budget <n>`, with
   the figure the owner named. Never save a computed remainder ("what is left of $250") as the
@@ -92,11 +94,6 @@ Leave out a part that has nothing to say.
   stopped run carries on with what is left of its launch's budget (status `relaunch.config`
   does this, never the project file). A higher project budget also raises the budget of the
   chain in progress, so a run that stopped at its budget can go on.
-  Turning it on also answers a look at screens that is already waiting (the output's
-  `answered`): go to Step 0, which relaunches. It never answers a line a person must observe.
-  If status says `look` is `after` and a `human-check` gate with no `checks` still waits (it
-  was asked by a run that started before the setting), do not ask it: run the same
-  `configure --look after` again, which answers it, and go to Step 0.
 - **Fixed during the final check, without asking** comes from `fixes`: what the final check
   found and the answer autopilot took from its own recommendation (`asked`, in plain words, each
   ending in the answer), and every file outside `docs/` it changed (`files`). The final check
@@ -231,10 +228,12 @@ Leave out a part that has nothing to say.
        "Only that one file, so other computers and teammates get the same setup. Nothing is
        pushed", and `Not now`. On yes:
        `git add .claude/peak-workflow/autopilot.json && git commit -m "chore(autopilot): project settings" -- .claude/peak-workflow/autopilot.json`.
-       Never stage anything else. If the second line refuses (the
-     project has moved on, or a file is in the way), change nothing, say why in plain
-     words, and go to **Diverged** (Step 1 item 3, `READINESS.md`). On `Not now`, say one line: the work stays
-     safe in autopilot's copy, and `/peak-workflow:autopilot` offers this again.
+       Never stage anything else.
+
+     If the second line of `sync.fetch` refuses (the project has moved on, or a file is in the
+     way), change nothing, say why in plain words, and go to **Diverged** (Step 1 item 3,
+     `READINESS.md`). On `Not now` to bringing the work in, say one line: the work stays safe in
+     autopilot's copy, and `/peak-workflow:autopilot` offers this again.
   3. `next` is `readiness` (work remains that was not in this queue, or the run reached its
      budget) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
   4. Otherwise → "Nothing. Everything autopilot built is already in `<integration>`."
