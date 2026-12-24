@@ -66,7 +66,7 @@ Leave out a part that has nothing to say.
   decision record beside the epic's handoffs (the questions it asked and who answered, what it
   decided itself, what it changed without asking, the look, and what its checks left), and it
   comes into the project with the work. Say it in one line, naming the file per merged epic. An
-  epic merged before records existed has none: when the owner asks for one, run
+  epic merged before records existed has none: when the owner asks for one, put the copy on `<integration>` (as under **The guided pass**) and run
   `DRIVER record --workspace "<ws>" --all --json`, which writes them into autopilot's copy only
   (never the project), say in one line which epics it wrote, and go to Step 0, which then
   offers to bring them in. Refused because a run is going: try again when it has ended.
@@ -195,6 +195,12 @@ Leave out a part that has nothing to say.
      `what`, one per line>. Is this acceptable as it is?" — options `Acceptable`,
      `Not acceptable`, `Later`.
 
+  **The copy must be on `<integration>`** to record an answer, and the last epic may have left it
+  elsewhere. Before the first one, when no run is going and
+  `git -C "<ws>/clone" status --porcelain` prints nothing, run
+  `git -C "<ws>/clone" checkout <integration>`. If it cannot be moved, say the answers cannot be
+  recorded now and leave them on the list.
+
   Record each answer:
   `DRIVER confirm --project "<root>" --workspace "<ws>" --epic <epic> --what <confirm> --answer right|wrong|later [--note "<their words>"] --json`
   (`Looks right`, `Keep it`, `Acceptable` → `right`; `Not right`, `Change it`, `Not acceptable`
@@ -234,9 +240,10 @@ Leave out a part that has nothing to say.
      the project has moved on, go to **Diverged** (Step 1 item 3, `READINESS.md`); when a file is
      in the way, name it and stop. On `Not now` to bringing the work in, say one line: the work stays safe in
      autopilot's copy, and `/peak-workflow:autopilot` offers this again.
-  3. `next` is `readiness` (work remains that was not in this queue, or the run reached its
+  3. `sync.state` is `diverged` → go to **Diverged** (Step 1 item 3, `READINESS.md`).
+  4. `next` is `readiness` (work remains that was not in this queue, or the run reached its
      budget) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
-  4. Otherwise → "Nothing. Everything autopilot built is already in `<integration>`."
+  5. Otherwise → "Nothing. Everything autopilot built is already in `<integration>`."
 
 Then one line, and only this line, for everything else: "I can also walk you through the
 full report if you ask." Show the report's own "Do this next" list only when the owner

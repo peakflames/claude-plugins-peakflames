@@ -42,6 +42,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
 - **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
 - **autopilot's live check opens the right build** — it waits for a run in progress, then puts the copy on the epic's branch.
+- **autopilot's look setting changed mid-run** — a look the run then parks on is answered when it ends, so the epic is not left behind.
+- **A task epic's Done When look always waits for a person** — `"look": "after"` answered one that was already waiting.
+- **autopilot's closing screen can record answers after a parked epic** — it first puts the copy back on the integration branch.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation
