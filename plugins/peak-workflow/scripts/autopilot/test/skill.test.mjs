@@ -1,6 +1,6 @@
 // The autopilot skill's mechanics, end to end against
-// fake-claude: every command here is the one skills/autopilot/SKILL.md tells the session to run,
-// and the launch line is taken from SKILL.md itself. What the skill says to the user is checked
+// fake-claude: every command here is the one skills/autopilot tells the session to run,
+// and the launch line is taken from the skill's own text. What the skill says to the user is checked
 // by the dry-run simulation plugins/peak-workflow/CLAUDE.md "Validating Changes" describes.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,9 @@ import { chainOf } from '../attend.mjs';
 import { PLUGIN_DIR, localDate, run } from '../driver.mjs';
 import { DRIVER, E1, addEpic, alive, buildActions, git, happy, makeProject, planScript, readJson, WAIT_MS, waitFor, wrapupScript } from './helpers.mjs';
 
-const SKILL = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'autopilot', 'SKILL.md'), 'utf8');
+const SKILL_DIR = path.join(PLUGIN_DIR, 'skills', 'autopilot');
+/** The skill's whole text: SKILL.md, then the files beside it that it sends the session to. */
+const SKILL = ['SKILL.md', ...fs.readdirSync(SKILL_DIR).filter((f) => f.endsWith('.md') && f !== 'SKILL.md').sort()].map((f) => fs.readFileSync(path.join(SKILL_DIR, f), 'utf8')).join('\n');
 const driver = (...args) => { const r = spawnSync(process.execPath, [DRIVER, ...args], { encoding: 'utf8' }); return { ...r, json: () => JSON.parse(r.stdout) }; };
 
 /** The launch line from SKILL.md Step 3, with its placeholders filled from preflight's `launch` block, as the skill fills them. */
@@ -425,7 +427,7 @@ test('SKILL.md: the launch asks how careful the run is, writes the answer as `mo
 test('SKILL.md: launch-screen leftovers — real money asked before the launch check spends it, the launch question names the budget and end time, --by on a refusal, Provisional looks, a mid-run settings change', () => {
   const flat = SKILL.replace(/\s+/g, ' ');
   // (1) Real money: in Step 1, before `prepare` runs, and the "never spend" gates are left out of the proof and the probe.
-  const step1 = flat.slice(flat.indexOf('## Step 1: Readiness'), flat.indexOf('## Step 2: Confirm'));
+  const step1 = fs.readFileSync(path.join(SKILL_DIR, 'READINESS.md'), 'utf8').replace(/\s+/g, ' ');
   const money = step1.indexOf('**Real money, asked before the proof spends it.**');
   assert.ok(money > 0 && money < step1.indexOf('Run `DRIVER prepare --project "<root>"`'), 'the money question comes before item d runs prepare');
   for (const text of ['ask the real-money question before item d runs', 'in the same `AskUserQuestion` call as a copy question when one is asked',

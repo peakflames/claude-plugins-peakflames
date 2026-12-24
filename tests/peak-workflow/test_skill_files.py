@@ -17,7 +17,6 @@ MAX_LINES, MAX_CHARS = 500, 40_000
 # one grow before then, raise its numbers here, on purpose, in the same commit.
 ALLOWLIST = {
     "peak-workflow/add": (734, 49486),
-    "peak-workflow/autopilot": (1397, 106603),
     "peak-workflow/discover": (606, 39528),
     "peak-workflow/mockup": (719, 41386),
     "peak-workflow/status": (567, 37953),
