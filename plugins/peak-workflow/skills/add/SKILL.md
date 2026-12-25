@@ -139,6 +139,12 @@ under **Left out** in Step 9.
 
 ### 2.2: Identify Covering TOR IDs
 
+**Product not planned yet.** When no phase index holds the row of an epic other than a task epic
+(`kind: task` in its sidecar), stop: a first epic planned here would make plan-project skip the
+walking skeleton.
+> The product is not planned yet. Run `/peak-workflow:plan-project` on a `docs/` branch: it plans every
+> requirement and every removal still waiting for an epic, starting with the walking skeleton.
+
 Based on the description, identify which TOR IDs from the requirements baseline this epic will implement. Present the candidates to the user:
 
 ```
@@ -333,8 +339,7 @@ Before writing each spec, verify:
    ```
    The `requirements:` field lists every TOR ID from the epic's Requirements Anchors table
    (comma-separated, verbatim). This field is how `/peak-workflow:status` computes requirements
-   coverage. For epics with no TOR IDs (rare — utility epics with no direct user-facing
-   requirement), use `requirements: —`.
+   coverage. For an epic with no TOR IDs (a task epic, or a removal epic with no guard requirement), use `requirements: —`.
    Create the `docs/implementation-plan/status/` directory if it does not already exist.
 
 3. **Moved TORs and screens** — for each TOR moved here in Step 2.2, remove its ID from the

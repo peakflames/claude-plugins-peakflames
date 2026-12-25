@@ -186,7 +186,9 @@ with real email-and-password accounts, an owner column on every table, and one
 answer "yes"). No sign-in stub is ever built — a hand-rolled placeholder is more work, less safe,
 and makes every access-control test meaningless. The organization's provider is added later as an
 extra method on the same accounts: its own epic, placed by `plan-project` 3A.4 from a numbered
-decision in `design-notes.md`. `capture-requirements` routes provider-flow TORs to Coverage Gaps;
+decision in `design-notes.md`. That epic **waits for a decision** (`requirements: —`, no `retires:` or
+`kind:` line): its spec's anchors text says to run discover, capture-requirements and `plan-project`
+once the decision is made, which puts the new requirements in it. `capture-requirements` routes provider-flow TORs to Coverage Gaps;
 `wrapup-epic` runs an access-control gate that can fail an epic. Deferring never restores the
 static sheet — shared data needs a server regardless.
 

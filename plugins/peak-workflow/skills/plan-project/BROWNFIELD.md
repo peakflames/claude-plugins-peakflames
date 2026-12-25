@@ -45,6 +45,8 @@ epic specs to understand what has already been planned. For each unplanned TOR I
 - Is it a supersede successor whose predecessor's epic (the epic whose `requirements:` lists the
   old ID) is Complete? → It needs a new epic. When the code may already do what the successor
   says, the epic can be small: verify the successor and retarget the tests that cite the old ID.
+- Does it come from a decision a Not Started epic waits for (its Requirements Anchors say `None —
+  waiting for a decision`)? → Add it to that epic: the anchors table and blockquote (5.2) replace that text.
 - Is it genuinely new capability in a new area? → Add to the new epic list.
 
 Leave two kinds of unassigned row for Step 3C, never for an ordinary epic: a row that guards a

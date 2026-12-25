@@ -80,7 +80,7 @@ Do NOT push to the remote yet.
 
 ## Phase 3: Orient
 
-Your goal is to help the user decide what to work on next. Glob `docs/implementation-plan/phase-*/index.md` and read all phase indexes; glob `docs/implementation-plan/status/epic-*.md` and read all sidecars. (Step 1.1 item 2 only loaded this epic's sidecar.) Assemble the full dependency graph from the phase indexes and look up all epic statuses from the sidecars. Then present:
+Your goal is to help the user decide what to work on next. Glob `docs/implementation-plan/phase-*/index.md` and read all phase indexes; glob `docs/implementation-plan/status/epic-*.md` and read all sidecars. (Step 1.1 item 2 only loaded this epic's sidecar.) Assemble the full dependency graph from the phase indexes and look up all epic statuses from the sidecars. A Not Started epic with `requirements: —` and neither a `retires:` nor a `kind: task` line waits for a decision: never list it as unblocked or ready. Then present:
 
 ### Step 3.1: What's Now Unblocked
 

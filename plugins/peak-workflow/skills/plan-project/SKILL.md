@@ -136,8 +136,9 @@ every layer the product has. The **tool-hygiene baseline TORs** captured in
 message standard, and for CLIs exit codes and stdout/stderr discipline) are this epic's
 Requirements Anchors — they already touch every layer with no domain logic. If neither
 tool-hygiene nor baseline UX TORs exist (`capture-requirements` skipped 3A.2.1 and 3A.2.2), the
-skeleton has `requirements: —` (5.3b) and its spec Description states that wrapup verifies the
-architectural pattern only.
+skeleton anchors the fewest TORs of the primary ConOps scenario that need every layer (never one that
+switches an output) and builds just enough domain logic to satisfy them: an epic with no requirement
+cannot be started or verified.
 
 The rest of the skeleton's rules are shared with `start-epic`, which builds the epic: read
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` now, before 3A.2.
@@ -216,17 +217,17 @@ Example IDs: `a3f2K7p`, `B9xQr2z`, `m4Ljf0T`.
 with no TOR IDs of its own can never arise that way and would be lost. For each deferred decision
 captured from `docs/design-notes.md` in Step 1, create one epic explicitly:
 
-- Name it for the decision (e.g. `Organization Sign-In`), give it `requirements: —`, and cite the
+- Name it for the decision (e.g. `Organization Sign-In`), and cite the
   design-notes section in its Description as the reason it exists.
-- Place it in the **last phase**, and record in the phase index that no production release should
+- Place it in the **last phase**, and say in its Description that no production release should
   precede it. Its trigger is external (the user confirming the provider), so it is scheduled, not
   blocked on other epics.
 - Scope it from the decision's own text rather than assuming a one-line swap — for an identity
   provider that means the callback route, session configuration, mapping directory groups onto the
   project's roles, and updating the end-to-end sign-in helper.
-- Because it has no TOR IDs, the "every covered TOR has a passing test" criterion is vacuous for it.
-  State its done-criterion in the spec instead, in terms of the behavior the decision describes.
-
+- Its requirements cannot be written before the decision is made, so it **waits for a decision**: it
+  has `requirements: —` and the `None — waiting for a decision` anchors line (5.2), which says what to
+  run once it is made. Until then nobody can start it.
 
 Phases are milestones of user value, not architectural layers. Start from this template and
 adapt:

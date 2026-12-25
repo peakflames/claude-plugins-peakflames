@@ -91,7 +91,7 @@ Follow these steps exactly:
     has a `retires:` line, a **task epic** when it has `kind: task`, and a **platform check** when
     a task epic also has `platform:` and `checks:` lines.
     - **No Requirements Anchors** — the epic is not a removal epic or a task epic, and its spec has no
-      `## Requirements Anchors` section or the section lists no TOR ID: stop.
+      `## Requirements Anchors` section or the section lists no TOR ID: stop. When it says `None — waiting for a decision`, print that text; otherwise:
       > Epic <id> (<slug>) — <Name> has no Requirements Anchors, so there is nothing to build
       > against or verify. Re-plan it with `/peak-workflow:add <description>` (it picks the
       > requirements) and delete this epic's spec, sidecar, and phase-index row in the same

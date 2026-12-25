@@ -80,7 +80,7 @@ with removal pending.
 > ⚠️ [N] waived requirements name a successor epic that does not list them: {TOR → epic list}. Add them to the successor's spec and sidecar.
 
 [If any are Retired, removal pending:]
-> ⚠️ {CR-ID} retired {TOR list} but the code is still there — {removal epic `<id> (<slug>) — <Name>` and its status | no removal epic yet: `/peak-workflow:add removal epic for <CR-ID>`}.
+> ⚠️ {CR-ID} retired {TOR list} but the code is still there — {removal epic `<id> (<slug>) — <Name>` and its status | no removal epic yet: `/peak-workflow:add removal epic for <CR-ID>`, or, product not planned (Step 2), `/peak-workflow:plan-project`}.
 
 ## Changed Since Verified
 
@@ -131,7 +131,7 @@ from the list."]
 **Passed, but a person should still confirm something** [skip when none; one block per epic]
 **<id> (<slug>) — <Name>**
 - [TOR-… — <title>: ]<the note, as written>
-- Next step: someone who can judge it runs `/peak-workflow:wrapup-epic <id> reverify [TOR-…]` — it shows each note and asks whether it is acceptable.
+- Next step: someone who can judge it runs `/peak-workflow:wrapup-epic <id> reverify` — it shows each note and asks whether it is acceptable.
 
 ## Requirements Health
 
@@ -169,6 +169,8 @@ from the list."]
 [One row per ready epic from Step 6. `⚑` marks an epic planned by someone other than you; `—`
 means the spec records no planner.]
 [If none: "No unblocked epics ready to start — check the dependency graph."]
+[If any epic waits for a decision (Step 6):]
+Waiting for a decision, each spec says what to run once it is made: <id> (<slug>) — <Name>; …
 
 ## Recently Completed
 
@@ -189,7 +191,7 @@ means the spec records no planner.]
  - If Left for Later has a "Fails on another system" entry: "Fix TOR-… — <title> on <platform> (<reason>), then on a <platform> computer: `/peak-workflow:wrapup-epic <id> reverify <TOR>`" (not a failure: "Check TOR-… — <title> on a <platform> computer: …") — the list's top entry only.
  - If Left for Later has only "A test is still switched off" or "Passed, but a person should still confirm something" entries: the list's top entry and its next step.
  - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days" (someone else's: name the owner, as for an "In Progress" epic)
- - If `check` reported `removal-missing`: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
+ - If `check` reported `removal-missing` and the product is planned: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
  - If the product is not planned (Step 2): "The product itself is not planned yet: run `<command>`" — `/peak-workflow:discover` when `docs/product-vision-planning/product-vision.md` does not exist; else, with no requirements baseline (Step 1.5), `/peak-workflow:mockup` when the product has a UI and no `docs/product-vision-planning/ux/screens.md`, otherwise `/peak-workflow:capture-requirements`; else `/peak-workflow:plan-project`
  - If there are "Specified" requirements (no epic) and the product is planned: "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
  - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>" (a platform check: add "on a <platform> computer")

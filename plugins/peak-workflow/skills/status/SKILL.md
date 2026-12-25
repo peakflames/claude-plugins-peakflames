@@ -299,7 +299,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      reviewer or the final check noted something no test could settle (data written by hand, a
      paid service that was not really called, a check that was not run). Give the note as
      written, without its date. What clears it: a person who can judge it runs
-     `/peak-workflow:wrapup-epic <epic> reverify` (add the TOR when the note is on a live row), which
+     `/peak-workflow:wrapup-epic <epic> reverify` (with no TOR: a named one is verified again too), which
      shows the note and records their answer.
    The top entry (kinds in the order above; within a kind, oldest date first) is this list's next step.
 3. **Health.** Group `check.findings` by letter A–F with `check.counts`. Print each finding's
@@ -374,6 +374,9 @@ command over their spec paths (no full-file reads):
 `grep -H -E -A3 '^\*\*Planned( by)?:\*\*|^## Description' <ready-spec-paths>`
 - **Planned by** and **Planned** — the `**Planned by:**` and `**Planned:**` lines.
 - **Purpose** — the first sentence after `## Description`, cut to about 90 characters.
+
+A Not Started epic whose sidecar has `requirements: —` and neither a `retires:` nor a `kind: task` line **waits for a
+decision** and is not ready, whatever its dependencies: list it on the line under the table instead.
 
 Flag a ready epic with `⚑` when its **Planned by** is set and is not one of your names.
 

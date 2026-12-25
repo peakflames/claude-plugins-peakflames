@@ -109,6 +109,9 @@ test('preflight: task epics are eligible; a platform check runs only on its syst
   // Any other epic with no requirement is still skipped.
   fs.writeFileSync(path.join(plan(p.project), 'status', `epic-${TK.id}.md`), 'status: Not Started\nowner: —\nimplemented: —\ncompleted: —\nhandoff: —\nrequirements: —\n');
   assert.match(preflight(p.project, cfg, { pluginDir: PLUGIN_DIR }).epics.find((x) => x.id === TK.id).reasons.join('; '), /no Requirements Anchors/);
+  // One planned for a decision nobody has made yet says so.
+  fs.writeFileSync(path.join(plan(p.project), 'phase-1-core', `epic-${TK.id}-${TK.slug}.md`), `# Epic ${TK.id}: Organization Sign-In\n\n## Requirements Anchors\n\nNone — waiting for a decision: which identity provider.\n`);
+  assert.match(preflight(p.project, cfg, { pluginDir: PLUGIN_DIR }).epics.find((x) => x.id === TK.id).reasons.join('; '), /waits for a decision/);
 });
 
 const handoff = (kind) => kind === 'implemented'
