@@ -411,7 +411,7 @@ user answers Stop.
   `"Defer is not eligible for TOR-<NN-XXXXXXX>: <reason> is not a dependency on a later epic. How to proceed?"`
   with options `["Fix now", "Stop — epic FAILs"]`.
   When eligible (`<succ>` named): run `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`.
-  If no spec exists, Defer is not available — re-ask as above. If the spec exists but its
+  If no spec exists, or its anchors say `None — waiting for a decision`, Defer is not available — re-ask as above. If the spec exists but its
   Requirements Anchors table does not list this TOR, append the row and add the TOR ID to
   `docs/implementation-plan/status/epic-<succ>.md`'s `requirements:` field. Then fill the
   TOR's `Waived by / Date / Reason` cell (`Waived by` is `git config user.name`; `Reason` ends

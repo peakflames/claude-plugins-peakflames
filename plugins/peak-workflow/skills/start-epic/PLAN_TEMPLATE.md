@@ -372,8 +372,8 @@ Rules:
   `"Defer is not eligible for TOR-<NN-XXXXXXX>: <reason> is not a dependency on a later epic. How to proceed?"`
   with options `["Fix now", "Stop — I'll take it from here"]`.
 - **Defer — successor check:** with `<succ>` = the epic ID the user named, run
-  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, Defer is not
-  available — re-ask as above. If the spec exists but its Requirements Anchors
+  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, or its anchors say
+  `None — waiting for a decision`, Defer is not available — re-ask as above. If the spec exists but its Requirements Anchors
   table does not list this TOR, append the row (TOR ID, feature file)
   and add the TOR ID to `docs/implementation-plan/status/epic-<succ>.md`'s `requirements:`
   field before continuing. Record `<succ>` in the Deferrals row's `Successor epic` column.

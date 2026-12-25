@@ -150,8 +150,8 @@ Cluster the remaining TOR IDs by **what a user can do once the slice ships**. Th
 is the ConOps scenario / vision goal each TOR traces to — already loaded from the tracing
 sidecars in Step 1 item 5 — not the subsystem the TOR touches. When `screens_present = true`,
 the per-scenario flows in `ux/screens.md` are a second clustering signal: the screens a flow
-walks through belong to the slice that ships that scenario (except the reference screens the
-`# Note:` line names — those stay with the skeleton, 3A.1), and the TORs that name those
+walks through belong to the slice that ships that scenario (except the
+skeleton's screens, 5.2 — those stay with it), and the TORs that name those
 screens (`S-NN` in their Given/When) travel with them.
 
 - **Seed:** one slice per feature file. Feature files are functional areas and are already

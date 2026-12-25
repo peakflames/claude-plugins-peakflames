@@ -123,7 +123,8 @@ Follow these steps exactly:
 
 **Revise in place** = product-vision.md has substantive content, no epic is complete, and the
 ConOps has no `**Open — blocks planning:**` line — ask once whether to revise the vision and
-ConOps in place (run Step 2B's delta interview without writing a changelog) or stop; never
+ConOps in place (run Step 2B's delta interview without writing a changelog) or stop (ask nothing when
+`$ARGUMENTS` settles a decision the project put off, Step 4.5: go on in place); never
 silently restart the greenfield interview over existing documents.
 
 **Resolving open blockers** = product-vision.md has substantive content and the ConOps contains
@@ -178,7 +179,7 @@ Follow *Greenfield Output* in `GREENFIELD.md`.
 
 ### Brownfield Output
 
-Follow *Brownfield Output* in `BROWNFIELD.md` — Revise in place: its items 1 and 2 only.
+Follow *Brownfield Output* in `BROWNFIELD.md` — Revise in place: its opening paragraph and items 1 and 2 only.
 
 ## Step 4: Quality Check
 

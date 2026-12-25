@@ -240,8 +240,8 @@ it, or its anchors' TORs name it) is not owned here: list it with `extends — <
 changes>` in the States column so start-epic gets the wireframe; such a row is not ownership. If a
 Not Started epic's Screens table lists it as its own (not an `extends` row), ask the same Keep / Move
 question as for a TOR; on Keep, list it here with `extends — …` too. Never offer Move for an `S-NN`
-the `# Note: reference screen` / `reference screens` line in the first feature file names — those
-are skeleton-owned, so they are always `extends` rows here.
+the `# Note: reference screen` / `reference screens` line in the first feature file names, or the Screens
+table of an epic marked `**Walking skeleton:** yes` lists — those are skeleton-owned, so they are always `extends` rows here.
 
 **Assign the epic ID:** generate a fresh **7-character random alphanumeric ID** for each new epic via:
 
