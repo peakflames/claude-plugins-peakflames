@@ -247,7 +247,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      show the new caps table. For an end time given as a clock time, compute the next occurrence:
      `node -e 'const d=new Date();d.setHours(H,M,0,0);if(d<=new Date())d.setDate(d.getDate()+1);console.log(d.toISOString(), "=", d.toString())'`.
      Show the block again and ask again.
-   - **Cancel:** stop. Nothing was written.
+   - **Cancel:** stop. No run was started; settings already saved stay saved.
 
 4. **Write `<launch.runDir>/config.json`** (create the directory; `launch.runDir` is this run's
    new directory, `<ws>/runs/<launch.run>`). Skip this item in `dry-run` mode: a dry run writes

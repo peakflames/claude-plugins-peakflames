@@ -27,7 +27,7 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
 
    **Diverged** (`launch.sync.state` is `diverged`): the project and the autopilot clone each
    have commits the other lacks — the owner committed by day without first bringing in the work
-   autopilot merged. Say so in plain words (how many commits each side has), then offer, with
+   autopilot merged. Say so in plain words, then offer, with
    `AskUserQuestion`: "Your project and autopilot's copy have each moved on. Combine them now?"
    — options `Combine them for me (Recommended)`, with the description "I bring autopilot's
    finished work in and merge it with yours. If the two changed the same lines I stop, undo

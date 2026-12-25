@@ -106,8 +106,8 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
    b. **A technical stop at its limit.** When the `waiting` entry itself has `options`
       (`Try again`, `Leave it for now`), autopilot has already answered this epic's
       technical stops as often as the owner agreed. Ask the entry's `question` and those two
-      options with `AskUserQuestion`, exactly as given: the gate's own question and options in
-      `report.json` are not shown, and `Leave it for now` is this question's `Decide later`.
+      options with `AskUserQuestion`, exactly as given: the gate's own question and options are not
+      shown, and `Leave it for now` is this question's `Decide later`.
       `Try again` is recorded in item c with `--answer "Try again"`; the driver picks how
       to try. Every other gate:
 
