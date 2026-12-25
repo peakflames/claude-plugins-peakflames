@@ -186,7 +186,7 @@ Leave out a part that has nothing to say.
   brought in. Offer once with `AskUserQuestion`: "Go through the <n> that can be cleared now?"
   — options `Yes`, `Later`. On yes, one epic at a time, looks first:
   1. **Looks:** send `see` (the page of pictures) with `SendUserFile` when that tool exists,
-     otherwise name it; then ask "<label>: do its screens look right?" — options `Looks right`,
+     otherwise open it for them (macOS `open`, Windows `Start-Process`, Linux `xdg-open`) and give its path; then ask "<label>: do its screens look right?" — options `Looks right`,
      `Not right`, `Later`. On `Not right`, ask what is wrong in their words.
   2. **Decided for you:** "<label>: <what>. Keep it?" — options `Keep it`, `Change it`, `Later`.
      On `Change it`, ask what should change.

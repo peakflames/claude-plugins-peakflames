@@ -75,7 +75,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       say so and treat the gate as `Decide later`. The next run, or the closing screen, moves the
       copy again.
 
-      If the question says "UI epic" and `pictures` is empty, the build left nothing to judge
+      If the question says the epic changed screens (an older gate: "UI epic") and `pictures` is empty, the build left nothing to judge
       (a build from before pictures were required, or one that failed to take them). Say so in
       one line and offer, with `AskUserQuestion`: `Take the pictures for me (Recommended)` —
       you start the app from autopilot's copy the way the project's own notes say, take a
@@ -127,8 +127,8 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       three short lines: what the requirement is for, in one sentence with no ID and no
       Given/When/Then; why it cannot be met as written; and what each answer does —
       "Amend: the build rewrites this one requirement as proposed, in your name, and carries
-      on. Nothing else in the requirements may change." Read the requirement's text and where
-      it traces to (`tor-lifecycle text <TOR>`) for the first line; never guess it. A gate with no options (`preflight`) has no answer
+      on. Nothing else in the requirements may change." Read the requirement's text (`tor-lifecycle text <TOR>`) and where
+      it traces to (its feature file's `.feature.tracing.json`) for the first line; never guess it. A gate with no options (`preflight`) has no answer
       to record — the fix is in the project, and it clears when preflight passes: say what to
       fix (its `question`) and move on.
 

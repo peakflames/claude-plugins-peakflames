@@ -41,6 +41,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
 - **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
 - **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
+- **autopilot offers to take missing screenshots again** — the offer looked for a phrase the look question no longer uses.
 - **autopilot's live check opens the right build** — it waits for a run in progress, then puts the copy on the epic's branch.
 - **autopilot's look setting changed mid-run** — a look the run then parks on is answered when it ends, so the epic is not left behind.
 - **A task epic's Done When look always waits for a person** — `"look": "after"` answered one that was already waiting.

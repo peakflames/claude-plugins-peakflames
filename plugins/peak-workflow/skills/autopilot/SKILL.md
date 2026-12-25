@@ -320,7 +320,8 @@ Reached from Step 0 on `decide`, from Step 3b when a question arises mid-run, an
 ## Step 5: Stop (`/peak-workflow:autopilot stop`, or the owner says stop)
 
 Run the Step 0 status; if `running` is null, say nothing is running and go to the closing
-screen. Otherwise run `DRIVER stop --workspace "<ws>"`. A watch that is still going will say
+screen. Otherwise run `DRIVER stop --workspace "<ws>"` with a ten-minute timeout (it waits for the driver;
+if it is cut short, wait until `running` is null). A watch that is still going will say
 `RUN ENDED: you asked it to stop`: relay it, and do not take it to Step 0. The stop command writes the `STOP` file, waits for
 the driver to park the epic in flight and write its report, and removes the `STOP` file. Then
 the closing screen: the owner asked to stop, so do not ask now whether to continue what they
