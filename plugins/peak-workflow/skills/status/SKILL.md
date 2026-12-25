@@ -119,9 +119,12 @@ Never bring the work in or answer a question from here — this command stays re
 Glob `docs/implementation-plan/phase-*/index.md`. If no phase index files exist, print any banner from
 Steps 0.5 and 0.6, then inform the user:
 
-> No implementation plan found. Next: `/peak-workflow:discover` (no product vision yet), `/peak-workflow:capture-requirements` (no requirements yet), or `/peak-workflow:plan-project` (both exist).
+> No implementation plan found. Run `<next planning step>`: <why it is next>.
 
-Print only the command that applies, with its reason.
+The **next planning step** is the first of these whose output is missing: `/peak-workflow:discover`
+(`docs/product-vision-planning/product-vision.md`); `/peak-workflow:mockup` (only for a product with a UI and
+no requirements yet: `docs/product-vision-planning/ux/screens.md`); `/peak-workflow:capture-requirements`
+(`docs/requirements/*.feature.md`); `/peak-workflow:plan-project` (the plan).
 
 Stop here if no phase indexes are found.
 
@@ -178,8 +181,8 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
   checked`) feed the Platform Checks section and Left for Later; its `problems` are shown under
   that epic in Platform Checks. Wherever the dashboard names a task epic (Active Work, Ready to
   Start, Recently Completed), append `· task` to its reference, or `· platform check on <platform>`.
-  When every epic is a task epic, the **product is not planned** yet: the dashboard then names the
-  planning step to run, not `/peak-workflow:add`.
+  When no phase index holds the row of any other kind of epic, the **product is not planned** yet: the
+  dashboard then names the next planning step (Step 1), not `/peak-workflow:add`.
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,

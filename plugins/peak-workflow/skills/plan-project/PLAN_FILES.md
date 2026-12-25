@@ -190,7 +190,7 @@ This project uses the per-phase index layout. See:
 
 Skills do not read or write this stub after initial creation — it is a human-readable pointer only.
 
-**Brownfield:** For each new epic, append a row to the relevant `docs/implementation-plan/phase-{N}-{name}/index.md` at the **bottom** of the file (use insertion order — random IDs have no meaningful sort order); a new phase gets its index as Greenfield a. writes it. Create `docs/implementation-plan/status/epic-{id}.md` for each new epic. Preserve all existing phase index rows and their sidecar files exactly as they are, except a Not Started epic whose requirements 3B.2 or Step 6.3 changes (its spec and sidecar `requirements:`), or that 3B.2 deletes.
+**Brownfield:** For each new epic, append a row to the relevant `docs/implementation-plan/phase-{N}-{name}/index.md` at the **bottom** of the file (use insertion order — random IDs have no meaningful sort order); a new phase gets its index as Greenfield a. writes it. Create `docs/implementation-plan/status/epic-{id}.md` for each new epic. Preserve all existing phase index rows and their sidecar files exactly as they are, except a Not Started epic whose requirements 3B.2 or Step 6.3 changes (its spec, sidecar `requirements:` and, for one that waited for a decision, its row's Dependencies), or that 3B.2 deletes.
 
 ### 5.4: Brownfield Changelog Archival
 

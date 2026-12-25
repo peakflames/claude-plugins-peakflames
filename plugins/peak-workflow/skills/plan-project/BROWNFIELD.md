@@ -51,8 +51,11 @@ of one it superseded.
   waiting text, and its Description and Key Components are rewritten for the decision as made, the
   Description still citing its section of `docs/design-notes.md` (a sign-in provider: with the
   administrator's checklist from `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
-- None left for it → other epics already carry the decision: propose in Step 4 to delete it (its spec,
-  sidecar and phase-index row).
+  Work its dependencies out again (3A.3, 3A.4), in its spec and its phase-index row.
+- None for it, and another epic's TORs already state what the decision asks for → propose in Step 4 to
+  delete it (its spec, sidecar and phase-index row), naming them.
+- No live TOR states what the decision asks for → leave the epic waiting, and say that
+  `/peak-workflow:capture-requirements` must run on this branch first, then this skill again.
 
 For each other unplanned TOR ID:
 - Does its functional area overlap an existing epic? → Consider adding to that epic if it is
