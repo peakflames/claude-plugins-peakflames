@@ -23,6 +23,11 @@ and asks none of them again. It is the only form of this skill that commits. Bef
 loads it checks out and pulls the base as `quick-fix` Step 3 item 2 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`; read only the items cited here) does, in place of Step 1
 item 0's freshness check, so item 1 below reads the current `states`.
 
+Step 2.2's **Product not planned yet** stop applies here too, before item 1: write and tick nothing (under
+Delegated mode the report ends `PARKED: the product is not planned yet — run /peak-workflow:plan-project
+first | It is planned now — adopt them | nothing | the adoption | Decide later: they stay without an owning
+epic`, with no `wip:` branch).
+
 1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
    one left out, with its reason, under **Left out** in the Step 9 summary — with the plan suffix,
    in the step's `Done:` line too.

@@ -137,8 +137,8 @@ message standard, and for CLIs exit codes and stdout/stderr discipline) are this
 Requirements Anchors — they already touch every layer with no domain logic. If neither
 tool-hygiene nor baseline UX TORs exist (`capture-requirements` skipped 3A.2.1 and 3A.2.2), the
 skeleton anchors the fewest TORs of the primary ConOps scenario that need every layer (never one that
-switches an output) and builds just enough domain logic to satisfy them: an epic with no requirement
-cannot be started or verified.
+switches an output), owns the screens they name, and builds just enough domain logic to satisfy them: an
+epic with no requirement cannot be started or verified.
 
 The rest of the skeleton's rules are shared with `start-epic`, which builds the epic: read
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` now, before 3A.2.
@@ -220,8 +220,7 @@ captured from `docs/design-notes.md` in Step 1, create one epic explicitly:
 - Name it for the decision (e.g. `Organization Sign-In`), and cite the
   design-notes section in its Description as the reason it exists.
 - Place it in the **last phase**, and say in its Description that no production release should
-  precede it. Its trigger is external (the user confirming the provider), so it is scheduled, not
-  blocked on other epics.
+  precede it. It depends on the skeleton, and on any epic whose code it extends.
 - Scope it from the decision's own text rather than assuming a one-line swap — for an identity
   provider that means the callback route, session configuration, mapping directory groups onto the
   project's roles, and updating the end-to-end sign-in helper.

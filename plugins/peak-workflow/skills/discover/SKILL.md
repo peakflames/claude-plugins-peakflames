@@ -201,6 +201,12 @@ product was described. Discovery is the first point where those answers can be c
 what the product actually does, and it is the last cheap moment to change them — the walking
 skeleton in `/peak-workflow:plan-project` materializes the stack.
 
+**A decision the project put off and this run settles** (a section of `docs/design-notes.md`, such as
+*Organization Sign-In Deferred*, answered in `$ARGUMENTS` or the interview), on any project: rewrite that
+section, heading included, as the settled decision, and the Tech Stack row that records it. When a shape
+answer changes with it (the sign-in line), apply it as *"update the stack"* below does for a row or two.
+It is not a contradiction, so ask nothing from the table about it.
+
 Read the `**Product shape:**` block in `CLAUDE.md`'s Tech Stack section, then branch:
 
 - **Block present** — run the re-check below.
@@ -240,11 +246,6 @@ One row tests a recorded **"yes"**: if sign-in is recorded as `Auth: local accou
 deferred` and a scenario turns on identity carrying weight — an approval, a signature, an audit
 trail, a regulated record — raise it. Local accounts are real authentication, but who vouches for
 the person is still deferred, and that is worth naming before the requirements baseline is written.
-
-**A decision the project put off and this run settles** (a section of `docs/design-notes.md`, such as
-*Organization Sign-In Deferred*, answered in `$ARGUMENTS` or the interview) is not a contradiction and
-needs no question from the table: apply it as *"update the stack"* below does when only a row or two
-changes, and rewrite that section, heading included, as the settled decision.
 
 **If nothing contradicts,** say so in one line in the Step 5 summary and move on.
 

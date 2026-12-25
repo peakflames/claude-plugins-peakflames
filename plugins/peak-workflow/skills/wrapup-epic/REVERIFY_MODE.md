@@ -43,10 +43,10 @@ has findings). Run these steps instead of Phases
      which epic owns it (`states` row `epic`).
    - A named ID that is not live → stop with its `tor-lifecycle titles` line: superseded or
      retired requirements are history — the successor is re-checked through its own epic.
-   - **Notes to confirm.** Every requirement of this epic whose row has `unconfirmed` is in
-     scope for R3.5, which handles its note. One that counts as verified and was not named after
-     `reverify` is **note only**: R3 does not re-check its verdict. Any other is re-checked as usual, and R3.5 follows. An entry for this epic in `unconfirmed_epics` is
-     handled in R3.5 too and needs no requirement in scope.
+   - **Notes to confirm** (R3.5). With IDs named: the notes of those requirements, which are re-checked
+     as usual first. With none named: every note of the epic, an entry for it in `unconfirmed_epics`
+     included; a requirement outside the default scope whose row has `unconfirmed` joins as **note
+     only**, and R3 does not re-check it.
    - Default scope empty and no note to confirm → stop: `Every requirement Epic <id> owns is verified — nothing to
      re-check.` (Run the sidecar C check below first; when it fires, print its message instead.)
    - A named ID that is Verified is allowed: re-checking it records a past false PASS as data.
@@ -78,7 +78,7 @@ on one system and keeps the results in its own `checked-TOR-…:` lines. In plac
   this epic in `states`' `unconfirmed_epics` → stop:
   `Every requirement Epic <id> checks passed on <platform> at its current text — nothing to re-check.`
 - The `check` A finding and `historical_records` rules of item 2 apply; the Disputed and
-  C-finding rules do not. Its `unconfirmed-epic:` notes are settled in R3.5 as usual, and R4 removes them in a
+  C-finding rules do not. With no ID named, its `unconfirmed-epic:` notes are settled in R3.5 as usual, and R4 removes them in a
   `mark` call of their own (`--checked-…` takes no other flag).
 
 R3 runs as written (on this computer). A requirement whose tests here are still skipped with
@@ -120,8 +120,7 @@ Skip this step when only notes are in scope: no requirement is re-checked.
 
 ### R3.5: Notes a person should confirm
 
-Skip when neither a scoped requirement has `unconfirmed` nor `unconfirmed_epics` names this
-epic. Otherwise read the notes from the sidecar: each `unconfirmed-<TOR>:` or `unconfirmed-epic:`
+Skip when R1 found no note to confirm. Otherwise read the notes from the sidecar: each `unconfirmed-<TOR>:` or `unconfirmed-epic:`
 line holds one or more, separated by ` | ` and numbered from 1. Settle them one at a time; some may
 stay. For each note: say in plain
 words what was noted and why no test could settle it; check whether it has been dealt with since

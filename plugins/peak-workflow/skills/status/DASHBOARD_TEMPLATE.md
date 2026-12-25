@@ -168,9 +168,9 @@ from the list."]
 
 [One row per ready epic from Step 6. `⚑` marks an epic planned by someone other than you; `—`
 means the spec records no planner.]
-[If none: "No unblocked epics ready to start — check the dependency graph."]
-[If any epic waits for a decision (Step 6):]
-Waiting for a decision, each spec says what to run once it is made: <id> (<slug>) — <Name>; …
+[If none: "No unblocked epics ready to start" — and, when an epic neither waits for a decision nor lacks requirements is Not Started, " — check the dependency graph."]
+[Per epic that waits for a decision (Step 6):] Waiting for a decision: <id> (<slug>) — <Name>: <the decision>. Its spec says what to run once it is made.
+[Per epic with no requirements left (Step 6):] No requirements left: <id> (<slug>) — <Name>. `/peak-workflow:start-epic <id>` says how to fix it.
 
 ## Recently Completed
 
@@ -196,6 +196,7 @@ Waiting for a decision, each spec says what to run once it is made: <id> (<slug>
  - If there are "Specified" requirements (no epic) and the product is planned: "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
  - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>" (a platform check: add "on a <platform> computer")
  - If several epics are ready to start: do **not** pick one. Write "[N] epics are ready — choose from the Ready to Start table above", and add one line when the ready epics span more than one phase or more than one planner ("They come from phases 3 and 4; ⚑ rows were planned by someone else — check with them before starting"). Choosing among ready epics is the team's decision, not the dashboard's.
+ - If no epic is ready, in progress or awaiting review, and one waits for a decision: "Decide <the decision>: <id> (<slug>) — <Name> waits for it, and its spec says what to run then"
  - If `check` reported C or E findings: "Fix <N> housekeeping finding(s) under Requirements Health — each message names its fix" (E findings a planned epic will clear: name that epic instead).
  - If `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" provenance --base <base>` exits 1 and no in-flight branch names those epics: "Run `/peak-workflow:upgrade` — catch-up for <epic IDs> is pending."
  - If the product is planned, all epics are complete and every live requirement counts as verified with no findings and nothing under Left for Later: "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."

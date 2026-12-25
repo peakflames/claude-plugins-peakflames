@@ -76,11 +76,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **discover and status look past task epics** — one alone no longer means the product was planned or built.
 - **Notes on platform checks, task and removal epics can be settled** — reverify stopped at "nothing to re-check" or "lists no requirements".
 - **autopilot keeps the other notes' dates** — confirming one note on the closing screen re-dated the rest of its line.
-- **add stops until the product is planned** — a first ordinary or removal epic made `plan-project` skip the walking skeleton; triage and capture-requirements say so too.
+- **add stops until the product is planned** — a first ordinary, removal or adopted epic made `plan-project` skip the walking skeleton; triage and capture-requirements say so too.
 - **Epics that wait for a decision say what to run** — `start-epic` refused them with the wrong advice, and `status` listed them as ready.
 - **discover records a settled decision** — naming the organization's sign-in provider updates the stack and `design-notes.md`, so its requirements can be written.
 - **A walking skeleton always has requirements** — with no baseline ones it takes a few of the main scenario's; before, it could not be started.
-- **reverify re-checks a requirement you name** — one with a note to confirm had only its note handled.
+- **reverify handles exactly the requirements you name** — each is re-checked, note or not; with none named, every note of the epic is shown.
 
 ### Documentation
 

@@ -80,7 +80,7 @@ Do NOT push to the remote yet.
 
 ## Phase 3: Orient
 
-Your goal is to help the user decide what to work on next. Glob `docs/implementation-plan/phase-*/index.md` and read all phase indexes; glob `docs/implementation-plan/status/epic-*.md` and read all sidecars. (Step 1.1 item 2 only loaded this epic's sidecar.) Assemble the full dependency graph from the phase indexes and look up all epic statuses from the sidecars. A Not Started epic with `requirements: —` and neither a `retires:` nor a `kind: task` line waits for a decision: never list it as unblocked or ready. Then present:
+Your goal is to help the user decide what to work on next. Glob `docs/implementation-plan/phase-*/index.md` and read all phase indexes; glob `docs/implementation-plan/status/epic-*.md` and read all sidecars. (Step 1.1 item 2 only loaded this epic's sidecar.) Assemble the full dependency graph from the phase indexes and look up all epic statuses from the sidecars. A Not Started epic with `requirements: —` and neither a `retires:` nor a `kind: task` line cannot be started: never list it as unblocked or ready. Then present:
 
 ### Step 3.1: What's Now Unblocked
 
@@ -95,7 +95,7 @@ If multiple epics are now unblocked, call out which ones can be worked on in par
 
 ### Step 3.3: Recommended Next Action
 
-If exactly one epic is ready, recommend it with a brief rationale. If several are, list them and say that choosing is the team's decision (as `/peak-workflow:status` does) — never pick one.
+If exactly one epic is ready, recommend it with a brief rationale. If several are, list them and say that choosing is the team's decision (as `/peak-workflow:status` does) — never pick one. If none is, name each epic whose spec says `None — waiting for a decision: <the decision>`, with that decision, and say its spec tells what to run once it is made; otherwise point to `/peak-workflow:status`.
 
 ### Step 3.4: Outstanding Items
 

@@ -143,7 +143,9 @@ under **Left out** in Step 9.
 (`kind: task` in its sidecar), stop: a first epic planned here would make plan-project skip the
 walking skeleton.
 > The product is not planned yet. Run `/peak-workflow:plan-project` on a `docs/` branch: it plans every
-> requirement and every removal still waiting for an epic, starting with the walking skeleton.
+> requirement and every removal still waiting for an epic, starting with the walking skeleton. If no
+> requirement covers what you asked for, run `/peak-workflow:capture-requirements` there first. If the
+> plan is on a `docs/` branch not merged yet, merge that branch, or run this command on it.
 
 Based on the description, identify which TOR IDs from the requirements baseline this epic will implement. Present the candidates to the user:
 
@@ -198,6 +200,10 @@ rather than listing the TOR and deferring it. Code another epic owns, whatever i
 dependency (Step 3), not a reason to widen; a Not Started provider only means this epic is
 blocked until that one is Implemented.
 
+A confirmed TOR that comes from a decision a Not Started epic waits for (that spec's Requirements Anchors
+say `None — waiting for a decision`) belongs in that epic: drop it, and name `/peak-workflow:plan-project`,
+which puts it there.
+
 A TOR ID is owned by exactly one epic. For each confirmed TOR that `states` shows owned by
 another epic, use `AskUserQuestion`:
 - Question: `"TOR-<NN-XXXXXXX> is already owned by Epic <id> (<status>). Keep it there, or move it here?"`
@@ -211,6 +217,8 @@ spec, sidecar, or phase-index change; a Complete epic keeps the IDs it verified.
 
 If every confirmed TOR was dropped or left out, the set is empty (a removal epic
 continues with no anchors) — stop, with one line per TOR:
+- A Not Started epic waits for the decision it comes from: `<TOR> — <title> belongs in Epic <id> (<slug>) —
+  <Name>. Put it there with /peak-workflow:plan-project.`
 - It states a removal: `<TOR> — <title> only states a removal. Run
   /peak-workflow:capture-requirements <TOR> reword as a guard: <what must stay true>.`
 - It is `Waived`: Step 1 item 4's message, or, when the user had it added there, the epic it was added to.
