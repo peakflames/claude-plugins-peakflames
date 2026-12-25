@@ -261,7 +261,7 @@ planning changes reach the base only by a merge. On any other branch (a `docs/` 
 capture-requirements or triage, an epic branch), write there. An adopt request branches by Step
 2.0c item 4 instead.
 
-Create the epic spec file(s) following the **required structure** below. `/peak-workflow:start-epic` and `/peak-workflow:wrapup-epic` depend on this exact format — particularly the Requirements Anchors table.
+Create the epic spec file(s) following the **required structure** in `SPEC_TEMPLATE.md` (below). `/peak-workflow:start-epic` and `/peak-workflow:wrapup-epic` depend on this exact format — particularly the Requirements Anchors table.
 
 ### File Location
 

@@ -12,7 +12,7 @@ A request of the form `adopt <TOR>, <TOR>… — <what>`, optionally ending `(pl
 <id>)`, is an **adoption epic**: the requirements are already built and tested, but no epic owns
 them (doctor's convert batches, or capture-requirements Step 3E's "No owning epic"). It writes one
 epic for them, has a fresh agent verify them, and records the epic **Complete** — there is nothing
-to build, so no `start-epic` or `wrapup-epic` follows. Parse it as 2.0b parses a removal epic: the
+to build, so no `start-epic` or `wrapup-epic` follows. Parse it: the
 TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan suffix. Skip Step
 2.0 (there is no `[issue #N]` prefix) and Step 2.1.
 
@@ -109,7 +109,7 @@ item 0's freshness check, so item 1 below reads the current `states`.
    the checkout — then, when item 4 created the branch, `git checkout <base>` and `git branch -D
    docs/adopt-<id>-<kebab-name>`. Nothing is ticked. Print the next step: `Fix <TOR> with
    /peak-workflow:quick-fix <the verifier's reason>, then run this step again.`
-6. **Spec**, once the verifiers have returned: Step 6's template, with these differences —
+6. **Spec**, once the verifiers have returned: Step 6's template (`${CLAUDE_PLUGIN_ROOT}/skills/add/SPEC_TEMPLATE.md`), with these differences —
    `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh
    issue view`: `gh` is owner-only under
    `--all`), or omitted when the plan has none or there is no plan; no `## Screens` section and

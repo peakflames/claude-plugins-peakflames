@@ -22,6 +22,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **plan-project split by path** — `SKILL.md` keeps guards and the main path (474 lines); brownfield, removal and task epics, file templates and the summary are files.
 - **setup split by section and step** — `SKILL.md` keeps the questions and confirmation (467 lines); shape questions, section templates, stubs, hygiene, tooling and publishing are files.
 - **autopilot split by step** — `SKILL.md` keeps the rules, the loop and Attend; readiness, confirm, launch, gates, report and the closing screen are files.
+- **add split by request form** — `SKILL.md` keeps the guard and the main path (427 lines); adopt, removal, task and platform-check forms and the spec template are files.
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
