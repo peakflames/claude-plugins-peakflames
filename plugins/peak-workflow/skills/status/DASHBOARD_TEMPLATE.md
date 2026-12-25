@@ -74,7 +74,7 @@ output here instead and skip Changed Since Verified and Requirements Health too.
 with removal pending.
 
 [If any are Specified:]
-> ⚠️ [N] requirements have no epic assigned. Run `/peak-workflow:add` to plan them.
+> ⚠️ [N] requirements have no epic assigned. Run `/peak-workflow:add` [product not planned (Step 2): `/peak-workflow:plan-project`] to plan them.
 
 [If any are Waived:]
 > ⚠️ [N] waived requirements name a successor epic that does not list them: {TOR → epic list}. Add them to the successor's spec and sidecar.
@@ -190,11 +190,12 @@ means the spec records no planner.]
  - If Left for Later has only "A test is still switched off" or "Passed, but a person should still confirm something" entries: the list's top entry and its next step.
  - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days" (someone else's: name the owner, as for an "In Progress" epic)
  - If `check` reported `removal-missing`: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
- - If there are "Specified" requirements (no epic): "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
+ - If the product is not planned (Step 2): "The product itself is not planned yet: run `<command>`" — `/peak-workflow:discover` when `docs/product-vision-planning/product-vision.md` does not exist; else, with no requirements baseline (Step 1.5), `/peak-workflow:mockup` when the product has a UI and no `docs/product-vision-planning/ux/screens.md`, otherwise `/peak-workflow:capture-requirements`; else `/peak-workflow:plan-project`
+ - If there are "Specified" requirements (no epic) and the product is planned: "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
  - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>" (a platform check: add "on a <platform> computer")
  - If several epics are ready to start: do **not** pick one. Write "[N] epics are ready — choose from the Ready to Start table above", and add one line when the ready epics span more than one phase or more than one planner ("They come from phases 3 and 4; ⚑ rows were planned by someone else — check with them before starting"). Choosing among ready epics is the team's decision, not the dashboard's.
  - If `check` reported C or E findings: "Fix <N> housekeeping finding(s) under Requirements Health — each message names its fix" (E findings a planned epic will clear: name that epic instead).
  - If `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" provenance --base <base>` exits 1 and no in-flight branch names those epics: "Run `/peak-workflow:upgrade` — catch-up for <epic IDs> is pending."
- - If all epics are complete and every live requirement counts as verified with no findings and nothing under Left for Later: "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
+ - If the product is planned, all epics are complete and every live requirement counts as verified with no findings and nothing under Left for Later: "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
  - If all epics are complete but some requirements are still Implemented: "Run `/peak-workflow:wrapup-epic <id>` to complete independent verification of remaining epics."]
 ```

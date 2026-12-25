@@ -79,7 +79,7 @@ skeleton's app shell and design system — no new component library, no new toke
 
 - Include the **Design** note only if the epic involves UI work. Omit it entirely otherwise.
 - Always include the three provenance lines, filled at write time — never leave a placeholder: `{planner}` is `git config user.name`, `{YYYY-MM-DD}` is today, and `{plan-branch}` is `git branch --show-current` (the `docs/` branch). `/peak-workflow:status` and `/peak-workflow:start-epic` show them so a teammate can tell who planned an epic.
-- Include the `**Walking skeleton:** yes` line only on a walking-skeleton epic: the greenfield Foundation epic (3A.1), or the first epic of a brownfield change of stack (3B.3). Omit it entirely otherwise. `/peak-workflow:autopilot` reads it to let that epic, and no other, write the new stack into `CLAUDE.md`.
+- Include the `**Walking skeleton:** yes` line only on a walking-skeleton epic: the greenfield Foundation epic (3A.1), or the first epic of a brownfield change of stack (3B.3). Omit it entirely otherwise. `/peak-workflow:start-epic` reads the skeleton's build rules on it, and `/peak-workflow:autopilot` takes that epic for the one that settles `CLAUDE.md`'s undecided values.
 - Include the `**Source:** Issue #{N}` line only when the epic was spawned from a specific GitHub issue — rare from `/plan-project`, more common from `/add` after `/triage`. Omit it entirely otherwise.
 - Include the `## Removal` section only for a removal epic (Step 3C). Omit it entirely otherwise. A removal epic with no guard requirements keeps the Requirements Anchors heading with the line `None — a removal epic; see Removal.` in place of the table, and leaves out the Requirements Anchors blockquote.
 - Include the `## Done When` section only for a task epic (Step 3C, "Task epics"), with the items the user confirmed; its `**Platform:**` line only for a platform check, with {N} filled in from 5.3 b's `checks` run. A task epic keeps the Requirements Anchors heading with the line `None — a task epic; see Done When.` in place of the table, and leaves out the Requirements Anchors blockquote.
@@ -109,7 +109,7 @@ coverage gap — raise it in the Step 6 self-check, do not silently omit it.
 
 **Greenfield:**
 
-a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md`:
+a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md` (a phase kept because it holds a task epic, 3A.4: append this plan's rows at the bottom of its index and change nothing else in it):
 
 ```markdown
 # Phase {N}: {Phase Name}
@@ -123,7 +123,7 @@ a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{
    - One row per epic in this phase, in the order they appear in the Step 4 breakdown.
    - Epic IDs are verbatim (7-char alphanumeric for new epics).
 
-b. **Status sidecars** — create `docs/implementation-plan/status/` and write `epic-{id}.md` for every epic:
+b. **Status sidecars** — create `docs/implementation-plan/status/` and write `epic-{id}.md` for every epic this plan adds:
 
 ```
 status: Not Started

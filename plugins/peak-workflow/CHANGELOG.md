@@ -12,6 +12,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **Skill size report** — `test_skill_files.py` fails a `SKILL.md` over 500 lines or 40,000 characters, unless allowlisted at a size it may not exceed.
 - **Standing rules block in every skill and plan** — re-read the skill after compaction, say each step's result as you go, close with a recap.
+- **quick-fix answers up front** — `(answers: solo; candidate tests; no manual check)`, or the brief, settles its questions; it asks only what remains.
+- **quick-fix path for a wrong test** — a test that asserts more than its requirement is corrected in a `test:` commit, with no changelog entry.
+- **quick-fix repeat runs for flaky tests** — the test runs the same number of times before and after the fix, and both counts are reported.
+- **`tor-lifecycle mark --confirmed-note`** — settles one numbered note of an `unconfirmed-…:` line; the others keep their text and dates.
 
 ### Changed
 
@@ -29,6 +33,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
+- **reverify settles notes one at a time** — each gets an outcome in the record's new Notes table, and a notes-only run its own commit subject.
+- **reverify skips the test run for notes alone** — nothing is re-checked when only notes are in scope.
 
 ### Removed
 
@@ -62,6 +68,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **discover settles open blockers on a built product** — with a finished epic it started a new interview instead.
 - **mockup's second run keeps earlier UX Changes rows** — it replaced the section, losing the requirements the first run listed.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
+- **quick-fix takes "before" screenshots before the first edit** — when the fix is already made, from a second checkout of the base, not a stash.
+- **quick-fix probes never edit a tracked test** — they live outside the repo, or in an untracked `probe-<slug>` file deleted before the gates.
+- **reverify says when it pulls the base** — it checks the local tracking ref, and a rule against pushing does not stop the pull.
+- **A task epic no longer hides the walking skeleton** — one planned before the product made `plan-project` choose Brownfield; its phase is now kept.
+- **autopilot and start-epic never take a task epic for the walking skeleton** — autopilot told it to settle `CLAUDE.md`'s undecided values.
+- **discover and status look past task epics** — one alone no longer means the product was planned or built.
+- **Notes on platform checks, task and removal epics can be settled** — reverify stopped at "nothing to re-check" or "lists no requirements".
+- **autopilot keeps the other notes' dates** — confirming one note on the closing screen re-dated the rest of its line.
 
 ### Documentation
 

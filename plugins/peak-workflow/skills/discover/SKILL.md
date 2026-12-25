@@ -115,7 +115,7 @@ Follow these steps exactly:
 
 1. Read `docs/product-vision-planning/product-vision.md`. Check whether it exists and has substantive content (a `## 2. Problem Statement` section with at least one paragraph of real content — not a placeholder).
 2. Read `docs/product-vision-planning/concept-of-operations.md`. Check whether it exists and has substantive content.
-3. Glob `docs/implementation-plan/status/epic-*.md`. A project with no `status/` directory or no sidecar files has no completed epics. To check completion counts, run: `grep -rl 'status: Complete\|status: Implemented' docs/implementation-plan/status/ 2>/dev/null | wc -l`
+3. Glob `docs/implementation-plan/status/epic-*.md`. A project with no `status/` directory or no sidecar files has no completed epics. A finished task epic (`kind: task` in its sidecar) does not count, here or below: it can be planned before the product is. To check completion counts, run: `for f in $(grep -rl 'status: Complete\|status: Implemented' docs/implementation-plan/status/ 2>/dev/null); do grep -q '^kind: task' "$f" || echo "$f"; done | wc -l`
 
 **Greenfield** = product-vision.md does not exist, has no Problem Statement content, or is a skeleton/placeholder. Proceed to Step 2A.
 
