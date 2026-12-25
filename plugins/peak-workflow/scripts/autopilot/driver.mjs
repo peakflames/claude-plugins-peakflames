@@ -1396,6 +1396,8 @@ browser. They are not loaded at the start: find one with \`ToolSearch\` (for exa
 /** A reason preflight gives an operator-observed requirement (never a Done When look that happens to use the words). */
 const OBSERVED_REASON = /^TOR-\d{2}-[A-Za-z0-9]{7} is operator-observed: /;
 const lookReasons = (reasons) => (reasons ?? []).filter((r) => OBSERVED_REASON.test(r) || /UI epic|^Done When look: /.test(r));
+/** How a look gate's question names a task epic's own `(look)` items: its definition of done, which no setting answers. */
+const DONE_WHEN_LOOK = 'Its Done When list asks a person to look: ';
 /** The look gate's question in the owner's words: "This epic changed screens; pictures of them are ready." and "<TOR> needs a person to check it." */
 export function lookAsk(reasons, pictures) {
   const rs = lookReasons(reasons);
@@ -1404,7 +1406,7 @@ export function lookAsk(reasons, pictures) {
   const items = rs.filter((r) => /^Done When look: /.test(r)).map((r) => r.replace(/^Done When look: /, '').replace(/ — parks for a person before verify$/, ''));
   return [rs.some((r) => /UI epic/.test(r)) ? `This epic changed screens; ${pictures ? 'pictures of them are ready' : 'no pictures of them could be made'}.` : null,
     tors.length ? `${tors.join(', ')} ${tors.length > 1 ? 'need' : 'needs'} a person to check ${tors.length > 1 ? 'them' : 'it'}.` : null,
-    items.length ? `Its Done When list asks a person to look: ${items.map((x) => `"${x}"`).join('; ')}.` : null].filter(Boolean).join(' ');
+    items.length ? `${DONE_WHEN_LOOK}${items.map((x) => `"${x}"`).join('; ')}.` : null].filter(Boolean).join(' ');
 }
 
 /**
@@ -5114,6 +5116,8 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
       this.state.endedAt = new Date().toISOString();
       this.save();
       if (this.stopReason === 'STOP file') fs.rmSync(path.join(this.stateDir, 'STOP'), { force: true }); // honoured; the workspace outlives the run
+      // "look": "after" set while this run was going: a look it parked on is answered now, so the next run goes on with it.
+      ensureResumeGates(this.stateDir, { only: (m) => m.gate.lookAfter });
       writeReport(this.runDir);
       this.log(`run ended: ${this.state.stoppedBecause}; report at ${path.join(this.runDir, 'report.md')}`);
       this.event('run-end', null, { why: this.state.stoppedBecause, status: this.state.status, spentUsd: this.state.spentUsd });
@@ -5257,8 +5261,8 @@ function connectorFacts(project, config, warn) {
  * decide. For every such epic on record (parked, its branch still there, no live gate) this writes the `resume` gate
  * an up-to-date driver would have written, so the report can ask "continue it?" like any other park.
  */
-export function ensureResumeGates(workspace, { write = true } = {}) {
-  const missing = missingResumeGates(workspace);
+export function ensureResumeGates(workspace, { write = true, only = () => true } = {}) {
+  const missing = missingResumeGates(workspace).filter(only);
   if (write) for (const m of missing) {
     // The question the new gate replaces stops counting: the owner answers one thing, not two.
     // A void decision (`restartGate`): marked void, or, when the branch only needs bringing up to date, kept to be carried on.
@@ -5412,9 +5416,10 @@ function missingResumeGates(workspace) {
     if (made.some((x) => x.gate.epic === id)) continue;
     const redo = rec.state === 'PARKED' ? redoneCheck(workspace, gates, id) : null;
     // The project says "look": "after", and this epic waits only for a look at its screens (asked before the setting,
-    // or by a driver that started before it): the owner's setting is the answer. A line a person must observe still waits.
+    // or by a driver that started before it): the owner's setting is the answer. A line a person must observe still waits,
+    // and so does a task epic's Done When look.
     const liveNow = gates.filter((g) => g.epic === id && gateLive(g) && g.kind !== 'preflight');
-    const look = !redo && lookAfter && rec.state === 'PARKED' && liveNow.length === 1 && liveNow[0].kind === 'human-check' && !liveNow[0].decided && !(liveNow[0].checks ?? []).length ? liveNow[0] : null;
+    const look = !redo && lookAfter && rec.state === 'PARKED' && liveNow.length === 1 && liveNow[0].kind === 'human-check' && !liveNow[0].decided && !(liveNow[0].checks ?? []).length && !String(liveNow[0].question ?? '').includes(DONE_WHEN_LOOK) ? liveNow[0] : null;
     if (look) {
       const tipNow = gitRun(clone, 'rev-parse', '--verify', '--quiet', `refs/heads/${rec.branch}`).out;
       if (tipNow && tipNow === look.branchTip) made.push({ name: `${id}-${gates.filter((g) => g.epic === id).length + 1}.json`, replaces: look.file, gate: {

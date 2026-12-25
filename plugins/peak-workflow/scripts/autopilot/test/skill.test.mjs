@@ -1,6 +1,6 @@
 // The autopilot skill's mechanics, end to end against
-// fake-claude: every command here is the one skills/autopilot/SKILL.md tells the session to run,
-// and the launch line is taken from SKILL.md itself. What the skill says to the user is checked
+// fake-claude: every command here is the one skills/autopilot tells the session to run,
+// and the launch line is taken from the skill's own text. What the skill says to the user is checked
 // by the dry-run simulation plugins/peak-workflow/CLAUDE.md "Validating Changes" describes.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,17 +11,19 @@ import { chainOf } from '../attend.mjs';
 import { PLUGIN_DIR, localDate, run } from '../driver.mjs';
 import { DRIVER, E1, addEpic, alive, buildActions, git, happy, makeProject, planScript, readJson, WAIT_MS, waitFor, wrapupScript } from './helpers.mjs';
 
-const SKILL = fs.readFileSync(path.join(PLUGIN_DIR, 'skills', 'autopilot', 'SKILL.md'), 'utf8');
+const SKILL_DIR = path.join(PLUGIN_DIR, 'skills', 'autopilot');
+/** The skill's whole text: SKILL.md, then the files beside it that it sends the session to. */
+const SKILL = ['SKILL.md', ...fs.readdirSync(SKILL_DIR).filter((f) => f.endsWith('.md') && f !== 'SKILL.md').sort()].map((f) => fs.readFileSync(path.join(SKILL_DIR, f), 'utf8')).join('\n');
 const driver = (...args) => { const r = spawnSync(process.execPath, [DRIVER, ...args], { encoding: 'utf8' }); return { ...r, json: () => JSON.parse(r.stdout) }; };
 
-/** The launch line from SKILL.md Step 3, with its placeholders filled from preflight's `launch` block, as the skill fills them. */
+/** The launch line from LAUNCH.md (Step 3), with its placeholders filled from preflight's `launch` block, as the skill fills them. */
 function launchLine(launch) {
   const line = SKILL.split('\n').find((l) => l.trim().startsWith('nohup '));
-  assert.ok(line, 'SKILL.md has a nohup launch line');
+  assert.ok(line, 'LAUNCH.md has a nohup launch line');
   let cmd = line.trim().replaceAll('${CLAUDE_PLUGIN_ROOT}', PLUGIN_DIR).replaceAll('<launch.workspace>', launch.workspace).replaceAll('<launch.runDir>', launch.runDir).replaceAll('<launch.run>', launch.run)
     .replaceAll('<root>', launch.workspace.replace(/\.autopilot$/, '')); // the project the skill is run in; its workspace sits beside it
   assert.ok(!/<launch\.|<root>/.test(cmd), cmd);
-  if (process.platform !== 'darwin') cmd = cmd.replace('caffeinate -i ', ''); // as SKILL.md says for Linux and Windows
+  if (process.platform !== 'darwin') cmd = cmd.replace('caffeinate -i ', ''); // as LAUNCH.md says for Linux and Windows
   return cmd;
 }
 async function launchAndWait(launch) {
@@ -32,7 +34,7 @@ async function launchAndWait(launch) {
   await waitFor(() => !fs.existsSync(lock) && fs.existsSync(path.join(launch.runDir, 'report.md')), { timeoutMs: 3 * WAIT_MS });
   await waitFor(() => !alive(pid));
 }
-/** SKILL.md Step 2 item 4: the run's config.json, and nothing else. */
+/** CONFIRM.md (Step 2) item 4: the run's config.json, and nothing else. */
 function confirm(launch, project, queue, extra = {}) {
   fs.mkdirSync(launch.runDir, { recursive: true });
   fs.writeFileSync(path.join(launch.runDir, 'config.json'), JSON.stringify({ project, queue, explicit: [], endBy: launch.config.endBy, runBudgetUsd: 80, ...extra }, null, 2));
@@ -158,7 +160,7 @@ test('P3.5 Part 1: one workspace — two runs share one clone and one gates/, ea
   confirm(pre.launch, p.project, queue, { allowTestDouble: true });
   const settingsBefore = fs.readFileSync(path.join(p.state, 'settings.json'), 'utf8');
 
-  // Step 3 — launch, exactly as SKILL.md words it.
+  // Step 3 — launch, exactly as LAUNCH.md words it.
   await launchAndWait(pre.launch);
   const run1 = pre.launch.runDir;
   assert.equal(p.runDir(), run1);
@@ -192,7 +194,7 @@ test('P3.5 Part 1: one workspace — two runs share one clone and one gates/, ea
   assert.deepEqual([decided.json().effect, decided.json().enters], ['resume', 'BUILD']);
   assert.deepEqual(readJson(path.join(p.state, gate.file)).decided, { answer: 'Fix now', by: 'Pat Owner', date: localDate(), scope: 'next-run' });
 
-  // Step 4.6 — the fetch command from the report brings the merged work into the owner's repository.
+  // The closing screen's "Do this next" item 2 — the fetch command brings the merged work into the owner's repository.
   const fetch = readJson(path.join(run1, 'report.json')).fetch;
   assert.equal(spawnSync('sh', ['-c', fetch], { cwd: p.project, encoding: 'utf8' }).status, 0);
   git(p.project, 'merge', '-q', '--ff-only', 'autopilot/develop');
@@ -425,7 +427,7 @@ test('SKILL.md: the launch asks how careful the run is, writes the answer as `mo
 test('SKILL.md: launch-screen leftovers — real money asked before the launch check spends it, the launch question names the budget and end time, --by on a refusal, Provisional looks, a mid-run settings change', () => {
   const flat = SKILL.replace(/\s+/g, ' ');
   // (1) Real money: in Step 1, before `prepare` runs, and the "never spend" gates are left out of the proof and the probe.
-  const step1 = flat.slice(flat.indexOf('## Step 1: Readiness'), flat.indexOf('## Step 2: Confirm'));
+  const step1 = fs.readFileSync(path.join(SKILL_DIR, 'READINESS.md'), 'utf8').replace(/\s+/g, ' ');
   const money = step1.indexOf('**Real money, asked before the proof spends it.**');
   assert.ok(money > 0 && money < step1.indexOf('Run `DRIVER prepare --project "<root>"`'), 'the money question comes before item d runs prepare');
   for (const text of ['ask the real-money question before item d runs', 'in the same `AskUserQuestion` call as a copy question when one is asked',

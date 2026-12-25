@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ANSWERS, continueRun, limitDecision, status, usageLimit } from '../driver.mjs';
+import { ANSWERS, continueRun, limitDecision, lookAsk, status, usageLimit } from '../driver.mjs';
 import { activity, eventLine, plainReason } from '../attend.mjs';
 import { DRIVER, E1, addEpic, alive, buildActions, buildScript, git, happy, makeProject, planScript, readJson, waitFor, wrapupScript } from './helpers.mjs';
 import { cli, gate, decide, again, ask, finding, audit, merged, DEFERRAL, addLookEpic, buildWithManual, addScreenEpic } from './resume-helpers.mjs';
@@ -62,6 +62,33 @@ test("`configure --look after` writes the project setting; `before` removes it; 
   assert.equal(readJson(settingsFile).humanCheck, undefined);
   assert.equal(cli('configure', '--project', p.project, '--look', 'before').status, 0);
   assert.equal(readJson(file).look, undefined);
+});
+
+test('a task epic\'s Done When look is its definition of done: "look": "after" never answers it', async (t) => {
+  const p = makeProject(t);
+  const { ui, build } = addScreenEpic(p);
+  p.scenario({ [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build });
+  await p.go({ queue: [ui.id] });
+  const file = path.join(p.state, 'gates', `${ui.id}-1.json`);
+  fs.writeFileSync(file, JSON.stringify({ ...readJson(file), question: `${lookAsk(['Done When look: The pipeline turns red (look) — parks for a person before verify'], false)} Does what was built look right?` }));
+  const out = JSON.parse(cli('configure', '--project', p.project, '--workspace', p.state, '--look', 'after').stdout);
+  assert.equal(out.answered, undefined);
+  assert.deepEqual(status(p.project, p.state).waiting.map((g) => g.file), [`gates/${ui.id}-1.json`], 'still asked');
+});
+
+test('"look": "after" set while a run is going: the look that run parks on is answered when it ends, and status relaunches the epic', async (t) => {
+  const p = makeProject(t);
+  const { ui, build } = addScreenEpic(p);
+  p.scenario({ [`${ui.id}/plan`]: planScript(ui), [`${ui.id}/build`]: build });
+  const going = p.go({ queue: [ui.id] });
+  await waitFor(() => p.epic(ui.id)?.step?.name === 'plan-1');
+  const set = JSON.parse(cli('configure', '--project', p.project, '--workspace', p.state, '--look', 'after').stdout);
+  assert.equal(set.answered, undefined, 'nothing waits yet');
+  await going;
+  assert.equal(p.epic(ui.id).reason, 'human check needed before verify', 'the running driver keeps the setting it started with');
+  assert.deepEqual([gate(p, ui.id, 1).superseded.by, gate(p, ui.id, 2).lookAfter, gate(p, ui.id, 2).decided.answer], [`gates/${ui.id}-2.json`, true, ANSWERS.resume]);
+  const s = JSON.parse(cli('status', '--project', p.project, '--workspace', p.state, '--json').stdout);
+  assert.deepEqual([s.next, s.waiting, s.relaunch?.config.queue], ['readiness', [], [ui.id]]);
 });
 
 test('turning "look": "after" on answers a look at screens that is already waiting: the next run goes to the final check', async (t) => {

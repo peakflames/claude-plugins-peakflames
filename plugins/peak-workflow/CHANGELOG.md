@@ -21,6 +21,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **doctor split by mode and part** — `SKILL.md` keeps guards, the audit's frame and the report (458 lines); continue mode and each audit part are files.
 - **plan-project split by path** — `SKILL.md` keeps guards and the main path (474 lines); brownfield, removal and task epics, file templates and the summary are files.
 - **setup split by section and step** — `SKILL.md` keeps the questions and confirmation (467 lines); shape questions, section templates, stubs, hygiene, tooling and publishing are files.
+- **autopilot split by step** — `SKILL.md` keeps the rules, the loop and Attend; readiness, confirm, launch, gates, report and the closing screen are files.
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
@@ -38,6 +39,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
 - **discover's stack change rewrites all it affects** — every `CLAUDE.md` line the changed answer decides, the sign-in reminders, and setup's architecture and design notes.
 - **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
+- **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
+- **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
+- **autopilot offers to take missing screenshots again** — the offer looked for a phrase the look question no longer uses.
+- **autopilot's live check opens the right build** — it waits for a run in progress, then puts the copy on the epic's branch.
+- **autopilot's look setting changed mid-run** — a look the run then parks on is answered when it ends, so the epic is not left behind.
+- **A task epic's Done When look always waits for a person** — `"look": "after"` answered one that was already waiting.
+- **autopilot's closing screen can record answers after a parked epic** — it first puts the copy back on the integration branch.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation
