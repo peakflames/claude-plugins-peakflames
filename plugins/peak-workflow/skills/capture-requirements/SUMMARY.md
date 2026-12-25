@@ -114,7 +114,7 @@ Over-specified=N, or have an explicit N/A deferral]
 Run `/peak-workflow:plan-project` to derive the implementation plan from these requirements.
 Epic specs will reference TOR IDs as their Requirements Anchors — the TOR Given/When/Then
 becomes the acceptance criterion and verification procedure.
-[Brownfield, when the product is planned (7.1), no Not Started epic waits for a decision (its spec says `None — waiting for a decision`) that `docs/design-notes.md` now records as settled, and this run added no new requirement and no unassigned successor — only Change Records, plus any
+[Brownfield, when the product is planned (7.1), no Not Started epic waits for a decision (its spec says `None — waiting for a decision`) that `docs/design-notes.md` now records as settled, no code retirement still lacks its removal epic, and this run added no new requirement and no unassigned successor — only Change Records, plus any
 `/add` epics from 7.1:]
 plan-project has nothing new to plan. Review the diff, commit it on this branch, and merge it into
 <base> (solo or team PR) — the merge approves the Change Records.

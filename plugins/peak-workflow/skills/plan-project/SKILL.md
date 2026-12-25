@@ -60,7 +60,8 @@ Follow these steps exactly:
    Step 3A.1 uses both to shape the walking skeleton. Also capture the `**Product shape:**` block
    when present — a row it records as `N/A — <reason> (shape Q<N>)` is a decision, not a gap.
 1b. Read `docs/design-notes.md` when it exists. A numbered decision there that names deferred work
-   (for example *Organization Sign-In Deferred*) is an epic this plan must carry — Step 3A.4 places
+   (for example *Organization Sign-In Deferred*: one somebody still has to make, never a *Known Issues and
+   Deferred Work* entry) is an epic this plan must carry — Step 3A.4 places
    it. A decision with no epic is the failure mode this read exists to prevent.
 2. Read `docs/product-vision-planning/product-vision.md` — if it does not exist or is a placeholder, stop and tell the user to run `/peak-workflow:discover` first.
 2b. **Blockers from discovery.** Grep `docs/product-vision-planning/concept-of-operations.md` for

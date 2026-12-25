@@ -2,6 +2,8 @@
 
 Read at Step 3B, when Step 2 detects Brownfield. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`. `states` and `check` are the lifecycle reports Step 1 item 4b loads; `screens_present` is Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
 
+Contents: 3B.1: Load the Delta · 3B.2: Map TOR Deltas Against Existing Plan · 3B.3: Form New Epics
+
 ---
 
 ## Step 3B: Brownfield — Delta Derivation
@@ -91,15 +93,13 @@ brownfield a smaller epic is fine when no Not Started epic can take its requirem
 epics are added to the phase whose milestone they extend, or to a new phase when they open a new
 ConOps scenario. Appending rows to a phase index is always allowed; existing rows stay as they are.
 
-A decision put off in `docs/design-notes.md` (Step 1 item 1b: one somebody still has to make, never a
-*Known Issues and Deferred Work* entry) that no epic carries yet gets one, as Step 3A.4's
+A decision put off in `docs/design-notes.md` (Step 1 item 1b) that no epic carries yet gets one, as Step 3A.4's
 **Deferred-decision epics** says.
 
 **Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
 
 **A change of stack gets its own walking skeleton.** When the delta changes how the project is
-built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
-a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
+built, run or tested (for example a web app becoming a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
 Started epic, its spec carries `**Walking skeleton:** yes`, its anchors are any unassigned
 baseline TORs, else the fewest unassigned TORs of the delta that need every layer (as 3A.1's fallback; with
 none unassigned, plan it as a task epic, Step 3C, that keeps the `**Walking skeleton:** yes` line), and it alone updates `CLAUDE.md`'s

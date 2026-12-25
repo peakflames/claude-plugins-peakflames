@@ -60,7 +60,7 @@ has findings). Run these steps instead of Phases
    - Run `tor-lifecycle check --json`. A scoped ID with an **A** finding (edited without a Change
      Record) → stop: `<TOR> was edited without a Change Record — decide whether its meaning changed
      with /peak-workflow:capture-requirements <TOR> first; a reverify PASS would ratify the edit.`
-     (Name the other scoped IDs so the user can re-run with just those.)
+     (Name the other requirements to re-check, not the note-only ones, so the user can re-run with just those.)
    - A **C** finding whose `path` is this epic's sidecar (a non-ID entry in `requirements:`) →
      stop and print its message: `tor-lifecycle mark` refuses that sidecar, so R4 could not record
      the verdicts. Re-run reverify after that `docs/` branch merges (when the named IDs or the
@@ -99,7 +99,8 @@ a `FAIL … (#<N>)` line, R6 asks `"TOR-… now passes on <platform>. Close issu
 Create `hotfix/verify-epic-<id>-<short-name>` from the base (`<short-name>` is R1's
 `<slug>`). If it already exists with commits the base does not have
 (`git rev-list --count <base>..<branch>` > 0), stop: `An earlier reverify of Epic <id> is not merged
-yet (<branch>) — merge or delete it first.` An existing branch with no such commits is a leftover:
+yet (<branch>) — merge or delete it first.` The one exception: a delegated step re-run with the owner's
+answer continues on its own branch, whose tip is its `wip: step <id> parked — …` commit. An existing branch with no such commits is a leftover:
 delete it and create it fresh.
 
 ### R3: Verify
@@ -109,7 +110,7 @@ Skip this step when only notes are in scope: no requirement is re-checked.
 - Load each scoped requirement's Given/When/Then with `tor-lifecycle text <TOR>`, and resolve
   `<test-directories>` as Step 1.2 item 2 does. In Step 1.2, read "the Requirements Anchors" as
   this scope, and its "re-run `/peak-workflow:wrapup-epic <id>`" as
-  `/peak-workflow:wrapup-epic <id> reverify <scope>`.
+  `/peak-workflow:wrapup-epic <id> reverify`, with the TOR IDs this run was given, if any.
 - Run **Step 1.2** for each (tests by grep, mirror check, run, source inspection, UI and device
   rules) — no other Phase 1 step. Record PASS / FAIL / CANNOT VERIFY.
 - Run the **Tests** gate from Step 1.3 (the full test command `CLAUDE.md` lists), and the **UX
