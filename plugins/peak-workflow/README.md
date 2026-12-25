@@ -173,7 +173,7 @@ project rather than something left to chance:
    It turns the ConOps scenarios into an `S-NN` screen inventory, per-scenario flows, and one
    grayscale wireframe per screen (loading / empty / error / populated), laid out on standard
    shadcn app shells. `wireframes/index.html` opens in your browser for up to three rounds of
-   changes. ConOps steps are then rewritten to name each screen and control, so TORs cite them.
+   changes. ConOps steps are then rewritten to name each screen and action, so TORs cite them.
    Wireframes are grayscale on purpose: layout and behavior now, look and feel later.
 2. **Declare the UX rules once — `/setup`.** The UX Baseline above, plus the tooling: on shadcn
    stacks it installs the shadcn/ui skills and the `shadcn` MCP server (component lookup) and

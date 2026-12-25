@@ -16,7 +16,7 @@ Contents: banners and nudge · New Since You Last Looked · Overall Progress · 
 
 ## New Since You Last Looked
 
-[Skip this panel if Step 5.5 was skipped. Otherwise, heading line:
+[Heading line:
  "Changes by teammates since your last commit on <base> (<short-sha>, <date>):" — or
  "Changes by teammates in the last 14 days:" on the fallback path]
 
@@ -51,7 +51,7 @@ Contents: banners and nudge · New Since You Last Looked · Overall Progress · 
 ## Requirements Coverage
 
 [Skip this panel if no requirements baseline exists. If Step 1.5 failed, print the helper's
-output here instead and skip the next two panels too.]
+output here instead and skip Changed Since Verified and Requirements Health too.]
 
 [summary.verified_percent]% of live TOR requirements verified — [summary.verified] of [summary.live]
 
@@ -186,7 +186,7 @@ means the spec records no planner.]
  - If a Disputed requirement is not overdue and the nudge's command does not name it: "Settle
    disputed TOR-… — <title> (<CR-ID>, <age> days of <threshold>): `/peak-workflow:capture-requirements <TOR>`" — the oldest one.
  - If Left for Later has a "Nobody has seen it working" entry: "Have someone look at TOR-… — <title> (<what is still to see>): `/peak-workflow:wrapup-epic <id> reverify <TOR>`" — the list's top entry only. A "Left for a later epic" entry adds no line of its own: starting its owning epic is already a ready-to-start line.
- - If Left for Later has a "Fails on another system" entry: "Fix TOR-… — <title> on <platform> (<reason>), then on a <platform> computer: `/peak-workflow:wrapup-epic <id> reverify <TOR>`" — the list's top entry only.
+ - If Left for Later has a "Fails on another system" entry: "Fix TOR-… — <title> on <platform> (<reason>), then on a <platform> computer: `/peak-workflow:wrapup-epic <id> reverify <TOR>`" (not a failure: "Check TOR-… — <title> on a <platform> computer: …") — the list's top entry only.
  - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days"
  - If `check` reported `removal-missing`: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
  - If there are "Specified" requirements (no epic): "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"

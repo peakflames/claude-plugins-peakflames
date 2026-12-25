@@ -179,7 +179,7 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,
 on origin (`git branch -a --list '*feature/epic-<id>-*'`), read `status:`, `owner:`, and `handoff:`
-from that branch instead (`git show <branch>:docs/implementation-plan/status/epic-<id>.md`), as start-epic Step 2.5 does —
+from that branch instead (`git show <branch>:docs/implementation-plan/status/epic-<id>.md`) —
 so an epic started or paused there shows as In Progress or Paused (never Ready to Start), and
 Step 5 can flag a stale pause. Requirement states (Step 1.5) still reflect the base, so that
 epic's requirements keep their base state (e.g. Planned) in Requirements Coverage until it merges.
@@ -286,7 +286,8 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      too; nothing needs fixing first: on a <platform> computer, the same reverify checks it.
    - **A test is still switched off** — for each live row with `deferred_from` whose `state`
      now counts as verified, run `git grep -n -F "Deferred: <TOR>" -- <test directories>` (the
-     `**Test directories:**` line of `CLAUDE.md`). A hit is a test the earlier epic skipped
+     `**Test directories:**` line of `CLAUDE.md`), leaving out hits that go on `on <platform>` (the
+     kind above). A hit is a test the earlier epic skipped
      while the requirement was not built, and nobody switched back on. What clears it:
      `/peak-workflow:quick-fix <TOR>: switch the skipped test at <path:line> back on`, then
      `/peak-workflow:wrapup-epic <owning epic> reverify <TOR>`.

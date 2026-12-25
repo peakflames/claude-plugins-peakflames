@@ -180,7 +180,7 @@ touched `ux/screens.md`:
 ```bash
 git diff $(git log -1 --format=%H -- docs/product-vision-planning/ux/screens.md) -- docs/product-vision-planning/concept-of-operations.md
 ```
-Scenarios whose steps changed are in scope. If nothing is in scope, say so and stop.
+Scenarios whose steps changed are in scope; when `ux/screens.md` was never committed, all are. If nothing is in scope, say so and stop.
 
 Set `feature_files_exist = true` when `docs/requirements/*.feature.md` matches at least one file
 — Step 7 uses it.
@@ -392,7 +392,7 @@ Feedback here may be **structural**, not just cosmetic — a screen is missing, 
 be one, a screen was invented that no ConOps step needs. Handle those by re-running Step 3.1 and
 Step 4.1 for the affected rows only, then rewriting each affected wireframe (in parallel, per
 Step 5.1). Never renumber an `S-NN` that survives the change; a screen dropped before any commit
-frees its ID for reuse in this same run only.
+loses its row, states, flow nodes and wireframe file, and frees its ID for reuse in this same run only.
 
 **Design-canvas publish.** If the user answered Yes to Question 2, hand the wireframes to that
 skill once they are **final** — after the last adjustment round, so the canvas receives the

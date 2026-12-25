@@ -58,7 +58,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **add asks to retire a requirement before planning its removal** — a removal request with no retire record was planned as a normal epic.
 - **add never empties a planned epic** — it no longer offers to move a Not Started epic's last requirement.
 - **status sees epics in progress on origin** — a teammate's epic whose branch was only on origin showed as Ready to Start.
-- **status orders its suggested actions** — a correction nobody approved comes before every other requirement line.
+- **status orders its suggested actions** — a correction nobody approved comes before the re-check lines.
 - **discover settles open blockers on a built product** — with a finished epic it started a new interview instead.
 - **mockup's second run keeps earlier UX Changes rows** — it replaced the section, losing the requirements the first run listed.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.

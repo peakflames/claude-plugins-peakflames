@@ -43,8 +43,8 @@ hit that is really the same idea, ask with `AskUserQuestion`:
 On "Bring it back", carry on and name the record in the capability's line under "New
 Capabilities Identified" (`reintroduces the idea in <CR-ID>: <why now>`) so
 `/peak-workflow:capture-requirements` gives it a new ID. On "Drop it", leave it out and list it
-under "Deferred Items" with the record ID. Revise in place writes no changelog: put either note in
-the Step 5 summary instead.
+under "Deferred Items" with the record ID. Revise in place writes no changelog: put these
+notes, `(settles <CR-ID>)` included, in the Step 5 summary instead.
 
 **A capability that changes or goes away** is captured, not just discussed: every section edit
 that changes what an existing capability does is a `Modified` row in the changelog, and every

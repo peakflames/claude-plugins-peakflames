@@ -25,9 +25,10 @@ Produce draft content for Product Vision sections 5–7:
 
 ### Phase 3: Scenarios
 
-This is the heart of the discovery. Produce draft content for Product Vision section 8 and ConOps sections 2–6:
+This is the heart of the discovery. Produce draft content for Product Vision section 8 and ConOps sections 1–6:
 
 - **Product Vision Section 8 — Key Business Scenarios:** Draft 3–6 scenario summaries (actor, trigger, goal, outcome — 1 paragraph each).
+- **ConOps Section 1 — Purpose & Scope:** Draft a short paragraph: what this document covers, and the Product Vision as its companion.
 - **ConOps Section 2 — Current State ("As-Is"):** Draft a table of current methods and their limitations, plus a numbered list of core pain points.
 - **ConOps Section 3 — Proposed System ("To-Be"):** Draft a 2–3 paragraph system description.
 - **ConOps Section 4 — User Roles & Profiles:** Draft a table of roles and the questions they bring to the app.
