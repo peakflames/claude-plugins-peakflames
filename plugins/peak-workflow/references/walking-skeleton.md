@@ -91,7 +91,7 @@ skeleton must:
   in the audience mode `CLAUDE.md` records (org-only or mixed). The skeleton plan includes a plain
   checklist for the person who administers the provider — create the OAuth client, register the
   local and production callback URLs, set the consent screen's audience and publish it (an
-  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; for another provider, such as Okta or Entra ID, the sheet has no recipe — configure it from the provider's own documentation and word the checklist for its console.)
+  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; the web sheet's 6.3 has Microsoft Entra ID's recipe too; for another provider, such as Okta, it has none — configure it from the provider's own documentation and word the checklist for its console.)
   Substitute the role names `CLAUDE.md` records into the sheet's single roles constant — nowhere
   else.
   When the Tech Stack records `Auth: local accounts now, org SSO deferred`, the organization's

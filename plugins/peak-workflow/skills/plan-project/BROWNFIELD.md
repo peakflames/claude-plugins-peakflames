@@ -57,6 +57,9 @@ of one it superseded.
 - No live TOR states what the decision asks for → leave the epic waiting, and say that
   `/peak-workflow:capture-requirements` must run on this branch first, then this skill again.
 
+An epic that still waits takes no other requirement, by any rule below: one would make it look ready to
+start.
+
 For each other unplanned TOR ID:
 - Does its functional area overlap an existing epic? → Consider adding to that epic if it is
   Not Started and the whole-capability rule still holds. Flag for user confirmation.
