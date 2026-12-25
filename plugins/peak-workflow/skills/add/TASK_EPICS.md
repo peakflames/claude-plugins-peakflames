@@ -43,9 +43,11 @@ picked.
    - owned by no epic, or by an epic that is not Complete (`states` `epic` and that sidecar's
      `status:`): `<target> is not verified yet (Epic <id> (<slug>) — <Name> is <status>). A
      platform check re-checks what is already Complete; finish that epic first.`
+   - an epic ID with no live, unwaived requirement (a task epic, say): `<target> has no requirement
+     to check.`
    - already in a platform check for the same operating system (another sidecar with `kind: task`,
-     `platform:` words naming the same one of Windows, macOS and Linux, and the target on its
-     `checks:` line): not Complete → `<target> is already being checked on <system> by Epic <id>
+     `platform:` words naming the same one of Windows, macOS and Linux, and every requirement the
+     target stands for among those `tor-lifecycle checks <that epic>` lists): not Complete → `<target> is already being checked on <system> by Epic <id>
      (<slug>) — <Name>.`; Complete → `<target> was already checked on <system> by Epic <id> (<slug>)
      — <Name>. Re-check it there with /peak-workflow:wrapup-epic <id> reverify <TOR>.`
 

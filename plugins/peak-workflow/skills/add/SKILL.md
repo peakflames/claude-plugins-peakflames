@@ -88,6 +88,9 @@ Follow these steps exactly:
    > The requirements baseline is empty. Run `/peak-workflow:capture-requirements` first to
    > establish TOR requirements before adding epics. Epics reference TOR IDs as their acceptance
    > criteria — without a requirements baseline, there are no acceptance criteria to reference.
+
+   When the Format Guard said `new`, a task epic stops too: `This project is not set up yet. Run
+   /peak-workflow:setup first, then this command again.`
 5. Read `docs/product-vision-planning/ux/screens.md` if it exists (UI projects — written by `/peak-workflow:mockup`). Capture each `S-NN`, name, and wireframe path (the `Wireframe` column — `wireframes/S-NN-{kebab}.html`, relative to `ux/`, or `—`), and grep existing specs for `## Screens` sections to note which epic owns each screen. Steps 2.2 and 6 use this.
 
 ## Step 2: Resolve the Request
@@ -349,7 +352,8 @@ the output explicitly and unambiguously?**
 
 List every discrete requirement or intent signal that drove this invocation. Sources:
 
-- **Selected TOR IDs** (from Step 2.2) — every TOR ID the user confirmed for this epic.
+- **Selected TOR IDs** (from Step 2.2) — every TOR ID the user confirmed for this epic; one that was then dropped
+  or left out traces as `N/A — {why}`.
 - **Task epic** (Step 2.0d) — one row per Done When item, captured by the spec's `## Done When`
   section; for a platform check, one row `Platform: <system>` and one per target, captured by the
   sidecar's `platform:` and `checks:` lines.
