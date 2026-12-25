@@ -264,7 +264,7 @@ Removal epics, requirements that only state a removal, and task epics: in
 `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/REMOVAL_AND_TASK_EPICS.md`. Read it when `check` has an F finding
 with `kind: removal-missing`, a live unassigned row is satisfied only by code being absent, or the
 user names work with no requirement of its own — a pipeline, a toolchain upgrade, or a platform check
-re-running Complete epics on another system (now or in Step 4's rounds); otherwise proceed to Step 4.
+re-running Complete epics on another system (now or in Step 4's rounds) — or Step 3B.3 plans its skeleton as a task epic; otherwise proceed to Step 4.
 
 ## Step 4: Negotiate with the User
 
