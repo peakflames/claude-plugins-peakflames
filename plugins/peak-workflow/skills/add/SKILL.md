@@ -38,7 +38,8 @@ The user's request: $ARGUMENTS
 On exit 0 (`verdict: current`, or `new` for a project with no peak-workflow files yet), continue.
 On any other exit, print its output and stop — it names the fix (`/peak-workflow:upgrade`, a
 plugin update, or a Python install). After this guard, read the project's files only in the
-current format.
+current format. `tor-lifecycle <command>` below, and in the files beside this one, always means
+`sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" <command>`.
 
 ## Files in this skill
 
@@ -155,7 +156,7 @@ Based on your description, these TOR IDs appear relevant:
 **Already-planned TOR IDs (owned by another epic):** [N] — each must be moved here or dropped [omit for a removal epic]
 ```
 
-Titles and owners come from `states`, never from an epic spec. Mark a Disputed row "Disputed —
+Titles and owners come from `states`, never from an epic spec, and an owner's status from its sidecar. Mark a Disputed row "Disputed —
 resolve with `/peak-workflow:capture-requirements <TOR>` before starting".
 
 Use `AskUserQuestion`:

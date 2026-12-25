@@ -14,7 +14,8 @@ removal epic takes it out.
 
 0. **No CR-ID given** (a plain-language removal request): find its retire record with
    `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" search <word or "phrase">…` (exit 1 means it found
-   some; use only the `retire` rows that are about this behavior). One match → use it, and item 1's
+   some; use only the `retire` rows that are about this behavior), and look through the records of
+   `check`'s `removal-missing` findings too, since `search` matches whole words only. One match → use it, and item 1's
    stops apply (it may already have a removal epic); several → ask which. With none, take the first
    that fits:
    - The description asks for new behavior and only sounds like a removal ("remove duplicates on
@@ -64,5 +65,5 @@ removal epic takes it out.
    unfinished epics, otherwise the last phase with unfinished epics (none: the last phase). The spec gets the
    `## Removal` section and the sidecar the `retires:` line (Steps 6 and 7). Skip the
    whole-capability check; code a guard needs that another epic owns (a server to answer 404), and each not-yet-Complete epic
-   that owns code item 2 found, is a dependency (Step 3). A removal epic has no `## Screens` section and no Design note — a
+   that owns code `sweep` listed, is a dependency (Step 3). A removal epic has no `## Screens` section and no Design note — a
    screen its retired requirement named stays with the epic that owns it.
