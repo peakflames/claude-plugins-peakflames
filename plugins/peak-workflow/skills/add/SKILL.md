@@ -207,6 +207,7 @@ If every confirmed TOR was dropped or left out, the set is empty (a removal epic
 continues with no anchors) — stop, with one line per TOR:
 - It states a removal: `<TOR> — <title> only states a removal. Run
   /peak-workflow:capture-requirements <TOR> reword as a guard: <what must stay true>.`
+- It is `Waived`: Step 1 item 4's message, or, when the user had it added there, the epic it was added to.
 - Its owner is Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
   <Name> (<status>). Build it there: /peak-workflow:start-epic <id>.`
 - Its owner is Implemented: `<TOR> — <title> is built by Epic <id> (<slug>) — <Name>, which is waiting

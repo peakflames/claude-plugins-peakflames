@@ -22,7 +22,7 @@ reports every record that has none as an F finding with `kind: removal-missing`
    satisfied only by code being absent ("shall be removed", "shall remove X", "X does not exist")
    — it is dead the day it passes. If such a TOR exists,
    leave it out and recommend rewording it as a guard with `/peak-workflow:capture-requirements
-   <TOR-ID>`; its Step 6 row reads `N/A — deferred: states a removal; reword as a guard (Step 3C)`.
+   <TOR-ID> reword as a guard: <what must stay true>`; its Step 6 row reads `N/A — deferred: states a removal; reword as a guard (Step 3C)`.
    This skill never writes requirements.
 4. Propose the epic: name "Remove <what the record retired>", the retired behavior in the
    Description, a `## Removal` section (Step 5.2), the guard requirements as its anchors, and
