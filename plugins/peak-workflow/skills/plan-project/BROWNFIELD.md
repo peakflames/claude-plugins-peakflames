@@ -39,17 +39,27 @@ find docs/product-vision-planning/changelogs -name 'discovery-changelog-*.md' 2>
 ### 3B.2: Map TOR Deltas Against Existing Plan
 
 The unplanned TOR IDs are the unassigned rows of `states` (Step 1 item 4b). Read all existing
-epic specs to understand what has already been planned. For each unplanned TOR ID:
+epic specs to understand what has already been planned.
+
+**First, each Not Started epic that waits for a decision** (its Requirements Anchors say `None — waiting
+for a decision`, or, planned by an older plugin version, are empty while its Description cites the
+decision) that `docs/design-notes.md` now records as settled. Collect the TORs that come from the
+decision: the unplanned ones, and any that capture-requirements put in another Not Started epic in place
+of one it superseded.
+- One or more → they go to the waiting epic (out of the other epic's spec and sidecar, when that epic
+  keeps at least one TOR; otherwise leave them there). The anchors table and blockquote (5.2) replace the
+  waiting text, and its Description and Key Components are rewritten for the decision as made, the
+  Description still citing its section of `docs/design-notes.md` (a sign-in provider: with the
+  administrator's checklist from `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
+- None left for it → other epics already carry the decision: propose in Step 4 to delete it (its spec,
+  sidecar and phase-index row).
+
+For each other unplanned TOR ID:
 - Does its functional area overlap an existing epic? → Consider adding to that epic if it is
   Not Started and the whole-capability rule still holds. Flag for user confirmation.
 - Is it a supersede successor whose predecessor's epic (the epic whose `requirements:` lists the
   old ID) is Complete? → It needs a new epic. When the code may already do what the successor
   says, the epic can be small: verify the successor and retarget the tests that cite the old ID.
-- Does it come from a decision a Not Started epic waits for (its Requirements Anchors say `None —
-  waiting for a decision`, or, planned by an older plugin version, are empty while its Description cites the decision)? → Add it to that epic: the anchors table and blockquote (5.2) replace that text, and its Description and Key Components
-  are rewritten for the decision as made, the Description still citing its section of
-  `docs/design-notes.md` (a sign-in provider: with the administrator's checklist from
-  `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
 - Is it genuinely new capability in a new area? → Add to the new epic list.
 
 Leave two kinds of unassigned row for Step 3C, never for an ordinary epic: a row that guards a

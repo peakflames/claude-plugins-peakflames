@@ -119,7 +119,9 @@ Never bring the work in or answer a question from here — this command stays re
 Glob `docs/implementation-plan/phase-*/index.md`. If no phase index files exist, print any banner from
 Steps 0.5 and 0.6, then inform the user:
 
-> No implementation plan found. Run `/peak-workflow:discover`, `/peak-workflow:capture-requirements`, and `/peak-workflow:plan-project` first to create the plan.
+> No implementation plan found. Next: `/peak-workflow:discover` (no product vision yet), `/peak-workflow:capture-requirements` (no requirements yet), or `/peak-workflow:plan-project` (both exist).
+
+Print only the command that applies, with its reason.
 
 Stop here if no phase indexes are found.
 
