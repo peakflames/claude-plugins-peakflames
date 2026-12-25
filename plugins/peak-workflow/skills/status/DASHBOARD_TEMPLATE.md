@@ -170,7 +170,7 @@ from the list."]
 means the spec records no planner.]
 [If none: "No unblocked epics ready to start" — and, when an epic neither waits for a decision nor lacks requirements is Not Started, " — check the dependency graph."]
 [Per epic that waits for a decision (Step 6):] Waiting for a decision: <id> (<slug>) — <Name>: <the decision>. Its spec says what to run once it is made.
-[Per epic with no requirements left (Step 6):] No requirements left: <id> (<slug>) — <Name>. `/peak-workflow:start-epic <id>` says how to fix it.
+[Per epic with no requirements (Step 6):] No requirements: <id> (<slug>) — <Name>. `/peak-workflow:start-epic <id>` says what to do.
 
 ## Recently Completed
 

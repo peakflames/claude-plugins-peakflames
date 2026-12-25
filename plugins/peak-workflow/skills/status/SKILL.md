@@ -382,7 +382,7 @@ command over their spec paths (no full-file reads):
 
 A Not Started epic whose sidecar has `requirements: —` and neither a `retires:` nor a `kind: task` line is
 not ready, whatever its dependencies. Take its spec's `None — waiting for a decision` line (one `grep -H`
-over such specs): with one it **waits for a decision**, without one it **has no requirements left**. The
+over such specs): with one it **waits for a decision**, without one it **has no requirements**. The
 lines under the table list both.
 
 Flag a ready epic with `⚑` when its **Planned by** is set and is not one of your names.
