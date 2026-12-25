@@ -26,8 +26,10 @@ has findings). Run these steps instead of Phases
 ### R1: Scope
 
 1. Read `docs/implementation-plan/status/epic-<id>.md` on the base branch (`develop` > `main` >
-   `master`, after `git checkout <base>` and — if `origin/<base>` exists —
-   `git pull --ff-only origin <base>`).
+   `master`, after `git checkout <base>` and — if `git rev-parse --verify -q origin/<base>` finds
+   the local tracking ref — `git pull --ff-only origin <base>`: it only reads from the remote, so a
+   run told not to push still does it. A run told not to contact the remote at all skips it and says
+   the base may be behind).
    - Not `status: Complete` → stop: `Reverify is for Complete epics. Epic <id> is <status> —
      reverify applies only after /peak-workflow:wrapup-epic <id> has completed it.`
    - `requirements: —` → stop: `Epic <id> lists no requirements, so there is nothing to
@@ -65,7 +67,7 @@ has findings). Run these steps instead of Phases
      the verdicts. Re-run reverify after that `docs/` branch merges (when the named IDs or the
      default scope still hold a requirement that is not Verified).
 3. Print the scope as `TOR-… — <title> (<state>)` from one `tor-lifecycle titles` run, with the
-   epic as `<id> (<slug>) — <Name>`.
+   epic as `<id> (<slug>) — <Name>` (`<slug>` is the spec's filename without `epic-<id>-` and `.md`).
 
 **Platform check.** A platform check owns no requirement: it re-checks other epics' requirements
 on one system and keeps the results in its own `checked-TOR-…:` lines. In place of item 2:
@@ -93,13 +95,15 @@ a `FAIL … (#<N>)` line, R6 asks `"TOR-… now passes on <platform>. Close issu
 
 ### R2: Branch
 
-Create `hotfix/verify-epic-<id>-<short-name>` from the base (`<short-name>` from the spec file
-name, as in Step 1.1 item 1a). If it already exists with commits the base does not have
+Create `hotfix/verify-epic-<id>-<short-name>` from the base (`<short-name>` is R1's
+`<slug>`). If it already exists with commits the base does not have
 (`git rev-list --count <base>..<branch>` > 0), stop: `An earlier reverify of Epic <id> is not merged
 yet (<branch>) — merge or delete it first.` An existing branch with no such commits is a leftover:
 delete it and create it fresh.
 
 ### R3: Verify
+
+Skip this step when only notes are in scope: no requirement is re-checked.
 
 - Load each scoped requirement's Given/When/Then with `tor-lifecycle text <TOR>`, and resolve
   `<test-directories>` as Step 1.2 item 2 does. In Step 1.2, read "the Requirements Anchors" as
@@ -116,32 +120,41 @@ delete it and create it fresh.
 ### R3.5: Notes a person should confirm
 
 Skip when neither a scoped requirement has `unconfirmed` nor `unconfirmed_epics` names this
-epic. Otherwise, for each note (several notes on one line are separated by ` | `): say in plain
-words what was noted and why no test could settle it, show what the person can look at to judge
+epic. Otherwise read the notes from the sidecar: each `unconfirmed-<TOR>:` or `unconfirmed-epic:`
+line holds one or more, separated by ` | ` and numbered from 1. Settle them one at a time; some may
+stay. For each note: say in plain
+words what was noted and why no test could settle it; check whether it has been dealt with since
+(read the code it names, run the test or command that would show it) and say what you found; show what the person can look at to judge
 it (the file, the screen, the data the note names; when the note names a `look.html`, send that
-page with `SendUserFile` when the tool exists, otherwise name its path), and ask via `AskUserQuestion`:
-`"<the note>. Is this acceptable as it is?"` with `["Yes — acceptable", "No — it needs work",
-"I can't judge this now"]`.
-- **Yes** for every note on that line → R4 adds `--confirmed <TOR>` (or `--confirmed epic`).
-- **No** on a requirement's note → that requirement is a FAIL in R4, with the person's reason;
-  add `--confirmed <TOR>` as well (the failure now carries it). **No** on an epic's note → the
-  note stays; say the next step is `/peak-workflow:triage <the note, and what they said>`,
-  which sizes the work.
-- **I can't judge this now** → the note stays; nothing is recorded for it.
+page with `SendUserFile` when the tool exists, otherwise name its path); and ask via `AskUserQuestion`:
+`"<the note>. Is this acceptable as it is now?"` with `["Yes — acceptable", "No — it needs work",
+"I can't judge this now"]`. The answer gives the note its outcome:
+- **Yes** → **fixed** when your check showed that what the note asks for has been done, else
+  **accepted**. R4 removes the note.
+- **No** on a live requirement's note → **failed**: that requirement is a FAIL in R4, with the
+  person's reason, and R4 removes the note (the failure now carries it). **No** on any other note →
+  **still open**: the note stays, and R6 names its next step.
+- **I can't judge this now** → **still open**: the note stays.
 
 ### R4: Record
 
 Run `mark` once, repeating the flag per ID — `--pass` for each PASS, `--fail <TOR> "<reason>"` for
-each FAIL or CANNOT VERIFY (a CANNOT VERIFY reason starts `CANNOT VERIFY:`), plus R3.5's `--confirmed <TOR>` or
-`--confirmed epic`:
+each FAIL or CANNOT VERIFY (a CANNOT VERIFY reason starts `CANNOT VERIFY:`), and `--confirmed-note <TOR|epic> <n>` for each
+note R3.5 removes (`<n>` as R3.5 numbered it; the other notes on the line keep their text and dates):
 
 ```bash
-sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass TOR-A --pass TOR-B --fail TOR-C "<reason>" --reverified
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" mark <id> --pass TOR-A --pass TOR-B --fail TOR-C "<reason>" --confirmed-note epic 2 --reverified
 ```
+
+With no verdict and every note still open there is nothing to record: skip the rest of R4 and R5,
+`git checkout <base>`, delete the branch, and go to R6.
 
 - **PASS** writes the requirement's `verified:` line at its current fingerprint and drops any
   `unverified:` line. **FAIL** removes its `verified:` line and writes
-  `unverified: TOR: <today> <reason>`. `reverified:` is set to today either way.
+  `unverified: TOR: <today> <reason>`.
+- **`--reverified`** sets the sidecar's `reverified:` line to today, which is also the date in the
+  record's filename (below), so the status file leads to the verdicts and note outcomes. Pass it on
+  every `mark` here, one for notes only included (a platform check's never: R1).
 - A scoped requirement whose `states` row had `not_observed`, and that the person here still
   cannot look at (wrong machine, no device, no account): do not record it as CANNOT VERIFY. Keep
   what it is — `--fail <TOR> "NOT OBSERVED — <what a person must still do>"` — so it stays under
@@ -164,21 +177,36 @@ exists (a second reverify today), append a `---` line, then the full block below
 | TOR-… | <title> | Changed since verified | PASS | tests/test_x.py:12, src/x.py:40 |
 | TOR-… | <title> | Verification failed (<old date>: <old reason>) | FAIL | <one-line reason> |
 
-Tests gate: PASS / FAIL (<summary>). UX Baseline: <PASS / N/A — no UI requirement in scope>.
+Tests gate: PASS / FAIL (<summary>) / not run — notes only. UX Baseline: <PASS / N/A — no UI requirement in scope>.
 <per Disputed requirement in scope:> Disputed: <TOR> (<CR-ID>, <N> days) — this PASS does not resolve it.
+
+## Notes
+
+| Note | About | Outcome | Evidence |
+|------|-------|---------|----------|
+| <the note, without its date> | the epic | fixed | <file:line, or the command and its result> |
+| <the note, without its date> | TOR-… — <title> | accepted | <what the person was shown, and their words> |
+| <the note, without its date> | the epic | still open | <why, and what would settle it> |
 ```
+
+Leave out what does not apply: the verdict table and the lines under it when no requirement got a
+verdict, and `## Notes` when R3.5 was skipped. A requirement its note's **No** failed has a row in both (`Was`: its
+state before).
 
 ### R5: Ship
 
 Commit the sidecar and the reverified handoff (and, for a platform check, any test file whose
 `Deferred: <TOR> on <platform>` skip R4 put back):
-`chore(epic-<id>): reverify <TOR-list> — <N> PASS, <M> FAIL`. A plan step also ticks its
+`chore(epic-<id>): reverify <TOR-list> — <N> PASS, <M> FAIL` (`<TOR-list>`: the requirements given
+a verdict), with the body line `Notes: <k> fixed, <j> accepted, <o> still open` when R3.5 ran. With
+no verdict, the subject is `chore(epic-<id>): reverify notes — <k> fixed, <j> accepted` (and `, <o>
+still open` when some are), and `notes` stands for `<TOR-list>` in the merge message and PR title below. A plan step also ticks its
 sub-box for each re-checked TOR in the plan file (and the step's own box once every sub-box is
 ticked) in this commit, with the plan's `Refs #N` / `Closes #N` line. Then ship exactly as
-`/peak-workflow:quick-fix` Steps 2 and 4 item 6 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) do — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`; a plan step uses the plan's answer instead); solo
+`/peak-workflow:quick-fix` Steps 2 and 4 item 6 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) do — ask solo or team (neutrally, every time — with no `origin` remote, skip the question: `No remote — shipping solo (local merge).`; a plan step uses the plan's answer instead, and so does a run whose brief names the mode); solo
 merges `--no-ff` into the base (message `chore(epic-<id>): merge <branch> — reverify <TOR-list>`)
 and deletes the branch, team pushes and opens a PR (title
-`verify(epic-<id>): <TOR-list>`, body = the handoff's table plus `🤖 Generated via
+`verify(epic-<id>): <TOR-list>`, body = the handoff's tables plus `🤖 Generated via
 /peak-workflow:wrapup-epic reverify`). Never push in solo mode.
 
 ### R6: Next steps
@@ -189,6 +217,9 @@ and deletes the branch, team pushes and opens a PR (title
 - For each Disputed requirement in scope: `<TOR> is still disputed (<CR-ID>) — settle it with
   /peak-workflow:capture-requirements <TOR>` (after a PASS, **Uphold** closes it when the
   requirement stands).
+- For each note that got a **No** and is still open: `/peak-workflow:triage <the note, and what the
+  person said>`, which sizes the work. For the other open notes: `<o> note(s) stay under Left for
+  Later in /peak-workflow:status; run this reverify again when someone can judge them.`
 - A platform check whose PASS replaced a `FAIL … (#<N>)` line: the close-issue question in R1's
   **Platform check** paragraph.
 - `Run /peak-workflow:status to see the updated Requirements Coverage.`

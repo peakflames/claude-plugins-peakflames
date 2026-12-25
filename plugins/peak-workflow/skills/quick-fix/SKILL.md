@@ -14,7 +14,7 @@ description: |
   Use when `/peak-workflow:triage` returned TRIVIAL, or when you know the request is too small
   to justify a full epic spec.
   Triggers on: "quick fix", "hotfix", "small fix", "trivial bug", "one-liner", "small tweak".
-argument-hint: "<issue-number | free-text description>"
+argument-hint: "<issue-number | free-text description> [(answers: solo | team; candidate tests | full suite; no manual check)]"
 ---
 
 **Standing rules (whole run).** If this skill's text was cut short (a compaction note says
@@ -68,7 +68,7 @@ Follow these steps exactly:
 1. Read `CLAUDE.md` at the repo root — extract the **Verification & Quality Gates** section (build, tests, lint, UI checks) that apply to this fix.
 2. Read `docs/architecture.md` for system context (if it exists).
 3. Interpret the request above (first strip a trailing `— amends <TOR-ID>[, <TOR-ID>…] (owner-approved)` — Step 1
-   item 6 reads it — and then a `(plan <path>, step <id>)` reference, which makes this run a
+   item 6 reads it — then an `(answers: …)` part — **Answers given up front**, below — and then a `(plan <path>, step <id>)` reference, which makes this run a
    **plan step**: read that step of the plan file — its entries, `Needs:` line, and the plan's
    source issue and answers — and follow the **Plan-step protocol** of
    `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` throughout this run; a brief
@@ -80,6 +80,16 @@ Follow these steps exactly:
    bench or board confirmation, and Team mode's push, pull request and issue comment):
    - If it parses as an integer or starts with `#`, treat it as a GitHub issue number. Run `gh issue view <N> --json title,body,labels,state` to fetch the title and body. Extract a **kebab-case slug** from the title: lowercase, alphanumerics and hyphens only, ≤ 40 characters, trailing punctuation stripped.
    - Otherwise, treat the request as a free-text description. Derive a kebab-case slug from the first meaningful phrase of the description (same rules).
+   - **Answers given up front.** The `(answers: …)` part, or the brief that started this run, may
+     already answer what this skill asks: the ship mode (Step 2), the full suite (Step 4 item 3:
+     candidate tests, candidate tests plus named ones, or the full suite), and `no manual check`
+     (Step 4 item 4; a check done by hand cannot be reported before the fix exists). A brief may
+     also answer any other question it names. Take each answer given, say `<question>: <answer>
+     (given up front)` instead of asking, and ask only what remains. Requirement changes are the
+     exception: only `(owner-approved)` or the owner's own answer approves one. When there is nobody
+     to ask (a sub-agent) and a question has no answer, stop there, leave the branch as it is, and
+     report the question, its options and your recommendation to whoever started the run. A plan
+     step takes its answers from the plan instead.
    - **Clearing retired citations.** Args starting `Clear the citations of` (printed by
      `capture-requirements` for a `removal = "tests"` retire, or a doctor plan step) — a
      test-and-comment-only fix: remove each retired ID from the cites `tor-lifecycle sweep <ID>` (the helper, as item 5 calls it)
@@ -164,12 +174,13 @@ Follow these steps exactly:
 
 ## Step 2: Ask for Ship Mode
 
-Use `AskUserQuestion` to pick the ship mode. Present both options neutrally — do **not** auto-detect a default, do **not** recommend one mode over the other. There is no reliable signal to determine which mode is correct for the user's context (repo permissions, team conventions, project phase, and personal preference all vary), so this choice must be made by the user every invocation.
+Use `AskUserQuestion` to pick the ship mode. Present both options neutrally — do **not** auto-detect a default, do **not** recommend one mode over the other. There is no reliable signal to determine which mode is correct for the user's context (repo permissions, team conventions, project phase, and personal preference all vary), so the user makes this choice on every invocation, by answering here or up front (Step 1 item 3).
 
 - Question: `"Ship mode — solo (local merge, no push) or team (push + PR)?"`
 - Options: `["Team — push and open PR", "Solo — local merge only"]`
 - If `git remote` does not list `origin`, skip the question: say `No remote — shipping solo (local
   merge).` and use Solo.
+- An answer given up front (Step 1 item 3) skips the question.
 - **A plan step** (Step 1 item 3) skips the question: use the plan's ship mode and say `Ship mode:
   <mode> (from the plan)`. Several test batches run one after another in one session ask it once
   and reuse the answer.
@@ -193,9 +204,11 @@ proceeds). **A doctor test batch skips plan mode**: its plan is fixed by Test-Ba
 owner approved it with the plan — print the numbered items as text and go on. The plan is the complete execution script for this fix — every step after plan approval must appear as an explicit numbered item. The plan must include these items in order:
 
 1. **Read affected source files** — enumerate the specific files the fix touches.
-1a. **Reproduce — without committing a test** (omit on an amendment-path fix that changes no behavior — item 2b's reverify, or item 5a's citing tests, is its evidence). **Never commit a new test.**
+1a. **Reproduce — without committing a test** (omit on an amendment-path fix that changes no behavior — item 2b's reverify, or item 5a's citing tests, is its evidence). **Never commit a new test.** Do this item before the first edit, while the branch still equals `<base-branch>`. If the fix is already in the working tree, don't stash it: run this item in a second checkout of the base (`git worktree add --detach <temp folder> <base-branch>`, removed afterwards with `git worktree remove --force <temp folder>`).
    - **UI change** (copy, layout, styling, a visible bug) — take the **before** screenshot here, with the project's Playwright harness or `playwright-cli`, saved in a temp folder **outside the repo** (`mktemp -d`; never staged, never committed); item 3 takes the **after** one and shows both to the owner for visual confirmation before item 4. Name the folder in the plan.
-   - **Behavior bug** — reproduce it with an uncommitted probe (a throwaway script or command) or by running the product. If it does not reproduce on the base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to proceed?"` — `["Fix it anyway", "Stop"]`.
+   - **The test is wrong, not the product** — the product does what the requirement's Then allows, and the test asserts or assumes more (it races an instant change the requirement permits, say). Show it from the requirement's text (`tor-lifecycle text <TOR>`) and the test; a race that reading them shows needs no reproduction. Item 2 then changes only the test, which must still check the whole Then; the commit is a `test:` one (item 5), and the project's changelog gets no entry.
+   - **Flaky test** (it passes and fails on the same code, whichever side is wrong) — run it here with the runner's repeat option (`--repeat-each=<n>` in Playwright; a shell loop where there is none), at least 5 times and more when it fails less often than that, and again in item 3 with the same count. Give both counts (`failed <x> of <n> before, <y> of <n> after`) in item 3's report and the commit body; any failure after is a FAIL.
+   - **Behavior bug** — reproduce it with an uncommitted probe or by running the product. A probe is a throwaway script in a temp folder outside the repo; one that needs the project's test runner is a new untracked file `probe-<slug>` beside the tests, named so the runner picks it up. Never edit a tracked test to probe. Run the probe again after item 2, and delete it before item 3. If it does not reproduce on the base branch, ask via `AskUserQuestion` `"The bug does not reproduce: <evidence>. How to proceed?"` — `["Fix it anyway", "Stop"]`.
    - **Behavior no requirement states** (item 5 found no TOR for it; a purely cosmetic or layout change is not a behavior and does not print the suggestion) — fix it, and item 7 prints `/peak-workflow:capture-requirements <behavior>` so the behavior gets a requirement (and, in its epic, a system-level test).
 2. **Implement the fix** — name the specific files being modified and what changes. A copy or layout fix (Step 1 item 5) also updates the screen's `ux/screens.md` row and States block and its wireframe (when the project has them), and the tests that assert the old text (updating an existing assertion is not adding a test). A `/peak-workflow:doctor` copy-lift batch changes no code and no copy: this item only retargets the citing tests to the successors (none, for a narrowing reword — it keeps the IDs). Either kind also reconciles `ux/screens.md` and the wireframe (when the project has them) with what the app shows and the tests assert for the lifted requirements — adding missing copy (alert titles included) and correcting copy that differs. A test or
    comment that cites a retired or superseded ID (`tor-lifecycle sweep <ID>`) may be retargeted to
@@ -212,7 +225,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
    - tests asserting the changed text (`git grep -l -F '<old text>' -- <Test directories>`; skip for a layout-only change, which has no old text);
    - specs naming the changed components or files — the same `grep -rl "<ComponentName>" <e2e-dir>/` as `start-epic`'s pre-flight E2E audit (Step 1 item 13).
 
-   When the fix is UI-visible, take the item 1a *after* screenshot here and show both to the owner. Then ask with `AskUserQuestion` — question `"Candidate tests passed. Run the full suite too?"`, options `["No — candidate tests are enough", "Run the full suite"]`, **default No** (`wrapup-epic` still runs the full suite for epics). A plan step takes the plan's answer instead of asking. When `CLAUDE.md`'s Important Reminders carry the **Bench only** rule, follow it before any gate that flashes or runs the board or runs `tests/hil/`. Report each as PASS / FAIL / CANNOT VERIFY (only CANNOT VERIFY if the environment genuinely cannot be stood up); a fix with no candidate test says `no candidate tests`.
+   When the fix is UI-visible, take the item 1a *after* screenshot here and show both to the owner. Then ask with `AskUserQuestion` — question `"Candidate tests passed. Run the full suite too?"`, options `["No — candidate tests are enough", "Run the full suite"]`, **default No** (`wrapup-epic` still runs the full suite for epics); an answer given up front (Step 1 item 3) skips the question. A plan step takes the plan's answer instead of asking. When `CLAUDE.md`'s Important Reminders carry the **Bench only** rule, follow it before any gate that flashes or runs the board or runs `tests/hil/`. Report each as PASS / FAIL / CANNOT VERIFY (only CANNOT VERIFY if the environment genuinely cannot be stood up); a fix with no candidate test says `no candidate tests`.
 4. **Capture manual verification** (asked during execution, after quality gates and before the commit) — ask the user whether they performed any manual verification beyond the automated gates. Claude cannot infer this.
 
    Use `AskUserQuestion`:
@@ -223,7 +236,8 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
    **Skip the question** for a test batch that changes no product behavior — dropping an
    `export` keyword or deleting code nothing calls is not a behavior change (nothing to check by
-   hand: store `No — test-only change`) — and for a plan step whose plan answers it.
+   hand: store `No — test-only change`), for a plan step whose plan answers it, and for `no manual
+   check` given up front (Step 1 item 3: store `No`).
 
    **If No:** store the literal string `No`.
 
@@ -263,7 +277,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
      they need, which are its point.
    - Commit message subject: `fix: <one-line summary>` (for a lift that changes no code —
      a `/peak-workflow:doctor` copy-lift batch, or the first command of a split rename —
-     `docs: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode item 5, and so does **Clearing retired
+     `docs: <one-line summary>`; for a fix that changes only tests, `test: <one-line summary>`; a test batch uses its own subject, Test-Batch Mode item 5, and so does **Clearing retired
      citations**, Step 1 item 3)
    - If a GitHub issue number was provided, append a trailer line: `Closes #<N>`. If no issue number, omit the trailer.
    - **A plan step** (Step 1 item 3) also stages the plan file with its box ticked and a `Done:`

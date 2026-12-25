@@ -74,6 +74,28 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(self.mark("--unconfirmed", "epic", "soak test not run", "--unconfirmed", "epic", "paid API was faked").returncode, 0)
         self.assertIn("unconfirmed-epic: 2026-10-26 soak test not run | 2026-10-26 paid API was faked", self.read())
 
+    def test_one_note_is_settled_and_the_others_keep_their_dates(self):
+        self.assertEqual(self.mark("--unconfirmed", "epic", "soak test not run | paid API was faked").returncode, 0)
+        self.assertEqual(self.repo.cli("mark", "cMpl001", "--today", "2026-10-28", "--unconfirmed", "epic", "chart not opened").returncode, 0)
+        result = self.repo.cli("mark", "cMpl001", "--today", "2026-11-02", "--confirmed-note", "epic", "1",
+                               "--confirmed-note", "epic", "3", "--reverified")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sc = tl.parse_sidecar("cMpl001", self.read())
+        self.assertEqual(sc.unconfirmed, {"epic": "2026-10-26 paid API was faked"})
+        self.assertEqual(sc.reverified, "2026-11-02")
+        self.assertIn(("cMpl001", "confirmed", "epic note 1: 2026-10-26 soak test not run"), parse_tsv(result.stdout))
+        self.assertEqual(self.mark("--confirmed-note", "epic", "1").returncode, 0)  # the last one takes the line with it
+        self.assertNotIn("unconfirmed", self.read())
+
+    def test_a_settled_note_must_exist(self):
+        self.assertEqual(self.mark("--confirmed-note", "epic", "1").returncode, 2)
+        self.assertEqual(self.mark("--unconfirmed", "epic", "soak test not run").returncode, 0)
+        before = self.read()
+        for n in ("0", "2", "x"):
+            self.assertEqual(self.mark("--confirmed-note", "epic", n).returncode, 2, n)
+        self.assertEqual(self.mark("--confirmed", "epic", "--confirmed-note", "epic", "1").returncode, 2)
+        self.assertEqual(self.read(), before)
+
     def test_a_note_outlives_its_requirement_and_can_still_be_confirmed(self):
         self.assertEqual(self.mark("--unconfirmed", A2, "written by hand").returncode, 0)
         self.repo.feature("01", "core", [S1, S3, SN])  # A2 is gone from the feature file
