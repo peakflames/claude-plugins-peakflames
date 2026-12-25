@@ -116,7 +116,8 @@ Never bring the work in or answer a question from here — this command stays re
 
 ## Step 1: Load Phase Indexes
 
-Glob `docs/implementation-plan/phase-*/index.md`. If no phase index files exist, inform the user:
+Glob `docs/implementation-plan/phase-*/index.md`. If no phase index files exist, print any banner from
+Steps 0.5 and 0.6, then inform the user:
 
 > No implementation plan found. Run `/peak-workflow:discover`, `/peak-workflow:capture-requirements`, and `/peak-workflow:plan-project` first to create the plan.
 

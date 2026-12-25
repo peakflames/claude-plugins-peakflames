@@ -194,6 +194,6 @@ means the spec records no planner.]
  - If several epics are ready to start: do **not** pick one. Write "[N] epics are ready — choose from the Ready to Start table above", and add one line when the ready epics span more than one phase or more than one planner ("They come from phases 3 and 4; ⚑ rows were planned by someone else — check with them before starting"). Choosing among ready epics is the team's decision, not the dashboard's.
  - If `check` reported C or E findings: "Fix <N> housekeeping finding(s) under Requirements Health — each message names its fix" (E findings a planned epic will clear: name that epic instead).
  - If `tor-lifecycle provenance --base <base>` exits 1 and no in-flight branch names those epics: "Run `/peak-workflow:upgrade` — catch-up for <epic IDs> is pending."
- - If all epics are complete and every live requirement counts as verified with no findings and nothing under "Fails on another system": "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
+ - If all epics are complete and every live requirement counts as verified with no findings and nothing under Left for Later: "All requirements verified! Consider `/peak-workflow:refresh-docs` before release."
  - If all epics are complete but some requirements are still Implemented: "Run `/peak-workflow:wrapup-epic <id>` to complete independent verification of remaining epics."]
 ```
