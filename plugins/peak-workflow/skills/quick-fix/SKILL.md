@@ -57,7 +57,7 @@ Step 4 item 2b) means: read it in the file this table names.
 | File | Holds | Read by |
 |---|---|---|
 | `TEST_BATCHES.md` | Step 1 item 3's test-batch **Entries**, Step 1 item 5c (coverage guard), Test-Batch Mode | a `/peak-workflow:doctor` delete, convert or tighten batch |
-| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request (not a test batch, which stops at item 3), a copy lift, a requirement found wrong; Step 4 item 5's health check, on an A / B finding |
+| `AMENDMENTS.md` | Step 1 item 6 (amendment path), Step 4 items 2a (amend), 2b (reverify the successor) and 5a (reword) | an `— amends` request (not a test batch, which stops at item 3), a copy lift, a requirement found wrong; Step 4 item 5's health check, on an A / B finding; add's adopt form and capture-requirements Step 3E, for item 2b's brief |
 
 ---
 

@@ -22,7 +22,7 @@ reports every record that has none as an F finding with `kind: removal-missing`
    satisfied only by code being absent ("shall be removed", "shall remove X", "X does not exist")
    — it is dead the day it passes. If such a TOR exists,
    leave it out and recommend rewording it as a guard with `/peak-workflow:capture-requirements
-   <TOR-ID>`; its Step 6 row reads `N/A — deferred: states a removal; reword as a guard (Step 3C)`.
+   <TOR-ID> reword as a guard: <what must stay true>`; its Step 6 row reads `N/A — deferred: states a removal; reword as a guard (Step 3C)`.
    This skill never writes requirements.
 4. Propose the epic: name "Remove <what the record retired>", the retired behavior in the
    Description, a `## Removal` section (Step 5.2), the guard requirements as its anchors, and
@@ -37,7 +37,7 @@ A record whose removal epic already exists (any status) needs nothing here. Reti
 **Task epics.** Epics are formed from TOR IDs, so work with no requirement of its own — a build
 pipeline, a toolchain upgrade, re-running finished epics on another operating system — is planned
 here only when the user names it (now, or in Step 4's rounds). Plan it as `/peak-workflow:add`
-Step 2.0d (`${CLAUDE_PLUGIN_ROOT}/skills/add/SKILL.md`, items 1–4; the step numbers they continue at are
+Step 2.0d (`${CLAUDE_PLUGIN_ROOT}/skills/add/TASK_EPICS.md`, items 1–4; the step numbers they continue at are
 add's — here a requirement item 1 finds is planned as an ordinary epic, the ID is 3A.3's, and Steps 4–5
 present and write the epic) describes: it changes nothing a user or another system can observe (otherwise it needs
 a requirement first), its spec gets a `## Done When` checklist, its sidecar `kind: task`, and a
