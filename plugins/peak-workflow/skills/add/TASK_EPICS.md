@@ -65,10 +65,11 @@ picked.
    run on the hosting service, a deploy) is not an item — write what can be checked locally (the
    workflow file passes its linter, its commands pass here) and end the Description with the
    line `After pushing: <what to check>` (the first remote run, say), which wrapup lists. When the
-   project has no code yet and the epic depends on no epic that brings it, no item may need the
-   build, lint or tests to run: check what the work itself leaves (the workflow file passes its linter, it
-   names each command `CLAUDE.md` lists that is not still `TBD`), and make the line
-   `After pushing: once the first code is pushed too, <what to check>`. A platform check starts from:
+   project has no tests yet and the epic depends on no epic that brings them, no item may need the tests
+   to run, nor, with no code yet, the build or lint: check what the work itself leaves (the workflow
+   file passes its linter, it runs each build, lint and test command of `CLAUDE.md`'s Verification &
+   Quality Gates that is not still `TBD`), and make the line
+   `After pushing: once the first code and tests are pushed too, <what to check>`. A platform check starts from:
    - `The tests citing the checked requirements pass on <system> (or are skipped there as a difference wrapup leaves for later): the files git grep -l <TOR> finds under the test directories, run with the Tests command (command)`
    - `The quality gates in CLAUDE.md pass on <system> (command)`
    - `Each operator-observed requirement it checks has its checklist performed on <system> (look)`

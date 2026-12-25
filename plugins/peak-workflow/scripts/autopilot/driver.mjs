@@ -1812,7 +1812,8 @@ export const verifyRules = () => `# Autopilot session rules
   brought in line with the requirement; say so in the reason.
 - Never change a file under \`docs/requirements/\` except through an amendment the owner approved
   and recorded. Without one the merge is refused.
-- Autopilot runs the project's tests on the merged result itself, and checks that every requirement
+- Autopilot runs the project's tests on the merged result itself (not for a task epic while the project
+  has no tests), and checks that every requirement
   is named by a test and recorded as verified in the status file.
 - Ship Solo. Autopilot's copy has no remote, so there is nothing to pull or push: skip the pull and run
   \`git merge --no-ff <the epic branch> -m "…"\` on the integration line, on its own.

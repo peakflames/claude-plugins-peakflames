@@ -168,7 +168,8 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    session, and autopilot trusts it: what it recommends for something it found (fix it now,
    leave it as is, or stop) is taken without asking, whatever the size and whatever file it
    touches, including a test it brings back in line with the requirement. Autopilot still checks
-   for itself that the tests pass on the merged result, that every requirement is named by a
+   for itself that the tests pass on the merged result (a task epic is spared while the
+   project has no tests), that every requirement is named by a
    test and recorded as verified, and that no requirement file changed outside an amendment.
    Add one sentence to the question text: "Fixes the final check makes are listed at the end."
    There is nothing to turn on or off.
