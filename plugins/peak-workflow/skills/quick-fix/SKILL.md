@@ -67,8 +67,8 @@ Follow these steps exactly:
 
 1. Read `CLAUDE.md` at the repo root — extract the **Verification & Quality Gates** section (build, tests, lint, UI checks) that apply to this fix.
 2. Read `docs/architecture.md` for system context (if it exists).
-3. Interpret the request above (first strip a trailing `— amends <TOR-ID>[, <TOR-ID>…] (owner-approved)` — Step 1
-   item 6 reads it — then an `(answers: …)` part — **Answers given up front**, below — and then a `(plan <path>, step <id>)` reference, which makes this run a
+3. Interpret the request above (first strip these parts from its end, in whatever order they stand: `— amends <TOR-ID>[, <TOR-ID>…] (owner-approved)`, which Step 1
+   item 6 reads; `(answers: …)`, for **Answers given up front**, below; and a `(plan <path>, step <id>)` reference, which makes this run a
    **plan step**: read that step of the plan file — its entries, `Needs:` line, and the plan's
    source issue and answers — and follow the **Plan-step protocol** of
    `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` throughout this run; a brief
@@ -167,8 +167,8 @@ Follow these steps exactly:
        States block and its wireframe (when the project has them) in the same commit as the code and tests (Step 4 item 2).
 5c. **Coverage guard** (test batches only — skip otherwise). In
    `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/TEST_BATCHES.md`.
-6. **Amendment path?** It applies when the request above ends with `— amends <TOR-ID>[, <TOR-ID>…]
-   (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
+6. **Amendment path?** It applies when item 3 stripped an `— amends <TOR-ID>[, <TOR-ID>…]
+   (owner-approved)` part (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
    code. Settle it before the branch, as `${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/AMENDMENTS.md` says.
 

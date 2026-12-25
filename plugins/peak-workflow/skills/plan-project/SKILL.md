@@ -107,7 +107,7 @@ Follow these steps exactly:
 `platformio.ini`, `Makefile`) or a populated `src/`. A repository with code but no epics is
 **Greenfield with existing code** — Step 3A applies, and 3A.1 extends the code instead of
 scaffolding. Files a task epic added that hold no product code (a `package.json` or `Makefile` for
-CI or lint) are not existing code: the skeleton scaffolds as usual and merges its own content into them.
+CI or lint) are not existing code; `walking-skeleton.md` (3A.1) says how the skeleton treats them.
 
 Report the detection result:
 ```
@@ -245,10 +245,11 @@ onboarding"), not the layer. Dependencies between epics are functional — "need
 the scorecard list" — never architectural ("needs the data layer"); an epic that only needs the
 skeleton depends on Epic 0 alone, which is what makes slices parallelizable.
 
-**Phases that already exist.** Keep each one: its number, name, folder,
-rows and sidecars. Foundation goes into the existing Phase 1, or a new Phase 1 when there is none;
-every other phase of this plan is new and numbered after the highest existing one. Do not plan
-again what a task epic delivers (a CI pipeline, say), in the skeleton or elsewhere.
+**Phases that hold a task epic.** Keep each one: its number, name, folder,
+rows and sidecars. Foundation goes into Phase 1, kept or new;
+every other phase of this plan is new and numbered after the highest one kept. (A phase whose index has
+no epic row is not kept: reuse its folder, renamed, or remove it.) Do not plan
+again what a task epic delivers (a CI pipeline, say).
 
 Proceed to Step 3C.
 

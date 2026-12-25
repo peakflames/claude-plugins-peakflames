@@ -33,7 +33,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
-- **reverify settles notes one at a time** — each gets an outcome (fixed, accepted, failed, still open), its own table in the record, and a notes-only commit subject.
+- **reverify settles notes one at a time** — each gets an outcome in the record's new Notes table, and a notes-only run its own commit subject.
 - **reverify skips the test run for notes alone** — nothing is re-checked when only notes are in scope.
 
 ### Removed
@@ -71,10 +71,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **quick-fix takes "before" screenshots before the first edit** — when the fix is already made, from a second checkout of the base, not a stash.
 - **quick-fix probes never edit a tracked test** — they live outside the repo, or in an untracked `probe-<slug>` file deleted before the gates.
 - **reverify says when it pulls the base** — it checks the local tracking ref, and a rule against pushing does not stop the pull.
-- **A task epic no longer hides the walking skeleton** — planned before the product, it made `plan-project` choose Brownfield; its phase is now kept and added to.
+- **A task epic no longer hides the walking skeleton** — one planned before the product made `plan-project` choose Brownfield; its phase is now kept.
 - **autopilot and start-epic never take a task epic for the walking skeleton** — autopilot told it to settle `CLAUDE.md`'s undecided values.
 - **discover and status look past task epics** — one alone no longer means the product was planned or built.
-- **A platform check's notes can be settled** — reverify stopped with "nothing to re-check" once every requirement had passed.
+- **Notes on platform checks, task and removal epics can be settled** — reverify stopped at "nothing to re-check" or "lists no requirements".
 - **autopilot keeps the other notes' dates** — confirming one note on the closing screen re-dated the rest of its line.
 
 ### Documentation

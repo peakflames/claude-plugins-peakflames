@@ -34,7 +34,8 @@ has findings). Run these steps instead of Phases
      reverify applies only after /peak-workflow:wrapup-epic <id> has completed it.`
    - `requirements: —` → stop: `Epic <id> lists no requirements, so there is nothing to
      re-verify. Re-plan the work with /peak-workflow:add.` — unless the epic is a **platform
-     check** (`kind: task` with `platform:` and `checks:` lines): then read **Platform check** below.
+     check** (`kind: task` with `platform:` and `checks:` lines): then read **Platform check** below;
+     or unless `states` (item 2) lists the epic in `unconfirmed_epics`: then its notes are the whole scope.
 2. Run `tor-lifecycle states --json`. The **scope** is the TOR IDs given after `reverify`, else
    every requirement this epic owns (`epic` = `<id>`) whose state is **Changed since verified**
    or **Verification failed** (a Disputed one counts by its `underlying_state`).

@@ -109,7 +109,7 @@ coverage gap — raise it in the Step 6 self-check, do not silently omit it.
 
 **Greenfield:**
 
-a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md` (a phase that already exists, 3A.4: append this plan's rows at the bottom of its index and change nothing else in it):
+a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md` (a phase kept because it holds a task epic, 3A.4: append this plan's rows at the bottom of its index and change nothing else in it):
 
 ```markdown
 # Phase {N}: {Phase Name}

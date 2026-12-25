@@ -1,6 +1,6 @@
 # quick-fix — the amendment path: Step 1 item 6, Step 4 items 2a, 2b and 5a
 
-Read when Step 1 item 6 applies (the request ends `— amends <TOR-ID>… (owner-approved)`, item 5 found a copy lift, or a requirement in play is itself wrong), and when Step 4 item 5's health check offers or takes Amend; add's adopt form and capture-requirements Step 3E read item 2b's brief. Sections it cites by number are in files beside it: Step 1 items 1–5 (item 3's plan step, **Clearing retired citations** and test-batch recognition included), Steps 2–3, Step 4's items other than 2a, 2b and 5a, and Steps 5–6 in `SKILL.md`; Step 1 item 3's test-batch **Entries**, Step 1 item 5c and Test-Batch Mode in `TEST_BATCHES.md`; Step 1 item 6 and Step 4 items 2a, 2b and 5a in `AMENDMENTS.md`.
+Read when Step 1 item 6 applies (the request carries `— amends <TOR-ID>… (owner-approved)`, item 5 found a copy lift, or a requirement in play is itself wrong), and when Step 4 item 5's health check offers or takes Amend; add's adopt form and capture-requirements Step 3E read item 2b's brief. Sections it cites by number are in files beside it: Step 1 items 1–5 (item 3's plan step, **Clearing retired citations** and test-batch recognition included), Steps 2–3, Step 4's items other than 2a, 2b and 5a, and Steps 5–6 in `SKILL.md`; Step 1 item 3's test-batch **Entries**, Step 1 item 5c and Test-Batch Mode in `TEST_BATCHES.md`; Step 1 item 6 and Step 4 items 2a, 2b and 5a in `AMENDMENTS.md`.
 
 Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement · Step 4 item 2b: Reverify the successor · Step 4 item 5a: Reword
 
@@ -8,8 +8,8 @@ Contents: Step 1 item 6: Amendment path · Step 4 item 2a: Amend the requirement
 
 ## Step 1 item 6: Amendment path
 
-6. **Amendment path?** It applies when the request (`SKILL.md`, **the request above**) ends with `— amends <TOR-ID>[, <TOR-ID>…]
-   (owner-approved)` (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
+6. **Amendment path?** It applies when item 3 stripped an `— amends <TOR-ID>[, <TOR-ID>…]
+   (owner-approved)` part from the request (from `/peak-workflow:triage` or `/peak-workflow:doctor`), when item 5 found a
    copy lift, or when reading the code shows that a requirement in play is itself wrong, not the
    code. Settle it here, before the branch. Apply the rules below to **each** requirement; in a
    copy lift, if any one of them stops, the whole fix stops with that requirement's line — the
