@@ -160,17 +160,16 @@ Use `AskUserQuestion`:
 - Options: `["Confirmed — use the list above", "I'll specify — list TOR IDs to add or remove"]`
 
 If the user confirms the list, use it. If the user specifies additions or removals, update accordingly.
+The confirmed TOR ID set is the Requirements Anchors list for this epic.
 
 **If no existing TOR IDs match the description** (except for a removal epic, where an empty set
-is valid — continue with `requirements: —`), inform the user:
+is valid — continue with `requirements: —`), stop with:
 > No existing TOR requirements match this description. To add new requirements, run
 > `/peak-workflow:capture-requirements` (brownfield mode) on a `docs/{task-short-name}` branch
 > to derive and approve new TOR IDs, then re-run `/peak-workflow:add` on that same branch
 > (create it with `git checkout -b docs/<short-name>` from the base).
 > If the work changes nothing a user or another system can observe, plan it as a task epic
 > instead: `/peak-workflow:add task — <what>`.
-
-Wait for the user's answer. The confirmed TOR ID set is the Requirements Anchors list for this epic.
 
 **Never anchor a removal statement.** On any epic, a requirement satisfied only by code being
 absent ("shall be removed", "shall remove X", "X does not exist") is never an anchor — it is dead
@@ -333,8 +332,9 @@ Before writing each spec, verify:
 
 3. **Moved TORs and screens** — for each TOR moved here in Step 2.2, remove its ID from the
    donor epic's sidecar `requirements:` line and delete its row from the donor spec's
-   Requirements Anchors table. For each `S-NN` moved here, delete its row from the donor spec's
-   `## Screens` table. Skip if nothing was moved.
+   Requirements Anchors table (a removal or task epic left with none gets its `None — …` line from
+   `SPEC_TEMPLATE.md` in place of the table). For each `S-NN` moved here, delete its row from the donor spec's
+   `## Screens` table, or make it an `extends — …` row when a requirement the donor keeps names that screen. Skip if nothing was moved.
 
 ## Step 8: Self-Check — Trace Inputs to Outputs
 

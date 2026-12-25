@@ -49,6 +49,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **autopilot's closing screen can record answers after a parked epic** — it first puts the copy back on the integration branch.
 - **A question put off no longer holds up autopilot's other work** — covered technical stops still continue, and the closing screen offers finished work first.
 - **Raising autopilot's budget at the closing screen carries the run on** — it goes back to Step 0 instead of stopping there.
+- **add names the epic that already built a requirement** — with the command to fix, change or retire it, instead of "no requirement matches".
+- **One stopped item no longer ends an add batch** — the other epics are planned, and the summary lists it under Left out.
+- **add plans a plainly worded task without a requirements baseline** — only the literal `task — …` form got past the empty-baseline stop.
+- **add asks to retire a requirement before planning its removal** — a removal request with no retire record was planned as a normal epic.
+- **add never empties a planned epic** — it no longer offers to move a Not Started epic's last requirement.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation

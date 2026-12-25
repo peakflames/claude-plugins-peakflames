@@ -20,7 +20,7 @@ TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan 
 `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, plus its **Delegated mode** under
 `continue --all`: it reads the step and the plan's answers from the plan file on the base branch
 and asks none of them again. It is the only form of this skill that commits. Before Step 1's
-loads it checks out and pulls the base as `quick-fix` Step 3 item 2 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) does, in place of Step 1
+loads it checks out and pulls the base as `quick-fix` Step 3 item 2 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`; read only the items cited here) does, in place of Step 1
 item 0's freshness check, so item 1 below reads the current `states`.
 
 1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
