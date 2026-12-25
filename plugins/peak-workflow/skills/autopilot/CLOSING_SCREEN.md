@@ -93,7 +93,7 @@ Leave out a part that has nothing to say.
   project's budget: every later launch would start with that. A relaunch that continues a
   stopped run carries on with what is left of its launch's budget (status `relaunch.config`
   does this, never the project file). A higher project budget also raises the budget of the
-  chain in progress. Only on the closing screen, and only when the last run stopped at its budget:
+  chain in progress, unless the owner named that chain's total on a relaunch. Only on the closing screen, and only when the last run stopped at its budget:
   if the question that stop left was put off, ask it again now, this once (Step 4 item 5); then
   go to Step 0, which carries the run on. Anywhere else, save it and go on where you were.
 - **Fixed during the final check, without asking** comes from `fixes`: what the final check
@@ -245,7 +245,7 @@ Leave out a part that has nothing to say.
      in the way, name it and stop. On `Not now` to bringing the work in, say one line: the work stays safe in
      autopilot's copy, and `/peak-workflow:autopilot` offers this again.
   3. Questions still wait → "Run `/peak-workflow:autopilot` when you are ready to answer
-     <n> question(s).<only when `ready` is empty:  Nothing else runs until then.>"
+     <n> question(s)."
   4. `next` is `readiness` or `continue` (work remains that was not in this queue, the run
      reached its budget, or a technical stop can be continued) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
   5. Otherwise → "Nothing. Everything autopilot built is already in `<integration>`."
