@@ -74,6 +74,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A task epic no longer hides the walking skeleton** — planned before the product, it made `plan-project` choose Brownfield; its phase is now kept and added to.
 - **autopilot and start-epic never take a task epic for the walking skeleton** — autopilot told it to settle `CLAUDE.md`'s undecided values.
 - **discover and status look past task epics** — one alone no longer means the product was planned or built.
+- **A platform check's notes can be settled** — reverify stopped with "nothing to re-check" once every requirement had passed.
+- **autopilot keeps the other notes' dates** — confirming one note on the closing screen re-dated the rest of its line.
 
 ### Documentation
 

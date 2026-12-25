@@ -25,7 +25,7 @@ Contents: a What there is to look at (human-check, pictures, what must be seen f
       empty, say so and point to the session's files and the branch. Offer to open any of
       them; reading is fine, changing anything is not.
 
-      **A `human-check` gate with `claudeMd`:** the first epic changed the project's
+      **A `human-check` gate with `claudeMd`:** the epic changed the project's
       instructions file, which every later session follows. Before the question, print "This
       epic also changed the project's instructions (CLAUDE.md), in: <claudeMd.sections>" and
       then `claudeMd.lines` as they are (`+` added, `-` removed; say so once), plus "and

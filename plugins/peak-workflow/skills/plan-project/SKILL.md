@@ -106,7 +106,8 @@ Follow these steps exactly:
 (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `*.csproj`, `*.sln`, `CMakeLists.txt`,
 `platformio.ini`, `Makefile`) or a populated `src/`. A repository with code but no epics is
 **Greenfield with existing code** — Step 3A applies, and 3A.1 extends the code instead of
-scaffolding.
+scaffolding. Files a task epic added that hold no product code (a `package.json` or `Makefile` for
+CI or lint) are not existing code: the skeleton scaffolds as usual and merges its own content into them.
 
 Report the detection result:
 ```
@@ -244,7 +245,7 @@ onboarding"), not the layer. Dependencies between epics are functional — "need
 the scorecard list" — never architectural ("needs the data layer"); an epic that only needs the
 skeleton depends on Epic 0 alone, which is what makes slices parallelizable.
 
-**Phases that already exist** (Step 2 found task epics). Keep each one: its number, name, folder,
+**Phases that already exist.** Keep each one: its number, name, folder,
 rows and sidecars. Foundation goes into the existing Phase 1, or a new Phase 1 when there is none;
 every other phase of this plan is new and numbered after the highest existing one. Do not plan
 again what a task epic delivers (a CI pipeline, say), in the skeleton or elsewhere.
@@ -343,7 +344,7 @@ any epic that drives an output that moves or heats (its **Bench only**), also fo
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`; read it if it is not already in context.
 
 **`CLAUDE.md` belongs to the skeleton and the owner.** No other epic spec asks for a `CLAUDE.md`
-edit beyond the `**Test directories:**` line — `/peak-workflow:autopilot` refuses one, and a
+edit beyond the `**Test directories:**` line: a
 person reviews the file every later session follows. A command or note another epic establishes
 goes in `docs/architecture.md`; a `CLAUDE.md` change it implies is listed in the Step 8 summary
 as a follow-up for the owner.

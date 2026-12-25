@@ -445,7 +445,7 @@ export function readEpics(root, { sidecarText = null } = {}) {
       plannedBy: (spec.match(/\*\*Planned by:\*\*\s*(.+)/) ?? [])[1]?.trim() ?? '—',
       anchors: sidecar.requirements,
       hasScreens: /^## Screens\b/m.test(spec),
-      // plan-project marks a walking skeleton: the plan's first epic, or the first of a brownfield change of stack.
+      // plan-project marks a walking skeleton: the greenfield Foundation epic, or the first of a brownfield change of stack.
       skeleton: /^\*\*Walking skeleton:\*\*\s*yes\b/im.test(spec),
       // A removal epic: the Change Records whose retired behavior it takes out of the code.
       retires: (sidecar.fields.retires ?? '').match(/CR-[A-Za-z0-9]{7}/g) ?? [],
@@ -481,8 +481,8 @@ const OS_NAMES = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 /**
  * The walking-skeleton epics of a plan: its first epic that is not a task epic, when that has no dependencies
  * (greenfield; a task epic can be planned before the product is), and every epic
- * whose spec says `**Walking skeleton:** yes` (plan-project, a brownfield change of stack). Each may write the stack
- * it settles into CLAUDE.md's skeleton sections; the owner is shown the change before the final check.
+ * whose spec says `**Walking skeleton:** yes` (plan-project, a brownfield change of stack). Each settles the
+ * stack values CLAUDE.md leaves open.
  */
 export function isSkeleton(epics) {
   const first = epics.find((x) => x.kind !== 'task');
@@ -1058,7 +1058,9 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
   // brownfield change of stack).
   const skeleton = isSkeleton(read0);
   const skeletonId = skeleton.find((x) => x.status !== 'Complete')?.id ?? skeleton[0]?.id ?? null;
-  const skeletonLeft = skeleton.some((x) => x.status !== 'Complete'); // a Complete one left them: no epic will settle them now
+  const settledBy = skeleton.some((x) => x.status !== 'Complete') ? 'the walking skeleton settles them'
+    : read0.every((x) => x.kind === 'task') ? 'the walking skeleton settles them, once /peak-workflow:plan-project has planned it'
+      : 'no epic in the plan is left to settle them, so a person must'; // a Complete skeleton left them
   const epics = read0.map((epic) => {
     let e = epic;
     const reasons = []; let eligibility = 'eligible'; let humanCheck = false;
@@ -1119,7 +1121,7 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
     e = { ...e, checked, observed: [...e.anchors, ...checked].filter((tor) => /operator-observed/.test(reqs[tor]?.text ?? '')).map((tor) => ({ tor, clauses: thenClauses(reqs[tor].text) })) };
     // Said only of an epic that runs: a park or a skip has its own reason.
     if (tbd && eligibility === 'eligible') reasons.push(e.id === skeletonId ? 'CLAUDE.md still has values to decide (TBD / Not decided yet): this epic, the walking skeleton, settles them; any that costs money or depends on your accounts is asked'
-      : `CLAUDE.md still has values to decide (TBD / Not decided yet): ${skeletonLeft ? 'the walking skeleton settles them' : 'no epic in the plan is left to settle them, so a person must'}; this epic runs meanwhile and may not change them`);
+      : `CLAUDE.md still has values to decide (TBD / Not decided yet): ${settledBy}; this epic runs meanwhile and may not change them`);
     return { ...e, eligibility, humanCheck, reasons };
   });
   return { ok: refuse.length === 0, refuse, testCommand: config.testCommand ?? facts.testCommand, testDirs: config.testDirs?.length ? config.testDirs : facts.testDirs, epics };
@@ -5889,7 +5891,7 @@ export function leftForYouList(project, ws, states, { unlooked = [], unobserved 
 /**
  * The owner's answer to one entry of `leftForYou`, given on the closing screen before the work is brought in.
  *   look       right: the look note is removed from the epic's status file on the clone's integration line
- *              (`tor-lifecycle mark --confirmed`) and committed; the next bring-in carries it, so the project's own
+ *              (`tor-lifecycle mark --confirmed-note`) and committed; the next bring-in carries it, so the project's own
  *              status drops it too. wrong: the note stays and the owner's words are added to it.
  *   epic-note  the same, for the epic's other "not proven" notes.
  *   decided:<gate>  nothing in the project to change: recorded only.
@@ -5936,14 +5938,9 @@ export function confirmItem(project, workspace, { epic, what, answer, note = nul
   const keys = Object.entries(sc.unconfirmed).filter(([, ns]) => ns.some(mine)).map(([k]) => k);
   if (!keys.length) throw new Error(`${epic} has no ${what === 'look' ? 'look' : '"not proven"'} note left in its status file`);
   const tl = (...args) => { const r = torLifecycle(pluginDir, clone, 'mark', epic, ...args); if (r.code !== 0) throw new Error((r.err || r.out).split('\n')[0]); };
-  const undated = (n) => n.replace(/^\d{4}-\d{2}-\d{2}\s+/, '');
   if (answer === 'right') {
-    // `mark --confirmed` removes a key's every note: the ones this answer is not about are written back (dated today).
-    for (const k of keys) {
-      tl('--confirmed', k);
-      const rest = sc.unconfirmed[k].filter((n) => !mine(n)).map(undated);
-      if (rest.length) tl('--unconfirmed', k, rest.join(' | '));
-    }
+    // Only the notes this answer is about: the others on the line keep their text and dates.
+    tl(...keys.flatMap((k) => sc.unconfirmed[k].flatMap((n, i) => (mine(n) ? ['--confirmed-note', k, String(i + 1)] : []))));
   } else tl('--unconfirmed', keys.includes('epic') ? 'epic' : keys[0], `the owner${who ? ` (${who})` : ''} said ${what === 'look' ? 'the screens are' : 'this is'} not right: ${String(note).replace(/\s+/g, ' ').trim()}`);
   gitRun(clone, 'add', '--', rel);
   const msg = answer === 'right' ? `docs(epic-${epic}): ${who ?? 'the owner'} confirmed ${what === 'look' ? 'the look' : 'what was not proven'} (autopilot)` : `docs(epic-${epic}): ${who ?? 'the owner'} says ${what === 'look' ? 'the screens are' : 'it is'} not right (autopilot)`;

@@ -75,10 +75,12 @@ on one system and keeps the results in its own `checked-TOR-…:` lines. In plac
   with its message.
 - Run `tor-lifecycle checks <id> --json`. The scope is the TOR IDs given after `reverify` (each
   must be one of its `requirements` rows — otherwise stop and say what this epic checks), else
-  every row whose `state` is `failed`, `passed (stale)` or `not checked`. Empty → stop:
+  every row whose `state` is `failed`, `passed (stale)` or `not checked`. Empty, and no entry for
+  this epic in `states`' `unconfirmed_epics` → stop:
   `Every requirement Epic <id> checks passed on <platform> at its current text — nothing to re-check.`
-- The `check` A finding and `historical_records` rules of item 2 apply; the Disputed, note and
-  C-finding rules do not.
+- The `check` A finding and `historical_records` rules of item 2 apply; the Disputed and
+  C-finding rules do not. Its `unconfirmed-epic:` notes are settled in R3.5 as usual, and R4 removes them in a
+  `mark` call of their own (`--checked-…` takes no other flag).
 
 R3 runs as written (on this computer). A requirement whose tests here are still skipped with
 `Deferred: <TOR> on <platform>` is a FAIL (`its test is still skipped here`): the fix switches

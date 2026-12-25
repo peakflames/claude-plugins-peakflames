@@ -176,6 +176,8 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
   checked`) feed the Platform Checks section and Left for Later; its `problems` are shown under
   that epic in Platform Checks. Wherever the dashboard names a task epic (Active Work, Ready to
   Start, Recently Completed), append `· task` to its reference, or `· platform check on <platform>`.
+  When every epic is a task epic, the **product is not planned** yet: the dashboard then names the
+  planning step to run, not `/peak-workflow:add`.
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,
@@ -223,7 +225,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
    | Implemented | No | Suggested Next Action (wrapup) |
    | In Progress / Paused / Planned | No | — |
    | Waived | No | Coverage warning |
-   | Specified | No | Coverage warning; Suggested Next Action (`/add`) |
+   | Specified | No | Coverage warning; Suggested Next Action (`/add`; product not planned: `/plan-project`) |
    | Superseded | Not in the denominator | — |
    | Retired | Not in the denominator | — |
    | Retired, removal pending | Not in the denominator | Coverage warning |
@@ -297,7 +299,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      reviewer or the final check noted something no test could settle (data written by hand, a
      paid service that was not really called, a check that was not run). Give the note as
      written, without its date. What clears it: a person who can judge it runs
-     `/peak-workflow:wrapup-epic <epic> reverify` (add the TOR when the note has one), which
+     `/peak-workflow:wrapup-epic <epic> reverify` (add the TOR when the note is on a live row), which
      shows the note and records their answer.
    The top entry (kinds in the order above; within a kind, oldest date first) is this list's next step.
 3. **Health.** Group `check.findings` by letter A–F with `check.counts`. Print each finding's

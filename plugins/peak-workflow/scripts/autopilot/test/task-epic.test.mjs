@@ -179,4 +179,9 @@ test('a task epic planned before the product is not taken for the walking skelet
   assert.equal(epics[0].id, TK.id);
   assert.match(reason(OWNER), /this epic, the walking skeleton, settles them/);
   assert.match(reason(TK.id), /the walking skeleton settles them; this epic runs meanwhile/);
+  // Only the task epic is planned yet: nobody is told a person must settle them.
+  fs.writeFileSync(index, `${lines.filter((l) => !l.startsWith(`| ${OWNER} `)).join('\n')}\n`);
+  const alone = preflight(p.project, loadConfig(p.state, { project: p.project }), { pluginDir: PLUGIN_DIR }).epics;
+  assert.deepEqual(alone.map((e) => e.id), [TK.id]);
+  assert.match(alone[0].reasons.join('; '), /once \/peak-workflow:plan-project has planned it/);
 });
