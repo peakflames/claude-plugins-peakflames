@@ -40,6 +40,21 @@ On any other exit, print its output and stop — it names the fix (`/peak-workfl
 plugin update, or a Python install). After this guard, read the project's files only in the
 current format.
 
+## Files in this skill
+
+`SKILL.md` holds the guards and the main path. The rest is in files beside it, each read as
+`${CLAUDE_PLUGIN_ROOT}/skills/mockup/<FILE>`. A section cited by number (Step 9) lives in the file this
+table names.
+
+| File | Holds | Read by |
+|---|---|---|
+| `SCREENS_TEMPLATE.md` | The `ux/screens.md` format | Steps 3.1 and 4.2 |
+| `WIREFRAME_TEMPLATE.md` | The wireframe and index templates, App Shell Conventions, `data-component` values | Step 3.1, for the app shell; Step 5; Step 8 |
+| `WIREFRAMES.md` | Step 5: rules for the wireframes, `ux/README.md`, the index | Step 5 |
+| `UX_CHANGELOG.md` | Step 7 item 5: the UX Changes section | Step 7 item 5, when feature files exist |
+| `CHECKS.md` | Steps 8, 9 and 9.5: quality check and the two trace tables | Step 8 |
+| `SUMMARY_TEMPLATE.md` | Step 10's summary | Step 10 |
+
 ## Project Type Guard
 
 **Right after the Format Guard (read-only):** read `CLAUDE.md` at the repo root (do not re-read if
@@ -159,13 +174,13 @@ its scenario in scope — the documents still describe today's behavior. A chang
 `**Mode:**` line reads `Brownfield (UX concretization)` is this skill's own output from an earlier
 run on this branch — it names no changed scenarios, so for scoping it counts as no discovery
 changelog: fall through to `$ARGUMENTS` or the git-diff fallback below. It still counts toward
-the two-or-more stop above and still receives the Step 7 item 5 in-place replace. If `$ARGUMENTS`
+the two-or-more stop above and still receives the Step 7 item 5 in-place update. If `$ARGUMENTS`
 is empty and no discovery changelog scopes the run, diff the ConOps against the last commit that
 touched `ux/screens.md`:
 ```bash
 git diff $(git log -1 --format=%H -- docs/product-vision-planning/ux/screens.md) -- docs/product-vision-planning/concept-of-operations.md
 ```
-Scenarios whose steps changed are in scope. If nothing is in scope, say so and stop.
+Scenarios whose steps changed are in scope; when `ux/screens.md` was never committed, all are. If nothing is in scope, say so and stop.
 
 Set `feature_files_exist = true` when `docs/requirements/*.feature.md` matches at least one file
 — Step 7 uses it.
@@ -305,85 +320,20 @@ subsections, and `## Flows` blocks per the template's append note; replace a cha
 row and states in place, keeping the existing state copy verbatim unless this change alters
 what the state shows; bump the document version (minor) and date.
 
-**Removed screens (brownfield).** A screen is **removed** when no ConOps step in scope uses it
+**Removed screens (brownfield).** A screen is **removed** when no ConOps step in any scenario uses it
 any more — its steps were withdrawn by `/peak-workflow:discover` (a `Removed` changelog row) or
 now land on another screen. Keep its row, so the ID is never reused: set **Purpose** to
 `retired {date} — {reason}` (add `— superseded by {S-NN}` when another screen took over its
 steps), **Wireframe** and **Serves** to `—`. Delete its `## States` block, its flow nodes, and
 its wireframe file. A screen only some steps left is **modified**, not removed.
+A withdrawn scenario's `## Flows` block goes too, even when its screens stay.
 
 ---
 
 ## Step 5: Wireframes
 
-### 5.1: One HTML file per screen
-
-For every screen in scope — greenfield: every screen; brownfield: every screen Added or Modified
-this run (not the Application menu and Window rows) — write the file its
-`Wireframe` column in `ux/screens.md` names —
-`docs/product-vision-planning/ux/wireframes/S-NN-<kebab-name>.html` — following
-`${CLAUDE_PLUGIN_ROOT}/skills/mockup/WIREFRAME_TEMPLATE.md`. Each file is self-contained:
-
-**Write these files in parallel.** Every screen's wireframe is independent of every other
-screen's — none reads or depends on another's output — so issue one `Write` tool call per screen
-and send them together in a single message/turn instead of one after another. This holds
-regardless of screen count (2 screens or 20): batch every `Write` call for this step into one
-turn.
-
-- **Inline CSS only** — grayscale palette, system font stack, dashed region boxes with a small
-  uppercase label. No external stylesheets, fonts, images, or scripts. No colors, no typefaces,
-  no brand marks.
-- **Header line** with the screen ID, name, the ConOps steps it serves, and its entry points.
-- **Mock menu bar strip** naming the menus (desktop apps only; delete it for web apps).
-- **State switcher** — four buttons (Loading / Empty / Error / Populated) toggling four
-  `section.state` blocks with plain JS. The Populated state is active on load. A screen marked
-  `n/a — not data-bearing` keeps only the Populated section and drops the switcher.
-- **App shell** — the chosen shell's header and footer strip, identical on every signed-in screen,
-  rendered as structural chrome (`.chrome` / `.app-header` / `.app-footer`) rather than as dashed
-  regions. Plus a `data-component="PageHeader"` row in every state: `h1` left, primary actions
-  right, count or subtitle beneath.
-- **Layout floor** — the template's `@media` block is required, set from the UX Baseline *Layout
-  floor* line. It must actually work: nav and account control collapse behind the `≡` trigger,
-  page actions stack full-width, and any table reflows to labelled stacked blocks. Asserting the
-  floor in prose without a media query does not satisfy it.
-- **Regions** — one `div.region` per layout area, each carrying a `data-component` value from the
-  table in `WIREFRAME_TEMPLATE.md`'s **`data-component` values** section (`PageHeader`, `Button`,
-  `Dialog`, `AlertDialog`, `Sheet`, `DropdownMenu`, `Table`, `Form`, `Input`, `Select`,
-  `Checkbox`, `Card`, `Tabs`, `Breadcrumb`, `Toast`, `Sidebar`). This is what the walking skeleton
-  and later slices compose from. A missing primitive is added to that table in the same change,
-  never invented in one wireframe.
-- **Every control labeled with its visible text** — the exact text from the Primary actions
-  column ("Save", "Delete…", "New order"). Placeholder data uses striped `.placeholder` blocks,
-  not lorem ipsum.
-- **Error and empty states carry their real copy** — the text drafted in Step 3.2, naming the
-  problem and the next action, with the retry or call-to-action control present.
-- **Destructive actions** show their confirmation inside the Populated state as a
-  `data-component="AlertDialog"` region whose safe option (Cancel) is listed first, with a line
-  noting that Escape closes without acting and the safe option is the default.
-- **Footer** listing the ConOps step refs and the screens this one links to.
-- The `:focus-visible` outline in the template stays — the wireframe itself models keyboard
-  focus. Every control must be a real `button`, `a`, `input`, or `select` so Tab reaches it.
-
-### 5.2: ux/README.md
-
-Write `docs/product-vision-planning/ux/README.md` — one paragraph: these are low-fidelity
-planning wireframes produced by `/peak-workflow:mockup`; open `wireframes/index.html` in a browser
-(no server needed) to get a clickable list of every screen, then use the state buttons on each to
-switch loading / empty / error / populated; they are grayscale on purpose — visual design happens
-in the walking-skeleton epic; `screens.md` is the inventory and the ConOps references screens by
-their `S-NN` IDs. Create it only if it does not exist.
-
-### 5.3: Write the wireframe index
-
-Write `docs/product-vision-planning/ux/wireframes/index.html` following the **Index Template** in
-`${CLAUDE_PLUGIN_ROOT}/skills/mockup/WIREFRAME_TEMPLATE.md` — one linked row per screen in
-`ux/screens.md`, in `S-NN` order. A removed screen's row has no link: its Screen cell is plain
-text followed by its `retired …` purpose. This is the file Step 6 opens in the browser, so it is written
-on every run, greenfield or brownfield, and regenerated in full whenever the screen set changes
-(including after a Step 6 adjustment round that adds, merges, or drops a screen).
-
-It is a review aid, not a screen: it gets no `S-NN` ID, no row in `ux/screens.md`, and no entry in
-the Step 9 trace table.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/WIREFRAMES.md` and follow it: 5.1 writes one HTML file per screen, all in one
+turn; 5.2 writes `ux/README.md`; 5.3 writes the wireframe index Step 6 opens.
 
 ---
 
@@ -443,7 +393,7 @@ Feedback here may be **structural**, not just cosmetic — a screen is missing, 
 be one, a screen was invented that no ConOps step needs. Handle those by re-running Step 3.1 and
 Step 4.1 for the affected rows only, then rewriting each affected wireframe (in parallel, per
 Step 5.1). Never renumber an `S-NN` that survives the change; a screen dropped before any commit
-frees its ID for reuse in this same run only.
+loses its row, states, flow nodes and wireframe file, and frees its ID for reuse in this same run only.
 
 **Design-canvas publish.** If the user answered Yes to Question 2, hand the wireframes to that
 skill once they are **final** — after the last adjustment round, so the canvas receives the
@@ -484,234 +434,31 @@ concrete.
    ```
 3. **Update the header:** bump the ConOps **Document Version** by a minor increment (1.0 → 1.1)
    and set **Date** to today. Also set the `**Companion:**` line in `ux/screens.md` to the bumped
-   ConOps version — Step 4.2 wrote it before the bump.
+   ConOps version — Step 4.2 wrote it before the bump. When a
+   split renumbered steps, correct the `S3.4`-style references to them in `ux/screens.md`, the
+   wireframes and `wireframes/index.html`.
 4. Do not touch Sections 1–4 or 6–9, and do not rewrite scenarios out of scope.
 5. **Discovery changelog** — write one only when `feature_files_exist = true` (Step 2), in
    either mode. Otherwise the coming `/peak-workflow:capture-requirements` run is greenfield and
    would never consume it, and the stale file would later trip the two-unprocessed-changelogs
-   stop — write no changelog. When it applies:
-   - If exactly one unprocessed discovery changelog exists (Step 2 already stopped on two or
-     more), append this section to it. If the changelog already has a `## UX Changes` section
-     (a second run on the same `docs/` branch), replace that section in place rather than
-     appending a second one:
-     ```markdown
-     ## UX Changes
-
-     | Screen | Change Type | Summary | Citing TORs |
-     |--------|-------------|---------|-------------|
-     | S-NN {Name} | [Added / Modified / Removed] | [1-line summary — which steps it now serves, or why it is gone] | [Modified / Removed only: the TOR IDs citing S-NN, or `none`] |
-     ```
-   - If none exists, create `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md`
-     with `{TIMESTAMP}` from:
-     ```bash
-     date -u +%Y-%m-%d-%H%M%S
-     ```
-     containing:
-     ```markdown
-     # Discovery Changelog
-
-     **Date:** [today's date]
-     **Mode:** Brownfield (UX concretization)
-     **Previous Version:** ConOps [version before this run]
-
-     ## UX Changes
-
-     | Screen | Change Type | Summary | Citing TORs |
-     |--------|-------------|---------|-------------|
-     | S-NN {Name} | [Added / Modified / Removed] | [1-line summary] | [Modified / Removed only: TOR IDs, or `none`] |
-
-     ## New Capabilities Identified
-
-     None — UX concretization only.
-     ```
-   - **Citing TORs** for a `Modified` or `Removed` row: for `Removed`, every TOR whose Scenario
-     block in `docs/requirements/*.feature.md` names that `S-NN` (`grep -n 'S-NN'
-     docs/requirements/*.feature.md`, then read each hit's `Scenario:` line for its ID). For
-     `Modified`, only those whose Given/When/Then names a control, option, text, or state this
-     change adds, removes, or renames; add the others as `(unaffected: TOR-…, …)` so the reader
-     sees they were checked. Do not edit the feature files —
-     `/peak-workflow:capture-requirements` runs its decision test on the `Modified` rows' TORs and
-     treats the `Removed` rows' TORs as retire candidates. Leaving a citing TOR out of the row
-     leaves that requirement silently stale.
+   stop — write no changelog. When it applies,
+   read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/UX_CHANGELOG.md` and write the section as it says.
 
 ---
 
 ## Step 8: Quality Check
 
-Before the self-check, verify:
-
-- [ ] Every ConOps Section 5 step in scope maps to exactly one screen (or is `n/a — no screen`).
-- [ ] Every screen in `ux/screens.md` appears in at least one flow (rows marked `retired …` are
-  exempt).
-- [ ] Every data-bearing screen lists all four states in `ux/screens.md` **and** its wireframe
-  has all four `section.state` blocks with matching copy.
-- [ ] Every primary action names a control with its visible text, and the same text appears in
-  the wireframe. The rewritten ConOps step names the action, not the text.
-- [ ] Every path in the `Wireframe` column of `ux/screens.md` exists under
-  `docs/product-vision-planning/ux/` (`wireframes/S-NN-<kebab-name>.html`), and every file in
-  `wireframes/` **except `index.html`** appears in that column. Only the Application menu and
-  Window rows, and rows marked `retired …`, carry `—`.
-- [ ] `wireframes/index.html` exists and links to every `S-NN` wireframe file, with no dead links
-  and no link to a screen that was dropped during a Step 6 adjustment round.
-- [ ] Every `div.region` carries a `data-component` value from the table in
-  `WIREFRAME_TEMPLATE.md`'s **`data-component` values** section.
-- [ ] `ux/screens.md` has an `## App Shell` section naming the chosen shell and its layout-floor
-  behavior, and no wireframe carries `data-component="Sidebar"` unless that section justifies it
-  with 4+ top-level destinations:
-  ```bash
-  grep -q '^## App Shell' docs/product-vision-planning/ux/screens.md || echo "MISSING App Shell section"
-  grep -rl 'data-component="Sidebar"' docs/product-vision-planning/ux/wireframes/
-  ```
-- [ ] Every wireframe carrying app chrome has an `@media` block at the declared layout floor, and
-  the app header and footer strip are byte-identical across the signed-in screens:
-  ```bash
-  for f in docs/product-vision-planning/ux/wireframes/S-*.html; do  # brownfield: only files written this run
-    grep -q '@media' "$f" || echo "$f: no layout-floor media query"
-  done
-  ```
-- [ ] Every destructive confirmation is `data-component="AlertDialog"` with its safe option first.
-- [ ] **Every Product Vision §9 Design Direction bullet is accounted for** in the Step 9.5 trace —
-  each one either satisfied by a named region, control, or state copy in a specific wireframe, or
-  explicitly deferred to the walking skeleton with a reason. §9 is loaded in Step 1 and is the only
-  statement of what the product's screens are *for*; a wireframe set that ignores it is structurally
-  complete and substantively wrong. An unaddressed bullet is a gap — fix the wireframe, do not
-  reword §9.
-- [ ] Desktop apps: `ux/screens.md` has the Application menu and Window rows; every wireframe
-  has the menu-bar strip.
-- [ ] No color names, hex values other than grays, `font-family` other than the system stack,
-  images, or external URLs anywhere in `ux/`. Run the hex test against each file's `<style>`
-  block only — dialog copy such as `Delete order #0412?` would otherwise match — and the other
-  checks file-wide:
-  ```bash
-  for f in docs/product-vision-planning/ux/wireframes/*.html; do
-    sed -n '/<style>/,/<\/style>/p' "$f" | grep -oiE '#[0-9a-f]{3,6}\b' | grep -viE '^#(fff|f2f2f2|e5e5e5|999|777|222)$' | sed "s|^|$f: |"
-  done
-  grep -rnoiE 'font-family:[^;]*|url\(|<img|<link|https?://' docs/product-vision-planning/ux/wireframes/ | grep -viE 'system-ui'
-  ```
-  Any output is a violation — fix it.
-- [ ] `ux/screens.md` mermaid blocks parse (node handles have no hyphens; every edge has a label).
-- [ ] ConOps Document Version and Date were bumped, `ux/screens.md`'s `**Companion:**` line cites
-  the bumped version, and every rewritten step names a screen ID.
-- [ ] Brownfield: the per-file wireframe checks above ran on the wireframes written this run;
-  untouched wireframes are out of scope.
-- [ ] Brownfield: no existing `S-NN` ID was renumbered or reassigned; a removed screen keeps its
-  row (`retired …` Purpose) and lost its wireframe, States block, and flow nodes.
-- [ ] Every `Modified` and `Removed` UX Changes row lists its citing TORs (or `none`).
-
-Fix every failure in place before continuing.
-
----
-
 ## Step 9: Self-Check — Trace ConOps Steps to Screens
-
-Build an explicit trace table. Print it verbatim — it is part of the Step 10 summary, not
-internal scratch.
-
-```
-## Self-Check: ConOps Step → Screen Trace
-
-| # | Input (source:reference) | Captured as (screen + control) | Wireframe | Explicit? (Y/N) | Ambiguous? (Y/N) |
-|---|--------------------------|--------------------------------|-----------|-----------------|-------------------|
-| 1 | ConOps S1.1: "user opens the orders list" | S-01 Orders List (populated) | S-01-orders-list.html | Y | N |
-| 2 | ConOps S1.2: "user creates a new order" | S-01 "New order" button → S-02 Order Form | S-02-order-form.html | Y | N |
-| 3 | ConOps S1.5: "nightly job reconciles totals" | n/a — no screen | — | Y | N |
-| 4 | ConOps S2.3: "user reviews the summary" | (not captured) | — | N | Y |
-```
-
-**Input sources to enumerate (one row per step; a step that says "X and Y" is two rows):**
-- Every numbered step in every ConOps Section 5 scenario in scope — cite the **original** step
-  text, before the Step 7 rewrite.
-- Desktop apps: one row per menu the *Desktop conventions* line names, captured as the
-  Application menu row.
-
-**Rules:**
-- A step may map to multiple screens only when it was split in Step 7 — list both.
-- `Explicit? N` → gap. `Ambiguous? Y` → gap (the step names no screen or action, or the control
-  text differs between screens.md and the wireframe).
-- Steps with no UI: `n/a — no screen` with `Explicit? Y`, `Ambiguous? N`.
-- Steps withdrawn on this branch (their screen removed): `withdrawn — S-NN retired` with
-  `Explicit? Y`, `Ambiguous? N`.
-- Out-of-scope steps (brownfield, scenario not in scope): `N/A — not in scope` in the Ambiguous
-  column.
-- For every gap: add or tighten the screen row, state, wireframe, or ConOps step in place, then
-  re-run the affected row. Do not present the summary with unresolved gaps.
-
----
 
 ## Step 9.5: Self-Check — Trace Design Direction to Wireframes
 
-Product Vision §9 Design Direction is the only statement of what the screens are *for* — what must
-be legible at a glance, which action dominates, how a failure should read. Step 8's other checks
-prove the wireframes are *complete*; this one proves they are *right*. Build it as a second table
-and print it verbatim.
-
-```
-## Self-Check: Design Direction → Wireframe Trace
-
-| # | PV §9 bullet (trimmed) | Honored by | Addressed? (Y/N) |
-|---|------------------------|------------|------------------|
-| 1 | "Status is the design — legible at a glance, never by color alone" | S-03 `.status` badge: bordered uppercase text on every card, plus the Yours fill | Y |
-| 2 | "One primary action per item" | S-03 shift cards: exactly one of "Claim this shift" / "Release this shift" / no action | Y |
-| 3 | "Typography sets a calm tone" | Deferred — the walking skeleton owns type; wireframes are system-font by rule | Deferred |
-```
-
-**Rules:**
-- One row per §9 bullet, in §9's order. Trim the bullet to its claim, not its whole sentence.
-- `Honored by` names a **specific** wireframe and the region, control, or state copy that satisfies
-  it. "The board is clear" is not an answer; `S-03 .status badge on every card` is.
-- Purely visual bullets (color palette, typeface, motion easing) are legitimately
-  `Deferred` — say so, and name what owns them (normally the walking-skeleton epic). Deferring a
-  *structural* bullet — hierarchy, primary action, what a failure reads like — is a gap, not a
-  deferral.
-- `Addressed? N` → gap. Fix the wireframe and the matching `ux/screens.md` row, then re-run the
-  row. Never resolve a gap by editing §9.
-- If `CLAUDE.md` declares a UX Baseline, §9 was drafted inside it, so a bullet that merely restates
-  a baseline TOR (keyboard, contrast, layout floor) traces to that TOR's own Step 8 check — cite it
-  and move on.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/CHECKS.md` and run all three, in order, before Step 10.
 
 ---
 
 ## Step 10: Present Summary & Next Step
 
-```
-## Mockup — Complete
-
-### Documents Written
-- `docs/product-vision-planning/ux/screens.md` — [Created v1.0 / Updated to v{N.N}]
-- `docs/product-vision-planning/ux/wireframes/S-NN-<name>.html` — [one line per file written]
-- `docs/product-vision-planning/ux/wireframes/index.html` — [Created / Regenerated], {N} screens linked
-- `docs/product-vision-planning/ux/README.md` — [Created / unchanged]
-- `docs/product-vision-planning/concept-of-operations.md` — Section 5 steps concretized, v{N.N}
-[Only when `feature_files_exist = true`:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` — [UX Changes appended / replaced / created]
-
-### By the Numbers
-- Screens: {N} ({M} new, {K} modified, {R} removed) [desktop: + Application menu and Window rows]
-- Flows: {N} (one per scenario in scope)
-- Wireframes: {N} files, {N} data-bearing screens × 4 states
-- ConOps steps concretized: {X} of {Y} in scope ({Z} split)
-- Trace gaps resolved: {M}
-
-### Self-Check (final passing tables)
-[Paste the full trace table from Step 9 — every row Explicit=Y and Ambiguous=N, or an explicit
-n/a / N/A entry]
-
-[Paste the Design Direction trace table from Step 9.5 — every row Y or an explicit Deferred with
-its owner named]
-
-[If the UX Baseline section was absent in Step 1:]
-### Advisory
-`CLAUDE.md` has no **UX Baseline** section. Run `/peak-workflow:setup` before
-`/peak-workflow:capture-requirements` so the baseline UX TORs (screen states, keyboard and focus,
-forms, destructive actions, progress feedback, layout floor[, desktop conventions]) are derived
-against these screens.
-
-### Next Step
-Run `/peak-workflow:capture-requirements` next on this same `docs/` branch. It reads
-`ux/screens.md` and the concretized ConOps, and cites screens and states (`S-NN`) in its
-Given/When/Then and trace table. After that, `/peak-workflow:plan-project` forms the
-walking-skeleton epic that installs the design system, builds the app shell, and ships the
-reference screen these wireframes assume.
-```
+Read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/SUMMARY_TEMPLATE.md` and print the summary it holds.
 
 **Do NOT commit.** The full planning sequence (`discover` → `mockup` → `capture-requirements` →
 `plan-project` → optional `add`) runs on the `docs/` branch before the user merges. Committing
