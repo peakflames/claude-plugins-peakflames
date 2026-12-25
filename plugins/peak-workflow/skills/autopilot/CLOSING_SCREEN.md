@@ -93,8 +93,9 @@ Leave out a part that has nothing to say.
   project's budget: every later launch would start with that. A relaunch that continues a
   stopped run carries on with what is left of its launch's budget (status `relaunch.config`
   does this, never the project file). A higher project budget also raises the budget of the
-  chain in progress: when a run stopped at its budget and none is going, go to Step 0, which
-  carries it on.
+  chain in progress. Only on the closing screen, and only when the last run stopped at its budget:
+  if the question that stop left was put off, ask it again now, this once (Step 4 item 5); then
+  go to Step 0, which carries the run on. Anywhere else, save it and go on where you were.
 - **Fixed during the final check, without asking** comes from `fixes`: what the final check
   found and the answer autopilot took from its own recommendation (`asked`, in plain words, each
   ending in the answer), and every file outside `docs/` it changed (`files`). The final check
@@ -212,8 +213,10 @@ Leave out a part that has nothing to say.
   reverify to run in the project). Then run the Step 0 status once more and show what is left
   of the section; "Later" leaves an entry on it, and after bring-in `/peak-workflow:status`
   keeps it.
-- **Do this next** is one action, chosen in this order. Items 1 and 2 are done now, with the
-  owner; however they end, also say the first of items 3 and 4 that applies:
+- **Do this next** is one action, chosen in this order. A cut-off run that was not picked up comes
+  before all of them (Step 0). Items 1 and 2 are done now, with the owner; however one ends, run
+  the Step 0 status again (without `--queue`) and also say the first of items 3 and 4 that
+  applies, or only item 3 while `sync.state` is still `diverged`:
   1. `sync.state` is `diverged` → go to **Diverged** (Step 1 item 3, `READINESS.md`).
   2. `sync.fetch` has lines (merged work waits in autopilot's copy, whatever `next` says) →
      do it for them ("Do it for them", in `SKILL.md`). Offer, with `AskUserQuestion`: "The
@@ -242,9 +245,9 @@ Leave out a part that has nothing to say.
      in the way, name it and stop. On `Not now` to bringing the work in, say one line: the work stays safe in
      autopilot's copy, and `/peak-workflow:autopilot` offers this again.
   3. Questions still wait → "Run `/peak-workflow:autopilot` when you are ready to answer
-     <n> question(s). Nothing else runs until then."
-  4. `next` is `readiness` (work remains that was not in this queue, or the run reached its
-     budget) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
+     <n> question(s).<only when `ready` is empty:  Nothing else runs until then.>"
+  4. `next` is `readiness` or `continue` (work remains that was not in this queue, the run
+     reached its budget, or a technical stop can be continued) → "Run `/peak-workflow:autopilot` to carry on with <what is left>."
   5. Otherwise → "Nothing. Everything autopilot built is already in `<integration>`."
 
 Then one line, and only this line, for everything else: "I can also walk you through the
