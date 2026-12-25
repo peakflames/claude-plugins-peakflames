@@ -13,10 +13,12 @@ removal of something a retire record names, is a **removal epic**. A retire reco
 removal epic takes it out.
 
 0. **No CR-ID given** (a plain-language removal request): match the description against the
-   `title` and `keywords` of every retire record with `removal = "code"` (the `states` rows in
-   `Retired, removal pending` name them in `record`). One match → use it, and item 1's stops
-   apply (it may already have a removal epic); several → ask which; none → this is a normal
-   epic, continue at 2.1.
+   `title` and `keywords` of every retire record with `removal = "code"` (the `states` rows of
+   retired requirements name their records in `record`). One match → use it, and item 1's stops
+   apply (it may already have a removal epic); several → ask which. None, and a live requirement
+   states the behavior to take out → stop: `<TOR> — <title> still requires this. Retire it first:
+   /peak-workflow:capture-requirements <TOR>. It then offers the removal epic.` None, and no
+   requirement states it → this is a normal epic, continue at 2.1.
 1. Read the record (`docs/requirements/changes/*-<7 chars after "CR-">.toml`) and stop, in this
    order, with the matching message (when `$ARGUMENTS` names the ID, do this right after loading
    `states` and `check`, before the rest of Step 1):

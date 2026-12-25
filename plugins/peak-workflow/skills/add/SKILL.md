@@ -83,8 +83,8 @@ Follow these steps exactly:
      are both success). Its F findings with `kind: removal-missing` are the retire records still
      waiting for a removal epic (`detail.record`).
    Exit 2 or 3 from either: print the output and stop — it names the fix.
-   If `docs/requirements/` is empty or missing, stop — unless the request is a `task — <what>`
-   (Step 2.0d), which needs no requirement:
+   If `docs/requirements/` is empty or missing, stop — unless the request is a task epic (Step
+   2.0d, in either wording, after any `[issue #<N>]` prefix), which needs no requirement:
    > The requirements baseline is empty. Run `/peak-workflow:capture-requirements` first to
    > establish TOR requirements before adding epics. Epics reference TOR IDs as their acceptance
    > criteria — without a requirements baseline, there are no acceptance criteria to reference.
@@ -144,12 +144,12 @@ Based on your description, these TOR IDs appear relevant:
 | TOR-02-Xyz5678 | 02-auth.feature.md | The tool shall reject requests with invalid tokens... | Epic aB3dE5f (Not Started) |
 | ...    | ...          | ...   | ... |
 
-Titles and owners come from `states`, never from an epic spec. Mark a Disputed row "Disputed —
-resolve with `/peak-workflow:capture-requirements <TOR>` before starting".
-
 **Unplanned TOR IDs (not yet in any epic):** [N]
 **Already-planned TOR IDs (owned by another epic):** [N] — each must be moved here or dropped [omit for a removal epic]
 ```
+
+Titles and owners come from `states`, never from an epic spec. Mark a Disputed row "Disputed —
+resolve with `/peak-workflow:capture-requirements <TOR>` before starting".
 
 Use `AskUserQuestion`:
 - Question: `"Which TOR IDs should this epic cover? Confirm the list above, add others, or remove any that don't apply."`
@@ -158,7 +158,9 @@ Use `AskUserQuestion`:
 If the user confirms the list, use it. If the user specifies additions or removals, update accordingly.
 
 **If no existing TOR IDs match the description** (except for a removal epic, where an empty set
-is valid — continue with `requirements: —`), inform the user:
+is valid — continue with `requirements: —`), inform the user. In a batch, this stop and the one
+for an empty set below end that one epic only: go on with the others, and name it under **Left out**
+in Step 9.
 > No existing TOR requirements match this description. To add new requirements, run
 > `/peak-workflow:capture-requirements` (brownfield mode) on a `docs/{task-short-name}` branch
 > to derive and approve new TOR IDs, then re-run `/peak-workflow:add` on that same branch
@@ -190,17 +192,19 @@ another epic, use `AskUserQuestion`:
 - Question: `"TOR-<NN-XXXXXXX> is already owned by Epic <id> (<status>). Keep it there, or move it here?"`
 - Options: `["Keep it in Epic <id> — drop it from this epic", "Move it here"]`
 
-Moving is allowed only when the other epic is **Not Started**: remove the ID from that epic's
+Moving is allowed only when the other epic is **Not Started** and still has a requirement
+after the move (a removal epic may end with none): remove the ID from that epic's
 sidecar `requirements:` line and its spec's Requirements Anchors table (Step 7 item 3).
-If the other epic is In Progress, Paused, Implemented, or Complete, do not ask — tell the user it stays there and drop it from this epic — the TOR
-stays where it is being (or was) delivered. **Never edit an epic that is not Not Started** — no
+Otherwise do not ask — tell the user it stays there and drop it from this epic. **Never edit an epic that is not Not Started** — no
 spec, sidecar, or phase-index change; a Complete epic keeps the IDs it verified.
 
-If every confirmed TOR was dropped via Keep, the set is empty — stop with the "No existing TOR
-requirements match" message above (a removal epic continues with no anchors). When every dropped
-TOR is owned by a Not Started, In Progress, or Paused epic, stop instead with
-`<TOR> — <title> already covers this in Epic <id> (<slug>) — <Name> (<status>). Build it there:
-/peak-workflow:start-epic <id>.`
+If every confirmed TOR was dropped because another epic owns it, the set is empty (a removal epic
+continues with no anchors) — stop, with one line per dropped TOR, by its owner's status:
+- Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
+  <Name> (<status>). Build it there: /peak-workflow:start-epic <id>.`
+- Implemented or Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
+  (<status>). If it is broken: /peak-workflow:quick-fix <what is wrong>. To change or retire it:
+  /peak-workflow:capture-requirements <TOR>.`
 
 **Screens (UI epics, when `ux/screens.md` exists).** A UI epic lists the `S-NN` screens its
 confirmed TORs name in their Given/When — those are its `## Screens` rows in Step 6. A screen
@@ -291,6 +295,13 @@ Before writing each spec, verify:
    | {id} | [{Name}](epic-{id}-{kebab-name}.md) | {dep-id-1}, {dep-id-2} |
    ```
    Use `—` in the Dependencies column if the epic has no dependencies. Use the epic ID verbatim.
+   For a new phase, first create that file with these lines above the row:
+   ```
+   # Phase {N}: {Phase Name}
+
+   | Epic | Name | Dependencies |
+   |------|------|--------------|
+   ```
 
 2. **Status sidecar** — create `docs/implementation-plan/status/epic-{id}.md` with exactly these six lines
    (`owner:` stays `—` until `/peak-workflow:start-epic` sets it), plus `retires: CR-{XXXXXXX}` as a
@@ -399,13 +410,14 @@ Show the user what was created:
 - [Task epic only:] **Done When:** {N} items ({k} a person's look)
 - [Platform check only:] **Checks on {system}:** {N} requirements of {owning epics, as `<id> (<slug>) — <Name>`}; run it on a {system} computer
 - [Removal epic only:] **Retires:** {CR-ID} — {record title}; {N} `sweep` citations to delete
-- [Removal epic only, when one was left out:] **Left out:** TOR-… — states a removal; reword it as a guard with `/peak-workflow:capture-requirements TOR-…`
+- [When a requirement was left out:] **Left out:** TOR-… — states a removal; reword it as a guard with `/peak-workflow:capture-requirements TOR-…` [an adopt request: the reason from Step 2.0c item 1]
 
 {Repeat for each epic if multiple were created}
+[When an epic of a batch was not written:] **Left out:** {what was asked} — {why, and the command Step 2.2 names}
 
 ### Plan Updated
-- 1 row appended to `docs/implementation-plan/{phase-dir}/index.md`
-- `docs/implementation-plan/status/epic-{id}.md` created (status: Not Started)
+- {N} row(s) appended to `docs/implementation-plan/{phase-dir}/index.md`
+- `docs/implementation-plan/status/epic-{id}.md` created (status: Not Started) [one line per epic]
 - [If any TOR was moved:] Epic {donor-id} sidecar and spec updated — {TOR list} moved here
 
 ### Self-Check
@@ -413,7 +425,7 @@ Show the user what was created:
 - Out-of-scope items explicitly struck: {list, or "none"}
 
 ### Ready to implement
-Run `/peak-workflow:start-epic {id}` when ready to begin (in a fresh session for clean context).
+Run `/peak-workflow:start-epic {id}` when ready to begin (in a fresh session for clean context). [one line per epic]
 Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files listed in the
 Requirements Anchors table — ensure those feature files are on develop (merged) before starting.
 [Platform check only:] Run it on a {system} computer: that computer needs this plan, so merge it
@@ -424,4 +436,5 @@ Do NOT commit — leave that for the user to decide (an adopt request with a pla
 and ships instead: Step 2.0c item 8). When Step 6 created `docs/add-<kebab-name>`,
 end the summary with how it reaches the base: commit on it (`docs(plan): add epic <id> (<slug>)`),
 then `git checkout <base> && git merge --no-ff docs/add-<kebab-name> -m "docs(plan): merge docs/add-<kebab-name> — add epic <id> (<slug>)" && git branch -d
-docs/add-<kebab-name>` (solo) or push it and open a PR (team).
+docs/add-<kebab-name>` (solo) or push it and open a PR (team). For several epics, both subjects
+say `add epics` and list each `<id> (<slug>)`.

@@ -108,7 +108,8 @@ item 0's freshness check, so item 1 below reads the current `states`.
    (`git checkout -- <plan file>`) **before** leaving the branch — uncommitted files would follow
    the checkout — then, when item 4 created the branch, `git checkout <base>` and `git branch -D
    docs/adopt-<id>-<kebab-name>`. Nothing is ticked. Print the next step: `Fix <TOR> with
-   /peak-workflow:quick-fix <the verifier's reason>, then run this step again.`
+   /peak-workflow:quick-fix <the verifier's reason>, then run this step again.` (without the plan
+   suffix, `then run /peak-workflow:add adopt <TORs> — <what> again.`)
 6. **Spec**, once the verifiers have returned: Step 6's template (`${CLAUDE_PLUGIN_ROOT}/skills/add/SPEC_TEMPLATE.md`), with these differences —
    `**Status:** Complete`; `**Source:** Issue #N` from the plan's **Source issue** line (no `gh
    issue view`: `gh` is owner-only under
