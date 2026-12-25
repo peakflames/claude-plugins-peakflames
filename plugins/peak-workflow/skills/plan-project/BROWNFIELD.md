@@ -47,7 +47,8 @@ epic specs to understand what has already been planned. For each unplanned TOR I
   says, the epic can be small: verify the successor and retarget the tests that cite the old ID.
 - Does it come from a decision a Not Started epic waits for (its Requirements Anchors say `None —
   waiting for a decision`)? → Add it to that epic: the anchors table and blockquote (5.2) replace that text, and its Description and Key Components
-  are rewritten for the decision as made.
+  are rewritten for the decision as made (a sign-in provider: with the administrator's checklist from
+  `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
 - Is it genuinely new capability in a new area? → Add to the new epic list.
 
 Leave two kinds of unassigned row for Step 3C, never for an ordinary epic: a row that guards a
@@ -72,6 +73,9 @@ whole-capability rule from 3A.3, exclusive TOR ownership, ~4–20 TOR IDs as a s
 brownfield a smaller epic is fine when no Not Started epic can take its requirements). New
 epics are added to the phase whose milestone they extend, or to a new phase when they open a new
 ConOps scenario. Appending rows to a phase index is always allowed; existing rows stay as they are.
+
+A decision put off in `docs/design-notes.md` (Step 1 item 1b) that no epic carries yet gets one, as Step 3A.4's
+**Deferred-decision epics** says.
 
 **Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
 

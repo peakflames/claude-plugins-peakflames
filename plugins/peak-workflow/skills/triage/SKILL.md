@@ -251,7 +251,8 @@ Skill({ skill: "peak-workflow:capture-requirements", args: "<TOR-ID> <descriptio
 
 **Product not planned yet** (no phase index holds the row of an epic other than a task epic), and the
 request is not a task epic: `/add` would stop. Recommend `/peak-workflow:plan-project` in Step 4
-instead, print it to run in a fresh session on a `docs/` branch, and dispatch nothing.
+instead, print it to run in a fresh session on a `docs/` branch, and dispatch nothing. (A plan on a `docs/` branch not merged yet: recommend merging
+that branch first instead.)
 
 Otherwise ask:
 - Question: `"Run /peak-workflow:add now?"`

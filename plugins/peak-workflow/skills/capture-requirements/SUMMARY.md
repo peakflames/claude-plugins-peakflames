@@ -160,7 +160,8 @@ In TOR-ID mode, replace "Documents Written" and "By the Numbers" with:
 After printing the summary, offer the work the records this run wrote still need, on this same
 branch, in one `AskUserQuestion` (one question per item, at most four; list the rest in the
 summary). When the product is not planned yet (no phase index holds the row of an epic other than a task
-epic), `/add` stops: leave its two questions out and name `/peak-workflow:plan-project`, which plans both kinds.
+epic), `/add` stops: leave its two questions out and name `/peak-workflow:plan-project`, which plans both kinds
+(or, when the plan is on another `docs/` branch not merged yet, merging that branch first).
 
 - **Each unassigned supersede successor** (L5 choice 3 — no open epic took it):
   - Question: `"<successor ID> (<title>) replaces <old ID> and no epic owns it yet. Plan it now with /peak-workflow:add?"`

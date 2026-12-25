@@ -42,7 +42,7 @@ when the step you are on needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
+| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.2, for the sign-in checklist; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 3B (Brownfield, from Step 2) |
 | `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when its stub's conditions hold (also in Step 4's rounds) |
 | `PLAN_FILES.md` | Steps 5.2–5.4: the spec, phase index, sidecar, README and stub templates; changelog archival | Steps 5.2–5.4 (read once, at 5.2); Step 6.3, for a new epic |
@@ -291,7 +291,8 @@ Present the full epic breakdown for approval. Do NOT write any files yet.
 | 2 | Rm8Xk2p | Remove CSV export (retires CR-p2Lk9Vb) | — | [N guards, or 0] | 03-export.feature.md | — | api, ui |
 | ... | ... | ... | ... | ... | ... | ... | ... |
 
-Mark a removal epic `(retires <CR-ID>)` in its Name cell. In greenfield, also list each existing task
+Mark a removal epic `(retires <CR-ID>)` in its Name cell, and a deferred-decision epic (3A.4) `(waits for a
+decision: <the decision>)`; leave the latter out of the session order and the parallel list. In greenfield, also list each existing task
 epic, marked `(already planned)`; no count includes it. Under the table, list any Disputed
 requirement an epic would own (Step 1 item 4b), and for a brownfield change of stack, what 3B.3 leaves to the user.
 
@@ -462,7 +463,7 @@ what is committed, so run this gate before presenting them:
 
 1. Run `git status --short`. If the working tree is clean, skip straight to 8.2.
 2. If there are uncommitted changes, draft a commit message summarizing everything currently
-   uncommitted under `docs/` (and `CLAUDE.md` if this run updated it) — not only the files this
+   uncommitted under `docs/` (and `CLAUDE.md` if this run or an earlier step on this branch updated it) — not only the files this
    run itself wrote — so a discover/capture-requirements run that never got committed earlier in
    the chain is captured too.
 3. Use `AskUserQuestion`:

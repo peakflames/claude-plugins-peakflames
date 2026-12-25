@@ -48,8 +48,7 @@ Adopt the same seasoned-PM persona as 3A (top of `DERIVATION_RULES.md`). Differe
 4. **Zero unprocessed changelogs and the request above is empty:** Fall back to git-diff analysis
    on the vision/ConOps docs since the last commit touching `docs/requirements/`:
    ```bash
-   git log --oneline -1 -- docs/requirements/ 2>/dev/null
-   git diff HEAD -- docs/product-vision-planning/
+   git diff "$(git log --format=%h -1 -- docs/requirements/)" -- docs/product-vision-planning/
    ```
    Extract changed or added sections as the delta.
 

@@ -127,6 +127,8 @@ says this is a normal epic.
 
 ### 2.1: Interpret the description
 
+For an ordinary epic, check **Product not planned yet** (Step 2.2) before asking anything.
+
 Interpret the (now prefix-free) description. It may be:
 - A full description of what the epic should accomplish
 - A reference to something discussed earlier in the conversation (e.g., "the outstanding items", "what we just talked about") — scan conversation history to expand these into concrete requirements

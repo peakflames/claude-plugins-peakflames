@@ -312,7 +312,7 @@ ahead of the first middle step; omit it for every other epic:
 > response, a file the product writes — that no live requirement states (a platform check's fix
 > that makes a checked requirement hold on <platform> is allowed). If a step would, stop and
 > tell the user it needs a requirement first (`/peak-workflow:capture-requirements`, then
-> `/peak-workflow:add`). Every live requirement's tests are this epic's regression floor: the
+> `/peak-workflow:add`, or `/peak-workflow:plan-project` when the product has no plan yet). Every live requirement's tests are this epic's regression floor: the
 > full test suite passes at the end (in a platform check, with a recorded Platform difference's
 > tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). Done When
 > items: <done-when-items>

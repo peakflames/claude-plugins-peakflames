@@ -114,7 +114,7 @@ Follow these steps exactly:
 4. Compose a **one-line summary** of the fix — this becomes the commit subject and (in team mode) the PR title.
 4a. **Size** (apply after item 5 has shown whether a requirement changes). When none does, the
    fix must be about two hours or less, however mechanical; if it is not, stop before any branch
-   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches) —
+   and recommend `/peak-workflow:add <request>` (an epic over the requirements it touches; no plan yet: `/peak-workflow:plan-project`) —
    for a requirement a platform check left failing (item 5), `/peak-workflow:add task — make <TOR>
    hold on <platform>` instead, built there, then the platform check's reverify. Item
    6 sizes a fix that does change one. A doctor test batch is already sized: skip this rule.
@@ -361,7 +361,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
      `Run the Tests command on the other systems CLAUDE.md's Target OS names too: this fix was
      only run on <platform>.`
    - Behavior with no requirement (item 1a): `No requirement states this behavior — capture it: /peak-workflow:capture-requirements <behavior>`.
-   - An unassigned successor: `Plan it: /peak-workflow:add <what it does> (<successor>)`.
+   - An unassigned successor: `Plan it: /peak-workflow:add <what it does> (<successor>)` (no plan yet: `/peak-workflow:plan-project`).
    - A plan step: the orientation block of `CLEANUP_PLAN_TEMPLATE.md`, read from the plan file
      after its own tick (in team mode, it says the tick reaches the base when the PR merges).
    - A superseded requirement that a `CLAUDE.md` line describes (its tracing entry cites
