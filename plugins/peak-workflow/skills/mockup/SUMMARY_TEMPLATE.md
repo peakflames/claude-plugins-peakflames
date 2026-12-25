@@ -13,7 +13,7 @@ Read at Step 10, every run. Step numbers with no skill name are mockup's: in `${
 - `docs/product-vision-planning/ux/wireframes/index.html` — [Created / Regenerated], {N} screens linked
 - `docs/product-vision-planning/ux/README.md` — [Created / unchanged]
 - `docs/product-vision-planning/concept-of-operations.md` — Section 5 steps concretized, v{N.N}
-[Only when `feature_files_exist = true`:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` — [UX Changes appended / replaced / created]
+[Only when `feature_files_exist = true`:] - `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` — [UX Changes appended / updated / created]
 
 ### By the Numbers
 - Screens: {N} ({M} new, {K} modified, {R} removed) [desktop: + Application menu and Window rows]

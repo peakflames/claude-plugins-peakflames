@@ -177,9 +177,9 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
   Start, Recently Completed), append `· task` to its reference, or `· platform check on <platform>`.
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
-that is not Complete and whose `feature/epic-<id>-*` branch exists locally (`git branch --list
-'feature/epic-<id>-*'`, unmerged), read `status:`, `owner:`, and `handoff:` from that branch instead
-(`git show <branch>:docs/implementation-plan/status/epic-<id>.md`), as start-epic Step 2.5 does —
+that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,
+on origin (`git branch -a --list '*feature/epic-<id>-*'`), read `status:`, `owner:`, and `handoff:`
+from that branch instead (`git show <branch>:docs/implementation-plan/status/epic-<id>.md`), as start-epic Step 2.5 does —
 so an epic started or paused there shows as In Progress or Paused (never Ready to Start), and
 Step 5 can flag a stale pause. Requirement states (Step 1.5) still reflect the base, so that
 epic's requirements keep their base state (e.g. Planned) in Requirements Coverage until it merges.
@@ -301,7 +301,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
 3. **Health.** Group `check.findings` by letter A–F with `check.counts`. Print each finding's
    `message` verbatim; when a letter has more than 8 findings, print the first 8 and "… and N
    more". Do not reword, re-rank, or re-check them. The panel carries their next steps;
-   Suggested Next Action adds lines only for overdue `disputed` and `removal-missing`.
+   Step 7's Suggested Next Action says which also get a line there.
 4. **Disputed past the threshold.** The live rows whose `dispute.overdue` is true. A `# Safety`
    requirement (`dispute.safety`) is always overdue (its threshold is 0 days). The oldest one —
    Safety first — becomes the **top** Suggested Next Action.

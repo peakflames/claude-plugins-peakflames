@@ -174,7 +174,7 @@ its scenario in scope — the documents still describe today's behavior. A chang
 `**Mode:**` line reads `Brownfield (UX concretization)` is this skill's own output from an earlier
 run on this branch — it names no changed scenarios, so for scoping it counts as no discovery
 changelog: fall through to `$ARGUMENTS` or the git-diff fallback below. It still counts toward
-the two-or-more stop above and still receives the Step 7 item 5 in-place replace. If `$ARGUMENTS`
+the two-or-more stop above and still receives the Step 7 item 5 in-place update. If `$ARGUMENTS`
 is empty and no discovery changelog scopes the run, diff the ConOps against the last commit that
 touched `ux/screens.md`:
 ```bash

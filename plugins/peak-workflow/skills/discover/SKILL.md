@@ -119,19 +119,19 @@ Follow these steps exactly:
 
 **Greenfield** = product-vision.md does not exist, has no Problem Statement content, or is a skeleton/placeholder. Proceed to Step 2A.
 
-**Brownfield** = product-vision.md has substantive content AND at least one epic is complete. Proceed to Step 2B.
+**Brownfield** = product-vision.md has substantive content AND at least one epic is complete. Proceed to Step 2B — after *Resolving open blockers*, when it applies.
 
 **Revise in place** = product-vision.md has substantive content, no epic is complete, and the
 ConOps has no `**Open — blocks planning:**` line — ask once whether to revise the vision and
 ConOps in place (run Step 2B's delta interview without writing a changelog) or stop; never
 silently restart the greenfield interview over existing documents.
 
-**Resolving open blockers** = product-vision.md has substantive content, no epic is complete, and
-the ConOps contains `**Open — blocks planning:**`. Do not re-interview and write no changelog.
+**Resolving open blockers** = product-vision.md has substantive content and the ConOps contains
+`**Open — blocks planning:**`, whether or not an epic is complete. Do not re-interview and write no changelog.
 Show each open line, ask what changed (e.g. *"Has an independent thermal fuse or over-temperature
 limit been installed?"*, *"Is there now a limit switch that cuts the motor's power at each end stop?"*), and edit ConOps §8 in place: flip the row to `— confirmed by the owner`
 and delete the Open line once resolved, or leave it with a note if not. Then continue at Step 4.5
-and Step 6.
+and Step 6 — or, when an epic is complete and `$ARGUMENTS` asks for a change, at Step 2B as Brownfield.
 
 Report the detection result to the user before continuing:
 ```

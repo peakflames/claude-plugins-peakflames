@@ -10,9 +10,10 @@ Contents: Step 8: Quality Check · Step 9: Self-Check — Trace ConOps Steps to 
 
 Before the self-check, verify:
 
-- [ ] Every ConOps Section 5 step in scope maps to exactly one screen (or is `n/a — no screen`).
-- [ ] Every screen in `ux/screens.md` appears in at least one flow (rows marked `retired …` are
-  exempt).
+- [ ] Every ConOps Section 5 step in scope maps to exactly one screen (or is `n/a — no screen`),
+  except a brownfield step Step 7 item 1 may not split, which names both.
+- [ ] Every screen in `ux/screens.md` appears in at least one flow (rows marked `retired …`
+  and the Application menu and Window rows are exempt).
 - [ ] Every data-bearing screen lists all four states in `ux/screens.md` **and** its wireframe
   has all four `section.state` blocks with matching copy.
 - [ ] Every primary action names a control with its visible text, and the same text appears in
@@ -33,7 +34,8 @@ Before the self-check, verify:
   grep -rl 'data-component="Sidebar"' docs/product-vision-planning/ux/wireframes/
   ```
 - [ ] Every wireframe carrying app chrome has an `@media` block at the declared layout floor, and
-  the app header and footer strip are byte-identical across the signed-in screens:
+  the app header and footer strip are identical across the signed-in screens, apart from the mark
+  on the current nav item and, when roles differ, the role's nav items:
   ```bash
   for f in docs/product-vision-planning/ux/wireframes/S-*.html; do  # brownfield: only files written this run
     grep -q '@media' "$f" || echo "$f: no layout-floor media query"
@@ -95,7 +97,8 @@ internal scratch.
   Application menu row.
 
 **Rules:**
-- A step may map to multiple screens only when it was split in Step 7 — list both.
+- A step may map to multiple screens only when Step 7 split it or may not split it (item 1, brownfield) —
+  list both.
 - `Explicit? N` → gap. `Ambiguous? Y` → gap (the step names no screen or action, or the control
   text differs between screens.md and the wireframe).
 - Steps with no UI: `n/a — no screen` with `Explicit? Y`, `Ambiguous? N`.

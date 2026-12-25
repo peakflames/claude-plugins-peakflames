@@ -6,8 +6,9 @@ Read at Step 7 item 5, only when `feature_files_exist = true` (Step 2). Step num
 
 - If exactly one unprocessed discovery changelog exists (Step 2 already stopped on two or
   more), append this section to it. If the changelog already has a `## UX Changes` section
-  (a second run on the same `docs/` branch), replace that section in place rather than
-  appending a second one:
+  (a second run on the same `docs/` branch), update that section in place rather than
+  appending a second one: one row per screen, saying how it differs from before this branch, and
+  keep the rows of screens this run did not touch:
   ```markdown
   ## UX Changes
 

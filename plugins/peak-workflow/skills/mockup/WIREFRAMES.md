@@ -47,6 +47,8 @@ turn.
   not lorem ipsum.
 - **Error and empty states carry their real copy** — the text drafted in Step 3.2, naming the
   problem and the next action, with the retry or call-to-action control present.
+- **Design direction** — each Product Vision §9 bullet (read in Step 1) shows in a named region, control,
+  or state copy; only purely visual ones wait for the walking skeleton. Step 9.5 traces them.
 - **Destructive actions** show their confirmation inside the Populated state as a
   `data-component="AlertDialog"` region whose safe option (Cancel) is listed first, with a line
   noting that Escape closes without acting and the safe option is the default.
