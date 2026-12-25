@@ -1,6 +1,6 @@
 # Walking skeleton — build rules (plan-project Step 3A.1)
 
-Read by `plan-project` (Steps 3A.1, 3B.3 and 5.2, as its file map says) and by `start-epic` Step 2 on an epic whose spec says `**Walking skeleton:** yes`, before planning it. For a start-epic reader: the spec is **Greenfield with existing code** when its Key Components name files the repository already had (plan-project Step 2's test: a build manifest at the root or one level down, or a populated `src/`; files a task epic added that hold no product code do not count), and a **Brownfield** change of stack (Step 3B.3, which says which sections apply) when it is not in the plan's first phase. The skeleton's scope (no domain logic, every layer the product has, scaffolding with a tech-stack `.gitignore`, CI only when named) is set by plan-project 3A.1's opening paragraph; a start-epic reader finds it in the spec's Description and Key Components. "The sheet" is the reference stack sheet `CLAUDE.md`'s Tech Stack came from (**Reference stacks**, below); PLAN_TEMPLATE is `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in this file. `states` and `check` are the lifecycle reports plan-project Step 1 item 4b loads; `screens_present` is plan-project Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
+Read by `plan-project` (Steps 3A.1, 3B.2 for the sign-in checklist, 3B.3 and 5.2, as its file map says) and by `start-epic` Step 2 on an epic whose spec says `**Walking skeleton:** yes`, before planning it. For a start-epic reader: the spec is **Greenfield with existing code** when its Key Components name files the repository already had (plan-project Step 2's test: a build manifest at the root or one level down, or a populated `src/`; files a task epic added that hold no product code do not count), and a **Brownfield** change of stack (Step 3B.3, which says which sections apply) when it is not in the plan's first phase. The skeleton's scope (no domain logic beyond what its anchors need, every layer the product has, scaffolding with a tech-stack `.gitignore`, CI only when named) is set by plan-project 3A.1's opening paragraph; a start-epic reader finds it in the spec's Description and Key Components. "The sheet" is the reference stack sheet `CLAUDE.md`'s Tech Stack came from (**Reference stacks**, below); PLAN_TEMPLATE is `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in this file. `states` and `check` are the lifecycle reports plan-project Step 1 item 4b loads; `screens_present` is plan-project Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
 
 Contents: Greenfield with existing code · What a task epic delivers · UI products · Every project type — the deferred setup values · Every project type with data or outputs — the test-only fault switch · Bench only · Embedded products — the hardware-in-the-loop harness · Reference stacks · No later epic installs a component library
 
@@ -87,11 +87,11 @@ skeleton must:
   (no placeholder identity, no anonymous fallback, no header-asserted user), an owner column on
   every table, one **owner-or-permitted-role** access rule that every route calls, and the role
   field plus the roles named in `CLAUDE.md` when the roles follow-up was yes. A **named** provider
-  is configured in the skeleton too, with tests signing in through the email-and-password helper,
+  is configured in the skeleton too (unless a later epic that waited for this decision owns the provider's sign-in requirement, its Description citing the decision in `docs/design-notes.md`: then leave the provider and the checklist below to it), with tests signing in through the email-and-password helper,
   in the audience mode `CLAUDE.md` records (org-only or mixed). The skeleton plan includes a plain
   checklist for the person who administers the provider — create the OAuth client, register the
   local and production callback URLs, set the consent screen's audience and publish it (an
-  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; for another provider, such as Okta or Entra ID, the sheet has no recipe — configure it from the provider's own documentation and word the checklist for its console.)
+  unpublished app admits only listed test users), and paste the client ID and secret into `.env`. (Written for Google; the web sheet's 6.3 has Microsoft Entra ID's recipe too; for another provider, such as Okta, it has none — configure it from the provider's own documentation and word the checklist for its console.)
   Substitute the role names `CLAUDE.md` records into the sheet's single roles constant — nowhere
   else.
   When the Tech Stack records `Auth: local accounts now, org SSO deferred`, the organization's
@@ -99,7 +99,7 @@ skeleton must:
   the auth configuration in Key Components.
 - Ship **one reference screen** that renders the loading, empty, error, and populated states and
   passes every baseline UX TOR. It is the pattern every later screen copies. The reference
-  screen is the screen the baseline UX TORs name (the `# Note: reference screen` line under
+  screen is, with no baseline UX TORs, a screen the skeleton's anchors name (none: the thinnest entity list from ConOps Scenario 1); otherwise the screen those TORs name (the `# Note: reference screen` line under
   the `# UX Baseline` banner — the thinnest entity list from ConOps Scenario 1 with its create
   form and its delete; when `screens_present = true`, every `S-NN` that note names — the list
   screen and, when `mockup` made the create form its own screen, that form screen too — each
@@ -179,7 +179,7 @@ under `tests/host/`, with one host test proving the loop end to end — the leve
 PLAN_TEMPLATE **Requirements-based tests** block names for `tests/host`. That test cites a
 TOR the skeleton already owns — its version or boot-banner Tool Hygiene TOR, read through the
 command interface, as a `tests/host` case beside that TOR's `tests/hil` test (the block's
-**Levels** bullet allows it); never a TOR invented for it, and never an uncited smoke test, which wrapup would delete as an orphan.
+**Levels** bullet allows it), or, with no such TOR, another of its anchors; never a TOR invented for it, and never an uncited smoke test, which wrapup would delete as an orphan.
 
 **Reference stacks (greenfield only).** The sheet named in `CLAUDE.md`'s Tech Stack — under the
 installed plugin's `references/` directory (`${CLAUDE_PLUGIN_ROOT}/references/`, not a path

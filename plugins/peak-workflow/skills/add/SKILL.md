@@ -127,6 +127,8 @@ says this is a normal epic.
 
 ### 2.1: Interpret the description
 
+For an ordinary epic, check **Product not planned yet** (Step 2.2) before asking anything.
+
 Interpret the (now prefix-free) description. It may be:
 - A full description of what the epic should accomplish
 - A reference to something discussed earlier in the conversation (e.g., "the outstanding items", "what we just talked about") — scan conversation history to expand these into concrete requirements
@@ -138,6 +140,14 @@ In a batch, a stop anywhere in Step 2 ends that one item only: go on with the ot
 under **Left out** in Step 9.
 
 ### 2.2: Identify Covering TOR IDs
+
+**Product not planned yet.** When no phase index holds the row of an epic other than a task epic
+(`kind: task` in its sidecar), stop: a first epic planned here would make plan-project skip the
+walking skeleton.
+> The product is not planned yet. Run `/peak-workflow:plan-project` on a `docs/` branch: it plans every
+> requirement and every removal still waiting for an epic, starting with the walking skeleton. If no
+> requirement covers what you asked for, run `/peak-workflow:capture-requirements` there first. If the
+> plan is on a `docs/` branch not merged yet, merge that branch, or run this command on it.
 
 Based on the description, identify which TOR IDs from the requirements baseline this epic will implement. Present the candidates to the user:
 
@@ -192,6 +202,10 @@ rather than listing the TOR and deferring it. Code another epic owns, whatever i
 dependency (Step 3), not a reason to widen; a Not Started provider only means this epic is
 blocked until that one is Implemented.
 
+A confirmed TOR that comes from a decision a Not Started epic waits for (that spec's Requirements Anchors
+say `None — waiting for a decision`) belongs in that epic: drop it, and name `/peak-workflow:plan-project`,
+which puts it there.
+
 A TOR ID is owned by exactly one epic. For each confirmed TOR that `states` shows owned by
 another epic, use `AskUserQuestion`:
 - Question: `"TOR-<NN-XXXXXXX> is already owned by Epic <id> (<status>). Keep it there, or move it here?"`
@@ -205,6 +219,8 @@ spec, sidecar, or phase-index change; a Complete epic keeps the IDs it verified.
 
 If every confirmed TOR was dropped or left out, the set is empty (a removal epic
 continues with no anchors) — stop, with one line per TOR:
+- A Not Started epic waits for the decision it comes from: `<TOR> — <title> belongs in Epic <id> (<slug>) —
+  <Name>. Put it there with /peak-workflow:plan-project.`
 - It states a removal: `<TOR> — <title> only states a removal. Run
   /peak-workflow:capture-requirements <TOR> reword as a guard: <what must stay true>.`
 - It is `Waived`: Step 1 item 4's message, or, when the user had it added there, the epic it was added to.
@@ -224,8 +240,8 @@ it, or its anchors' TORs name it) is not owned here: list it with `extends — <
 changes>` in the States column so start-epic gets the wireframe; such a row is not ownership. If a
 Not Started epic's Screens table lists it as its own (not an `extends` row), ask the same Keep / Move
 question as for a TOR; on Keep, list it here with `extends — …` too. Never offer Move for an `S-NN`
-the `# Note: reference screen` / `reference screens` line in the first feature file names — those
-are skeleton-owned, so they are always `extends` rows here.
+the `# Note: reference screen` / `reference screens` line in the first feature file names, or the Screens
+table of an epic marked `**Walking skeleton:** yes` lists — those are skeleton-owned, so they are always `extends` rows here.
 
 **Assign the epic ID:** generate a fresh **7-character random alphanumeric ID** for each new epic via:
 
@@ -333,8 +349,7 @@ Before writing each spec, verify:
    ```
    The `requirements:` field lists every TOR ID from the epic's Requirements Anchors table
    (comma-separated, verbatim). This field is how `/peak-workflow:status` computes requirements
-   coverage. For epics with no TOR IDs (rare — utility epics with no direct user-facing
-   requirement), use `requirements: —`.
+   coverage. For an epic with no TOR IDs (a task epic, or a removal epic with no guard requirement), use `requirements: —`.
    Create the `docs/implementation-plan/status/` directory if it does not already exist.
 
 3. **Moved TORs and screens** — for each TOR moved here in Step 2.2, remove its ID from the

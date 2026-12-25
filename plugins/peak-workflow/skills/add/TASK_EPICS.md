@@ -28,7 +28,7 @@ picked.
 
    On Yes, stop: `Behavior a user or another system can observe needs a requirement first.
    Capture it with /peak-workflow:capture-requirements, then plan it with /peak-workflow:add
-   <description>.`
+   <description> (no plan yet: /peak-workflow:plan-project).`
 2. **Platform check only — what it checks, and where.** The system is the words before the `—`
    (`Windows 11`, `Ubuntu 24.04`, `macOS 15`); they must name Windows (`Windows`, `Win11`), macOS
    (`macOS`, `Mac`, `OS X`) or Linux (`Linux`, or a distribution: Ubuntu, Debian, Fedora, Arch,
@@ -41,7 +41,7 @@ picked.
    matching message on any target that is:
    - not live and not an epic ID: `<target> is neither a live requirement nor an epic.`
    - owned by no epic: `<target> is not verified yet: no epic owns it. Plan and finish it first
-     (/peak-workflow:add).`
+     (/peak-workflow:add; no plan yet: /peak-workflow:plan-project).`
    - owned by an epic that is not Complete (`states` `epic` and that sidecar's
      `status:`): `<target> is not verified yet (Epic <id> (<slug>) — <Name> is <status>). A
      platform check re-checks what is already Complete; finish that epic first.`

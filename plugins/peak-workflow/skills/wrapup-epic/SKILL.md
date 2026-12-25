@@ -22,7 +22,7 @@ command.
 
 You are performing an independent verification and completion of an epic. `<id>` is the first word
 of `$ARGUMENTS`. When the second word is `reverify`, run **Reverify Mode** (after the guards below)
-instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330). A trailing `(plan <path>, step <id>)` makes the reverify a doctor plan step: it follows the **Plan-step protocol** of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` (R5, R6). A brief that says `Delegated step` adds its **Delegated mode**: a fresh agent is the fresh context this re-check needs, and it runs the tests that name the requirements being re-checked — more only where this skill's steps ask for it; the test-directories question is answered from `CLAUDE.md` or the plan, and an earlier reverify branch left unmerged is `FAILED`; owner only, parked — a bench or board confirmation, a device or real-provider check, an operator-observed look, R3.5's "is this acceptable", R1's historical-records "meaning unchanged", and Team mode's push.
+instead of Phases 1–3 and Steps 4–5; any further words are the TOR IDs to re-check (TOR: Tool Operational Requirement, a term from RTCA DO-330). A trailing `(plan <path>, step <id>)` makes the reverify a doctor plan step: it follows the **Plan-step protocol** of `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md` (R5, R6). A brief that says `Delegated step` adds its **Delegated mode**: a fresh agent is the fresh context this re-check needs, and it runs the tests that name the requirements being re-checked — more only where this skill's steps ask for it; the test-directories question is answered from `CLAUDE.md` or the plan, and an earlier reverify branch left unmerged is `FAILED` (this step's own `wip:` branch is not one: R2); owner only, parked — a bench or board confirmation, a device or real-provider check, an operator-observed look, R3.5's "is this acceptable", R1's historical-records "meaning unchanged", and Team mode's push.
 
 Owner-facing output follows `${CLAUDE_PLUGIN_ROOT}/references/plain-words.md`: say what changes in which file and what it costs, and define a plugin term where it is first used.
 
@@ -411,7 +411,7 @@ user answers Stop.
   `"Defer is not eligible for TOR-<NN-XXXXXXX>: <reason> is not a dependency on a later epic. How to proceed?"`
   with options `["Fix now", "Stop — epic FAILs"]`.
   When eligible (`<succ>` named): run `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`.
-  If no spec exists, Defer is not available — re-ask as above. If the spec exists but its
+  If no spec exists, or its anchors say `None — waiting for a decision`, Defer is not available — re-ask as above. If the spec exists but its
   Requirements Anchors table does not list this TOR, append the row and add the TOR ID to
   `docs/implementation-plan/status/epic-<succ>.md`'s `requirements:` field. Then fill the
   TOR's `Waived by / Date / Reason` cell (`Waived by` is `git config user.name`; `Reason` ends

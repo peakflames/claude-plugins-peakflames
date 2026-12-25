@@ -36,7 +36,7 @@ A record whose removal epic already exists (any status) needs nothing here. Reti
 
 **Task epics.** Epics are formed from TOR IDs, so work with no requirement of its own — a build
 pipeline, a toolchain upgrade, re-running finished epics on another operating system — is planned
-here only when the user names it (now, or in Step 4's rounds). Plan it as `/peak-workflow:add`
+here only when the user names it (now, or in Step 4's rounds) or Step 3B.3 sends a change of stack's skeleton here. Plan it as `/peak-workflow:add`
 Step 2.0d (`${CLAUDE_PLUGIN_ROOT}/skills/add/TASK_EPICS.md`, items 1–4; the step numbers they continue at are
 add's — here a requirement item 1 finds is planned as an ordinary epic, the ID is 3A.3's, and Steps 4–5
 present and write the epic) describes: it changes nothing a user or another system can observe (otherwise it needs

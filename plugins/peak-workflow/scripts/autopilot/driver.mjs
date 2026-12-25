@@ -445,6 +445,8 @@ export function readEpics(root, { sidecarText = null } = {}) {
       plannedBy: (spec.match(/\*\*Planned by:\*\*\s*(.+)/) ?? [])[1]?.trim() ?? '—',
       anchors: sidecar.requirements,
       hasScreens: /^## Screens\b/m.test(spec),
+      // plan-project's deferred-decision epic: its requirements are written once the decision is made.
+      waiting: /^None — waiting for a decision\b/m.test(spec),
       // plan-project marks a walking skeleton: the greenfield Foundation epic, or the first of a brownfield change of stack.
       skeleton: /^\*\*Walking skeleton:\*\*\s*yes\b/im.test(spec),
       // A removal epic: the Change Records whose retired behavior it takes out of the code.
@@ -1095,7 +1097,7 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
         else checked = out.requirements.map((x) => x.tor);
       }
       if (e.doneWhenLooks.length) { humanCheck = true; for (const item of e.doneWhenLooks) reasons.push(`Done When look: ${item} — parks for a person before verify`); }
-    } else if (!e.anchors.length && !e.retires.length) set('skip', 'no Requirements Anchors');
+    } else if (!e.anchors.length && !e.retires.length) set('skip', e.waiting ? 'it waits for a decision: its spec says what to run once it is made' : 'no Requirements Anchors');
     else if (!e.anchors.length && !retiredTors(root, e.retires).length) set('skip', `a removal epic whose record (${e.retires.join(', ')}) names no retired requirement`);
     else if (e.retires.length) reasons.push(`a removal epic (retires ${e.retires.join(', ')}): done when nothing cites the retired requirements and their code is gone${e.anchors.length ? ', and its guard requirements pass' : ''}`);
     if (embedded) set('skip', 'hardware project: never unattended');

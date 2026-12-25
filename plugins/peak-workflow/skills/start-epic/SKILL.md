@@ -91,14 +91,14 @@ Follow these steps exactly:
     has a `retires:` line, a **task epic** when it has `kind: task`, and a **platform check** when
     a task epic also has `platform:` and `checks:` lines.
     - **No Requirements Anchors** — the epic is not a removal epic or a task epic, and its spec has no
-      `## Requirements Anchors` section or the section lists no TOR ID: stop.
+      `## Requirements Anchors` section or the section lists no TOR ID: stop. When it says `None — waiting for a decision`, print that text; when the Description cites a decision
+      `docs/design-notes.md` still puts off (an older plan), print `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/PLAN_FILES.md`'s text for that line; otherwise:
       > Epic <id> (<slug>) — <Name> has no Requirements Anchors, so there is nothing to build
       > against or verify. Re-plan it with `/peak-workflow:add <description>` (it picks the
       > requirements) and delete this epic's spec, sidecar, and phase-index row in the same
       > commit — or add the missing requirements first with `/peak-workflow:capture-requirements`.
 
-      Fill `<description>` from the spec's `## Description`, plus each `## Acceptance Criteria`
-      bullet when that section exists. If no live requirement covers it (check the live titles
+      Fill `<description>` from the spec's `## Description` and any `## Acceptance Criteria` bullets. If no live requirement covers it (check the live titles
       and `tor-lifecycle search -- <2–3 key nouns>`), put the `/peak-workflow:capture-requirements`
       option first.
     - **Removal epic** — read its `## Removal` section (the record it retires, the retired IDs,
@@ -418,6 +418,6 @@ time this epic is started, so a closed session does not leave a trap.
 
 ## Step 5: Execute the Plan
 
-After the user explicitly approves the plan, exit plan mode and execute every item in order. The plan is the complete execution script for this session — it contains every remaining step, from branch setup through the final next-steps block. Do not add, skip, or reorder items.
+After the user explicitly approves the plan, exit plan mode and execute every item in order. Do not add, skip, or reorder items.
 
 > **If interrupted mid-execution:** Run `/peak-workflow:pause` to save your progress. Do not simply close the session — the pause handoff file is what allows the next session to pick up where you left off.

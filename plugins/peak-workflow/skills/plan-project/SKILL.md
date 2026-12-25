@@ -42,7 +42,7 @@ when the step you are on needs the cited text.
 
 | File | Holds | Read by |
 |---|---|---|
-| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
+| `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` | 3A.1's build rules: existing code, UI products, the deferred setup values, the test-only switches, bench and hardware, the reference stacks | Step 3A.1; Step 3B.2, for the sign-in checklist; Step 3B.3; Step 5.2, as it says; start-epic Step 2, on a walking-skeleton epic |
 | `BROWNFIELD.md` | Step 3B (3B.1–3B.3) | Step 3B (Brownfield, from Step 2) |
 | `REMOVAL_AND_TASK_EPICS.md` | Step 3C: removal epics and task epics | Step 3C, when its stub's conditions hold (also in Step 4's rounds) |
 | `PLAN_FILES.md` | Steps 5.2–5.4: the spec, phase index, sidecar, README and stub templates; changelog archival | Steps 5.2–5.4 (read once, at 5.2); Step 6.3, for a new epic |
@@ -60,7 +60,8 @@ Follow these steps exactly:
    Step 3A.1 uses both to shape the walking skeleton. Also capture the `**Product shape:**` block
    when present — a row it records as `N/A — <reason> (shape Q<N>)` is a decision, not a gap.
 1b. Read `docs/design-notes.md` when it exists. A numbered decision there that names deferred work
-   (for example *Organization Sign-In Deferred*) is an epic this plan must carry — Step 3A.4 places
+   (for example *Organization Sign-In Deferred*: one somebody still has to make, never a *Known Issues and
+   Deferred Work* entry) is an epic this plan must carry — Step 3A.4 places
    it. A decision with no epic is the failure mode this read exists to prevent.
 2. Read `docs/product-vision-planning/product-vision.md` — if it does not exist or is a placeholder, stop and tell the user to run `/peak-workflow:discover` first.
 2b. **Blockers from discovery.** Grep `docs/product-vision-planning/concept-of-operations.md` for
@@ -136,8 +137,9 @@ every layer the product has. The **tool-hygiene baseline TORs** captured in
 message standard, and for CLIs exit codes and stdout/stderr discipline) are this epic's
 Requirements Anchors — they already touch every layer with no domain logic. If neither
 tool-hygiene nor baseline UX TORs exist (`capture-requirements` skipped 3A.2.1 and 3A.2.2), the
-skeleton has `requirements: —` (5.3b) and its spec Description states that wrapup verifies the
-architectural pattern only.
+skeleton anchors the fewest TORs of the primary ConOps scenario that need every layer (never one that
+switches an output), owns the screens they name, and builds just enough domain logic to satisfy them: an
+epic with no requirement cannot be started or verified.
 
 The rest of the skeleton's rules are shared with `start-epic`, which builds the epic: read
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` now, before 3A.2.
@@ -149,8 +151,8 @@ Cluster the remaining TOR IDs by **what a user can do once the slice ships**. Th
 is the ConOps scenario / vision goal each TOR traces to — already loaded from the tracing
 sidecars in Step 1 item 5 — not the subsystem the TOR touches. When `screens_present = true`,
 the per-scenario flows in `ux/screens.md` are a second clustering signal: the screens a flow
-walks through belong to the slice that ships that scenario (except the reference screens the
-`# Note:` line names — those stay with the skeleton, 3A.1), and the TORs that name those
+walks through belong to the slice that ships that scenario (except the
+skeleton's screens, 5.2 — those stay with it), and the TORs that name those
 screens (`S-NN` in their Given/When) travel with them.
 
 - **Seed:** one slice per feature file. Feature files are functional areas and are already
@@ -216,17 +218,16 @@ Example IDs: `a3f2K7p`, `B9xQr2z`, `m4Ljf0T`.
 with no TOR IDs of its own can never arise that way and would be lost. For each deferred decision
 captured from `docs/design-notes.md` in Step 1, create one epic explicitly:
 
-- Name it for the decision (e.g. `Organization Sign-In`), give it `requirements: —`, and cite the
+- Name it for the decision (e.g. `Organization Sign-In`), and cite the
   design-notes section in its Description as the reason it exists.
-- Place it in the **last phase**, and record in the phase index that no production release should
-  precede it. Its trigger is external (the user confirming the provider), so it is scheduled, not
-  blocked on other epics.
+- Place it in the **last phase**, and say in its Description that no production release should
+  precede it. It depends on the skeleton, and on any epic whose code it extends.
 - Scope it from the decision's own text rather than assuming a one-line swap — for an identity
   provider that means the callback route, session configuration, mapping directory groups onto the
   project's roles, and updating the end-to-end sign-in helper.
-- Because it has no TOR IDs, the "every covered TOR has a passing test" criterion is vacuous for it.
-  State its done-criterion in the spec instead, in terms of the behavior the decision describes.
-
+- Its requirements cannot be written before the decision is made, so it **waits for a decision**: it
+  has `requirements: —` and the `None — waiting for a decision` anchors line (5.2), which says what to
+  run once it is made. Until then nobody can start it.
 
 Phases are milestones of user value, not architectural layers. Start from this template and
 adapt:
@@ -264,7 +265,7 @@ Removal epics, requirements that only state a removal, and task epics: in
 `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/REMOVAL_AND_TASK_EPICS.md`. Read it when `check` has an F finding
 with `kind: removal-missing`, a live unassigned row is satisfied only by code being absent, or the
 user names work with no requirement of its own — a pipeline, a toolchain upgrade, or a platform check
-re-running Complete epics on another system (now or in Step 4's rounds); otherwise proceed to Step 4.
+re-running Complete epics on another system (now or in Step 4's rounds) — or Step 3B.3 plans its skeleton as a task epic; otherwise proceed to Step 4.
 
 ## Step 4: Negotiate with the User
 
@@ -291,7 +292,8 @@ Present the full epic breakdown for approval. Do NOT write any files yet.
 | 2 | Rm8Xk2p | Remove CSV export (retires CR-p2Lk9Vb) | — | [N guards, or 0] | 03-export.feature.md | — | api, ui |
 | ... | ... | ... | ... | ... | ... | ... | ... |
 
-Mark a removal epic `(retires <CR-ID>)` in its Name cell. In greenfield, also list each existing task
+Mark a removal epic `(retires <CR-ID>)` in its Name cell, and a deferred-decision epic (3A.4) `(waits for a
+decision: <the decision>)`; leave the latter out of the session order and the parallel list. In greenfield, also list each existing task
 epic, marked `(already planned)`; no count includes it. Under the table, list any Disputed
 requirement an epic would own (Step 1 item 4b), and for a brownfield change of stack, what 3B.3 leaves to the user.
 
@@ -462,7 +464,7 @@ what is committed, so run this gate before presenting them:
 
 1. Run `git status --short`. If the working tree is clean, skip straight to 8.2.
 2. If there are uncommitted changes, draft a commit message summarizing everything currently
-   uncommitted under `docs/` (and `CLAUDE.md` if this run updated it) — not only the files this
+   uncommitted under `docs/` (and `CLAUDE.md` if this run or an earlier step on this branch updated it) — not only the files this
    run itself wrote — so a discover/capture-requirements run that never got committed earlier in
    the chain is captured too.
 3. Use `AskUserQuestion`:

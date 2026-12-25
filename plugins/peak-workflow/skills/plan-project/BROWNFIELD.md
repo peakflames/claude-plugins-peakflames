@@ -2,6 +2,8 @@
 
 Read at Step 3B, when Step 2 detects Brownfield. Step numbers with no skill name are plan-project's: in `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/SKILL.md`, except Step 3B (`BROWNFIELD.md`), Step 3C (`REMOVAL_AND_TASK_EPICS.md`), Steps 5.2–5.4 (`PLAN_FILES.md`) and Step 8.2 (`SUMMARY_TEMPLATE.md`), all beside it, and 3A.1's build rules, in `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`. `states` and `check` are the lifecycle reports Step 1 item 4b loads; `screens_present` is Step 1 item 6's flag (true when `docs/product-vision-planning/ux/screens.md` exists).
 
+Contents: 3B.1: Load the Delta · 3B.2: Map TOR Deltas Against Existing Plan · 3B.3: Form New Epics
+
 ---
 
 ## Step 3B: Brownfield — Delta Derivation
@@ -39,7 +41,28 @@ find docs/product-vision-planning/changelogs -name 'discovery-changelog-*.md' 2>
 ### 3B.2: Map TOR Deltas Against Existing Plan
 
 The unplanned TOR IDs are the unassigned rows of `states` (Step 1 item 4b). Read all existing
-epic specs to understand what has already been planned. For each unplanned TOR ID:
+epic specs to understand what has already been planned.
+
+**First, each Not Started epic that waits for a decision** (its Requirements Anchors say `None — waiting
+for a decision`, or, planned by an older plugin version, are empty while its Description cites the
+decision) that `docs/design-notes.md` now records as settled. Collect the TORs that come from the
+decision: the unplanned ones, and any that capture-requirements put in another Not Started epic in place
+of one it superseded.
+- One or more → they go to the waiting epic (out of the other epic's spec and sidecar, when that epic
+  keeps at least one TOR; otherwise leave them there). The anchors table and blockquote (5.2) replace the
+  waiting text, and its Description and Key Components are rewritten for the decision as made, the
+  Description still citing its section of `docs/design-notes.md` (a sign-in provider: with the
+  administrator's checklist from `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
+  Work its dependencies out again (3A.3, 3A.4), in its spec and its phase-index row.
+- None for it, and another epic's TORs already state what the decision asks for → propose in Step 4 to
+  delete it (its spec, sidecar and phase-index row), naming them.
+- No live TOR states what the decision asks for → leave the epic waiting, and say that
+  `/peak-workflow:capture-requirements` must run on this branch first, then this skill again.
+
+An epic that still waits takes no other requirement, by any rule below: one would make it look ready to
+start.
+
+For each other unplanned TOR ID:
 - Does its functional area overlap an existing epic? → Consider adding to that epic if it is
   Not Started and the whole-capability rule still holds. Flag for user confirmation.
 - Is it a supersede successor whose predecessor's epic (the epic whose `requirements:` lists the
@@ -70,12 +93,16 @@ brownfield a smaller epic is fine when no Not Started epic can take its requirem
 epics are added to the phase whose milestone they extend, or to a new phase when they open a new
 ConOps scenario. Appending rows to a phase index is always allowed; existing rows stay as they are.
 
+A decision put off in `docs/design-notes.md` (Step 1 item 1b) that no epic carries yet gets one, as Step 3A.4's
+**Deferred-decision epics** says.
+
 **Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
 
 **A change of stack gets its own walking skeleton.** When the delta changes how the project is
-built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
-a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
-Started epic, its spec carries `**Walking skeleton:** yes`, and it alone updates `CLAUDE.md`'s
+built, run or tested (for example a web app becoming a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
+Started epic, its spec carries `**Walking skeleton:** yes`, its anchors are any unassigned
+baseline TORs, else the fewest unassigned TORs of the delta that need every layer (as 3A.1's fallback; with
+none unassigned, plan it as a task epic, Step 3C, that keeps the `**Walking skeleton:** yes` line), and it alone updates `CLAUDE.md`'s
 Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
 Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec: its **Every project type** sections (with the UI products bullets they
 cite: the fault switch and data reset), the **E2E harness self-contained** bullet and **Bench only** apply

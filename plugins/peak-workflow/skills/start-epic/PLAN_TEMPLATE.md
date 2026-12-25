@@ -312,7 +312,7 @@ ahead of the first middle step; omit it for every other epic:
 > response, a file the product writes — that no live requirement states (a platform check's fix
 > that makes a checked requirement hold on <platform> is allowed). If a step would, stop and
 > tell the user it needs a requirement first (`/peak-workflow:capture-requirements`, then
-> `/peak-workflow:add`). Every live requirement's tests are this epic's regression floor: the
+> `/peak-workflow:add`, or `/peak-workflow:plan-project` when the product has no plan yet). Every live requirement's tests are this epic's regression floor: the
 > full test suite passes at the end (in a platform check, with a recorded Platform difference's
 > tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). Done When
 > items: <done-when-items>
@@ -372,8 +372,8 @@ Rules:
   `"Defer is not eligible for TOR-<NN-XXXXXXX>: <reason> is not a dependency on a later epic. How to proceed?"`
   with options `["Fix now", "Stop — I'll take it from here"]`.
 - **Defer — successor check:** with `<succ>` = the epic ID the user named, run
-  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, Defer is not
-  available — re-ask as above. If the spec exists but its Requirements Anchors
+  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, or its anchors say
+  `None — waiting for a decision`, Defer is not available — re-ask as above. If the spec exists but its Requirements Anchors
   table does not list this TOR, append the row (TOR ID, feature file)
   and add the TOR ID to `docs/implementation-plan/status/epic-<succ>.md`'s `requirements:`
   field before continuing. Record `<succ>` in the Deferrals row's `Successor epic` column.

@@ -1291,7 +1291,8 @@ def housekeeping(p: Project) -> list[Finding]:
         if r.kind == "retire" and r.data.get("removal") == "code" and not any(
                 r.id in s.retires for s in p.sidecars.values()):
             out.append(Finding("F", f"{r.id} retired {', '.join(r.tors)} but the code is still there "
-                               f"and no epic removes it. Plan a removal epic with /peak-workflow:add removal epic for {r.id}.",
+                               f"and no epic removes it. Plan a removal epic with /peak-workflow:add removal epic for {r.id} "
+                               "(when the product has no plan yet: /peak-workflow:plan-project).",
                                kind="removal-missing", detail={"record": r.id}))
     for sc in p.sidecars.values():
         if sc.status == "Complete":

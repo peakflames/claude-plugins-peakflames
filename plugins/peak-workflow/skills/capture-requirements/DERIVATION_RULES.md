@@ -31,8 +31,8 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
      provider is not built yet. Do **not** write TORs whose Then clause depends on it — SSO
      redirects, directory-sourced role claims, account provisioning or deprovisioning, MFA, or
      organization password policy. Those belong in the **Coverage Gaps (explicitly deferred)**
-     section, named as waiting on the provider epic. Add one line under each role TOR noting that
-     the role is assigned in the product's own accounts until the provider epic maps it from the
+     section, named as waiting on the provider epic, with one line saying that
+     roles are assigned in the product's own accounts until the provider epic maps them from the
      directory.
 
 0b. **Safety (Embedded, or any product that switches physical equipment on or off).** Read the

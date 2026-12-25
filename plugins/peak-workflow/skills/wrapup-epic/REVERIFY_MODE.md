@@ -43,12 +43,10 @@ has findings). Run these steps instead of Phases
      which epic owns it (`states` row `epic`).
    - A named ID that is not live → stop with its `tor-lifecycle titles` line: superseded or
      retired requirements are history — the successor is re-checked through its own epic.
-   - **Notes to confirm.** Every requirement of this epic whose row has `unconfirmed` is in
-     scope as **note only** when it counts as verified, whether it was named or not: R3 does not
-     re-check its verdict (unless the person asks for that); R3.5 handles its note. A
-     requirement that has a note and is also Changed since verified or Verification failed is
-     re-checked as usual, and R3.5 follows. An entry for this epic in `unconfirmed_epics` is
-     handled in R3.5 too and needs no requirement in scope.
+   - **Notes to confirm** (R3.5). With IDs named: the notes of those requirements, which are re-checked
+     as usual first. With none named: every note of the epic, an entry for it in `unconfirmed_epics`
+     included; a requirement outside the default scope whose row has `unconfirmed` joins as **note
+     only**, and R3 does not re-check it.
    - Default scope empty and no note to confirm → stop: `Every requirement Epic <id> owns is verified — nothing to
      re-check.` (Run the sidecar C check below first; when it fires, print its message instead.)
    - A named ID that is Verified is allowed: re-checking it records a past false PASS as data.
@@ -62,7 +60,7 @@ has findings). Run these steps instead of Phases
    - Run `tor-lifecycle check --json`. A scoped ID with an **A** finding (edited without a Change
      Record) → stop: `<TOR> was edited without a Change Record — decide whether its meaning changed
      with /peak-workflow:capture-requirements <TOR> first; a reverify PASS would ratify the edit.`
-     (Name the other scoped IDs so the user can re-run with just those.)
+     (Name the other requirements to re-check, not the note-only ones, so the user can re-run with just those.)
    - A **C** finding whose `path` is this epic's sidecar (a non-ID entry in `requirements:`) →
      stop and print its message: `tor-lifecycle mark` refuses that sidecar, so R4 could not record
      the verdicts. Re-run reverify after that `docs/` branch merges (when the named IDs or the
@@ -80,7 +78,7 @@ on one system and keeps the results in its own `checked-TOR-…:` lines. In plac
   this epic in `states`' `unconfirmed_epics` → stop:
   `Every requirement Epic <id> checks passed on <platform> at its current text — nothing to re-check.`
 - The `check` A finding and `historical_records` rules of item 2 apply; the Disputed and
-  C-finding rules do not. Its `unconfirmed-epic:` notes are settled in R3.5 as usual, and R4 removes them in a
+  C-finding rules do not. With no ID named, its `unconfirmed-epic:` notes are settled in R3.5 as usual, and R4 removes them in a
   `mark` call of their own (`--checked-…` takes no other flag).
 
 R3 runs as written (on this computer). A requirement whose tests here are still skipped with
@@ -101,7 +99,8 @@ a `FAIL … (#<N>)` line, R6 asks `"TOR-… now passes on <platform>. Close issu
 Create `hotfix/verify-epic-<id>-<short-name>` from the base (`<short-name>` is R1's
 `<slug>`). If it already exists with commits the base does not have
 (`git rev-list --count <base>..<branch>` > 0), stop: `An earlier reverify of Epic <id> is not merged
-yet (<branch>) — merge or delete it first.` An existing branch with no such commits is a leftover:
+yet (<branch>) — merge or delete it first.` The one exception: a delegated step re-run with the owner's
+answer continues on its own branch, whose tip is its `wip: step <id> parked — …` commit. An existing branch with no such commits is a leftover:
 delete it and create it fresh.
 
 ### R3: Verify
@@ -111,7 +110,7 @@ Skip this step when only notes are in scope: no requirement is re-checked.
 - Load each scoped requirement's Given/When/Then with `tor-lifecycle text <TOR>`, and resolve
   `<test-directories>` as Step 1.2 item 2 does. In Step 1.2, read "the Requirements Anchors" as
   this scope, and its "re-run `/peak-workflow:wrapup-epic <id>`" as
-  `/peak-workflow:wrapup-epic <id> reverify <scope>`.
+  `/peak-workflow:wrapup-epic <id> reverify`, with the TOR IDs this run was given, if any.
 - Run **Step 1.2** for each (tests by grep, mirror check, run, source inspection, UI and device
   rules) — no other Phase 1 step. Record PASS / FAIL / CANNOT VERIFY.
 - Run the **Tests** gate from Step 1.3 (the full test command `CLAUDE.md` lists), and the **UX
@@ -122,8 +121,7 @@ Skip this step when only notes are in scope: no requirement is re-checked.
 
 ### R3.5: Notes a person should confirm
 
-Skip when neither a scoped requirement has `unconfirmed` nor `unconfirmed_epics` names this
-epic. Otherwise read the notes from the sidecar: each `unconfirmed-<TOR>:` or `unconfirmed-epic:`
+Skip when R1 found no note to confirm. Otherwise read the notes from the sidecar: each `unconfirmed-<TOR>:` or `unconfirmed-epic:`
 line holds one or more, separated by ` | ` and numbered from 1. Settle them one at a time; some may
 stay. For each note: say in plain
 words what was noted and why no test could settle it; check whether it has been dealt with since
@@ -222,7 +220,7 @@ and deletes the branch, team pushes and opens a PR (title
   requirement stands).
 - For each note that got a **No** and is still open: `/peak-workflow:triage <the note, and what the
   person said>`, which sizes the work. For the other open notes: `<o> note(s) stay under Left for
-  Later in /peak-workflow:status; run this reverify again when someone can judge them.`
+  Later in /peak-workflow:status; run /peak-workflow:wrapup-epic <id> reverify, naming no TOR, when someone can judge them.`
 - A platform check whose PASS replaced a `FAIL … (#<N>)` line: the close-issue question in R1's
   **Platform check** paragraph.
 - `Run /peak-workflow:status to see the updated Requirements Coverage.`

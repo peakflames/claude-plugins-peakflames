@@ -26,6 +26,7 @@ Read at Step 8.2, after the Commit Gate. Step numbers with no skill name are pla
 - TOR requirements deferred: [N] (see Self-Check table)
 - Removal epics: [N] (retiring {CR-ID list}) [omit when 0]
 - Task epics: [N] ([P] platform checks, on {systems}) [omit when 0]
+- Waiting for a decision: {id (slug) — Name: the decision} [omit when none; its spec says what to run once it is made]
 
 ### Requirements Coverage
 - [K] TOR IDs assigned to epics in this plan

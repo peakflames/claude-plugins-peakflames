@@ -123,7 +123,8 @@ Follow these steps exactly:
 
 **Revise in place** = product-vision.md has substantive content, no epic is complete, and the
 ConOps has no `**Open — blocks planning:**` line — ask once whether to revise the vision and
-ConOps in place (run Step 2B's delta interview without writing a changelog) or stop; never
+ConOps in place (run Step 2B's delta interview without writing a changelog) or stop (ask nothing when
+`$ARGUMENTS` settles a decision the project put off, Step 4.5: go on in place); never
 silently restart the greenfield interview over existing documents.
 
 **Resolving open blockers** = product-vision.md has substantive content and the ConOps contains
@@ -157,7 +158,7 @@ what they run against, test doubles and recorded samples, lint and build checks,
 layout, the developer workflow — stays out of both documents, even as a success criterion or a
 constraint: every line there becomes a requirement candidate in `capture-requirements`. When the
 user raises one, note it for `CLAUDE.md` (its Verification & Quality Gates or Important Reminders
-section) and print it as a hand edit at the end; `discover` never edits `CLAUDE.md`, except for Step 4.5's stack update.
+section) and print it as a hand edit at the end; `discover` never edits `CLAUDE.md`, except for Step 4.5's updates.
 
 ### Phases 1–4
 
@@ -178,7 +179,7 @@ Follow *Greenfield Output* in `GREENFIELD.md`.
 
 ### Brownfield Output
 
-Follow *Brownfield Output* in `BROWNFIELD.md` — Revise in place: its items 1 and 2 only.
+Follow *Brownfield Output* in `BROWNFIELD.md` — Revise in place: its opening paragraph and items 1 and 2 only.
 
 ## Step 4: Quality Check
 
@@ -200,6 +201,16 @@ Before presenting the final documents to the user, verify:
 product was described. Discovery is the first point where those answers can be checked against
 what the product actually does, and it is the last cheap moment to change them — the walking
 skeleton in `/peak-workflow:plan-project` materializes the stack.
+
+**A decision the project put off and this run settles** (a section of `docs/design-notes.md`, such as
+*Organization Sign-In Deferred*, answered in `$ARGUMENTS` or the interview), on any project: rewrite that
+section, heading included, as the settled decision, and the Tech Stack row that records it in `CLAUDE.md`
+and `docs/architecture.md` (no organization provider: `Auth: local accounts only`). When a shape
+answer changes with it (the sign-in line), apply it as *"update the stack"* below does for a row or two.
+It is not a contradiction, so ask nothing from the table about it. When the answer asks for nothing a user
+or another system can observe, also delete the epic that waits for it, if any (its spec, status file and
+phase-index row), and say so in the Step 5 summary; with nothing else changed, its Next Step is to merge this
+branch, then `/peak-workflow:add task — <what>` for any work left.
 
 Read the `**Product shape:**` block in `CLAUDE.md`'s Tech Stack section, then branch:
 

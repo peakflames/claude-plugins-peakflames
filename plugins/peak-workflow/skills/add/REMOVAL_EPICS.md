@@ -22,13 +22,13 @@ removal epic takes it out.
      import"): a normal epic, continue at 2.1.
    - Live requirements state the behavior: stop with one `<TOR> — <title> still requires this.` line
      each, then `Retire them first: /peak-workflow:capture-requirements <TOR> <TOR>… retire — <why>.
-     It then offers the removal epic.`
+     It then says how the removal is planned.`
    - A live requirement already says what must be true once it is gone: a normal epic over that
      requirement, continue at 2.1 (Step 2.2 handles one another epic owns).
    - A user or another system can observe it: stop with `No requirement
      covers this. First capture what must be true once it is gone (for example "a request for the
      old export is answered with HTTP 410") with /peak-workflow:capture-requirements on a docs/ branch,
-     then plan it there with /peak-workflow:add <description>.`
+     then plan it there with /peak-workflow:add <description> (no plan yet: /peak-workflow:plan-project).`
    - Nobody can observe it (dead code, an unused script): a task epic, Step 2.0d.
 1. Read the record (`docs/requirements/changes/*-<7 chars after "CR-">.toml`) and stop, in this
    order, with the matching message (when `$ARGUMENTS` names the ID, do this right after loading
@@ -36,7 +36,7 @@ removal epic takes it out.
    - No such file: `<CR-ID> is not a Change Record in docs/requirements/changes/. Check the ID
      with /peak-workflow:status.`
    - A `supersede` record: `<CR-ID> is a supersede record — nothing to remove. Plan its
-     successor(s) <IDs> with /peak-workflow:add <description>.`
+     successor(s) <IDs> with /peak-workflow:add <description> (no plan yet: /peak-workflow:plan-project).`
    - Any other kind but `retire`: `<CR-ID> is a <kind> record — only a retire record gets a
      removal epic.`
    - `removal = "none"`: `<CR-ID> retired <TOR-IDs> with nothing left in the code — no removal

@@ -119,7 +119,12 @@ Never bring the work in or answer a question from here — this command stays re
 Glob `docs/implementation-plan/phase-*/index.md`. If no phase index files exist, print any banner from
 Steps 0.5 and 0.6, then inform the user:
 
-> No implementation plan found. Run `/peak-workflow:discover`, `/peak-workflow:capture-requirements`, and `/peak-workflow:plan-project` first to create the plan.
+> No implementation plan found. Run `<next planning step>`: <why it is next>.
+
+The **next planning step** is the first of these whose output is missing: `/peak-workflow:discover`
+(`docs/product-vision-planning/product-vision.md`); `/peak-workflow:mockup` (only for a product with a UI and
+no requirements yet: `docs/product-vision-planning/ux/screens.md`); `/peak-workflow:capture-requirements`
+(`docs/requirements/*.feature.md`); `/peak-workflow:plan-project` (the plan).
 
 Stop here if no phase indexes are found.
 
@@ -176,8 +181,8 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
   checked`) feed the Platform Checks section and Left for Later; its `problems` are shown under
   that epic in Platform Checks. Wherever the dashboard names a task epic (Active Work, Ready to
   Start, Recently Completed), append `· task` to its reference, or `· platform check on <platform>`.
-  When every epic is a task epic, the **product is not planned** yet: the dashboard then names the
-  planning step to run, not `/peak-workflow:add`.
+  When no phase index holds the row of any other kind of epic, the **product is not planned** yet: the
+  dashboard then names the next planning step (Step 1), not `/peak-workflow:add`.
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,
@@ -299,7 +304,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      reviewer or the final check noted something no test could settle (data written by hand, a
      paid service that was not really called, a check that was not run). Give the note as
      written, without its date. What clears it: a person who can judge it runs
-     `/peak-workflow:wrapup-epic <epic> reverify` (add the TOR when the note is on a live row), which
+     `/peak-workflow:wrapup-epic <epic> reverify` (with no TOR: a named one is verified again too), which
      shows the note and records their answer.
    The top entry (kinds in the order above; within a kind, oldest date first) is this list's next step.
 3. **Health.** Group `check.findings` by letter A–F with `check.counts`. Print each finding's
@@ -374,6 +379,11 @@ command over their spec paths (no full-file reads):
 `grep -H -E -A3 '^\*\*Planned( by)?:\*\*|^## Description' <ready-spec-paths>`
 - **Planned by** and **Planned** — the `**Planned by:**` and `**Planned:**` lines.
 - **Purpose** — the first sentence after `## Description`, cut to about 90 characters.
+
+A Not Started epic whose sidecar has `requirements: —` and neither a `retires:` nor a `kind: task` line is
+not ready, whatever its dependencies. Take its spec's `None — waiting for a decision` line (one `grep -H`
+over such specs): with one it **waits for a decision**, without one it **has no requirements**. The
+lines under the table list both.
 
 Flag a ready epic with `⚑` when its **Planned by** is set and is not one of your names.
 
