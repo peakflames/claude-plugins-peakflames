@@ -23,8 +23,8 @@ removal epic takes it out.
    - Live requirements state the behavior: stop with one `<TOR> — <title> still requires this.` line
      each, then `Retire them first: /peak-workflow:capture-requirements <TOR> <TOR>… retire — <why>.
      It then offers the removal epic.`
-   - A live, unassigned requirement already says what must be true once it is gone: a normal epic
-     over that requirement, continue at 2.1.
+   - A live requirement already says what must be true once it is gone: a normal epic over that
+     requirement, continue at 2.1 (Step 2.2 handles one another epic owns).
    - A user or another system can observe it: stop with `No requirement
      covers this. First capture what must be true once it is gone (for example "a request for the
      old export is answered with HTTP 410") with /peak-workflow:capture-requirements on a docs/ branch,
