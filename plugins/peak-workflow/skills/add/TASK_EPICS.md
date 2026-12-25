@@ -65,7 +65,7 @@ picked.
    run on the hosting service, a deploy) is not an item — write what can be checked locally (the
    workflow file passes its linter, its commands pass here) and end the Description with the
    line `After pushing: <what to check>` (the first remote run, say), which wrapup lists. When the
-   project has no tests yet and the epic depends on no epic that brings them, no item may need the tests
+   project has no tests yet and neither this epic nor one it depends on brings them, no item may need the tests
    to run, nor, with no code yet, the build or lint: check what the work itself leaves (the workflow
    file passes its linter, it runs each build, lint and test command of `CLAUDE.md`'s Verification &
    Quality Gates that is not still `TBD`; the Description names each one that is, for the walking

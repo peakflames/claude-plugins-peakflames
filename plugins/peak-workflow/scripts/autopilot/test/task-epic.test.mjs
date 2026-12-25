@@ -236,7 +236,7 @@ test('a task epic on a project with no tests yet is built and merged without a t
   assert.deepEqual([green(p, TK.id).pass, green(p, TK.id).evidence], [true, skipped]);
   const merged = green(p, TK.id, 'check-verify-1.json', 'tests-green-on-integration');
   assert.deepEqual([merged.pass, merged.evidence], [true, skipped]);
-  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), new RegExp(`No tests were run for ${TK.id}: the project has none yet \\(test/\\)`));
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), new RegExp(`No tests were run for ${TK.id}: the project had none yet when it merged \\(test/\\)`));
 });
 
 for (const [what, opts, extra] of [
