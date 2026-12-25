@@ -46,8 +46,9 @@ epic specs to understand what has already been planned. For each unplanned TOR I
   old ID) is Complete? → It needs a new epic. When the code may already do what the successor
   says, the epic can be small: verify the successor and retarget the tests that cite the old ID.
 - Does it come from a decision a Not Started epic waits for (its Requirements Anchors say `None —
-  waiting for a decision`)? → Add it to that epic: the anchors table and blockquote (5.2) replace that text, and its Description and Key Components
-  are rewritten for the decision as made (a sign-in provider: with the administrator's checklist from
+  waiting for a decision`, or, planned by an older plugin version, are empty while its Description cites the decision)? → Add it to that epic: the anchors table and blockquote (5.2) replace that text, and its Description and Key Components
+  are rewritten for the decision as made, the Description still citing its section of
+  `docs/design-notes.md` (a sign-in provider: with the administrator's checklist from
   `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md`, its sign-in bullet).
 - Is it genuinely new capability in a new area? → Add to the new epic list.
 
@@ -74,7 +75,8 @@ brownfield a smaller epic is fine when no Not Started epic can take its requirem
 epics are added to the phase whose milestone they extend, or to a new phase when they open a new
 ConOps scenario. Appending rows to a phase index is always allowed; existing rows stay as they are.
 
-A decision put off in `docs/design-notes.md` (Step 1 item 1b) that no epic carries yet gets one, as Step 3A.4's
+A decision put off in `docs/design-notes.md` (Step 1 item 1b: one somebody still has to make, never a
+*Known Issues and Deferred Work* entry) that no epic carries yet gets one, as Step 3A.4's
 **Deferred-decision epics** says.
 
 **Assign IDs** using the same generation command as Step 3A.3 — a fresh 7-character random alphanumeric ID per new epic, unique across the batch and the existing plan. Existing epic IDs are opaque strings: never renumber, reuse, or interpret them.
@@ -82,7 +84,8 @@ A decision put off in `docs/design-notes.md` (Step 1 item 1b) that no epic carri
 **A change of stack gets its own walking skeleton.** When the delta changes how the project is
 built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
 a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
-Started epic, its spec carries `**Walking skeleton:** yes`, and it alone updates `CLAUDE.md`'s
+Started epic, its spec carries `**Walking skeleton:** yes`, its anchors are any unassigned
+baseline TORs, else those 3A.1's fallback names, and it alone updates `CLAUDE.md`'s
 Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
 Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec: its **Every project type** sections (with the UI products bullets they
 cite: the fault switch and data reset), the **E2E harness self-contained** bullet and **Bench only** apply

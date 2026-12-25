@@ -50,7 +50,9 @@ Adopt the same seasoned-PM persona as 3A (top of `DERIVATION_RULES.md`). Differe
    ```bash
    git diff "$(git log --format=%h -1 -- docs/requirements/)" -- docs/product-vision-planning/
    ```
-   Extract changed or added sections as the delta.
+   Extract changed or added sections as the delta. When the inner `git log` prints nothing (the
+   requirements were never committed), skip the diff: the whole vision and ConOps are the input, and 3B.2
+   skips what is already covered.
 
 ### 3B.2: Map Against Existing Requirements
 

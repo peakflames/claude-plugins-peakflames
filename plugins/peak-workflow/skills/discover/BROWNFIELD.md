@@ -55,6 +55,9 @@ capability withdrawn is a `Removed` row (*Brownfield Output*, below).
 
 ### Brownfield Output
 
+When the run only settles a decision the project put off (Step 4.5) and the answer changes nothing in the
+vision or ConOps, leave both as they are, write no changelog, and go on at Step 4.
+
 1. Update `docs/product-vision-planning/product-vision.md` in place — increment the document version, update the date, and rewrite only the sections that changed **to the current state**: the document reads as if it had always said this. No "previously", "was", "removed in vN", strike-through, or change notes — the history lives in the changelog and git. A withdrawn capability is deleted from scope, scenarios, and the functional summary (move it to §7 Out of Scope or §11 Backlog only if it is genuinely still out of scope or future work).
 2. Update `docs/product-vision-planning/concept-of-operations.md` in place — same approach. Renumber nothing that requirements cite: keep scenario numbers and step numbers stable, and leave a withdrawn scenario's number unused rather than shifting later ones. Product Vision §8 uses the same scenario numbers — leave a withdrawn one unused there too.
 3. Write `docs/product-vision-planning/changelogs/discovery-changelog-{TIMESTAMP}.md` with content. `{TIMESTAMP}` is a second-granularity UTC timestamp — second granularity is required because parallel discovery sessions on different machines may produce changelogs within the same minute, and day-granularity would collide. Generate it with:

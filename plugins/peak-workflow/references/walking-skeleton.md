@@ -99,7 +99,7 @@ skeleton must:
   the auth configuration in Key Components.
 - Ship **one reference screen** that renders the loading, empty, error, and populated states and
   passes every baseline UX TOR. It is the pattern every later screen copies. The reference
-  screen is the screen the baseline UX TORs name (the `# Note: reference screen` line under
+  screen is, with no baseline UX TORs, a screen the skeleton's anchors name; otherwise the screen those TORs name (the `# Note: reference screen` line under
   the `# UX Baseline` banner — the thinnest entity list from ConOps Scenario 1 with its create
   form and its delete; when `screens_present = true`, every `S-NN` that note names — the list
   screen and, when `mockup` made the create form its own screen, that form screen too — each
