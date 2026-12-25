@@ -205,8 +205,10 @@ continues with no anchors) — stop, with one line per TOR:
   /peak-workflow:capture-requirements <TOR>.`
 - Its owner is Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
   <Name> (<status>). Build it there: /peak-workflow:start-epic <id>.`
-- Its owner is Implemented or Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
-  (<status>). If it is broken: /peak-workflow:quick-fix <what is wrong>, or, when that is over about
+- Its owner is Implemented: `<TOR> — <title> is built by Epic <id> (<slug>) — <Name>, which is waiting
+  for its final check: /peak-workflow:wrapup-epic <id>.`
+- Its owner is Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
+  (Complete). If it is broken: /peak-workflow:quick-fix <what is wrong>, or, when that is over about
   two hours of work, /peak-workflow:add task — make <TOR> hold again: <what>. To change or retire it:
   /peak-workflow:capture-requirements <TOR>.`
 
@@ -433,7 +435,7 @@ Show the user what was created:
 
 ### Ready to implement
 Run `/peak-workflow:start-epic {id}` when ready to begin (in a fresh session for clean context). [one line per epic]
-[Omit for a task epic:] Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files listed in the
+[Omit when the epic has no anchors:] Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files listed in the
 Requirements Anchors table — ensure those feature files are on develop (merged) before starting.
 [Platform check only:] Run it on a {system} computer: that computer needs this plan, so merge it
 to <base> and push it (ask before pushing) before running `/peak-workflow:start-epic {id}` there.

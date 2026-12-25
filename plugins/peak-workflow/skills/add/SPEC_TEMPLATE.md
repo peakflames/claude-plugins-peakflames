@@ -80,7 +80,7 @@ both are involved.}
 - Include the `## Removal` section only for a removal epic (Step 2.0b). Omit it entirely otherwise. A removal epic with no guard requirements keeps the Requirements Anchors heading with the line `None — a removal epic; see Removal.` in place of the table, and leaves out the Requirements Anchors blockquote.
 - Include the `## Done When` section only for a task epic (Step 2.0d), with the items Step 2.0d
   item 3 confirmed; its boxes stay unticked (the handoff and the wrapup report record each
-  result). Its `**Platform:**` line only for a platform check. A task epic keeps the Requirements
+  result). Its `**Platform:**` line only for a platform check, with {N} filled in from Step 7 item 2's `checks` run. A task epic keeps the Requirements
   Anchors heading with the line `None — a task epic; see Done When.` in place of the table, and
   the Requirements Anchors blockquote is left out.
 - Include the `## Screens` section only for a UI epic when `ux/screens.md` exists (Step 1 item 5). Omit it entirely otherwise. Rows are the screens confirmed in Step 2.2, name copied verbatim from `ux/screens.md` and wireframe path copied verbatim from its `Wireframe` column, resolved under `docs/product-vision-planning/ux/`; a screen marked `n/a — not data-bearing` lists `populated` only. The Application menu and Window rows (desktop apps) carry `—` in that column and write `—` here — `mockup` draws no wireframe for them; their contract is the `ux/screens.md` row and the Desktop conventions TORs. A screen is owned by exactly one epic; an `extends — …` row is not ownership.

@@ -53,6 +53,6 @@ removal epic takes it out.
    record retired>". Its phase is the one whose capability it removes when that phase still has
    unfinished epics, otherwise the last phase with unfinished epics (none: the last phase). The spec gets the
    `## Removal` section and the sidecar the `retires:` line (Steps 6 and 7). Skip the
-   whole-capability check; code a guard needs that another epic owns (a server to answer 404) is
-   a dependency (Step 3). A removal epic has no `## Screens` section and no Design note — a
+   whole-capability check; code a guard needs that another epic owns (a server to answer 404), and each not-yet-Complete epic
+   that owns code item 2 found, is a dependency (Step 3). A removal epic has no `## Screens` section and no Design note — a
    screen its retired requirement named stays with the epic that owns it.
