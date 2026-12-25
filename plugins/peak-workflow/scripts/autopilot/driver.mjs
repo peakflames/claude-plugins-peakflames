@@ -1555,7 +1555,7 @@ You are implementing an already-approved plan, unattended. The plan in your prom
 execution script for this session.
 
 What autopilot checks itself when you finish, so you know it now: the project's tests pass on your
-branch and again on the merged result; every requirement of this epic is named by a test (its TOR
+branch and again on the merged result (neither is run for a task epic while the project has no tests); every requirement of this epic is named by a test (its TOR
 ID in a test file); a file under \`docs/requirements/\` changes only through an amendment the owner
 approved; no other epic's files and nothing under \`.claude/\` change; and every change to an existing
 test has its reason (below). Anything else you change is yours to judge; say what in your handoff.
@@ -2596,7 +2596,7 @@ class Run {
    * The declared test directories, when none of them holds a committed file at any of `revs` (the
    * checked-out line by default): the project has no tests yet (a new project before its first epic),
    * so a failing test command there says nothing about the code. Null once any test file is committed.
-   * The repository root as a test directory (Go: `.`) holds other files too: there only test-named ones count.
+   * The repository root as a test directory (Go: `.`) holds other files too: there only test-named ones count, never a script or a workflow (`scripts/test.sh`).
    */
   noTestsYet(revs = ['HEAD']) {
     const declared = this.config.testDirs?.length ? this.config.testDirs : this.pre?.testDirs?.length ? this.pre.testDirs : readProjectFacts(this.clone).testDirs;
@@ -2604,7 +2604,7 @@ class Run {
     if (!dirs.length) return null;
     const root = dirs.some((d) => /^(\.\/)+$/.test(d)); const rest = dirs.filter((d) => !/^(\.\/)+$/.test(d));
     const files = (rev, ...paths) => gitRun(this.clone, 'ls-tree', '-r', '--name-only', rev, '--', ...paths).out.split('\n').filter(Boolean);
-    const held = (rev) => (rest.length > 0 && files(rev, ...rest).length > 0) || (root && files(rev).some((f) => !/^(docs|\.[^/]+)\//.test(f) && testNamed(f)));
+    const held = (rev) => (rest.length > 0 && files(rev, ...rest).length > 0) || (root && files(rev).some((f) => !/^(docs|\.[^/]+)\/|\.(sh|bash|zsh|ps1|bat|cmd|ya?ml)$/i.test(f) && testNamed(f)));
     return revs.some(held) ? null : dirs;
   }
 
@@ -4300,7 +4300,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
     if (this.currentBranch() === dev && !this.dirty()) {
       const noTests = this.taskBeforeTests(e, e.preVerify.developSha, dev);
       const { t, retried } = noTests ? { t: { pass: true, skips: null } } : this.mergedTests(e);
-      if (noTests) { add('tests-green-on-integration', true, { skipped: `no test files under ${noTests.join(' ')} yet` }); this.state.testsNotRun = [...(this.state.testsNotRun ?? []).filter((x) => x.epic !== e.id), { epic: e.id, testDirs: noTests }]; }
+      const others = (this.state.testsNotRun ?? []).filter((x) => x.epic !== e.id); // a merge checked again may find tests by now
+      this.state.testsNotRun = noTests ? [...others, { epic: e.id, testDirs: noTests }] : others;
+      if (noTests) add('tests-green-on-integration', true, { skipped: `no test files under ${noTests.join(' ')} yet` });
       else add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
       if (m.checkTargets?.length) { const r = this.checksRecorded(e); add('checks-recorded', r.pass, r.evidence); }

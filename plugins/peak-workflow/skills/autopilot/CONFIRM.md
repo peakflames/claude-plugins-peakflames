@@ -52,7 +52,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    against this launch.
 
    **Set up for you:** <one line: what Step 1 item 5 saved, in plain words>. Autopilot's copy of your
-   project builds and passes your tests. <in `dry-run` mode, instead: Autopilot's copy was not tried: this is a dry run.>
+   project builds and passes your tests. <in `dry-run` mode, instead: Autopilot's copy was not tried: this is a dry run.> <when the proof's `tests.skipped` is set, instead: what Step 1 item 5d says>
 
    **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
 
@@ -83,7 +83,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      that do not depend on it keep building"; `stop` — as in the shape above; `continue` —
      "an epic that needs you is set aside and independent ones carry on".
    - "Needs you" holds: a real scope risk (Step 1 item 7); a quality gate that does not pass
-     in the copy; modified tracked files that will not be part of the run; an end time too
+     in the copy (but see Step 1 item 5d for a project with no tests yet); modified tracked files that will not be part of the run; an end time too
      near (when the time left is less than the `plan` + `build` + `verify` caps of one epic,
      say "The end time is <time>, which may not be enough for even the first epic" — the
      owner changes it with `Change the queue or limits`); a `claudeBin` other than `claude`

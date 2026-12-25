@@ -185,12 +185,13 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
         the item 1 preflight again and use its output: the clone now exists.
       - `tests.skipped` is set (with `ok: true`) → the project has no test files yet in its
         declared test directories, so the test command was not run and the probe is skipped.
-        Not a failure. Put one line on the Step 2 screen: "This project has no tests yet, so
-        autopilot could not check them before starting. The first epic that adds tests must
-        leave them passing; its own checks run them." When a task epic (`kind: "task"`) is
-        queued, add: "<its label> is checked against its own list until then." A gate in
-        `gatesFailed` that cannot run because there is no code yet is expected here: do not try
-        to fix it, and give it no line.
+        Not a failure. Put this on the Step 2 screen, in place of the sentence that says the copy
+        passes the tests: "This project has no tests yet, so autopilot could not check them
+        before starting. The first epic that adds tests must leave them passing; its own
+        checks run them." When a task epic (`kind` is `task`, `platform` empty, `skeleton`
+        false) is queued, add: "<its label> is checked against its own list until then." A gate
+        in `gatesFailed` that cannot run because there is no code yet is expected here: do not
+        try to fix it, and give it no line.
       - `failed: "copy"` → print `problems`. `failed: "setup"` or `"tests"` → print that step's
         `tail`; when its `couldNotRun` is true say plainly that the command was not found in a
         plain shell and the tests never ran, which is a missing tool or setup step and not a

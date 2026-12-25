@@ -67,12 +67,13 @@ rule is for a task epic only, never a platform check or a spec with `**Walking s
 start-epic's plan follows it too (its self-assessment).
 
 1. The project has no tests yet when both print nothing (for a test directory `.`, when neither lists
-   a file named as a test, such as `main_test.go`):
+   a file named as a test, such as `main_test.go`; a script or workflow is not one):
    `git ls-files --cached --others --exclude-standard -- <test-directories>` on the epic's branch, and
    `git ls-tree -r --name-only $(git merge-base <base> HEAD) -- <test-directories>`. Otherwise every
    gate counts as usual, so a task epic that adds the first test must pass it.
-2. Wrapup only: when `<base>` itself holds a test by now, run `git merge --no-edit <base>` first (stop
-   and show git's message on a conflict); every gate then counts as usual.
+2. Wrapup only: when `<base>` itself holds a test by now (`origin/<base>`, when Step 1.1 item 1a found
+   `<base>` behind it), run `git merge --no-edit` with it first (stop and show git's message on a
+   conflict), re-read `CLAUDE.md`, and install what the merge added; every gate then counts as usual.
 3. With no tests yet, do not run the Tests gate: it is `N/A — no tests yet`. Any other gate in
    `CLAUDE.md` (build, lint, check, running the tool, its Verification Before Commit steps) is `N/A — <what is missing>` when it cannot run
    because the project does not hold yet what it works on (a manifest, a script, a configuration, any

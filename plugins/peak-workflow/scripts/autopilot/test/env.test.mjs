@@ -438,6 +438,10 @@ test('tests listed at the repository root (Go): only a test-named file counts as
   fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace(/(\*\*Test directories:\*\*).*/, '$1 .').replaceAll('`node --test test/`', '`exit 3`'));
   git(p.project, 'commit', '-qam', 'chore: tests at the root');
   const prove = () => JSON.parse(spawnSync(process.execPath, [DRIVER, 'prepare', '--project', p.project, '--workspace', p.state, '--allow-test-double'], { encoding: 'utf8' }).stdout).tests;
+  fs.mkdirSync(path.join(p.project, 'scripts'));
+  fs.writeFileSync(path.join(p.project, 'scripts', 'test.sh'), 'go test ./...\n');
+  git(p.project, 'add', '-A');
+  git(p.project, 'commit', '-qm', 'chore: a script that runs the tests is not one');
   assert.equal(prove().skipped, 'no test files under ./ on develop yet');
   fs.writeFileSync(path.join(p.project, 'main_test.go'), 'package main\n');
   git(p.project, 'add', '-A');

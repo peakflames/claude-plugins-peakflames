@@ -148,7 +148,7 @@ Your goal is to independently confirm the implementation meets the spec. Do not 
      fails, say `Freshness check skipped — origin not reachable`. If `origin/<base>` exists, count
      `git rev-list --count <base>..origin/<base>`; if the base is behind, note it for the user now
      (`<base> is <N> commit(s) behind origin — solo shipping (Step 5a) pulls it before merging`)
-     and carry it to Step 5. Verification itself runs on the feature branch and is unaffected.
+     and carry it to Step 5. Verification itself runs on the feature branch and is unaffected (a task epic: except as **Before the first test** in `EPIC_KINDS.md` says).
    - After checkout, **re-read `CLAUDE.md`** from the working tree. The copy loaded at session start
      came from the base branch; an epic that changed `CLAUDE.md` (the walking skeleton resolving
      `TBD` lines, for one) is only visible after checkout.
