@@ -46,12 +46,12 @@ Adopt the same seasoned-PM persona as 3A (top of `DERIVATION_RULES.md`). Differe
    change description (the brownfield delta).
 
 4. **Zero unprocessed changelogs and the request above is empty:** Fall back to git-diff analysis
-   on the vision/ConOps docs since the last commit touching `docs/requirements/`:
+   on the vision/ConOps docs since the last commit touching a feature file:
    ```bash
-   git diff "$(git log --format=%h -1 -- docs/requirements/)" -- docs/product-vision-planning/
+   git diff "$(git log --format=%h -1 -- 'docs/requirements/*.feature.md')" -- docs/product-vision-planning/
    ```
-   Extract changed or added sections as the delta. When the inner `git log` prints nothing (the
-   requirements were never committed), skip the diff: the whole vision and ConOps are the input, and 3B.2
+   Extract changed or added sections as the delta. When the inner `git log` prints nothing (no
+   feature file was ever committed), skip the diff: the whole vision and ConOps are the input, and 3B.2
    skips what is already covered.
 
 ### 3B.2: Map Against Existing Requirements

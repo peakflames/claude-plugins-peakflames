@@ -219,7 +219,7 @@ and deletes the branch, team pushes and opens a PR (title
   requirement stands).
 - For each note that got a **No** and is still open: `/peak-workflow:triage <the note, and what the
   person said>`, which sizes the work. For the other open notes: `<o> note(s) stay under Left for
-  Later in /peak-workflow:status; run this reverify again when someone can judge them.`
+  Later in /peak-workflow:status; run /peak-workflow:wrapup-epic <id> reverify, naming no TOR, when someone can judge them.`
 - A platform check whose PASS replaced a `FAIL … (#<N>)` line: the close-issue question in R1's
   **Platform check** paragraph.
 - `Run /peak-workflow:status to see the updated Requirements Coverage.`

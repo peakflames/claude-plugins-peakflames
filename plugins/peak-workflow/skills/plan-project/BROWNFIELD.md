@@ -85,7 +85,7 @@ A decision put off in `docs/design-notes.md` (Step 1 item 1b: one somebody still
 built, run or tested (the changelog's Product Shape Change table, for example a web app becoming
 a desktop app), the first epic of the new phase is a walking skeleton: it depends on no Not
 Started epic, its spec carries `**Walking skeleton:** yes`, its anchors are any unassigned
-baseline TORs, else those 3A.1's fallback names, and it alone updates `CLAUDE.md`'s
+baseline TORs, else the fewest unassigned TORs of the delta that need every layer (as 3A.1's fallback), and it alone updates `CLAUDE.md`'s
 Tech Stack, Local Environment, and Verification & Quality Gates sections for the new stack.
 Read `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` for its spec: its **Every project type** sections (with the UI products bullets they
 cite: the fault switch and data reset), the **E2E harness self-contained** bullet and **Bench only** apply
