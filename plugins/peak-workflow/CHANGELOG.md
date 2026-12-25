@@ -46,6 +46,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **autopilot's look setting changed mid-run** — a look the run then parks on is answered when it ends, so the epic is not left behind.
 - **A task epic's Done When look always waits for a person** — `"look": "after"` answered one that was already waiting.
 - **autopilot's closing screen can record answers after a parked epic** — it first puts the copy back on the integration branch.
+- **A question put off no longer holds up autopilot's other work** — covered technical stops still continue, and the closing screen offers finished work first.
+- **Raising autopilot's budget at the closing screen carries the run on** — it goes back to Step 0 instead of stopping there.
 - **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
 
 ### Documentation
