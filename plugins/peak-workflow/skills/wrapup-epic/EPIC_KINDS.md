@@ -66,8 +66,8 @@ others — Fix now or Stop, never deferred. Report PASS / FAIL per line with the
 rule is for a task epic only, never a platform check or a spec with `**Walking skeleton:** yes`.
 start-epic's plan follows it too (its self-assessment).
 
-1. The project has no tests yet when both print nothing (for a test directory `.`, when neither lists
-   a file named as a test, such as `main_test.go`; a script or workflow is not one):
+1. The project has no tests yet when both print nothing (for Go, whose test
+   directory is `.`, when neither lists a `*_test.go` file):
    `git ls-files --cached --others --exclude-standard -- <test-directories>` on the epic's branch, and
    `git ls-tree -r --name-only $(git merge-base <base> HEAD) -- <test-directories>`. Otherwise every
    gate counts as usual, so a task epic that adds the first test must pass it.
@@ -78,7 +78,8 @@ start-epic's plan follows it too (its self-assessment).
 3. With no tests yet, do not run the Tests gate: it is `N/A — no tests yet`. Any other gate in
    `CLAUDE.md` (build, lint, check, running the tool, its Verification Before Commit steps) is `N/A — <what is missing>` when it cannot run
    because the project does not hold yet what it works on (a manifest, a script, a configuration, any
-   source file) or its command is still `TBD`. A gate that can run is judged on its result, and a
+   source file) or its command is still `TBD`. A gate that can run is judged on its result; one that also
+   runs the tests (the web sheet's `bun run check`) is judged on its other parts, each run alone. A
    tool missing only on this computer is not a reason for `N/A`.
 4. An `N/A` gate has not failed: no question is asked about it, and it does not count against the
    verdict. The Done When items and **No new behavior** are never `N/A`.

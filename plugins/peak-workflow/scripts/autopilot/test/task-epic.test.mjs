@@ -241,6 +241,9 @@ test('a task epic on a project with no tests yet is built and merged without a t
 
 for (const [what, opts, extra] of [
   ['that adds the first test must pass it', {}, [{ do: 'write', path: 'test/first.test.js', content: "import test from 'node:test';\ntest('red', () => { throw new Error('red'); });\n" }]],
+  ['that puts the first test in a directory it adds to CLAUDE.md must pass it', {}, [
+    { do: 'exec', cmd: "sed -e 's|^\\*\\*Test directories:\\*\\*.*|**Test directories:** checks/|' CLAUDE.md > c.tmp && mv c.tmp CLAUDE.md" },
+    { do: 'write', path: 'checks/first.test.js', content: "import test from 'node:test';\ntest('red', () => { throw new Error('red'); });\n" }]],
   ['that deletes every test the project had is still held to the tests', { tests: true }, [{ do: 'exec', cmd: 'rm -rf test' }]],
 ]) {
   test(`a task epic ${what}`, async (t) => {
