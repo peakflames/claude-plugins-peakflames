@@ -1,6 +1,6 @@
 # discover — the greenfield interview's phases and document structure
 
-Read at Step 2A. Step numbers with no skill name are discover's: in `${CLAUDE_PLUGIN_ROOT}/skills/discover/SKILL.md`, except Step 2A's phases and Step 3's Greenfield Output (`GREENFIELD.md`) and Step 2B and Step 3's Brownfield Output (`BROWNFIELD.md`), all beside it.
+Read at Step 2A, and at Step 2B for the entries of the sections that change. Step numbers with no skill name are discover's: in `${CLAUDE_PLUGIN_ROOT}/skills/discover/SKILL.md`, except Step 2A's phases and Step 3's Greenfield Output (`GREENFIELD.md`) and Step 2B and Step 3's Brownfield Output (`BROWNFIELD.md`), all beside it.
 
 Contents: Phase 1: Identity & Problem · Phase 2: Goals, Scope & Boundaries · Phase 3: Scenarios · Phase 4: Constraints, Data & Future · Greenfield Output (Step 3)
 

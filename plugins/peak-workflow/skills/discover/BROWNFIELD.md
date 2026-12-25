@@ -24,9 +24,11 @@ Based on your description, here's what I think has changed or needs to be added:
 - [List of deltas inferred from the user's $ARGUMENTS]
 ```
 
-Then conduct a focused interview covering ONLY what is new or changed. Use the same adaptive protocol (draft → react → iterate → gate) but skip sections that don't need updates.
+Then conduct a focused interview covering ONLY what is new or changed. Use Step 2A's Interview Protocol (draft → react → iterate → gate) but skip sections that don't need updates.
 
 For each existing section that needs changes, show the current content alongside the proposed update so the user can see exactly what's changing.
+Draft each changed or new section as its entry in
+`${CLAUDE_PLUGIN_ROOT}/skills/discover/GREENFIELD.md` says (Phases 1–4).
 
 **Re-litigation check.** Before drafting a proposed capability into the vision or ConOps, run
 `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" search -- <2–4 key nouns or quoted phrases>`.
@@ -45,7 +47,7 @@ under "Deferred Items" with the record ID.
 
 **A capability that changes or goes away** is captured, not just discussed: every section edit
 that changes what an existing capability does is a `Modified` row in the changelog, and every
-capability withdrawn is a `Removed` row (Step 3).
+capability withdrawn is a `Removed` row (*Brownfield Output*, below).
 
 ### Brownfield Output
 

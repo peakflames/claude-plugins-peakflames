@@ -48,8 +48,8 @@ table names.
 
 | File | Holds | Read by |
 |---|---|---|
-| `SCREENS_TEMPLATE.md` | The `ux/screens.md` format | Step 3.1 |
-| `WIREFRAME_TEMPLATE.md` | The wireframe and index templates, App Shell Conventions, `data-component` values | Step 3.1, for the app shell; Step 5 |
+| `SCREENS_TEMPLATE.md` | The `ux/screens.md` format | Steps 3.1 and 4.2 |
+| `WIREFRAME_TEMPLATE.md` | The wireframe and index templates, App Shell Conventions, `data-component` values | Step 3.1, for the app shell; Step 5; Step 8 |
 | `WIREFRAMES.md` | Step 5: rules for the wireframes, `ux/README.md`, the index | Step 5 |
 | `UX_CHANGELOG.md` | Step 7 item 5: the UX Changes section | Step 7 item 5, when feature files exist |
 | `CHECKS.md` | Steps 8, 9 and 9.5: quality check and the two trace tables | Step 8 |
@@ -438,8 +438,8 @@ concrete.
 5. **Discovery changelog** — write one only when `feature_files_exist = true` (Step 2), in
    either mode. Otherwise the coming `/peak-workflow:capture-requirements` run is greenfield and
    would never consume it, and the stale file would later trip the two-unprocessed-changelogs
-   stop — write no changelog. When it applies:
-   Read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/UX_CHANGELOG.md` and write it as it says.
+   stop — write no changelog. When it applies,
+   read `${CLAUDE_PLUGIN_ROOT}/skills/mockup/UX_CHANGELOG.md` and write the section as it says.
 
 ---
 

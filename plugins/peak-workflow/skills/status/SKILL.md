@@ -54,6 +54,9 @@ names the fix (a plugin update or a Python install).
 verified percentage, findings A–F, overdue Disputed requirements — comes from the helper's two
 JSON reports (Step 1.5). Never re-derive a state from feature files, sidecars, or Change Records.
 
+`SKILL.md` holds every step; Step 7's dashboard layout and its Suggested Next Action rules are in
+`${CLAUDE_PLUGIN_ROOT}/skills/status/DASHBOARD_TEMPLATE.md`, read at Step 7.
+
 ---
 
 Follow these steps exactly:

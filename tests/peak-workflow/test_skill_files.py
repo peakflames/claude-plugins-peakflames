@@ -12,11 +12,10 @@ PLAN = REPO / "plugins/peak-workflow/skills/start-epic/PLAN_TEMPLATE.md"
 LABEL = "**Standing rules (whole run).**"
 
 MAX_LINES, MAX_CHARS = 500, 40_000
-# Skills over target that wait for their split (tmp/guidance-alignment-plan.md, steps 5-12b), each
-# with the (lines, characters) it may not grow past. Take a skill off when its split lands. To let
-# one grow before then, raise its numbers here, on purpose, in the same commit.
-ALLOWLIST = {
-}
+# Skills over target that wait for a split, as "plugin/skill": (lines, characters) it may not grow
+# past. Take a skill off when its split lands. To let one grow before then, raise its numbers here,
+# on purpose, in the same commit.
+ALLOWLIST: dict[str, tuple[int, int]] = {}
 
 
 def body(path: Path) -> str:

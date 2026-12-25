@@ -38,8 +38,8 @@ current format.
 
 | File | Holds | Read by |
 |---|---|---|
-| `GREENFIELD.md` | Step 2A's four interview phases; Step 3's Greenfield Output | Step 2A |
-| `BROWNFIELD.md` | Step 2B: the delta interview; Step 3's Brownfield Output and the discovery changelog | Step 2B |
+| `GREENFIELD.md` | Step 2A's four interview phases; Step 3's Greenfield Output | Step 2A; Step 2B, for the sections that change |
+| `BROWNFIELD.md` | Step 2B: the delta interview; Step 3's Brownfield Output and the discovery changelog | Step 2B, in Brownfield and Revise in place |
 
 ## Step 0: Branch Guard
 
@@ -178,7 +178,7 @@ Follow *Greenfield Output* in `GREENFIELD.md`.
 
 ### Brownfield Output
 
-Follow *Brownfield Output* in `BROWNFIELD.md`.
+Follow *Brownfield Output* in `BROWNFIELD.md` — Revise in place: its items 1 and 2 only.
 
 ## Step 4: Quality Check
 
