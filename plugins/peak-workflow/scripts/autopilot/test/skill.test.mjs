@@ -469,7 +469,13 @@ test('readiness: autopilot\'s own settings file is not an uncommitted change; an
 
 test('SKILL.md: a question the owner put off never hides an epic that can run (`ready`; Pilot Light, 2026-11-24)', () => {
   const flat = SKILL.replace(/\s+/g, ' ');
-  for (const text of ['when `ready` names epics (work no waiting question holds), go to Steps 1–3 for those', 'A question put off never hides `ready` work', 'or offers the `ready` epics through Steps 1–3']) assert.ok(flat.includes(text), text);
+  for (const text of ['when `ready` names epics (work no waiting question holds), go to Steps 1–3 for those', 'A question put off never hides `ready` work', 'or offers the `ready` epics through Steps 1–3',
+    // Nor a technical stop the standing answer covers, nor finished work waiting to be brought in.
+    'First, when `autoContinue` is not empty, do the `continue` row.', 'also say the first of items 3 and 4 that applies']) assert.ok(flat.includes(text), text);
+  assert.ok(flat.indexOf('2. `sync.fetch` has lines') < flat.indexOf('3. Questions still wait'), 'bringing work in comes before a question put off');
+  // A budget raised on the closing screen after a run stopped at it goes back to Step 0, which relaunches; one raised
+  // at the launch question never does (it would launch before the owner said so).
+  for (const text of ['Only on the closing screen, and only when the last run stopped at its budget', 'or from a budget raised on the closing screen, relaunch']) assert.ok(flat.includes(text), text);
 });
 
 test('readiness: the connectors a run has, from `claude mcp list` — names, sources, a count; a failed listing is null and one warning (#43)', (t) => {

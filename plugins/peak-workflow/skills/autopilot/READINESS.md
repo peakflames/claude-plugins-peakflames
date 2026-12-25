@@ -35,7 +35,7 @@ Contents: 1 Preflight · 2 A run is already going · 3 Refusals (Diverged, A tes
    safe in autopilot's copy and will be offered again, and stop. On yes, in the project:
    `git fetch "<ws>/clone" <integration>:autopilot/<integration>`, then
    `git merge --no-ff autopilot/<integration>`, then `git branch -D autopilot/<integration>`. If
-   the merge reports conflicts, run `git merge --abort`, name the files in plain words and
+   the merge reports conflicts, run `git merge --abort` and `git branch -D autopilot/<integration>`, name the files in plain words and
    stop: resolving them is a decision, not a chore. Then run item 1 again; or, if you came from
    the closing screen, go back to it, say what came in, and offer to save the settings file
    (**Do this next** item 2).
