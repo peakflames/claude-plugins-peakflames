@@ -94,10 +94,13 @@ Follow these steps exactly:
 ## Step 2: Detect Greenfield vs Brownfield
 
 1. Check whether any `docs/implementation-plan/phase-*/index.md` files exist and contain epic rows (data rows beyond the header that follow the `| Epic | Name | Dependencies |` schema).
+2. Leave out the rows of **task epics**: `grep -rl '^kind: task' docs/implementation-plan/status/ 2>/dev/null`
+   lists their sidecars (`epic-<id>.md`). `/peak-workflow:add` can plan one before the product
+   itself is planned, so it says nothing about the mode.
 
-**Greenfield** = no phase index files exist, or all phase index files are empty or contain only the header row. Proceed to Step 3A.
+**Greenfield** = no phase index file exists, or none holds an epic row once task epics are left out. Proceed to Step 3A.
 
-**Brownfield** = at least one phase index file exists with one or more epic rows. Proceed to Step 3B.
+**Brownfield** = at least one epic row is left. Proceed to Step 3B.
 
 **Existing code** is a separate signal: a build manifest at the root or one level down
 (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `*.csproj`, `*.sln`, `CMakeLists.txt`,
@@ -109,6 +112,7 @@ Report the detection result:
 ```
 Mode: [Greenfield / Greenfield with existing code / Brownfield]
 Existing epics: [N epics across M phases / none]
+Task epics: [<id> (<slug>) — <Name>, in Phase <N> — <Phase name>; … — omit the line when there are none]
 ```
 
 ## Step 3A: Greenfield — Full Derivation
@@ -226,7 +230,7 @@ captured from `docs/design-notes.md` in Step 1, create one epic explicitly:
 Phases are milestones of user value, not architectural layers. Start from this template and
 adapt:
 
-1. **Foundation** — the walking skeleton (3A.1). Exactly one epic.
+1. **Foundation** — the walking skeleton (3A.1). Exactly one new epic.
 2. **Core** — the minimum set of slices that make the primary ConOps scenario work end to end
    (the first thing a user could actually do with the product).
 3. **Extend** — further ConOps scenarios in priority order (from the vision's Priority Signal
@@ -239,6 +243,11 @@ Remove phases with no work. Name phases after the milestone ("Scorecard export",
 onboarding"), not the layer. Dependencies between epics are functional — "needs auth", "needs
 the scorecard list" — never architectural ("needs the data layer"); an epic that only needs the
 skeleton depends on Epic 0 alone, which is what makes slices parallelizable.
+
+**Phases that already exist** (Step 2 found task epics). Keep each one: its number, name, folder,
+rows and sidecars. Foundation goes into the existing Phase 1, or a new Phase 1 when there is none;
+every other phase of this plan is new and numbered after the highest existing one. Do not plan
+again what a task epic delivers (a CI pipeline, say), in the skeleton or elsewhere.
 
 Proceed to Step 3C.
 
@@ -280,7 +289,8 @@ Present the full epic breakdown for approval. Do NOT write any files yet.
 | 2 | Rm8Xk2p | Remove CSV export (retires CR-p2Lk9Vb) | — | [N guards, or 0] | 03-export.feature.md | — | api, ui |
 | ... | ... | ... | ... | ... | ... | ... | ... |
 
-Mark a removal epic `(retires <CR-ID>)` in its Name cell. Under the table, list any Disputed
+Mark a removal epic `(retires <CR-ID>)` in its Name cell. In greenfield, also list each existing task
+epic, marked `(already planned)`; no count includes it. Under the table, list any Disputed
 requirement an epic would own (Step 1 item 4b), and for a brownfield change of stack, what 3B.3 leaves to the user.
 
 The "Layers touched" column is how the user checks that slices are vertical — a domain epic
@@ -322,7 +332,7 @@ A task epic (a platform check included) the user names in a round is planned by 
 
 ### 5.1: Create the Directory Structure
 
-For each phase, create the directory: `docs/implementation-plan/phase-{N}-{kebab-case-name}/`
+For each new phase, create the directory: `docs/implementation-plan/phase-{N}-{kebab-case-name}/`
 
 Create `docs/implementation-plan/session-handoffs/` if it doesn't exist, with an empty `.gitkeep` so git keeps the folder.
 

@@ -479,12 +479,14 @@ export function osFamily(words) {
 const OS_NAMES = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 
 /**
- * The walking-skeleton epics of a plan: its first epic when that has no dependencies (greenfield), and every epic
+ * The walking-skeleton epics of a plan: its first epic that is not a task epic, when that has no dependencies
+ * (greenfield; a task epic can be planned before the product is), and every epic
  * whose spec says `**Walking skeleton:** yes` (plan-project, a brownfield change of stack). Each may write the stack
  * it settles into CLAUDE.md's skeleton sections; the owner is shown the change before the final check.
  */
 export function isSkeleton(epics) {
-  return epics.filter((x, i) => (i === 0 && !x.deps.length) || x.skeleton);
+  const first = epics.find((x) => x.kind !== 'task');
+  return epics.filter((x) => (x === first && !x.deps.length) || x.skeleton);
 }
 
 /** The requirements the given Change Records retired or superseded (each record's `[[changes]] tor = "…"` lines). */
@@ -1040,8 +1042,7 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
   if (!(config.testCommand ?? facts.testCommand)) refuse.push('CLAUDE.md has no **Tests:** command');
 
   // A "Not decided yet" line that names nothing ("none", "n/a", a dash, empty) is the all-clear, not a value to decide;
-  // so is one of those words followed by a dash or colon and a reason ("none — all decided and shipped"). Values still to decide park nothing (owner, 2026-11-25): the walking skeleton (the plan's first epic, with no
-  // dependencies) is the epic that settles them, and the others go on; each is told so (`reasons`).
+  // so is one of those words followed by a dash or colon and a reason ("none — all decided and shipped"). Values still to decide park nothing (owner, 2026-11-25): the walking skeleton (`isSkeleton`) is the epic that settles them, and the others go on; each is told so (`reasons`).
   const tbd = facts.claudeMd.split('\n').some(UNDECIDED_LINE);
   const embedded = /embedded/i.test(facts.projectType ?? '');
   const ui = /web app|desktop app|hybrid/i.test(facts.projectType ?? '');
@@ -1053,8 +1054,8 @@ export function preflight(root, config, { pluginDir = PLUGIN_DIR, gates = new Ma
   const explicit = new Set(config.explicit ?? []);
 
   const read0 = readEpics(root, { sidecarText });
-  // As the scope check reads it: the plan's first epic, with no dependencies — or, once that is done, a later one
-  // plan-project marked `**Walking skeleton:** yes` (a brownfield change of stack).
+  // The greenfield skeleton or, once that is done, a later one plan-project marked `**Walking skeleton:** yes` (a
+  // brownfield change of stack).
   const skeleton = isSkeleton(read0);
   const skeletonId = skeleton.find((x) => x.status !== 'Complete')?.id ?? skeleton[0]?.id ?? null;
   const skeletonLeft = skeleton.some((x) => x.status !== 'Complete'); // a Complete one left them: no epic will settle them now

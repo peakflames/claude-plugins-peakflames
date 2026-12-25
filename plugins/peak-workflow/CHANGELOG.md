@@ -71,6 +71,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **quick-fix takes "before" screenshots before the first edit** — when the fix is already made, from a second checkout of the base, not a stash.
 - **quick-fix probes never edit a tracked test** — they live outside the repo, or in an untracked `probe-<slug>` file deleted before the gates.
 - **reverify says when it pulls the base** — it checks the local tracking ref, and a rule against pushing does not stop the pull.
+- **A task epic no longer hides the walking skeleton** — planned before the product, it made `plan-project` choose Brownfield; its phase is now kept and added to.
+- **autopilot and start-epic never take a task epic for the walking skeleton** — autopilot told it to settle `CLAUDE.md`'s undecided values.
+- **discover and status look past task epics** — one alone no longer means the product was planned or built.
 
 ### Documentation
 

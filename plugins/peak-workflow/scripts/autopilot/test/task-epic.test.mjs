@@ -164,3 +164,19 @@ for (const recorded of [true, false]) {
     }
   });
 }
+
+test('a task epic planned before the product is not taken for the walking skeleton', (t) => {
+  const p = makeProject(t);
+  addTaskEpic(p.project, TK, { name: 'A CI pipeline', sidecar: '', doneWhen: ['`ci.yml` runs the tests on every push (file)'] });
+  const index = path.join(plan(p.project), 'phase-1-core', 'index.md');
+  const lines = fs.readFileSync(index, 'utf8').trimEnd().split('\n');
+  const row = lines.pop(); // the task epic was planned first: its row stands above the skeleton's
+  lines.splice(lines.findIndex((l) => l.startsWith(`| ${OWNER} `)), 0, row);
+  fs.writeFileSync(index, `${lines.join('\n')}\n`);
+  fs.appendFileSync(path.join(p.project, 'CLAUDE.md'), '\n**Not decided yet:** database\n');
+  const { epics } = preflight(p.project, loadConfig(p.state, { project: p.project }), { pluginDir: PLUGIN_DIR });
+  const reason = (id) => epics.find((e) => e.id === id).reasons.filter((r) => /values to decide/.test(r)).join();
+  assert.equal(epics[0].id, TK.id);
+  assert.match(reason(OWNER), /this epic, the walking skeleton, settles them/);
+  assert.match(reason(TK.id), /the walking skeleton settles them; this epic runs meanwhile/);
+});

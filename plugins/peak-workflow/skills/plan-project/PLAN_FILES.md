@@ -109,7 +109,7 @@ coverage gap — raise it in the Step 6 self-check, do not silently omit it.
 
 **Greenfield:**
 
-a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md`:
+a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{N}-{name}/index.md` (a phase that already exists, 3A.4: append this plan's rows at the bottom of its index and change nothing else in it):
 
 ```markdown
 # Phase {N}: {Phase Name}
@@ -123,7 +123,7 @@ a. **Phase indexes** — for each phase, write `docs/implementation-plan/phase-{
    - One row per epic in this phase, in the order they appear in the Step 4 breakdown.
    - Epic IDs are verbatim (7-char alphanumeric for new epics).
 
-b. **Status sidecars** — create `docs/implementation-plan/status/` and write `epic-{id}.md` for every epic:
+b. **Status sidecars** — create `docs/implementation-plan/status/` and write `epic-{id}.md` for every epic this plan adds:
 
 ```
 status: Not Started
