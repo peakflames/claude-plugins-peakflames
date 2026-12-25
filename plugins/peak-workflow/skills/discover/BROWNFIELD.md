@@ -31,16 +31,19 @@ Draft each changed or new section as its entry in
 `${CLAUDE_PLUGIN_ROOT}/skills/discover/GREENFIELD.md` says (Phases 1–4).
 
 **Re-litigation check.** Before drafting a proposed capability into the vision or ConOps, run
-`sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" search -- <2–4 key nouns or quoted phrases>`.
-Exit 0 = no earlier decision. Exit 1 prints the Change Records that retired, superseded, or
-recorded the idea as pending. A hit on an open `pending` record (not
-`closed by`) is not a re-proposal — do not ask: write the section's `Modified` (decided) or
+`sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" search --json -- <2–4 key nouns or quoted phrases>`.
+Exit 0 = no earlier decision. Exit 1 prints the Change Records that retired, superseded,
+upheld, or recorded the idea as pending, each with its `reason`. A hit on an open `pending` record (no
+`closed_by`) is not a re-proposal — do not ask: write the section's `Modified` (decided) or
 `Pending` (undecided) row naming `(settles <CR-ID>)`, never a New Capabilities line. For each other
 hit that is really the same idea, ask with `AskUserQuestion`:
 - Question: `"<capability> was <retired / superseded / recorded as pending> in <CR-ID> (<date>): <reason, one line>. Bring it back anyway?"`
 - Options: `["Bring it back — note why in the changelog", "Drop it — the earlier decision stands"]`
 
-On "Bring it back", carry on and name the record in the capability's line under "New
+An `uphold` hit counts only when the change goes against the requirement it kept; ask the same, with
+"kept as it is" and "Change it anyway?" — on yes, the change's `Modified` row names the record.
+
+Otherwise, on "Bring it back", carry on and name the record in the capability's line under "New
 Capabilities Identified" (`reintroduces the idea in <CR-ID>: <why now>`) so
 `/peak-workflow:capture-requirements` gives it a new ID. On "Drop it", leave it out and list it
 under "Deferred Items" with the record ID. Revise in place writes no changelog: put these

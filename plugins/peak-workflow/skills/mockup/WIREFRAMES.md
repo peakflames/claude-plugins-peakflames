@@ -12,7 +12,8 @@ For every screen in scope — greenfield: every screen; brownfield: every screen
 this run (not the Application menu and Window rows) — write the file its
 `Wireframe` column in `ux/screens.md` names —
 `docs/product-vision-planning/ux/wireframes/S-NN-<kebab-name>.html` — following
-`${CLAUDE_PLUGIN_ROOT}/skills/mockup/WIREFRAME_TEMPLATE.md`. Each file is self-contained:
+`${CLAUDE_PLUGIN_ROOT}/skills/mockup/WIREFRAME_TEMPLATE.md`. When this run changes the app shell or its
+nav, also correct the header and footer of the wireframes it does not redraw. Each file is self-contained:
 
 **Write these files in parallel.** Every screen's wireframe is independent of every other
 screen's — none reads or depends on another's output — so issue one `Write` tool call per screen

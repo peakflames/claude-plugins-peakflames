@@ -433,7 +433,9 @@ concrete.
    ```
 3. **Update the header:** bump the ConOps **Document Version** by a minor increment (1.0 → 1.1)
    and set **Date** to today. Also set the `**Companion:**` line in `ux/screens.md` to the bumped
-   ConOps version — Step 4.2 wrote it before the bump.
+   ConOps version — Step 4.2 wrote it before the bump. When a
+   split renumbered steps, correct the `S3.4`-style references to them in `ux/screens.md` and the
+   wireframes.
 4. Do not touch Sections 1–4 or 6–9, and do not rewrite scenarios out of scope.
 5. **Discovery changelog** — write one only when `feature_files_exist = true` (Step 2), in
    either mode. Otherwise the coming `/peak-workflow:capture-requirements` run is greenfield and

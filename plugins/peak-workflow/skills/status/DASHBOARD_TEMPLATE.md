@@ -87,7 +87,7 @@ with removal pending.
 [Skip when Step 4.5 item 2 found nothing. One block per epic:]
 
 **<id> (<slug>) — <Name>** (Complete) — [N] requirement(s) to re-check
-- TOR-… — <title> [— verification failed: fix the code first with `/peak-workflow:quick-fix`] [— edited without a record: decide first whether its meaning changed with `/peak-workflow:capture-requirements <TOR>`] [— edited before 3.0 (<CR-IDs>): if its meaning changed, `/peak-workflow:capture-requirements <TOR>`; if not, re-check]
+- TOR-… — <title> [— verification failed: fix the code first with `/peak-workflow:quick-fix`] [— edited without a record: decide first whether its meaning changed with `/peak-workflow:capture-requirements <TOR>`] [— edited before 3.0 (<CR-IDs>): if its meaning changed, `/peak-workflow:capture-requirements <TOR>`; if not, re-check] [— Step 4.5 item 2's other caveats, as it words them]
 - Re-check: `/peak-workflow:wrapup-epic <id> reverify`
 
 ## Platform Checks
@@ -152,7 +152,7 @@ from the list."]
 
 [List any epics currently "In Progress" or "Paused" as `<id> (<slug>) — <Name>`, with phase, status, and owner]
 [If none: "No epics currently in progress."]
-[For a Paused epic that is not stale, add to Suggested Next Actions: "Resume Epic <id> (<slug>) — <Name> with /peak-workflow:start-epic <id>"]
+[For a Paused epic that is not stale, add to Suggested Next Actions: "Resume Epic <id> (<slug>) — <Name> with /peak-workflow:start-epic <id>" — when its `owner:` is set and is not you: "Paused by <owner> — coordinate before touching it"]
 
 ## Stale Paused Epics (>7 days)
 
@@ -182,12 +182,12 @@ means the spec records no planner.]
  - If there's an "In Progress" epic: "Continue working on Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>`" — when its `owner:` is set and is not you, say whose it is instead ("In progress by <owner> — coordinate before touching it"); when `owner:` is `—` or missing and a `feature/epic-<id>-*` branch exists locally or on origin (`git branch -a --list '*feature/epic-<id>-*'`), say "In progress on <branch> — owner unknown; check with whoever pushed it before touching it"
  - If there's an "Implemented" epic awaiting review: "Review Epic <id> (<slug>) — <Name> with `/peak-workflow:wrapup-epic <id>`"
  - If Left for Later has a "Corrected, not approved yet" entry: "Decide the correction to TOR-… — <title>: `/peak-workflow:capture-requirements <TOR>`" — one line per requirement, at most three: later epics build on it.
- - If any epic has requirements to re-check (Step 4.5 item 2): "Re-check Epic <id> (<slug>) — <Name>: `/peak-workflow:wrapup-epic <id> reverify`" — one line per epic, at most three, each carrying its group's caveat first ("fix the code with `/peak-workflow:quick-fix`, then …" or "decide on TOR-… with `/peak-workflow:capture-requirements TOR-…` first" — also for an edit from before 3.0)
+ - If any epic has requirements to re-check (Step 4.5 item 2): "Re-check Epic <id> (<slug>) — <Name>: `/peak-workflow:wrapup-epic <id> reverify`" — one line per epic, at most three, each carrying its group's caveat first ("fix the code with `/peak-workflow:quick-fix`, then …" or "decide on TOR-… with `/peak-workflow:capture-requirements TOR-…` first" — also for an edit from before 3.0 or a Disputed one)
  - If a Disputed requirement is not overdue and the nudge's command does not name it: "Settle
    disputed TOR-… — <title> (<CR-ID>, <age> days of <threshold>): `/peak-workflow:capture-requirements <TOR>`" — the oldest one.
  - If Left for Later has a "Nobody has seen it working" entry: "Have someone look at TOR-… — <title> (<what is still to see>): `/peak-workflow:wrapup-epic <id> reverify <TOR>`" — the list's top entry only. A "Left for a later epic" entry adds no line of its own: starting its owning epic is already a ready-to-start line.
  - If Left for Later has a "Fails on another system" entry: "Fix TOR-… — <title> on <platform> (<reason>), then on a <platform> computer: `/peak-workflow:wrapup-epic <id> reverify <TOR>`" (not a failure: "Check TOR-… — <title> on a <platform> computer: …") — the list's top entry only.
- - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days"
+ - If there's a stale paused epic: "Resume or close paused Epic <id> (<slug>) — <Name> — it's been [X] days" (someone else's: name the owner, as for an "In Progress" epic)
  - If `check` reported `removal-missing`: "Plan the code removal for <CR-ID>: `/peak-workflow:add removal epic for <CR-ID>`"
  - If there are "Specified" requirements (no epic): "Run `/peak-workflow:add` to assign [N] unplanned TOR requirements to epics"
  - If exactly one epic is ready to start: "Start Epic <id> (<slug>) — <Name> with `/peak-workflow:start-epic <id>` — <one-clause reason, e.g. the only unblocked epic>" (a platform check: add "on a <platform> computer")

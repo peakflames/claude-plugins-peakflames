@@ -305,7 +305,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
    Step 7's Suggested Next Action says which also get a line there.
 4. **Disputed past the threshold.** The live rows whose `dispute.overdue` is true. A `# Safety`
    requirement (`dispute.safety`) is always overdue (its threshold is 0 days). The oldest one —
-   Safety first — becomes the **top** Suggested Next Action.
+   Safety first — becomes the **top** Suggested Next Action, after any autopilot lines.
 5. **The nudge.** If any live row is Disputed, Changed since verified, or Verification failed (not counting
    rows with `not_observed`: when Left for Later entries are all there is, the sentence is
    instead "<N> thing(s) were left for later — see Left for Later; next: <the list's next
@@ -356,14 +356,14 @@ A teammate's merged plan is otherwise indistinguishable from your own. Show what
    commit is yours.
 4. **Not pulled yet.** If Step 0.5 found `<behind>` greater than 0, also list
    `git log --format='%h|%an|%ad|%s' --date=short <base>..origin/<base> -- docs/implementation-plan docs/requirements`
-   as rows marked **not pulled yet** (change = the commit subject). In that case never print
+   as rows marked **not pulled yet** (change = the commit subject). When that lists any, never print
    "Nothing new from teammates." — the new work is on origin.
 
 Render the result in Step 7's **New Since You Last Looked** panel.
 
 ## Step 6: Identify Ready-to-Start Epics
 
-Using the dependency graph from Step 3 and statuses from Step 2, find epics that are "Not Started" (and not in Step 0.6's `sync.epics`) but whose dependencies are ALL satisfied (status "Implemented" or "Complete"). These are unblocked and ready to begin.
+Using the dependency graph from Step 3 and statuses from Step 2, find epics that are "Not Started" (and not in Step 0.6's `sync.epics`) but whose dependencies are ALL satisfied (status "Implemented" or "Complete" in the checked-out sidecar; one read from an unmerged branch in Step 2 does not count). These are unblocked and ready to begin.
 
 For each ready epic, also compute **Unblocks** — the number of Not Started epics that list it as a
 direct dependency. Then read the spec facts for the ready epics only — never every spec — with one
