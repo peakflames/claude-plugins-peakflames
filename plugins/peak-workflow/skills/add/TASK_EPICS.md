@@ -20,8 +20,9 @@ picked.
 1. **No new behavior.** A task epic may not add or change anything a user or another system can
    observe; that is a requirement first. When `states` shows a live, unassigned requirement whose
    title covers the work, this is a normal epic: tell the user and continue at 2.1 with it.
-   Otherwise (skip this for a platform check: it fixes only where the product differs from
-   requirements already verified), use `AskUserQuestion`:
+   Otherwise (skip this for a platform check, and for work that makes a built requirement hold
+   again, `task — make <TOR> hold …`: both fix only where the product differs from what a live
+   requirement already states), use `AskUserQuestion`:
    - Question: `"Will this work add or change anything a user or another system can observe — a screen, a message, an output, an API response, a file the product writes?"`
    - Options: `["No — it changes how the product is built, run or checked, not what it does", "Yes — it changes behavior"]`
 

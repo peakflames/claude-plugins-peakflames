@@ -129,6 +129,8 @@ Interpret the (now prefix-free) description. It may be:
 - A request for multiple epics — detect plural intent ("add both as separate epics", "split this into two")
 - Minimal or ambiguous — ask one round of clarifying questions before proceeding
 
+An item that turns out to be what Step 2.0b or 2.0d describes is planned there; the rest go on at 2.2.
+
 ### 2.2: Identify Covering TOR IDs
 
 Based on the description, identify which TOR IDs from the requirements baseline this epic will implement. Present the candidates to the user:
@@ -193,27 +195,31 @@ another epic, use `AskUserQuestion`:
 - Options: `["Keep it in Epic <id> — drop it from this epic", "Move it here"]`
 
 Moving is allowed only when the other epic is **Not Started** and still has a requirement
-after the move (a removal epic may end with none): remove the ID from that epic's
+after the move (a removal or task epic may end with none, its `requirements:` line then `—`): remove the ID from that epic's
 sidecar `requirements:` line and its spec's Requirements Anchors table (Step 7 item 3).
 Otherwise do not ask — tell the user it stays there and drop it from this epic. **Never edit an epic that is not Not Started** — no
 spec, sidecar, or phase-index change; a Complete epic keeps the IDs it verified.
 
-If every confirmed TOR was dropped because another epic owns it, the set is empty (a removal epic
-continues with no anchors) — stop, with one line per dropped TOR, by its owner's status:
-- Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
+If every confirmed TOR was dropped or left out, the set is empty (a removal epic
+continues with no anchors) — stop, with one line per TOR:
+- It states a removal: `<TOR> — <title> only states a removal. Reword it as a guard:
+  /peak-workflow:capture-requirements <TOR>.`
+- Its owner is Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
   <Name> (<status>). Build it there: /peak-workflow:start-epic <id>.`
-- Implemented or Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
-  (<status>). If it is broken: /peak-workflow:quick-fix <what is wrong>. To change or retire it:
+- Its owner is Implemented or Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
+  (<status>). If it is broken: /peak-workflow:quick-fix <what is wrong>, or, when that is over about
+  two hours of work, /peak-workflow:add task — make <TOR> hold again: <what>. To change or retire it:
   /peak-workflow:capture-requirements <TOR>.`
 
 **Screens (UI epics, when `ux/screens.md` exists).** A UI epic lists the `S-NN` screens its
 confirmed TORs name in their Given/When — those are its `## Screens` rows in Step 6. A screen
-belongs to exactly one epic: a screen an existing epic already built (its anchors' TORs name
-it) is not owned here even when no Screens table lists it — list it with `extends — <what
-changes>` in the States column so start-epic gets the wireframe. If another epic's spec already lists it, ask the same Keep / Move
-question as for a TOR, with the same Not Started rule for moving. Never offer Move for an `S-NN`
+belongs to exactly one epic. One that another epic has started or finished (its Screens table lists
+it, or its anchors' TORs name it) is not owned here: list it with `extends — <what
+changes>` in the States column so start-epic gets the wireframe; such a row is not ownership. If a
+Not Started epic's Screens table lists it, ask the same Keep / Move
+question as for a TOR; on Keep, list it here with `extends — …` too. Never offer Move for an `S-NN`
 the `# Note: reference screen` / `reference screens` line in the first feature file names — those
-are skeleton-owned; offer Keep only, and the new epic extends the screen without re-listing it.
+are skeleton-owned, so they are always `extends` rows here.
 
 **Assign the epic ID:** generate a fresh **7-character random alphanumeric ID** for each new epic via:
 
@@ -410,7 +416,8 @@ Show the user what was created:
 - [Task epic only:] **Done When:** {N} items ({k} a person's look)
 - [Platform check only:] **Checks on {system}:** {N} requirements of {owning epics, as `<id> (<slug>) — <Name>`}; run it on a {system} computer
 - [Removal epic only:] **Retires:** {CR-ID} — {record title}; {N} `sweep` citations to delete
-- [When a requirement was left out:] **Left out:** TOR-… — states a removal; reword it as a guard with `/peak-workflow:capture-requirements TOR-…` [an adopt request: the reason from Step 2.0c item 1]
+- [When a requirement that states a removal was left out:] **Left out:** TOR-… — states a removal; reword it as a guard with `/peak-workflow:capture-requirements TOR-…`
+- [Adopt request only, when one was left out:] **Left out:** TOR-… — {the reason Step 2.0c item 1 gives}
 
 {Repeat for each epic if multiple were created}
 [When an epic of a batch was not written:] **Left out:** {what was asked} — {why, and the command Step 2.2 names}
@@ -426,7 +433,7 @@ Show the user what was created:
 
 ### Ready to implement
 Run `/peak-workflow:start-epic {id}` when ready to begin (in a fresh session for clean context). [one line per epic]
-Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files listed in the
+[Omit for a task epic:] Note: `/peak-workflow:start-epic` loads TOR requirements from the feature files listed in the
 Requirements Anchors table — ensure those feature files are on develop (merged) before starting.
 [Platform check only:] Run it on a {system} computer: that computer needs this plan, so merge it
 to <base> and push it (ask before pushing) before running `/peak-workflow:start-epic {id}` there.

@@ -140,5 +140,5 @@ item 0's freshness check, so item 1 below reads the current `states`.
    block, or the Delegated report. **Without the suffix**, Step 9's "Do NOT commit" ending
    applies, naming this branch and the subject `docs(plan): adopt <N> requirement(s) as epic <id>`.
 
-Step 9's summary for this form says **Adopted** in place of **Added**, the epic Complete with each
+Step 9's summary for this form says **Adopted** in place of **Added**, the epic and its status file Complete with each
 TOR's verdict, and in place of "Ready to implement": `Nothing to build — epic <id> is Complete.`
