@@ -64,7 +64,10 @@ picked.
    be checkable on this branch before it merges: something only a push or merge can show (a CI
    run on the hosting service, a deploy) is not an item — write what can be checked locally (the
    workflow file passes its linter, its commands pass here) and end the Description with the
-   line `After pushing: <what to check>` (the first remote run, say), which wrapup lists. A platform check starts from:
+   line `After pushing: <what to check>` (the first remote run, say), which wrapup lists. While the
+   project has no code or tests yet, no item may need its build, lint or tests to run: check what the
+   work itself leaves (the workflow file passes its linter, it names each command `CLAUDE.md` lists),
+   and put the first real run on the `After pushing:` line. A platform check starts from:
    - `The tests citing the checked requirements pass on <system> (or are skipped there as a difference wrapup leaves for later): the files git grep -l <TOR> finds under the test directories, run with the Tests command (command)`
    - `The quality gates in CLAUDE.md pass on <system> (command)`
    - `Each operator-observed requirement it checks has its checklist performed on <system> (look)`

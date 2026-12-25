@@ -420,7 +420,9 @@ own: a build pipeline, a toolchain upgrade, a refactor. That is a **task epic**:
 `/peak-workflow:add task — <what>`. Its sidecar has `requirements: —` and `kind: task`, and its
 spec has a `## Done When` checklist; each item says how it is checked, `(command)`, `(file)` or
 `(look)`. `wrapup-epic` checks each item itself. It also fails the epic if the change adds
-anything a user or another system can observe, since that needs a requirement first.
+anything a user or another system can observe, since that needs a requirement first. A task epic can
+come before any code: while the project has no tests, the tests and any other gate with nothing to
+run on yet are `N/A`, and the checklist decides.
 
 A **platform check** is a task epic that runs requirements other epics already verified on one
 more operating system, and fixes what differs there:

@@ -2,7 +2,7 @@
 
 Read when the epic's sidecar has a `retires:` line (a removal epic) or `kind: task` (a task epic; with `platform:` and `checks:` lines, a platform check), and in Reverify Mode for a platform check. Sections it cites by number are in files beside it: Steps 1.1, 1.2b, 1.3 (its list, Tests gate and gate discrepancies), 1.4, 1.4b and 1.5 in `SKILL.md`; Step 1.2 in `VERIFY_REQUIREMENTS.md`; Step 1.1 items 0 and 4a's platform check, and the Removal, Task and Platform check gates, in `EPIC_KINDS.md`; the Access-control check and the UX Baseline check in `ACCESS_AND_UX_CHECKS.md`; Step 1.1 items 3a.2 and 5.2 and Step 1.4b's Amend requirement and Record as pending in `REQUIREMENT_CHANGES.md`; Step 1.4b's below-level conversion and Step 1.4c in `TEST_CLEANUP.md`; the report in `REPORT_TEMPLATE.md`; Phases 2–3 and Steps 4–5 in `COMPLETE_AND_SHIP.md`.
 
-Contents: Step 1.1 item 0 · Step 1.1 item 4a: platform checks · Step 1.3: Removal gate, Task gate, Platform check gate
+Contents: Step 1.1 item 0 · Step 1.1 item 4a: platform checks · Step 1.3: Removal gate, Task gate (Before the first test), Platform check gate
 
 ---
 
@@ -60,6 +60,26 @@ others — Fix now or Stop, never deferred. Report PASS / FAIL per line with the
   Fix now means taking that change out. A change to how the product is built, run, tested or
   structured passes.
 - **Regression floor** — the Tests gate (the full suite) passes: every live requirement still holds.
+  `N/A — no tests yet` when **Before the first test** says so.
+
+**Before the first test.** A task epic can be built before the project has any code or test. This
+rule is for a task epic only, never a platform check or a spec with `**Walking skeleton:** yes`.
+start-epic's plan follows it too (its self-assessment).
+
+1. The project has no tests yet when both print nothing (for a test directory `.`, when neither lists
+   a file named as a test, such as `main_test.go`):
+   `git ls-files --cached --others --exclude-standard -- <test-directories>` on the epic's branch, and
+   `git ls-tree -r --name-only $(git merge-base <base> HEAD) -- <test-directories>`. Otherwise every
+   gate counts as usual, so a task epic that adds the first test must pass it.
+2. Wrapup only: when `<base>` itself holds a test by now, run `git merge --no-edit <base>` first (stop
+   and show git's message on a conflict); every gate then counts as usual.
+3. With no tests yet, do not run the Tests gate: it is `N/A — no tests yet`. Any other gate in
+   `CLAUDE.md` (build, lint, check, running the tool, its Verification Before Commit steps) is `N/A — <what is missing>` when it cannot run
+   because the project does not hold yet what it works on (a manifest, a script, a configuration, any
+   source file) or its command is still `TBD`. A gate that can run is judged on its result, and a
+   tool missing only on this computer is not a reason for `N/A`.
+4. An `N/A` gate has not failed: no question is asked about it, and it does not count against the
+   verdict. The Done When items and **No new behavior** are never `N/A`.
 
 In a platform check, a Done When item about the checked requirements' tests or the quality gates
 counts a requirement the Platform check gate left for later as met: its tests are skipped on

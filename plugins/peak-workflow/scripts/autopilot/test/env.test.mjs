@@ -431,6 +431,20 @@ test('prepare on a project with no tests yet: the proof passes and says the test
   assert.deepEqual(out.tests, { command: 'node --test test/', pass: true, skipped: 'no test files under test/ on develop yet' });
 });
 
+test('tests listed at the repository root (Go): only a test-named file counts as a test', (t) => {
+  const p = makeProject(t);
+  noTestsYet(p);
+  const md = path.join(p.project, 'CLAUDE.md');
+  fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace(/(\*\*Test directories:\*\*).*/, '$1 .').replaceAll('`node --test test/`', '`exit 3`'));
+  git(p.project, 'commit', '-qam', 'chore: tests at the root');
+  const prove = () => JSON.parse(spawnSync(process.execPath, [DRIVER, 'prepare', '--project', p.project, '--workspace', p.state, '--allow-test-double'], { encoding: 'utf8' }).stdout).tests;
+  assert.equal(prove().skipped, 'no test files under ./ on develop yet');
+  fs.writeFileSync(path.join(p.project, 'main_test.go'), 'package main\n');
+  git(p.project, 'add', '-A');
+  git(p.project, 'commit', '-qm', 'test: the first one');
+  assert.equal(prove().skipped, undefined);
+});
+
 // ---- the Python guard (scripts/tor-lifecycle) ----------------------------------------------
 
 test('tor-lifecycle: an old python3 first on PATH does not hide a newer one further along', { skip: process.platform === 'win32' }, (t) => {

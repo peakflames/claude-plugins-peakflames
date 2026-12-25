@@ -54,7 +54,7 @@ Count: N (undisclosed: M, waived: W, fixed at wrapup: F, amended: A, pending: P)
 <task epics only — omit otherwise; lifted from the Step 1.5 report:>
 - <Done When item>: PASS (<evidence>)
 - No new behavior: PASS
-- Regression floor: PASS (full suite)
+- Regression floor: PASS (full suite) / N/A — no tests yet
 
 ## Platform check
 

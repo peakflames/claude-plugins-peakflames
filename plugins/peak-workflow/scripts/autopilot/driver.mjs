@@ -28,7 +28,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { UNPROVEN_CATEGORIES, activity, atLimitAsk, chainOf, derivedLines, driverPid, eventLine, friction, leftLines, openCommand, saysLeft, saysUnproven, plainReason, shortLabel, pictureLines, snapshotLine, unansweredNeeds, unprovenLines, watch } from './attend.mjs';
 import { AUDIT_DIR, SCHEMA, auditOutput, buildBundle, changedCodeFiles, judgeAudit, reviewCoverage, thinReview, validateAudit } from './audit.mjs';
-import { pathsNamed, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, PROVISIONAL_BY, UNAPPROVED_BY, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount } from './lib.mjs';
+import { pathsNamed, fromBash, THIN_REVIEW, ANSWERS, LEAVE_IT, LOCKFILE, NO_VERDICT, SMALL_FIX_FILE, PROVISIONAL_BY, UNAPPROVED_BY, isProvisional, TRY_AGAIN, atLimit, checkedAsTest, estimateCost, failingTests, gateEntry, gateLive, gateReason, isExpectedOutput, isTestPath, lintPlan, parseSidecar, parseTestDirs, postpones, ownerDeferred, prototypeDeferred, prototypeReasked, standingAnswer, standingDid, prototypeDid, stuckAfterFix, technicalAnswer, testNamedDirs, testWeakening, connectorLine, mergeConnectorUse, parseMcpList, skippedCount, testNamed } from './lib.mjs';
 import { epicConnectorUse, epicRecord, recordPath, renderEpicRecord, testChangeKind, writeReport } from './report.mjs';
 import { addGitBash, gitBashDirs } from './run-tree.mjs';
 
@@ -1836,7 +1836,7 @@ Do this, in order:
 1. Check out \`${meta.branch}\` (it exists; never create another branch) and read the requirement text of every TOR named above in \`docs/requirements/\`.
 2. Make exactly the fixes listed, in the code and in the tests. Nothing else: no refactoring, no new features, no other epic's files, no file under \`docs/requirements/\` (a requirement the owner approved amending stays as amended).
 3. Keep every test that names a TOR ID naming it, and make each test you touch able to fail: it must assert what the requirement's Then says.
-4. Run the project's test command from \`CLAUDE.md\` and the other quality gates listed there. Everything must pass.
+4. Run the project's test command from \`CLAUDE.md\` and the other quality gates listed there. Everything must pass${meta.kind === 'task' ? ` (a gate that **Before the first test** in \`${path.join(PLUGIN_DIR, 'skills', 'wrapup-epic', 'EPIC_KINDS.md')}\` makes \`N/A\` has not failed)` : ''}.
 5. Update \`${PLAN_DIR}/session-handoffs/epic-${meta.id}-implemented.md\` wherever the repair changes what it says (what was built, spec deviations, TOR coverage). Keep its \`## Deferrals\` section and \`Count:\` line truthful. Leave the status sidecar as it is (\`status: Implemented\`).
 6. Commit on the branch, staging files by path: \`fix(epic-${meta.id}): <what was repaired>\`. Do not push and do not merge.
 
@@ -2593,15 +2593,32 @@ class Run {
   }
 
   /**
-   * The declared test directories, when none of them holds a committed file on the checked-out
-   * line: the project has no tests yet (a new project before its first epic), so a failing test
-   * command there says nothing about the code. Null once any test file is committed.
+   * The declared test directories, when none of them holds a committed file at any of `revs` (the
+   * checked-out line by default): the project has no tests yet (a new project before its first epic),
+   * so a failing test command there says nothing about the code. Null once any test file is committed.
+   * The repository root as a test directory (Go: `.`) holds other files too: there only test-named ones count.
    */
-  noTestsYet() {
+  noTestsYet(revs = ['HEAD']) {
     const declared = this.config.testDirs?.length ? this.config.testDirs : this.pre?.testDirs?.length ? this.pre.testDirs : readProjectFacts(this.clone).testDirs;
     const dirs = (declared ?? []).map((d) => `${String(d).replace(/\/+$/, '')}/`);
     if (!dirs.length) return null;
-    return gitRun(this.clone, 'ls-files', '--', ...dirs).out.trim() ? null : dirs;
+    const root = dirs.some((d) => /^(\.\/)+$/.test(d)); const rest = dirs.filter((d) => !/^(\.\/)+$/.test(d));
+    const files = (rev, ...paths) => gitRun(this.clone, 'ls-tree', '-r', '--name-only', rev, '--', ...paths).out.split('\n').filter(Boolean);
+    const held = (rev) => (rest.length > 0 && files(rev, ...rest).length > 0) || (root && files(rev).some((f) => !/^(docs|\.[^/]+)\//.test(f) && testNamed(f)));
+    return revs.some(held) ? null : dirs;
+  }
+
+  /**
+   * wrapup-epic's **Before the first test** (EPIC_KINDS.md): a task epic (a CI pipeline, say) built before the project has
+   * any test, on the line it was cut from (`from`) and in its own work (`to`), has no suite to hold it to. Never a
+   * platform check, a walking skeleton or an epic with requirements. Returns the empty test directories, or null.
+   */
+  taskBeforeTests(e, from, to) {
+    const m = this.meta(e);
+    if (m.kind !== 'task' || m.platform || m.skeleton) return null;
+    const dirs = this.noTestsYet([from, to]);
+    if (dirs) this.log(`${e.id}: no test files under ${dirs.join(' ')} yet: the tests are not run for this task epic`);
+    return dirs;
   }
 
   /**
@@ -3620,7 +3637,8 @@ class Run {
     add('traceability', untraced.length === 0, untraced.length ? { missingFromTests: untraced, testDirs: dirs } : `${anchors.length} anchors found under ${dirs.join(' ')}${amended.length ? ` (after the owner's approved amendment of ${amended.join(', ')})` : ''}`);
 
     if (status === '' && this.currentBranch() === b) {
-      const { t, retried } = this.buildTests(e, `check-build-${e.attempts?.checkBuild ?? 1}`);
+      const noTests = this.taskBeforeTests(e, this.g('merge-base', dev, b), b);
+      const { t, retried } = noTests ? { t: { pass: true, skips: null } } : this.buildTests(e, `check-build-${e.attempts?.checkBuild ?? 1}`);
       const base = this.state.baseSkips;
       // A deferred requirement keeps its test, skipped with the reason `Deferred: <TOR>` (start-epic's rule): those skips, and no others, are allowed.
       const skipLines = (marker) => gitRun(this.clone, 'grep', '-h', '-F', marker, b, '--', ...dirs).out.split('\n').filter((l) => l.trim() && !/^\s*(\/\/|#|\*|\/\*|--)/.test(l)).length; // the marker in a skip reason, not in a comment beside it
@@ -3628,9 +3646,10 @@ class Run {
       // (`Deferred: <TOR> on <platform>`, its handoff's Platform differences): the final check decides them.
       const deferSkips = (deferOk ? rows.reduce((n, tor) => n + skipLines(`Deferred: ${tor}`), 0) : 0) + (m.checked ?? []).reduce((n, tor) => n + skipLines(`Deferred: ${tor} on `), 0);
       // A count nobody can read does not fail the check (a false park costs more), but it is never silent (cause 16).
-      const unread = t.pass && t.skips === null;
+      const unread = !noTests && t.pass && t.skips === null;
       if (unread) this.skipsUnread();
-      add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(unread ? { skipsUnread: true } : {}), ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
+      if (noTests) add('tests-green', true, { skipped: `no test files under ${noTests.join(' ')} yet` });
+      else add('tests-green', t.pass && (t.skips === null || base == null || t.skips <= base + deferSkips), { exit: t.code, timedOut: t.timedOut, skips: t.skips, baseSkips: base ?? null, ...(unread ? { skipsUnread: true } : {}), ...(deferSkips ? { skipsAllowedForDeferrals: deferSkips } : {}), tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal', r.pass, r.evidence); }
     } else add('tests-green', false, 'not run: the working tree is not a clean checkout of the branch');
 
@@ -4279,8 +4298,10 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
 
     if (this.currentBranch() !== dev && !this.dirty()) this.g('checkout', '-q', dev);
     if (this.currentBranch() === dev && !this.dirty()) {
-      const { t, retried } = this.mergedTests(e);
-      add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
+      const noTests = this.taskBeforeTests(e, e.preVerify.developSha, dev);
+      const { t, retried } = noTests ? { t: { pass: true, skips: null } } : this.mergedTests(e);
+      if (noTests) { add('tests-green-on-integration', true, { skipped: `no test files under ${noTests.join(' ')} yet` }); this.state.testsNotRun = [...(this.state.testsNotRun ?? []).filter((x) => x.epic !== e.id), { epic: e.id, testDirs: noTests }]; }
+      else add('tests-green-on-integration', t.pass, { exit: t.code, timedOut: t.timedOut, skips: t.skips, tail: t.pass ? undefined : t.tail, ...(retried ? { retried } : {}), ...(t.cached ? { notRun: t.cached } : {}) });
       if (m.retires?.length) { const r = this.removalCheck(m.retires); add('removal-on-integration', r.pass, r.evidence); }
       if (m.checkTargets?.length) { const r = this.checksRecorded(e); add('checks-recorded', r.pass, r.evidence); }
       if (t.pass && t.skips !== null) this.state.baseSkips = t.skips;
@@ -5099,9 +5120,9 @@ ${r.err}`)) notes.push(`the run command (${cmd}) did not start cleanly${r.timedO
             const env = this.prepareEnv();
             if (!env.pass) { this.stopReason = 'setup failed'; this.state.setupFailed = { before: e.id, step: env.step, problems: env.problems, command: env.setup.command, exit: env.setup.code ?? null, timedOut: env.setup.timedOut ?? false, couldNotRun: env.setup.couldNotRun ?? false, tail: env.setup.tail ?? null }; this.log(`setup failed (${env.step}) on ${integration}; stopping the run`); break; }
           }
-          // A project with no tests yet has no base to be red: the first epic's own checks run the tests.
+          // A project with no tests yet has no base to be red: the epic's own checks run the tests (`taskBeforeTests`: not a task epic's, until there are any).
           const noTests = this.noTestsYet();
-          if (noTests) { this.state.baseEmpty = { before: e.id, testDirs: noTests }; this.log(`no test files under ${noTests.join(' ')} on ${integration} yet: the base test run is skipped; ${e.id}'s own checks run the tests`); }
+          if (noTests) { this.state.baseEmpty = { before: e.id, testDirs: noTests }; this.log(`no test files under ${noTests.join(' ')} on ${integration} yet: the base test run is skipped; the first epic that adds tests must leave them passing`); }
           const { t, tries } = noTests ? { t: { pass: true, skips: null } } : this.baseCheck(e, integration);
           if (!t.pass) { this.stopReason = 'base red'; this.state.baseRed = { before: e.id, exit: t.code, timedOut: t.timedOut, couldNotRun: t.couldNotRun, ms: t.ms, sleptSec: t.sleptSec, tries, tail: t.tail }; this.log(`base red: \`${cfg.testCommand}\` fails on ${integration} (exit ${t.code}); stopping the run`); break; }
           if (t.skips != null) this.state.baseSkips = t.skips; // the last count read: a run whose output had none keeps it

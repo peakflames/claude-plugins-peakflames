@@ -314,7 +314,9 @@ ahead of the first middle step; omit it for every other epic:
 > tell the user it needs a requirement first (`/peak-workflow:capture-requirements`, then
 > `/peak-workflow:add`, or `/peak-workflow:plan-project` when the product has no plan yet). Every live requirement's tests are this epic's regression floor: the
 > full test suite passes at the end (in a platform check, with a recorded Platform difference's
-> tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). Done When
+> tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). On a project with
+> no tests yet, **Before the first test** in `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/EPIC_KINDS.md`
+> says which quality gates are `N/A`; read it before running any gate. Done When
 > items: <done-when-items>
 
 **Platform check (platform checks only).** Add this as the first middle step of a platform check:
@@ -477,7 +479,7 @@ Middle step example:
      errors, brand audit if UI, and for a UI epic the UX Baseline check — every active line of
      the UX Baseline section, exactly as `/peak-workflow:wrapup-epic` Step 1.3 lists them in
      `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/ACCESS_AND_UX_CHECKS.md`).
-     Report each gate as PASS / FAIL / CANNOT VERIFY. On a web or static-SPA project, before
+     Report each gate as PASS / FAIL / CANNOT VERIFY (a task epic also `N/A`, as its rule above says). On a web or static-SPA project, before
      `bun run test:e2e`, run `bunx playwright install chromium` (it does nothing when the browser
      is already present); a run failing with *Executable doesn't exist* means run it again and
      continue — a missing browser is not CANNOT VERIFY.

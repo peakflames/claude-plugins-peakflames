@@ -290,7 +290,7 @@ own `--help` gives):
   `**Access rule:** owner-or-permitted-role`, or its Tech Stack records
   `Auth: local accounts now, org SSO deferred`, and this epic touched user data) — see `ACCESS_AND_UX_CHECKS.md`
 - Removal gate (removal epics only) — see `EPIC_KINDS.md`
-- Task gate (task epics only) — see `EPIC_KINDS.md`
+- Task gate (task epics only) — see `EPIC_KINDS.md`; read its **Before the first test** before running any gate
 - Platform check gate (platform checks only) — see `EPIC_KINDS.md`
 - Deferred-value check (walking-skeleton epic only): `grep -nE 'TBD — set by the walking-skeleton epic|— unconfirmed|Board: not chosen|\*\*Not decided yet:\*\*' CLAUDE.md`
   on the feature branch must return nothing. Any hit is a FAIL — the skeleton owns resolving
