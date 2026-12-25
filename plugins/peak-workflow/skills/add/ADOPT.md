@@ -66,7 +66,7 @@ item 0's freshness check, so item 1 below reads the current `states`.
    line.`).
 4. **Branch** (in place of Step 6's rule): with the plan suffix, `git checkout -b
    docs/adopt-<id>-<kebab-name>` from the base pulled above, carrying item 1's plan edits with
-   it. Without it, on `develop`, `main` or `master`, the same; on any other branch, write
+   it. Without it, on `develop`, `main` or `master`, the same command from that branch; on any other branch, write
    there. Never `docs/add-…`: capture-requirements Add mode uses that
    family.
 5. **Sidecar**: Step 7 item 2's file with `status: Complete`, `owner:` `git config user.name`,

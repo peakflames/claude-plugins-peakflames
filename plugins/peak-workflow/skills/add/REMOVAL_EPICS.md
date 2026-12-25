@@ -12,13 +12,23 @@ removal of something a retire record names, is a **removal epic**. A retire reco
 `removal = "code"` means the code still does what the retired requirements described; the
 removal epic takes it out.
 
-0. **No CR-ID given** (a plain-language removal request): match the description against the
-   `title` and `keywords` of every retire record (the `states` rows of
-   retired requirements name their records in `record`). One match → use it, and item 1's stops
-   apply (it may already have a removal epic); several → ask which. None, and a live requirement
-   states the behavior to take out → stop: `<TOR> — <title> still requires this. Retire it first:
-   /peak-workflow:capture-requirements <TOR>. It then offers the removal epic.` None, and no
-   requirement states it → this is a normal epic, continue at 2.1.
+0. **No CR-ID given** (a plain-language removal request): find its retire record with
+   `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" search <word or "phrase">…` (exit 1 means it found
+   some; use only the `retire` rows that are about this behavior). One match → use it, and item 1's
+   stops apply (it may already have a removal epic); several → ask which. With none, take the first
+   that fits:
+   - The description asks for new behavior and only sounds like a removal ("remove duplicates on
+     import"): a normal epic, continue at 2.1.
+   - Live requirements state the behavior: stop with one `<TOR> — <title> still requires this.` line
+     each, then `Retire them first: /peak-workflow:capture-requirements <TOR> <TOR>… retire — <why>.
+     It then offers the removal epic.`
+   - A live, unassigned requirement already says what must be true once it is gone: a normal epic
+     over that requirement, continue at 2.1.
+   - A user or another system can observe it: stop with `No requirement
+     covers this. First capture what must be true once it is gone (for example "a request for the
+     old export is answered with HTTP 410") with /peak-workflow:capture-requirements on a docs/ branch,
+     then plan it there with /peak-workflow:add <description>.`
+   - Nobody can observe it (dead code, an unused script): a task epic, Step 2.0d.
 1. Read the record (`docs/requirements/changes/*-<7 chars after "CR-">.toml`) and stop, in this
    order, with the matching message (when `$ARGUMENTS` names the ID, do this right after loading
    `states` and `check`, before the rest of Step 1):
@@ -35,8 +45,8 @@ removal epic takes it out.
    - Its `states` row (any retired ID) lists `removal_epics`: `<CR-ID> already has a removal
      epic: <id> (<slug>) — <Name> (<status>). A record gets one removal epic.` (Name and slug from
      the phase index and spec filename, status from the sidecar.) When the request also matches
-     a live requirement that states a removal, add: `<TOR> — reword it as a guard with
-     /peak-workflow:capture-requirements <TOR>.`
+     a live requirement that states a removal, add: `<TOR> — <title> only states a removal:
+     /peak-workflow:capture-requirements <TOR> reword as a guard: <what must stay true>.`
 2. Find the code still doing it: `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" sweep <the
    record's retired IDs>` lists the tests and source citing them (exit 1 means citations were
    found — expected here); add the source paths those tests exercise, found in Step 5.
@@ -48,7 +58,7 @@ removal epic takes it out.
    being absent ("shall be removed", "shall remove X", "X does not exist"): it is dead the day it
    passes. If one exists, leave it out, list it in the Step 8 trace as `N/A — deferred: states a
    removal; reword as a guard` and in the Step 9 summary as **Left out**, and recommend
-   `/peak-workflow:capture-requirements <TOR-ID>`. This skill never writes requirements.
+   `/peak-workflow:capture-requirements <TOR-ID> reword as a guard: <what must stay true>`. This skill never writes requirements.
 4. Continue at Step 2.2 with the guard candidates, then Steps 3–9. The Name is "Remove <what the
    record retired>". Its phase is the one whose capability it removes when that phase still has
    unfinished epics, otherwise the last phase with unfinished epics (none: the last phase). The spec gets the

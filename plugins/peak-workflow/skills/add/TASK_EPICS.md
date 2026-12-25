@@ -40,7 +40,9 @@ picked.
    stands for that epic's live, unwaived requirements, read when the check runs. Stop with the
    matching message on any target that is:
    - not live and not an epic ID: `<target> is neither a live requirement nor an epic.`
-   - owned by no epic, or by an epic that is not Complete (`states` `epic` and that sidecar's
+   - owned by no epic: `<target> is not verified yet: no epic owns it. Plan and finish it first
+     (/peak-workflow:add).`
+   - owned by an epic that is not Complete (`states` `epic` and that sidecar's
      `status:`): `<target> is not verified yet (Epic <id> (<slug>) — <Name> is <status>). A
      platform check re-checks what is already Complete; finish that epic first.`
    - an epic ID with no live, unwaived requirement (a task epic, say): `<target> has no requirement

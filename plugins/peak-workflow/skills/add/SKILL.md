@@ -109,7 +109,7 @@ If no `[issue #<N>]` prefix is present, the source issue number is unknown — s
 
 A request of the form `removal epic for CR-XXXXXXX`, or a description asking to take out something
 the product does: in `${CLAUDE_PLUGIN_ROOT}/skills/add/REMOVAL_EPICS.md`. It continues at Step 2.2,
-or says this is a normal epic.
+or says where the request goes instead.
 
 ### 2.0c: Adopt requirements already built
 
@@ -177,7 +177,7 @@ is valid — continue with `requirements: —`), stop with:
 **Never anchor a removal statement.** On any epic, a requirement satisfied only by code being
 absent ("shall be removed", "shall remove X", "X does not exist") is never an anchor — it is dead
 the day it passes. Leave it out, name it under **Left out** in Step 9, and recommend
-`/peak-workflow:capture-requirements <TOR-ID>` to reword it as a guard.
+`/peak-workflow:capture-requirements <TOR-ID> reword as a guard: <what must stay true>`.
 
 **Supersede successors.** For a confirmed TOR that `states` shows as a successor (a `live: false`
 row lists it in `successors`), run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" sweep
@@ -204,8 +204,8 @@ spec, sidecar, or phase-index change; a Complete epic keeps the IDs it verified.
 
 If every confirmed TOR was dropped or left out, the set is empty (a removal epic
 continues with no anchors) — stop, with one line per TOR:
-- It states a removal: `<TOR> — <title> only states a removal. Reword it as a guard:
-  /peak-workflow:capture-requirements <TOR>.`
+- It states a removal: `<TOR> — <title> only states a removal. Run
+  /peak-workflow:capture-requirements <TOR> reword as a guard: <what must stay true>.`
 - Its owner is Not Started, In Progress, or Paused: `<TOR> — <title> already covers this in Epic <id> (<slug>) —
   <Name> (<status>). Build it there: /peak-workflow:start-epic <id>.`
 - Its owner is Implemented: `<TOR> — <title> is built by Epic <id> (<slug>) — <Name>, which is waiting
@@ -213,7 +213,7 @@ continues with no anchors) — stop, with one line per TOR:
 - Its owner is Complete: `<TOR> — <title> is already built by Epic <id> (<slug>) — <Name>
   (Complete). If it is broken: /peak-workflow:quick-fix <what is wrong>, or, when that is over about
   two hours of work, /peak-workflow:add task — make <TOR> hold again: <what>. To change or retire it:
-  /peak-workflow:capture-requirements <TOR>.`
+  /peak-workflow:capture-requirements <TOR> <what should change, or retire — <why>>.`
 
 **Screens (UI epics, when `ux/screens.md` exists).** A UI epic lists the `S-NN` screens its
 confirmed TORs name in their Given/When — those are its `## Screens` rows in Step 6. A screen
@@ -422,7 +422,7 @@ Show the user what was created:
 - [Task epic only:] **Done When:** {N} items ({k} a person's look)
 - [Platform check only:] **Checks on {system}:** {N} requirements of {owning epics, as `<id> (<slug>) — <Name>`}; run it on a {system} computer
 - [Removal epic only:] **Retires:** {CR-ID} — {record title}; {N} `sweep` citations to delete
-- [When a requirement that states a removal was left out:] **Left out:** TOR-… — states a removal; reword it as a guard with `/peak-workflow:capture-requirements TOR-…`
+- [When a requirement that states a removal was left out:] **Left out:** TOR-… — states a removal; run `/peak-workflow:capture-requirements TOR-… reword as a guard: <what must stay true>`
 - [Adopt request only, when one was left out:] **Left out:** TOR-… — {the reason Step 2.0c item 1 gives}
 
 {Repeat for each epic if multiple were created}
