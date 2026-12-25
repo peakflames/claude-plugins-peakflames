@@ -69,7 +69,8 @@ start-epic's plan follows it too (its self-assessment).
 1. The project has no tests yet when both print nothing (for Go, whose test
    directory is `.`, when neither lists a `*_test.go` file):
    `git ls-files --cached --others --exclude-standard -- <test-directories>` on the epic's branch, and
-   `git ls-tree -r --name-only $(git merge-base <base> HEAD) -- <test-directories>`. Otherwise every
+   `git ls-tree -r --name-only $(git merge-base <base> HEAD) -- <test-directories>`. `<test-directories>` here is
+   what `CLAUDE.md`'s line names on the branch and what it named at that merge base. Otherwise every
    gate counts as usual, so a task epic that adds the first test must pass it.
 2. Wrapup only, when item 1 found no tests: the product may have been started since. If Step 1.1
    item 1a found `<base>` behind origin, run `git fetch origin <base>:<base>`. If `<base>` now holds a

@@ -68,7 +68,8 @@ picked.
    project has no tests yet and the epic depends on no epic that brings them, no item may need the tests
    to run, nor, with no code yet, the build or lint: check what the work itself leaves (the workflow
    file passes its linter, it runs each build, lint and test command of `CLAUDE.md`'s Verification &
-   Quality Gates that is not still `TBD`), and make the line
+   Quality Gates that is not still `TBD`; the Description names each one that is, for the walking
+   skeleton to add), and make the line
    `After pushing: once the first code and tests are pushed too, <what to check>`. A platform check starts from:
    - `The tests citing the checked requirements pass on <system> (or are skipped there as a difference wrapup leaves for later): the files git grep -l <TOR> finds under the test directories, run with the Tests command (command)`
    - `The quality gates in CLAUDE.md pass on <system> (command)`
