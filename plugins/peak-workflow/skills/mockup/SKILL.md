@@ -326,6 +326,7 @@ now land on another screen. Keep its row, so the ID is never reused: set **Purpo
 `retired {date} — {reason}` (add `— superseded by {S-NN}` when another screen took over its
 steps), **Wireframe** and **Serves** to `—`. Delete its `## States` block, its flow nodes, and
 its wireframe file. A screen only some steps left is **modified**, not removed.
+A withdrawn scenario's `## Flows` block goes too, even when its screens stay.
 
 ---
 

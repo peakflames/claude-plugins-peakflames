@@ -179,7 +179,7 @@ Glob `docs/implementation-plan/status/epic-*.md` and read every sidecar. For eac
 
 An epic's `status:` and `owner:` move on its feature branch until it merges. For every sidecar
 that is not Complete and whose unmerged `feature/epic-<id>-*` branch exists locally or, failing that,
-on origin (`git branch -a --list '*feature/epic-<id>-*'`), read `status:`, `owner:`, and `handoff:`
+on origin (`git branch -a --list '*feature/epic-<id>-*'`), read `status:`, `owner:`, `implemented:`, and `handoff:`
 from that branch instead (`git show <branch>:docs/implementation-plan/status/epic-<id>.md`) —
 so an epic started or paused there shows as In Progress or Paused (never Ready to Start), and
 Step 5 can flag a stale pause. Requirement states (Step 1.5) still reflect the base, so that
@@ -255,7 +255,7 @@ Skip this step when Step 1.5 was skipped or failed. Everything below reads `stat
      `unapproved_change`. Later work may be built on it, so it comes first. Read the record
      (`docs/requirements/changes/*.toml` whose `id` is `unapproved_change.record`) and show, in
      full, how the requirement read (the record's `text`) and how it reads now
-     (`tor-lifecycle text <TOR>`), with the record's `reason`. What clears it: the owner runs
+     (`sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" text <TOR>`), with the record's `reason`. What clears it: the owner runs
      `/peak-workflow:capture-requirements <TOR>`, which shows both texts again and asks whether
      to keep the correction or change it.
    - **Nobody has seen it working** — every live row with `not_observed`, grouped by `epic`. It

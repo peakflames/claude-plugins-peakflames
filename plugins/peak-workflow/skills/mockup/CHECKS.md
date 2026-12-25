@@ -14,10 +14,10 @@ Before the self-check, verify:
   except a brownfield step Step 7 item 1 may not split, which names both.
 - [ ] Every screen in `ux/screens.md` appears in at least one flow (rows marked `retired …`
   and the Application menu and Window rows are exempt).
-- [ ] Every data-bearing screen lists all four states in `ux/screens.md` **and** its wireframe
+- [ ] Every data-bearing screen not marked `retired …` lists all four states in `ux/screens.md` **and** its wireframe
   has all four `section.state` blocks with matching copy.
 - [ ] Every primary action names a control with its visible text, and the same text appears in
-  the wireframe (the Application menu and Window rows have none). The rewritten ConOps step names the action, not the text.
+  the wireframe (the Application menu, Window and `retired …` rows have none). The rewritten ConOps step names the action, not the text.
 - [ ] Every path in the `Wireframe` column of `ux/screens.md` exists under
   `docs/product-vision-planning/ux/` (`wireframes/S-NN-<kebab-name>.html`), and every file in
   `wireframes/` **except `index.html`** appears in that column. Only the Application menu and

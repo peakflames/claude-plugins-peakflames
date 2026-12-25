@@ -157,7 +157,7 @@ what they run against, test doubles and recorded samples, lint and build checks,
 layout, the developer workflow — stays out of both documents, even as a success criterion or a
 constraint: every line there becomes a requirement candidate in `capture-requirements`. When the
 user raises one, note it for `CLAUDE.md` (its Verification & Quality Gates or Important Reminders
-section) and print it as a hand edit at the end; `discover` never edits `CLAUDE.md`.
+section) and print it as a hand edit at the end; `discover` never edits `CLAUDE.md`, except for Step 4.5's stack update.
 
 ### Phases 1–4
 
