@@ -130,6 +130,8 @@ Interpret the (now prefix-free) description. It may be:
 - Minimal or ambiguous — ask one round of clarifying questions before proceeding
 
 An item that turns out to be what Step 2.0b or 2.0d describes is planned there; the rest go on at 2.2.
+In a batch, a stop anywhere in Step 2 ends that one item only: go on with the others, and name it
+under **Left out** in Step 9.
 
 ### 2.2: Identify Covering TOR IDs
 
@@ -160,9 +162,7 @@ Use `AskUserQuestion`:
 If the user confirms the list, use it. If the user specifies additions or removals, update accordingly.
 
 **If no existing TOR IDs match the description** (except for a removal epic, where an empty set
-is valid — continue with `requirements: —`), inform the user. In a batch, this stop and the one
-for an empty set below end that one epic only: go on with the others, and name it under **Left out**
-in Step 9.
+is valid — continue with `requirements: —`), inform the user:
 > No existing TOR requirements match this description. To add new requirements, run
 > `/peak-workflow:capture-requirements` (brownfield mode) on a `docs/{task-short-name}` branch
 > to derive and approve new TOR IDs, then re-run `/peak-workflow:add` on that same branch
@@ -216,7 +216,7 @@ confirmed TORs name in their Given/When — those are its `## Screens` rows in S
 belongs to exactly one epic. One that another epic has started or finished (its Screens table lists
 it, or its anchors' TORs name it) is not owned here: list it with `extends — <what
 changes>` in the States column so start-epic gets the wireframe; such a row is not ownership. If a
-Not Started epic's Screens table lists it, ask the same Keep / Move
+Not Started epic's Screens table lists it as its own (not an `extends` row), ask the same Keep / Move
 question as for a TOR; on Keep, list it here with `extends — …` too. Never offer Move for an `S-NN`
 the `# Note: reference screen` / `reference screens` line in the first feature file names — those
 are skeleton-owned, so they are always `extends` rows here.
@@ -420,7 +420,7 @@ Show the user what was created:
 - [Adopt request only, when one was left out:] **Left out:** TOR-… — {the reason Step 2.0c item 1 gives}
 
 {Repeat for each epic if multiple were created}
-[When an epic of a batch was not written:] **Left out:** {what was asked} — {why, and the command Step 2.2 names}
+[When an item of a batch was not planned:] **Left out:** {what was asked} — {the message its stop gave}
 
 ### Plan Updated
 - {N} row(s) appended to `docs/implementation-plan/{phase-dir}/index.md`

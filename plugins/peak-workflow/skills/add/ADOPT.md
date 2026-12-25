@@ -20,7 +20,7 @@ TOR IDs before the `—`, the `<what>` after it (the epic's Name), and the plan 
 `${CLAUDE_PLUGIN_ROOT}/skills/doctor/CLEANUP_PLAN_TEMPLATE.md`, plus its **Delegated mode** under
 `continue --all`: it reads the step and the plan's answers from the plan file on the base branch
 and asks none of them again. It is the only form of this skill that commits. Before Step 1's
-loads it checks out and pulls the base as `quick-fix` Step 3 item 2 does, in place of Step 1
+loads it checks out and pulls the base as `quick-fix` Step 3 item 2 (`${CLAUDE_PLUGIN_ROOT}/skills/quick-fix/SKILL.md`) does, in place of Step 1
 item 0's freshness check, so item 1 below reads the current `states`.
 
 1. **Check each TOR** against `states` (Step 1 item 4), and leave out any that fails. Name each
@@ -134,7 +134,7 @@ item 0's freshness check, so item 1 below reads the current `states`.
    ticked and its `Done:` line (`Done: epic <id> (<slug>) — <Name> adopts <TORs>, Complete;
    <verdicts, an operator-observed PASS with `operator-observed: <their words>`>; left out: <TORs
    and reasons | none>`) — with `Refs #N` (or `Closes #N`) per the
-   protocol. Ship it per the plan's ship mode as `quick-fix` Step 4 item 6 does, with this branch:
+   protocol. Ship it per the plan's ship mode as `quick-fix` Step 4 item 6 (its `SKILL.md`) does, with this branch:
    Solo merges `--no-ff` into the base locally and deletes the branch; Team pushes and opens a PR
    (under Delegated mode a push is owner-only: commit, then park it). Finish with the orientation
    block, or the Delegated report. **Without the suffix**, Step 9's "Do NOT commit" ending

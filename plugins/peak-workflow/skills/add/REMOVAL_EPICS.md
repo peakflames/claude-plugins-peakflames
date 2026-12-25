@@ -30,6 +30,8 @@ removal epic takes it out.
      removal epic.`
    - `removal = "none"`: `<CR-ID> retired <TOR-IDs> with nothing left in the code — no removal
      epic is needed.`
+   - `removal = "tests"`: `<CR-ID> retired <TOR-IDs>; only tests still cite them. Clear those with
+     /peak-workflow:quick-fix Clear the citations of <TOR-IDs> retired by <CR-ID>.`
    - Its `states` row (any retired ID) lists `removal_epics`: `<CR-ID> already has a removal
      epic: <id> (<slug>) — <Name> (<status>). A record gets one removal epic.` (Name and slug from
      the phase index and spec filename, status from the sidecar.) When the request also matches

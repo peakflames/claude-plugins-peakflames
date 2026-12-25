@@ -60,7 +60,7 @@ L5) means: read it in the file this table names.
 | `TRACING_STEPS.md` | 3A.5, 3B.4 | any step that runs the traceability sub-agent |
 | `AMEND_MODE.md` | Step 3C | TOR-ID mode; Brownfield 3B.2 for a Disputed requirement (3C step 3) |
 | `REWORD_BATCH_MODE.md` | Step 3D | Reword Batch mode; Add mode for its ship mode |
-| `ADD_MODE.md` | Step 3E | Add mode; an L5 Split or Reword Apply for item 3 (joining an epic) |
+| `ADD_MODE.md` | Step 3E | Add mode; an L5 Split or Reword Apply for item 3 (joining an epic); add's adopt form, for item 3's options |
 | `SUMMARY.md` | Step 4 trace table, Step 7 summaries, 7.1 offers | Steps 4 and 7 |
 | `FEATURE_TEMPLATE.md`, `TRACING_TEMPLATE.md`, `CHANGE_RECORD_TEMPLATE.md`, `REWORD_REVIEW_TEMPLATE.md` | file templates | where a step names them |
 
