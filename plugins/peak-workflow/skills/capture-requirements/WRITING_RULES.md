@@ -94,7 +94,7 @@ How to write the outcome form:
   `S-NN`: a screen is the user's place in the product and changes far less often than its copy.
 - **Assert what the text means, not the text.** `Then the main content region should show an
   empty state saying the user has no projects` — not `should contain visible text "No projects
-  yet"`. Assert on roles and structure where they carry the meaning (role `dialog`, focus on the
+  yet"`. Assert on roles and structure where they carry the meaning (role `alertdialog`, focus on the
   cancel control, `aria-invalid`).
 - **Test data is not copy.** A value the Given creates (`a project named "Q3 Report"`) may appear
   in the Then — the test controls it.

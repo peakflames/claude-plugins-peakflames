@@ -74,6 +74,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **capture-requirements finds committed vision edits** — with no changelog it compared only uncommitted changes; now everything since the requirements last changed.
 - **reverify handles exactly the requirements you name** — each is re-checked, note or not; with none named, every note of the epic is shown.
 - **A task epic can be built before any code exists** — until the project has tests, gates with nothing to run are `N/A`, in autopilot too.
+- **An epic starts only when its dependencies are merged** — with a skeleton's pull request still open, `start-epic` cut the next branch without its code.
+- **status and wrapup-epic name epics that wait for a merge** — they listed them as ready while the branch was unmerged.
+- **A web app without an organization provider gets its first administrator** — the sheet's new `grant-role` command, with a requirement for it; before, nobody could have that role.
+- **setup accepts "just email and password"** — it recorded the organization's sign-in as put off, which planned an epic nobody needed.
+- **The walking skeleton owns the sign-in screens it builds** — a later epic owned them, so they were built without their wireframes.
+- **setup starts version control in a folder that has none** — it skipped the promised first commit, and `discover` then sent people back to setup.
+- **setup records the switch that sets the log level** — the startup-log requirement refers to it.
+- **The delete-confirmation requirement asks for role `alertdialog`** — the example asked for `dialog`, which the wireframes' component does not have.
+- **Pull request bodies come from a file** — inside double quotes the shell ran their backticked text as commands.
 - **autopilot knows a Go project with no tests yet** — with `.` as test directory, any file counted as a test and the base check failed.
 
 ### Documentation

@@ -7,7 +7,7 @@ Read at Step 1.3 when either check applies to this epic, and in R3 for the UX Ba
 ## Step 1.3: Access-control check and UX Baseline check
 
 **Access-control check.** A quality gate, not a code-review note, on any epic that adds or changes
-user data in a project with sign-in — named provider or deferred. Record PASS / FAIL per line with the
+user data in a project with sign-in of any kind. Record PASS / FAIL per line with the
 evidence, and treat a FAIL like any other failed gate — Fix now or Stop, never a Known Issue:
 
 - **No sign-in bypass.** Grep the diff and the auth configuration for a development-only login,

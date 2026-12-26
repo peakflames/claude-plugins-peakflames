@@ -58,6 +58,8 @@ every one has a correct answer for the project type.
      (e.g. `Debug / Information / Warning / Error` for `Microsoft.Extensions.Logging`, `debug /
      info / warn / error` for Pino and electron-log)
    - Format — `structured JSON` / `key=value` / `human-readable plain text`
+   - Level set by — the one switch that changes the level: the `LOG_LEVEL` env var by default;
+     Embedded, `TBD — set by the walking-skeleton epic`; Static SPA, `N/A — fixed in the build`
    - Configured at — a file path
    - Web app / Service on the web sheet: Pino, structured JSON to stdout, level from a
      `LOG_LEVEL` env var, configured in `apps/api/src/logger.ts` and reused by `hono-pino`. The
@@ -65,8 +67,8 @@ every one has a correct answer for the project type.
      text line; write the example in that form.
    - Any stack **not** on a sheet (e.g. a .NET service): the toolchain table's *Logging* column.
      Never write a sheet's logger path for a project that did not take the sheet.
-   - CLI tool / Library default: human-readable plain text to stderr, level from a `--verbose`
-     flag or a `LOG_LEVEL` env var, configured in the entry-point module.
+   - CLI tool / Library default: human-readable plain text to stderr, configured in the file the
+     toolchain table names (none there: the entry-point module).
    - Embedded default: human-readable plain text on the debug or serial console, configured at
      `TBD — set by the walking-skeleton epic`.
    - Static SPA default: the browser `console` — there is nowhere to ship logs to. Declare the
@@ -125,6 +127,7 @@ includes the tool name and semantic version, in the Logging format below [plain 
 **Logging convention:**
 - Levels: [DEBUG / INFO / WARN / ERROR — adjust to project's chosen set]
 - Format: [structured JSON / key=value / human-readable plain text]
+- Level set by: [`LOG_LEVEL` env var — or the project's own switch]
 - Configured at: [file path]
 
 **Exit code convention:** [CLI / Hybrid — list codes; Embedded: `N/A — firmware does not exit`; otherwise: `N/A — not a CLI`]

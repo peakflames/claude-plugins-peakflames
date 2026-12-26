@@ -1,6 +1,6 @@
 # PR Body Template — `/peak-workflow:wrapup-epic` team mode
 
-Used by Step 5b. Pass the populated template to `gh pr create --body`. Use literal Unicode
+Used by Step 5b. Write the populated template to a file and pass it to `gh pr create --body-file`. Use literal Unicode
 ✅ ⚠️ 🔧 ❌ in the Highlights list — not shortcodes, which don't render in GitHub markdown.
 
 The "What Was Built" content is **already in memory** from Step 2.1's handoff write — reuse

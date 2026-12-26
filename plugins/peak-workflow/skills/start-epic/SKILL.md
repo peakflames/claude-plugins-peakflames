@@ -83,7 +83,7 @@ Follow these steps exactly:
 ## Step 1: Load Context
 
 1. Use the project's `CLAUDE.md` content already loaded in your system context. Do not re-read it via the `Read` tool — it is injected into every conversation turn.
-2. Locate the epic's phase index: run `grep -rl "epic-<id>" docs/implementation-plan/phase-*/index.md` to find which phase index contains this epic. Read that phase index to get the epic's row (name, dependencies). For each dependency ID listed, read `docs/implementation-plan/status/epic-<dep-id>.md` to capture the dependency's status.
+2. Locate the epic's phase index: run `grep -rl "epic-<id>" docs/implementation-plan/phase-*/index.md` to find which phase index contains this epic. Read that phase index to get the epic's row (name, dependencies).
 3. Identify which phase and file corresponds to Epic <id>
 4. Read the epic spec file (e.g., `docs/implementation-plan/phase-N-*/epic-<id>-*.md`).
 4a. **Load TOR Requirements.** Read the epic's sidecar (`docs/implementation-plan/status/epic-<id>.md`,
@@ -246,7 +246,7 @@ Proceed with the implementation, using git history and the current codebase to d
 
 ## Step 2: Verify Prerequisites
 
-Check the epic's Dependencies section (from the phase index row loaded in Step 1). For each prerequisite epic, verify that `docs/implementation-plan/status/epic-<dep-id>.md` has `status: Implemented` or `status: Complete` (both mean the code exists). If any dependency is not met, inform the user and suggest which epic to start instead.
+Step 3 cuts the branch from `<base>`, so what this epic builds on must be there. For each dependency in its phase index row, `git show <base>:docs/implementation-plan/status/epic-<dep-id>.md` must say `status: Implemented` or `status: Complete`. One that says so only on an unmerged branch: stop, its branch or PR has to be merged first. If any is not met, inform the user and suggest which epic to start instead.
 
 **Walking skeleton — build rules.** On a spec with `**Walking skeleton:** yes` (or phase 1's first epic that is not a task epic, with no dependencies), read
 `${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` before planning; the plan follows it.

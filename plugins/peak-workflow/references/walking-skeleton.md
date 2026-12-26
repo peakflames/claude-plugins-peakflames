@@ -86,8 +86,12 @@ skeleton must:
 - When `CLAUDE.md`'s `**Product shape:**` block records `**Access rule:** owner-or-permitted-role`
   (every sign-in project), the skeleton owns: the sheet's auth layer with sign-in working for real
   (no placeholder identity, no anonymous fallback, no header-asserted user), an owner column on
-  every table, one **owner-or-permitted-role** access rule that every route calls, and the role
-  field plus the roles named in `CLAUDE.md` when the roles follow-up was yes. A **named** provider
+  every table, one **owner-or-permitted-role** access rule that every route calls, the role
+  field plus the roles named in `CLAUDE.md` when the roles follow-up was yes, and the way the first
+  account gets its role (web sheet 6.9). It also owns the screens that sign-in needs (Sign In, and
+  sign-up, verification and password reset where `ux/screens.md` has them), and anchors the TORs
+  that name those screens or that this work satisfies: an unauthenticated request is rejected, how
+  the first account gets its role, the named provider's round trip. A **named** provider
   is configured in the skeleton too (unless a later epic that waited for this decision owns the provider's sign-in requirement, its Description citing the decision in `docs/design-notes.md`: then leave the provider and the checklist below to it), with tests signing in through the email-and-password helper,
   in the audience mode `CLAUDE.md` records (org-only or mixed). The skeleton plan includes a plain
   checklist for the person who administers the provider — create the OAuth client, register the

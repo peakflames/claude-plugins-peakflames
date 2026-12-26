@@ -187,7 +187,7 @@ Scenario: [TOR-01-{XXXXXXX}] The application shall identify an invalid form fiel
 Scenario: [TOR-01-{XXXXXXX}] The application shall require confirmation before deleting a record, with cancel as the safe default
     Given the Projects List (S-01) lists a project named "Q3 Report"
     When the user starts to delete "Q3 Report"
-    Then a dialog with role "dialog" and aria-modal="true" should be visible asking to confirm deleting "Q3 Report"
+    Then a dialog with role "alertdialog" should be visible asking to confirm deleting "Q3 Report"
     And focus should be on the dialog's cancel control
 
 Scenario: [TOR-01-{XXXXXXX}] The application shall focus the running instance when launched a second time

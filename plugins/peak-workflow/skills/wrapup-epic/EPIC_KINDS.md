@@ -114,10 +114,11 @@ with options `["Fix now", "Leave it for later — ship with the failure recorded
   stays verified where its owner verified it. When the project is on GitHub (`gh repo view`
   succeeds) and this session is not under autopilot (`AUTOPILOT_SCRATCH` is unset), ask
   `"Open a GitHub issue for <TOR> failing on <platform>?"` with `["Open an issue", "No issue"]`.
-  On **Open an issue**, run `gh issue create --title "<TOR> fails on <platform>: <what differs, short>"
-  --body "<the requirement's title and Given/When/Then, what differs and the evidence, that its
-  tests are skipped on <platform> with Deferred: <TOR> on <platform> (the fix switches them back
-  on), and: found by platform check <id> (<slug>) — <Name>>"` and keep its number `#<N>`: the recorded reason ends
+  On **Open an issue**, write its body to a temporary file outside the repository: the
+  requirement's title and Given/When/Then, what differs and the evidence, that its tests are
+  skipped on `<platform>` with `Deferred: <TOR> on <platform>` (the fix switches them back on), and
+  `found by platform check <id> (<slug>) — <Name>`. Run `gh issue create --title "<TOR> fails on
+  <platform>: <what differs, short>" --body-file <body-file>` and keep its number `#<N>`: the recorded reason ends
   `(#<N>)`. Otherwise (no issue, not on GitHub, or under autopilot) it ends `(no issue yet)`.
 - **Stop** — the epic verdict is FAIL; nothing is recorded. When the requirement itself is what is
   wrong on `<platform>` (a rule that cannot hold there), say the next step is

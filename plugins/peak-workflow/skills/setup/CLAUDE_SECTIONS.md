@@ -78,7 +78,7 @@ makes them inapplicable.
 ```
 
 **Sign-in projects only** — when the `**Product shape:**` block records
-`**Access rule:** owner-or-permitted-role` (every sign-in "yes", named provider or deferred), append
+`**Access rule:** owner-or-permitted-role` (every sign-in "yes"), append
 these reminders verbatim. Add them whenever the project enters that state, including when a later
 shape change introduces it through `/peak-workflow:discover` Step 4.5 — not only on this first
 run:
@@ -187,6 +187,8 @@ confirmation**:
   project toward. For Embedded, add the board's datasheet or vendor SDK once named.
 - The confirmation invites, in one clause, any existing documents, designs, or links the user
   already has. Record what they give; ask nothing further.
+- With no sheet and nothing given, write *"None yet — add documents, designs and links here as they
+  appear."*; like the Important Reminders line above, it counts as populated.
 
 **Git Workflow** (if missing) — **default, no questions.** Write these plugin conventions:
 - *Base branch:* `develop`, always — solo projects included. Epic, docs, and quick-fix branches

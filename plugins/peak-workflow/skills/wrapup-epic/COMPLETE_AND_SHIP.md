@@ -84,7 +84,7 @@ Your goal is to help the user decide what to work on next. Glob `docs/implementa
 
 ### Step 3.1: What's Now Unblocked
 
-List any epics whose dependencies are now fully satisfied thanks to this epic's completion. For each, include:
+List any epics whose dependencies are now fully satisfied thanks to this epic's completion, and say that they can start once this epic's branch is merged into the base (Step 5; in team mode, when its PR is merged). For each, include:
 - Epic ID and name
 - Its dependencies (and whether they're all met)
 - A one-line summary of what it involves
@@ -209,9 +209,9 @@ be made by the user every invocation.
 1. Note the current feature branch name.
 2. Detect the base branch: run `git branch --list develop main master` and prefer `develop` if it exists, then `main`, then `master`.
 3. `git push -u origin <branch>`
-4. `gh pr create --base <base-branch> --title "epic(<id>): <epic name>" --body "<body>"`
+4. Write the body to a temporary file outside the repository (in quotes, the shell would run its backticks), then `gh pr create --base <base-branch> --title "epic(<id>): <epic name>" --body-file <body-file>`
 
-   The body follows the template at `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/PR_BODY_TEMPLATE.md`. Read that file once, copy its template body verbatim into the `--body` argument, and substitute placeholders from the Step 1.5 verification report and the Step 2.0 manual-verification disclosure. Reuse the "What Was Built" content **already in memory** from Step 2.1 — do not re-read the handoff file from disk.
+   The body follows the template at `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/PR_BODY_TEMPLATE.md`. Read that file once, copy its template body verbatim into the file, and substitute placeholders from the Step 1.5 verification report and the Step 2.0 manual-verification disclosure. Reuse the "What Was Built" content **already in memory** from Step 2.1 — do not re-read the handoff file from disk.
 
    The issue-link line is driven by the spec's `**Source:** Issue #<N>` header captured in Step 1.1 item 4 and by the Step 1.5 Deferrals **waived count** (`W`). If no source issue is known, omit the line entirely (existing integer-IDed epics without a `Source:` line render cleanly this way). If `W` is 0, write `Closes #<N>` — rows marked `FIXED DURING WRAPUP` are delivered and do not block closing. If `W` is greater than 0, write `Refs #<N>` — a waived TOR means the issue's requirement is not fully delivered, so merging must not auto-close it. Only the PR body may close the issue; the start-epic and wrapup commits always use `Refs`.
 
@@ -228,3 +228,4 @@ be made by the user every invocation.
 7. Do **NOT** delete the feature branch. GitHub auto-delete (if enabled) or manual cleanup handles it after merge.
 8. Report to the user:
    > PR opened: `<url>`. Feature branch `<branch>` pushed. Await review; do not merge locally.
+   > The epics it unblocks can start once the PR is merged.

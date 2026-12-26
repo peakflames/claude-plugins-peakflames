@@ -19,7 +19,7 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
 ## Step 1 items 0–0e
 
 0. **Sign-in projects.** If `CLAUDE.md`'s `**Product shape:**` block records
-   `**Access rule:** owner-or-permitted-role` (named provider or deferred), write, and require, the
+   `**Access rule:** owner-or-permitted-role` (whatever the sign-in), write, and require, the
    access TORs: a person sees only the records they own or their role grants (including never
    seeing another person's identity inside a shared count or summary), an unauthenticated
    request is rejected, and each declared role can do exactly what `CLAUDE.md` says it may.
@@ -27,6 +27,11 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
      lands the person in the product with their role). Automated tests sign in through the
      email-and-password test helper; tag the round-trip TOR `# Verification: operator-observed`
      (item 0c) so `wrapup-epic` asks for the observation instead of failing it.
+   - **The first account with a role** — roles are declared, and signing in grants none of them
+     (email and password only, deferred, or a provider that says nothing about roles): changing a
+     role needs someone who already has one, so write one TOR for how the first such account gets
+     it. On the web sheet, whoever runs the server grants it from the command line (*"The tool shall
+     give an existing account the coordinator role when the operator grants it on the server"*).
    - **Deferred** — Tech Stack records `Auth: local accounts now, org SSO deferred`: the identity
      provider is not built yet. Do **not** write TORs whose Then clause depends on it — SSO
      redirects, directory-sourced role claims, account provisioning or deprovisioning, MFA, or
