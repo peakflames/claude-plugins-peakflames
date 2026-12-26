@@ -16,6 +16,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.12.0] — 2026-12-26
+
+### Added
+
+- **Bundles `peak-media` v0.5.0** — every skill starts with standing rules: re-read after compaction, progress as it goes, a closing recap. See the [peak-media changelog](plugins/peak-media/CHANGELOG.md).
+
+### Changed
+
+- **Bundles `peak-workflow` v3.6.0** — large skills split into files, standing rules in every skill, `wrapup-epic` held to its verifier model. See the [peak-workflow changelog](plugins/peak-workflow/CHANGELOG.md).
+
+### Fixed
+
+- **Bundles `peak-workflow` v3.6.0** — epics start only on merged dependencies; web apps with local accounts get a first administrator; task epics work before any code.
+
 ## [1.11.0] — 2026-12-14
 
 ### Added
