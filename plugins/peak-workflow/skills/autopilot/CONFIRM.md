@@ -52,7 +52,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    against this launch.
 
    **Set up for you:** <one line: what Step 1 item 5 saved, in plain words>. Autopilot's copy of your
-   project builds and passes your tests. <in `dry-run` mode, instead: Autopilot's copy was not tried: this is a dry run.>
+   project builds and passes your tests. <in `dry-run` mode, instead: Autopilot's copy was not tried: this is a dry run.> <when the proof's `tests.skipped` is set, instead: what Step 1 item 5d says>
 
    **Models:** <step> <model> (<effort>) for plan, build, review and final check. Tell me to change one.
 
@@ -83,7 +83,7 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
      that do not depend on it keep building"; `stop` — as in the shape above; `continue` —
      "an epic that needs you is set aside and independent ones carry on".
    - "Needs you" holds: a real scope risk (Step 1 item 7); a quality gate that does not pass
-     in the copy; modified tracked files that will not be part of the run; an end time too
+     in the copy (but see Step 1 item 5d for a project with no tests yet); modified tracked files that will not be part of the run; an end time too
      near (when the time left is less than the `plan` + `build` + `verify` caps of one epic,
      say "The end time is <time>, which may not be enough for even the first epic" — the
      owner changes it with `Change the queue or limits`); a `claudeBin` other than `claude`
@@ -168,7 +168,8 @@ Contents: 1 Proposed queue (The queue from last time) · 2 Show the run (Details
    session, and autopilot trusts it: what it recommends for something it found (fix it now,
    leave it as is, or stop) is taken without asking, whatever the size and whatever file it
    touches, including a test it brings back in line with the requirement. Autopilot still checks
-   for itself that the tests pass on the merged result, that every requirement is named by a
+   for itself that the tests pass on the merged result (a task epic is spared while the
+   project has no tests), that every requirement is named by a
    test and recorded as verified, and that no requirement file changed outside an amendment.
    Add one sentence to the question text: "Fixes the final check makes are listed at the end."
    There is nothing to turn on or off.

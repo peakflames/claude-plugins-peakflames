@@ -132,7 +132,7 @@ export function collectReport(runDir) {
 
   const report = {
     run: s.run, name: runName, ended: s.endedAt ?? null, status: s.status, stoppedBecause: s.stoppedBecause ?? null, integration: s.integration, workspace, clone, startSha: s.startSha ?? null,
-    spentUsd: s.spentUsd ?? 0, budgetUsd: s.runBudgetUsd ?? config.runBudgetUsd ?? null, testCommand: s.testCommand ?? config.testCommand ?? null, baseRed: s.baseRed ?? null, baseRetried: s.baseRetried ?? [], mergeRetried: s.mergeRetried ?? [], buildRetried: s.buildRetried ?? [], setupFailed: s.setupFailed ?? null,
+    spentUsd: s.spentUsd ?? 0, budgetUsd: s.runBudgetUsd ?? config.runBudgetUsd ?? null, testCommand: s.testCommand ?? config.testCommand ?? null, baseRed: s.baseRed ?? null, baseRetried: s.baseRetried ?? [], mergeRetried: s.mergeRetried ?? [], buildRetried: s.buildRetried ?? [], testsNotRun: s.testsNotRun ?? [], setupFailed: s.setupFailed ?? null,
     realSpend: typeof s.realSpend === 'boolean' ? s.realSpend : null, attended: typeof s.attended === 'boolean' ? s.attended : null, mode: isProvisional(s.mode) ? 'provisional' : 'full', driverVersion: s.driverVersion ?? null, sync: s.sync ?? null, leftovers: s.leftovers ?? [], stoppedOnPark: s.stoppedOnPark ?? null, epics, gates, referee,
   };
   // Sessions stopped before they wrote their result line: their cost is an estimate from the tokens their messages used.
@@ -429,6 +429,7 @@ export function renderReport(r) {
   for (const l of (r.leftovers ?? []).filter((x) => x.stash)) L.push(`A session put work in a stash and did not restore it (${l.why}); kept at \`${l.ref}\`. Nothing is lost.`);
   for (const b of r.baseRetried ?? []) L.push(`Your project's own tests failed once on \`${r.integration}\` before ${b.before} and passed when run again: a flaky test${sleptWords(b.tries) ? `, or ${sleptWords(b.tries)}` : ''}. It may stop a later run; whoever maintains the tests can make it steady.`);
   for (const x of r.mergeRetried ?? []) L.push(`The tests failed once after ${x.epic} was merged and passed when run again${sleptWords(x.tries) ? `; ${sleptWords(x.tries)}` : ''}: a flaky test, or a rare fault in that epic's work. What the first try printed is in its \`check-verify\` file.`);
+  for (const x of r.testsNotRun ?? []) L.push(`No tests were run for ${x.epic}: the project had none yet when its merge was checked (${x.testDirs.join(' ')}). It was checked against its own Done When list.`);
   for (const x of r.buildRetried ?? []) L.push(`The tests failed once at ${x.epic}'s build check (${x.step}) and passed when run again${sleptWords(x.tries) ? `; ${sleptWords(x.tries)}` : ''}: a flaky test, so no repair was started. What the first try printed is in its \`${x.step}\` file.`);
 
   L.push(`Real money on outside services: ${r.realSpend === true ? 'you allowed it when a check needs it' : r.realSpend === false ? 'you said not to spend any; what that left unproven is in each verify report under "Not proven for real"' : 'not decided at launch; a session that needs it asks you'}.`);
@@ -603,7 +604,7 @@ export function epicRecord(workspace, epicId) {
     merged: merging ? { run: merging.name, sha, date: merging.q.endedAt ?? null } : null,
     runs: per.map(({ name, rep, e, steps }) => ({
       name, mode: rep.mode, outcome: e.outcome, reason: e.reason, costUsd: e.costUsd, wallMs: e.wallMs, planApprovedBy: e.planApprovedBy, steps,
-      fix: fixedLine(e), thin: thinLines(e), mergeRetried: (rep.mergeRetried ?? []).some((x) => x.epic === epicId),
+      fix: fixedLine(e), thin: thinLines(e), mergeRetried: (rep.mergeRetried ?? []).some((x) => x.epic === epicId), testsNotRun: (rep.testsNotRun ?? []).some((x) => x.epic === epicId),
       findings: (e.audit?.findings ?? []).filter((f) => !f.parks).map((f) => ({ id: f.id ?? null, step: f.step ?? null, severity: f.severity, category: f.category, evidence: f.evidence ?? null, explanation: f.explanation })),
     })),
     gates, testChanges,
@@ -671,7 +672,8 @@ export function renderEpicRecord(rec) {
 
   section('Design choices the requirements didn\'t dictate', (f.derived ?? []).length ? ['The final check\'s list: each choice the code makes that no requirement decides, where it is, and the requirement it serves. For review; none of it stopped the epic.', '', ...f.derived.map((x) => `- ${flat(x)}`)] : []);
 
-  section('Merge', rec.runs.filter((r) => r.mergeRetried).map((r) => `- The tests failed once after the merge in run ${r.name} and passed when run again: a flaky test, or a rare fault in this epic's work.`));
+  section('Merge', [...rec.runs.filter((r) => r.mergeRetried).map((r) => `- The tests failed once after the merge in run ${r.name} and passed when run again: a flaky test, or a rare fault in this epic's work.`),
+    ...rec.runs.filter((r) => r.testsNotRun).map((r) => `- No tests were run after the merge in run ${r.name}: the project had none yet.`)]);
 
   L.push('', '## Evidence', `Every session's log, prompt and picture stays in autopilot's workspace while it exists: \`${rec.workspace}\`, run ${rec.runs.map((r) => r.name).join(', ')}. Nothing from it is copied here.`);
   return L.join('\n') + '\n';

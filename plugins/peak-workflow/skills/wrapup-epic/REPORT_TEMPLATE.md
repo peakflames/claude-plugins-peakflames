@@ -56,7 +56,7 @@ skipped.)
 Done When:
 - <item>: PASS (<evidence>) / FAIL — <what was seen> / NOT OBSERVED
 - No new behavior: PASS / FAIL — <file:line changes what>
-- Regression floor: PASS (full suite) / FAIL
+- Regression floor: PASS (full suite) / FAIL / N/A — no tests yet
 
 ## Platform check (platform checks only — omit otherwise)
 On <platform> (this computer: <uname -s>), re-checking <N> requirement(s) of <owning epic labels>:

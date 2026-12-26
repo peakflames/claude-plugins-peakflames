@@ -82,6 +82,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A walking skeleton always has requirements** — with no baseline ones it takes a few of the main scenario's; before, it could not be started.
 - **capture-requirements finds committed vision edits** — with no changelog it compared only uncommitted changes; now everything since the requirements last changed.
 - **reverify handles exactly the requirements you name** — each is re-checked, note or not; with none named, every note of the epic is shown.
+- **A task epic can be built before any code exists** — until the project has tests, gates with nothing to run are `N/A`, in autopilot too.
+- **autopilot knows a Go project with no tests yet** — with `.` as test directory, any file counted as a test and the base check failed.
 
 ### Documentation
 

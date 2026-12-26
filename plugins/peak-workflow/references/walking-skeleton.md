@@ -14,7 +14,8 @@ manifest lacks it. Name every existing project and file the skeleton will modify
 
 **What a task epic delivers:** when the plan holds a task epic (`kind: task` in its sidecar) from before the
 skeleton, whatever its status, the skeleton leaves that work to it (a CI or deploy workflow, even one
-the sheet ships), and merges its own content into the files that epic added, never writing over them.
+the sheet ships), and merges its own content into the files that epic added, never writing over them; it adds to them
+each command that epic's Description names as still `TBD`, once it sets the value.
 The skeleton's spec Description names each such epic and what it delivers.
 
 A sheet's sample domain (the web sheet's `conversations` / `messages`) is illustrative: the
