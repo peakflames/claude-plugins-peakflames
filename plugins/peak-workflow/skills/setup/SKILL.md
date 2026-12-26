@@ -396,7 +396,7 @@ the Playwright browsers. Other projects skip those installs without comment.
 
 **Unborn-HEAD check:** first run `git rev-parse --is-inside-work-tree`; if it fails, this is
 not a git repository yet: run `git init -b main` (the Step 3 confirmation covers it, as it does the
-commit below). Then, if `git rev-parse --verify HEAD` fails (no commits yet), and the unborn branch is not named `main`
+commit below; when the user struck that line, do neither). Then, if `git rev-parse --verify HEAD` fails (no commits yet), and the unborn branch is not named `main`
 (an older git default is `master`), rename it first with `git symbolic-ref HEAD refs/heads/main` —
 safe, because nothing exists on it yet. Then commit the setup files as
 `chore: initial project setup` on the current branch (`main` by default) so

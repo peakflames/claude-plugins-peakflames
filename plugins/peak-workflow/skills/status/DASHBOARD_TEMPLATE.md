@@ -168,7 +168,7 @@ from the list."]
 
 [One row per ready epic from Step 6. `⚑` marks an epic planned by someone other than you; `—`
 means the spec records no planner.]
-[If none: "No unblocked epics ready to start" — and, when an epic is Not Started that waits for neither a decision nor a merge and has requirements, " — check the dependency graph."]
+[If none: "No unblocked epics ready to start" — and, when no epic is In Progress, Paused, Implemented, or waiting for a merge or a decision, and a Not Started one has requirements, " — check the dependency graph."]
 [Per epic that waits for a merge (Step 6):] Waiting for a merge: <id> (<slug>) — <Name>, until <branch> of <dep-id> (<dep-slug>) is merged into `<base>`.
 [Per epic that waits for a decision (Step 6):] Waiting for a decision: <id> (<slug>) — <Name>: <the decision>. Its spec says what to run once it is made.
 [Per epic with no requirements (Step 6):] No requirements: <id> (<slug>) — <Name>. `/peak-workflow:start-epic <id>` says what to do.
