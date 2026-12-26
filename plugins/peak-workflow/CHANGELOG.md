@@ -76,7 +76,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A task epic can be built before any code exists** — until the project has tests, gates with nothing to run are `N/A`, in autopilot too.
 - **An epic starts only when its dependencies are merged** — with a skeleton's pull request still open, `start-epic` cut the next branch without its code.
 - **status and wrapup-epic name epics that wait for a merge** — they listed them as ready while the branch was unmerged.
-- **A web app with local accounts gets its first administrator** — by the sheet's new `grant-role` command, with a requirement for it; nobody could have that role.
+- **A web app with local accounts gets its first administrator** — from the web sheet's new `grant-role` command, with a requirement for it.
 - **setup accepts "just email and password"** — it recorded the organization's sign-in as put off, which planned an epic nobody needed.
 - **The walking skeleton owns the sign-in screens it builds** — a later epic owned them, so they were built without their wireframes.
 - **setup starts version control in a folder that has none** — it skipped the promised first commit, and `discover` then sent people back to setup.
