@@ -15,6 +15,7 @@
   "baseRetried": [],
   "mergeRetried": [],
   "buildRetried": [],
+  "testsNotRun": [],
   "setupFailed": null,
   "realSpend": null,
   "attended": false,
