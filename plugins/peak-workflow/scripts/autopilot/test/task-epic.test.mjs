@@ -192,8 +192,8 @@ test('a task epic planned before the product is not taken for the walking skelet
 // ---- a task epic built before the project has any code or test (wrapup-epic's **Before the first test**) ----
 
 /** The seed before its first epic, with a CI task epic queued; `tests` keeps the project's own test files. */
-function beforeCode(t, { tests = false } = {}) {
-  const p = makeProject(t, { config: { queue: [TK.id] } });
+function beforeCode(t, { tests = false, config = {} } = {}) {
+  const p = makeProject(t, { config: { queue: [TK.id], ...config } });
   const md = path.join(p.project, 'CLAUDE.md');
   fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replaceAll('`node --test`', '`node --test test/`'));
   if (!tests) git(p.project, 'rm', '-rq', 'test');
@@ -245,6 +245,9 @@ for (const [what, opts, extra] of [
     { do: 'exec', cmd: "sed -e 's|^\\*\\*Test directories:\\*\\*.*|**Test directories:** checks/|' CLAUDE.md > c.tmp && mv c.tmp CLAUDE.md" },
     { do: 'write', path: 'checks/first.test.js', content: "import test from 'node:test';\ntest('red', () => { throw new Error('red'); });\n" }]],
   ['that deletes every test the project had is still held to the tests', { tests: true }, [{ do: 'exec', cmd: 'rm -rf test' }]],
+  // The run still holds the directories it started with (`old/`); the tests are where CLAUDE.md said when the branch was cut.
+  ['that deletes them and moves the Test directories line is held to them too', { tests: true, config: { testDirs: ['old/'] } }, [
+    { do: 'exec', cmd: "rm -rf test && sed -e 's|^\\*\\*Test directories:\\*\\*.*|**Test directories:** spec/|' CLAUDE.md > c.tmp && mv c.tmp CLAUDE.md" }]],
 ]) {
   test(`a task epic ${what}`, async (t) => {
     const p = beforeCode(t, opts);

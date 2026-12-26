@@ -2597,11 +2597,12 @@ class Run {
    * The declared test directories, when none of them holds a committed file at any of `revs` (the
    * checked-out line by default): the project has no tests yet (a new project before its first epic),
    * so a failing test command there says nothing about the code. Null once any test file is committed.
+   * An epic may move the Test directories line during a run: the line as it stands at each of `revs` counts too.
    * Go lists `.`, which holds every other file too, and names its tests: there only a `*_test.go` file counts.
    */
-  noTestsYet(revs = ['HEAD'], more = []) {
+  noTestsYet(revs = ['HEAD']) {
     const declared = this.config.testDirs?.length ? this.config.testDirs : this.pre?.testDirs?.length ? this.pre.testDirs : readProjectFacts(this.clone).testDirs;
-    const dirs = [...new Set([...(declared ?? []), ...more].map((d) => `${String(d).replace(/\/+$/, '')}/`))];
+    const dirs = [...new Set([...(declared ?? []), ...revs.flatMap((rev) => parseTestDirs(gitShow(this.clone, rev, 'CLAUDE.md')))].map((d) => `${String(d).replace(/\/+$/, '')}/`))];
     if (!dirs.length) return null;
     const go = /\bgo test\b/.test(this.config.testCommand ?? '');
     const held = (rev) => dirs.some((d) => gitRun(this.clone, 'ls-tree', '-r', '--name-only', rev, '--', d).out.split('\n').some((x) => (go && d === './' ? x.endsWith('_test.go') : x)));
@@ -2616,8 +2617,7 @@ class Run {
   taskBeforeTests(e, from, to) {
     const m = this.meta(e);
     if (m.kind !== 'task' || m.platform || m.skeleton) return null;
-    // The epic may change the Test directories line itself (its first tests in a new folder): what it lists counts too.
-    const dirs = this.noTestsYet([from, to], parseTestDirs(gitShow(this.clone, to, 'CLAUDE.md')));
+    const dirs = this.noTestsYet([from, to]);
     if (dirs) this.log(`${e.id}: no test files under ${dirs.join(' ')} yet: the tests are not run for this task epic`);
     return dirs;
   }
