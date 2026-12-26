@@ -887,6 +887,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   log.initialize(); // 3. main.log under app.getPath("logs")
+  // LOG_LEVEL is the level switch CLAUDE.md declares; info when unset or unknown
+  const level = (["error", "warn", "info", "debug"] as const).find((l) => l === process.env.LOG_LEVEL) ?? "info";
+  log.transports.file.level = level;
+  log.transports.console.level = level;
   log.info(`${app.getName()} v${app.getVersion()} starting`); // first log line, at startup
 
   void app.whenReady().then(() => {

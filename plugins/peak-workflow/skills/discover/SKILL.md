@@ -430,13 +430,13 @@ merge or push), not to quietly commit on the skill's own initiative.
      End here — the user can commit and re-invoke the push/PR, or re-run this skill, when ready.
    - **Proceed anyway:** continue to step 4, and carry the warning into the Report in step 8.
 4. `git push -u origin <docs-branch>`
-5. Build the PR body:
+5. Write the PR body to a temporary file outside the repository:
    - **Summary:** 2–3 sentences describing what vision and ConOps sections were updated.
    - **What Changed:** bullet list of document sections added or modified.
    - **Traceability:** note that requirements capture (`/peak-workflow:capture-requirements`)
      has not run yet — this PR covers discovery only.
    - Footer: `🤖 Generated via /peak-workflow:discover`
-6. `gh pr create --base <base-branch> --title "docs: <one-line summary of discovery update>" --body "<body>"`
+6. `gh pr create --base <base-branch> --title "docs: <one-line summary of discovery update>" --body-file <body-file>`
 7. Stay on the `docs/` branch. Do NOT run `gh pr merge`.
 8. Report:
    > PR opened: `<url>`. Branch `<docs-branch>` pushed. Await review; do not merge locally.

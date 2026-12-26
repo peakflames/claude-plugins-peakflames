@@ -284,6 +284,7 @@ Decided later by the first epic: none.
 Files (peak-workflow convention): CLAUDE.md, README.md, CHANGELOG.md, docs/architecture.md,
   docs/design-notes.md, docs/requirements/README.md, and the format stamp docs/.peak-workflow.toml.
   When I'm done I'll save these files as the project's first commit.
+  [not a git repository yet: "…I'll put this folder under version control (git) and save …"]
   [existing repository: "When I'm done I'll commit these setup files."]
 
 Does this look right? Say "ok", or tell me anything to change — and mention any existing
@@ -394,14 +395,15 @@ the Playwright browsers. Other projects skip those installs without comment.
 **The setup commit** — every project:
 
 **Unborn-HEAD check:** first run `git rev-parse --is-inside-work-tree`; if it fails, this is
-not a git repository — suggest `git init` and skip the rest of this check. Otherwise, if
-`git rev-parse --verify HEAD` fails (no commits yet), and the unborn branch is not named `main`
+not a git repository yet: run `git init -b main` (the Step 3 confirmation covers it, as it does the
+commit below; when the user struck that line, do neither). Then, if `git rev-parse --verify HEAD` fails (no commits yet), and the unborn branch is not named `main`
 (an older git default is `master`), rename it first with `git symbolic-ref HEAD refs/heads/main` —
 safe, because nothing exists on it yet. Then commit the setup files as
 `chore: initial project setup` on the current branch (`main` by default) so
 `/peak-workflow:discover` can branch from a real base — the Step 3 confirmation already said so
 (*"When I'm done I'll save these files as the project's first commit"*), and accepting it is the
-consent. Stage the files this session wrote or modified by path (never `git add -A`). If the user
+consent. Stage by path (never `git add -A`) the files this session wrote or modified, and any setup
+file an earlier run left untracked. If the user
 declined that line at the confirmation, print: "Commit before running `/peak-workflow:discover` —
 otherwise there is no `develop` branch to merge the docs/ branch back to."
 

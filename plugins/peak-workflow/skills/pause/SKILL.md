@@ -164,7 +164,7 @@ Do NOT push to the remote — leave that for the user to decide.
 ## Step 6: Confirm to User
 
 Tell the user:
-> Epic <id> has been paused and committed. To resume, start a new session and run:
+> Epic <id> has been paused and committed [the user declined the commit: "paused; its changes are not committed yet"]. To resume, start a new session and run:
 > `/peak-workflow:start-epic <id>`
 > 
 > The start command will automatically read the pause handoff and pick up where you left off.

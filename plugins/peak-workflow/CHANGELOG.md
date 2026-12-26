@@ -19,17 +19,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **capture-requirements split by mode** — `SKILL.md` keeps guards, mode chooser and shared steps (485 lines); each mode and rule set is its own file.
-- **wrapup-epic split by phase and path** — `SKILL.md` keeps guards and Phase 1 (481 lines); reverify, epic kinds, checks, report and Phases 2–5 are files.
-- **quick-fix split by path** — `SKILL.md` keeps guards and the main path (382 lines); doctor test batches and the amendment path are files.
-- **doctor split by mode and part** — `SKILL.md` keeps guards, the audit's frame and the report (458 lines); continue mode and each audit part are files.
-- **plan-project split by path** — `SKILL.md` keeps guards and the main path (474 lines); brownfield, removal and task epics, file templates and the summary are files.
-- **setup split by section and step** — `SKILL.md` keeps the questions and confirmation (467 lines); shape questions, section templates, stubs, hygiene, tooling and publishing are files.
-- **autopilot split by step** — `SKILL.md` keeps the rules, the loop and Attend; readiness, confirm, launch, gates, report and the closing screen are files.
-- **add split by request form** — `SKILL.md` keeps the guard and main path; the adopt, removal and task forms and the spec template are files.
-- **mockup split by step** — `SKILL.md` keeps the guards and main path; wireframe rules, the UX changelog, checks and the summary are files.
-- **discover split by mode** — `SKILL.md` keeps the guards, shape re-check and shipping; the greenfield and brownfield interviews with their documents are files.
-- **status's dashboard layout is its own file** — `SKILL.md` keeps every step that loads and computes.
+- **Eleven large skills split into files** — `SKILL.md` keeps the guards and main path; modes, templates and rare paths are read only when needed.
+- **Every `SKILL.md` fits 500 lines and 40,000 characters** — less context per run, and far more of a skill survives compaction.
 - **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
 - **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
 - **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
@@ -83,6 +74,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **capture-requirements finds committed vision edits** — with no changelog it compared only uncommitted changes; now everything since the requirements last changed.
 - **reverify handles exactly the requirements you name** — each is re-checked, note or not; with none named, every note of the epic is shown.
 - **A task epic can be built before any code exists** — until the project has tests, gates with nothing to run are `N/A`, in autopilot too.
+- **An epic starts only when its dependencies are merged** — with a skeleton's pull request still open, `start-epic` cut the next branch without its code.
+- **status and wrapup-epic name epics that wait for a merge** — they listed them as ready while the branch was unmerged.
+- **A web app with local accounts gets its first administrator** — from the web sheet's new `grant-role` command, with a requirement for it.
+- **setup accepts "just email and password"** — it recorded the organization's sign-in as put off, which planned an epic nobody needed.
+- **The walking skeleton owns the sign-in screens it builds** — a later epic owned them, so they were built without their wireframes.
+- **setup starts version control in a folder that has none** — it skipped the promised first commit, and `discover` then sent people back to setup.
+- **setup records the switch that sets the log level** — the startup-log requirement refers to it.
+- **The delete-confirmation requirement asks for role `alertdialog`** — the example asked for `dialog`, which the wireframes' component does not have.
+- **Pull request bodies come from a file** — inside double quotes the shell ran their backticked text as commands.
+- **E2E tests never send real mail** — the web sheet's test stack forces log mode, also with a real provider in `.env`.
 - **autopilot knows a Go project with no tests yet** — with `.` as test directory, any file counted as a test and the base check failed.
 
 ### Documentation

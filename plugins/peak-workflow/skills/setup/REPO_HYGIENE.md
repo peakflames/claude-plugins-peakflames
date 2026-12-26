@@ -163,7 +163,7 @@ Check the repo-root `.gitattributes` for a line that sets `eol=lf` on `*` (e.g. 
   *.cmd text eol=crlf
   ```
 
-  Then `git add --renormalize .`, so the setup commit also carries any file that was committed
+  Then, in a repository that has commits, `git add --renormalize .`, so the setup commit also carries any file that was committed
   with CRLF. After the setup commit, on a Windows checkout of existing code, refresh the working
   tree to LF: `git rm -rq --cached . && git reset -q --hard` (safe only on the clean tree right
   after that commit; never with uncommitted changes).

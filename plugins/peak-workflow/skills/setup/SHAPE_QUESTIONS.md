@@ -39,7 +39,8 @@ project: an organization's identity provider is usually someone else's decision,
 approval the user cannot give during a planning session.
 
 - *Provider:* "Do you already know how people will sign in — a provider your organization has
-  approved, such as Microsoft, Google, or Okta — or is that still to be worked out?"
+  approved, such as Microsoft, Google, or Okta — or is that still to be worked out? Or is an email
+  address and a password all you want?"
 - *Roles:* "Will different people be able to do different things — for example, some only look,
   some enter the work, and others review or approve it?"
 
@@ -67,6 +68,7 @@ than letting the user infer that deferral keeps the project small.
 | Named and approved | The sheet's auth layer with that provider enabled (the web sheet's 6.3 shows Google and Microsoft; for any other provider, such as Okta, the sheet has no recipe — the skeleton configures it from the provider's own documentation, and if that cannot be done there, use Deferred mode and record the provider as the candidate). Record the provider in the Tech Stack table. Tests still sign in through the email-and-password test helper; the provider round-trip is verified by hand against the real tenant. **Ask who signs in:** only people inside the organization (*org-only* — restrict to the organization's domain), or outsiders too — volunteers, customers (*mixed audience* — no domain restriction; the organization's role, e.g. coordinator, is granted only to accounts the provider verifies as inside the organization's domain; outsiders may use the same provider with a personal account or email and password). Record the mode next to the provider. |
 | A vendor is likely but unconfirmed — *"I think we use Microsoft, I'd have to ask IT"* | **Deferred mode** below, and record the candidate and who confirms it. Hand the user the one question to ask: *"Are we on Microsoft Entra ID, and can we register an application?"* A named vendor usually turns the later work into a configuration change, not a rebuild — do not discard the hint. |
 | Still to be worked out, or "I don't know" | **Deferred mode** below. |
+| An email address and a password is all they want — no organization stands behind the product | **Local accounts only:** record `Auth: local accounts only` in the Tech Stack table. Nothing is deferred: items 1–3 below, no items 4 and 5, no later epic. |
 
 **Deferred mode — local accounts now, the organization's sign-in later.** Defer *who vouches for
 the identity*. Never defer authentication itself, and never defer *who owns the data*. Ownership is
@@ -81,7 +83,7 @@ project gets *real authentication from the first epic*, and the organization's p
 later as an additional method against the same user and session tables. A fake identity module
 would be more work, less safe, and would make every later access-control test meaningless.
 
-**Every sign-in "yes" — named provider or deferred — records items 1–3 below** and writes the
+**Every sign-in "yes" — named provider, local accounts only, or deferred — records items 1–3 below** and writes the
 greppable line `**Access rule:** owner-or-permitted-role` in the `**Product shape:**` block. Other
 skills key their access-control TORs, skeleton work, and wrapup gate on that line, so keep it
 verbatim. It also appends the *Sign-in projects only* reminders to `CLAUDE.md`'s Security Baseline
@@ -111,7 +113,7 @@ when they are not there (`${CLAUDE_PLUGIN_ROOT}/skills/setup/CLAUDE_SECTIONS.md`
    `${CLAUDE_PLUGIN_ROOT}/skills/setup/DOC_STUBS.md`.
    `/peak-workflow:plan-project` turns it into its own epic.
 
-Tell the user, in plain language, what this does and does not buy: *"You can build and use the
+In Deferred mode, tell the user, in plain language, what this does and does not buy: *"You can build and use the
 whole product this way — people will sign in with an email address and a password, which is real
 security, not a placeholder. Connecting it to your organization's own sign-in is a separate piece
 of work later, usually a week or more with your IT people involved. Doing it this way means you
@@ -146,7 +148,7 @@ Library, and Embedded projects get no shape questions and **no `**Product shape:
 
 - **Q1 Same information on another device:** [yes / no / not asked (<type>)] — [in the user's own words]
 - **Q2 Sign-in, or others see the data:** [yes / no / no — attribution only (entered-by field)] — [in the user's own words]
-  - **Sign-in:** [named provider — org-only (domain X) / mixed audience (org domain X) / `Auth: local accounts now, org SSO deferred` — candidate: X, confirmed by: Y]
+  - **Sign-in:** [named provider — org-only (domain X) / mixed audience (org domain X) / `Auth: local accounts only` / `Auth: local accounts now, org SSO deferred` — candidate: X, confirmed by: Y]
   - **Roles:** [no / the actual role names and what each may read and change]
   - **Access rule:** owner-or-permitted-role
 - **Q3 File attachments:** [yes / no / not asked (<type>)] — [in the user's own words]

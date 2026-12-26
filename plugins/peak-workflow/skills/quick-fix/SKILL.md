@@ -301,7 +301,7 @@ owner approved it with the plan — print the numbered items as text and go on. 
 
    ### If ship mode is TEAM
    - `git push -u origin <hotfix-branch>`
-   - `gh pr create --base <base-branch> --title "<fix|test|docs>: <one-line summary>" --body "<body>"`
+   - `gh pr create --base <base-branch> --title "<fix|test|docs>: <one-line summary>" --body-file <body-file>` — the body written to a temporary file outside the repository
    - When item 1a took screenshots, the body also carries the checklist line `- [ ] Drag in the before/after screenshots (<paths>)`. Nothing image-related is committed.
    - Body template (populate from the issue body, quality gate results, and the manual-verification value captured in Step 4):
 
