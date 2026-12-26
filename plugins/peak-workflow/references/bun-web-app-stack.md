@@ -116,7 +116,7 @@ listed stays.
 | Dropped row (shape) | Tree (3) | Config and env (4, 5.1) | Code (5–7) | Compose, tests, commands (8.2, 9, 10) | Section 11 rows | Instead |
 |---|---|---|---|---|---|---|
 | **Auth** (Q2) | `apps/api/src/auth.ts`, `apps/api/src/grant-role.ts`, `apps/api/src/routes/users.ts`, `packages/core/src/access.ts`, `apps/web/src/auth-client.ts`, `tests/setup/auth.ts`, `tests/e2e/support.ts` (`signInE2E`) | 4.1 `better-auth` and the `grant-role` script; 4.2 `BETTER_AUTH_SECRET` and `GOOGLE_WORKSPACE_DOMAIN`; 4.4 `"/auth"` proxy entry; 4.8 `# Auth` block, including the `GOOGLE_*`/`MICROSOFT_*` lines; 5.1 `BETTER_AUTH_SECRET`, the `GOOGLE_*`/`MICROSOFT_*` lines and `superRefine` | 5.2 Better Auth tables and `userId` columns; `userId` segment of `attachmentKey` (5.4); 6.1 `./auth` and `ROLES` imports, `users` import and `.route("/users", …)`, `/auth/*` handler, `/api` session middleware, `userId`/`role` in `Variables`; 6.3; 6.8; 6.9; 7.6; `can()` calls, actors and `userId` filters (6.4, 6.5, 6.6) | 9 Access rule, Role change, First org-role account, Unverified sign-up and Organization address squatting rows; `signInForTest`, `json` helper, access-rule, create-refused, role-change, unverified sign-up and squatting tests; E2E sign-in steps | Access rule bypass; Create skips the access rule; Derived data leaks other people's rows; No role change path; No first org-role account; Role names scattered; Account takeover through provider linking; Organization address squatting; Org role from user input; Org-only admits any Google account; Provider-written fields editable; Post-login blank page in dev; Provider secrets required everywhere; Auth tables drift; Session cookie cross-origin in dev | Routes are public; keep `/healthz`, `/version` as-is. Email delivery is also `N/A` (unless the product sends mail of its own) |
-| **Email delivery** (Q2 — no public password sign-up: Auth `N/A`, Google `org-only`, or every account comes from the named provider — and the product sends no mail of its own) | `apps/api/src/mail.ts` | 4.2 `EMAIL_DELIVERY` line; 4.8 `# Email` block; 5.1 the `EMAIL_*` lines and their `superRefine` check | 6.3 `./mail` import, `requireEmailVerification`, `revokeSessionsOnPasswordReset`, `sendResetPassword`, the `emailVerification` block, the `EMAIL_NOT_VERIFIED` entry, the "or use Forgot password" clause and the `hooks.before` reset branches; 7.6 sign-up `callbackURL` note and the forgot/reset-password lines | 9 Unverified sign-up row and test (keep its `releaseUnverifiedEmail` half when Google is on); the reset clauses of the squatting row and test; `outbox` import, `lastLinkTo`, `mailsTo` and the verification lines in `signInForTest` and `signInE2E`; "verification link" in the E2E row | Email never delivered; the verification clause of Account takeover through provider linking | Production sets `emailAndPassword.disableSignUp: process.env.NODE_ENV === "production" && process.env.E2E_HOOKS !== "1"` (org-only already does, 6.3), so no stranger registers a password account to verify, while `signInE2E` can still sign its person up against the E2E stack (8.2) |
+| **Email delivery** (Q2 — no public password sign-up: Auth `N/A`, Google `org-only`, or every account comes from the named provider — and the product sends no mail of its own) | `apps/api/src/mail.ts` | 4.2 `EMAIL_DELIVERY` line; 4.8 `# Email` block; 5.1 the `EMAIL_*` lines and their `superRefine` check | 6.3 `./mail` import, `requireEmailVerification`, `revokeSessionsOnPasswordReset`, `sendResetPassword`, the `emailVerification` block, the `EMAIL_NOT_VERIFIED` entry, the "or use Forgot password" clause and the `hooks.before` reset branches; 7.6 sign-up `callbackURL` note and the forgot/reset-password lines | 9 Unverified sign-up row and test (keep its `releaseUnverifiedEmail` half when Google is on); the reset clauses of the squatting row and test; `outbox` import, `lastLinkTo`, `mailsTo` and the verification lines in `signInForTest` and `signInE2E`; "verification link" in the E2E row; `EMAIL_DELIVERY` in 8.2 and `playwright.config.ts` | Email never delivered; the verification clause of Account takeover through provider linking | Production sets `emailAndPassword.disableSignUp: process.env.NODE_ENV === "production" && process.env.E2E_HOOKS !== "1"` (org-only already does, 6.3), so no stranger registers a password account to verify, while `signInE2E` can still sign its person up against the E2E stack (8.2) |
 | **Object storage** + **Local S3** (Q3) | `packages/core/src/storage/`, `apps/api/src/routes/attachments.ts`; "+ local S3 (RustFS)" in the `docker-compose.yml` comment | 4.2 the four `S3_*` lines; 4.8 `# S3` block, including its host-dev `S3_ENDPOINT` comment; 5.1 every `S3_*` | 5.2 `attachments` table; 5.4; 5.5 `"attachment"` in `Resource` and every `attachment` grant; 6.1 `attachments` import and `.route("/attachments", …)`; 6.4; 7.3 | 8.2 `s3`, `s3-init`, the app's `S3_*` environment lines and `depends_on`, `s3data` volume, every note under 8.2; 9 S3 wrapper row, `slot` and the upload-slot test, "upload" in the E2E row; 10 `docker compose up -d s3 s3-init` — the create-refused test moves to the project's first create route | Bulk uploads through the app; Trusting client-reported size; Orphaned S3 objects; Presigned URL host mismatch locally; Missing CORS on bucket; Unsafe object keys; Content type allowlist | **Backups:** the host scheduler runs `sqlite3 <data-volume>/app.db ".backup <backup-volume>/app-<date>.db"` into a mounted backup volume (not S3) |
 | **Live updates** (Q4) | `packages/core/src/events.ts`, `apps/api/src/routes/events.ts`, `apps/web/src/queries/live-updates.ts` | — | 6.1 `events` import and `.route("/events", …)`; 6.7; `publish` import and calls (6.6); 7.5 | 9 Live updates row; "live updates" in the E2E row | Live updates on one process; SSE dropped by idle timeout (only when Per-request streaming is also `N/A`) | TanStack Query refetch on window focus; `idleTimeout` may stay |
 | **Per-request streaming** (no shape question — `N/A — no streamed responses`) | `apps/api/src/routes/messages.ts`, `packages/core/src/services/assistant.ts` | — | 5.2 `messages` table and the `attachments.messageId` column that references it; 6.1 `messages` import and `.route("/messages", …)`; 6.5; 7.4 | "streaming" in the 9 E2E row | Abandoned streams waste model calls; SSE dropped by idle timeout (only when Live updates is also `N/A`) | The response is returned whole by a normal route |
@@ -1739,7 +1739,8 @@ console.log(`${email} now has the ${role} role.`);
 
 Against the container: `docker compose exec app bun run grant-role <email> <role>`, or the same
 command in the host's shell for the container. There is no HTTP path to it. An unverified account
-may be given a role: it still cannot sign in (6.3).
+may be given a role: it still cannot sign in (6.3). `knip.json` (4.6) needs no entry for the file: knip
+follows the root script that runs it.
 
 ---
 
@@ -1955,6 +1956,7 @@ services:
       DATABASE_PATH: /data/app.db
       S3_ENDPOINT: http://s3:9000
       S3_FORCE_PATH_STYLE: "true"
+      EMAIL_DELIVERY: ${EMAIL_DELIVERY:-log}   # from .env; the E2E run forces log (9)
       E2E_HOOKS: ${E2E_HOOKS:-}   # test-only hooks gate: empty unless the E2E run sets it (see below)
     volumes:
       - appdata:/data
@@ -2316,7 +2318,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "tests/e2e",      // otherwise Playwright also collects the bun:test files
-  webServer: { command: "docker compose up --build", env: { E2E_HOOKS: "1" }, url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: false },
+  webServer: { command: "docker compose up --build", env: { E2E_HOOKS: "1", EMAIL_DELIVERY: "log" }, url: "http://localhost:3000/healthz", timeout: 180_000, reuseExistingServer: false },
   use: { baseURL: "http://localhost:3000" },
 });
 ```
@@ -2331,7 +2333,8 @@ export default defineConfig({
 > so the error-state and Progress feedback checks fail for the wrong reason.
 
 `webServer` starts the compose stack, so Docker must be running and `.env` must exist
-(`cp .env.example .env`) — compose reads it through `env_file`.
+(`cp .env.example .env`) — compose reads it through `env_file`. `EMAIL_DELIVERY: "log"` wins over a real
+provider set in `.env`, so tests find their links in the log and send no mail.
 
 ---
 
@@ -2378,7 +2381,7 @@ Each of these is already handled by the configuration above.
 | Unsafe object keys | Path traversal or collisions from user filenames. | Sanitized key under `users/<id>/attachments/<uuid>/` (5.4). |
 | Content type allowlist | Executable or HTML uploads served from your origin. | Zod enum of allowed MIME types; bucket is private (6.4). |
 | Provider secrets required everywhere | Tests and compose crash without Google or Microsoft credentials. | Provider variables optional (5.1); each provider on only when its credentials are set (6.3). |
-| `.env` leaks into tests | `bun test` loads `.env`, so `/data/app.db`, a real mail provider, domain or provider credentials override test defaults. | `tests/setup/env.ts` force-assigns `DATABASE_PATH`, `EMAIL_DELIVERY` and `GOOGLE_WORKSPACE_DOMAIN` and deletes provider credentials (4.2). |
+| `.env` leaks into tests | `bun test` loads `.env`, so `/data/app.db`, a real mail provider, domain or provider credentials override test defaults. | `tests/setup/env.ts` force-assigns `DATABASE_PATH`, `EMAIL_DELIVERY` and `GOOGLE_WORKSPACE_DOMAIN` and deletes provider credentials (4.2); `playwright.config.ts` forces `EMAIL_DELIVERY=log` on the E2E stack (9). |
 | SSE dropped by idle timeout | Streams cut off after 120 s of silence. | `idleTimeout: 120` on `Bun.serve` (6.2); `ping` event every 15 s on the Live updates stream (6.7); Per-request streams with long gaps send the same. |
 | Abandoned streams waste model calls | Closed tab keeps upstream generation running. | Propagate `c.req.raw.signal` (6.5). |
 | Live updates on one process | Fan-out is in memory; a second container's clients miss events. | Single container by design (1); shared bus in the Growth Path (12). |

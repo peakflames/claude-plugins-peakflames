@@ -57,7 +57,7 @@ Change Record once it is merged. The skeleton's tests name the concrete channel.
 
 For each baseline TOR, write a concrete, observable Given/When/Then. Baseline TORs belong to the
 walking-skeleton epic (plan-project 3A.1), which has no domain logic, so their Givens and Whens use
-only `--version`, `--help`, `--verbose`, an invalid flag, or the equivalent endpoint or console
+only `--version`, `--help`, the declared log-level switch, an invalid flag, or the equivalent endpoint or console
 command — never a domain subcommand or domain data. Examples:
 
 ```gherkin

@@ -83,6 +83,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **setup records the switch that sets the log level** — the startup-log requirement refers to it.
 - **The delete-confirmation requirement asks for role `alertdialog`** — the example asked for `dialog`, which the wireframes' component does not have.
 - **Pull request bodies come from a file** — inside double quotes the shell ran their backticked text as commands.
+- **E2E tests never send real mail** — the web sheet's test stack forces log mode, also with a real provider in `.env`.
 - **autopilot knows a Go project with no tests yet** — with `.` as test directory, any file counted as a test and the base check failed.
 
 ### Documentation
