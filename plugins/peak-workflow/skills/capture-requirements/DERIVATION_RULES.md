@@ -31,7 +31,7 @@ adopt, and Step 1 items 0–0e. TOR-ID, Reword Batch and Add modes skip it (Step
      (email and password only, deferred, or a provider that says nothing about roles): changing a
      role needs someone who already has one, so write one TOR for how the first such account gets
      it. On the web sheet, whoever runs the server grants it from the command line (*"The tool shall
-     give an existing account the coordinator role when the operator grants it on the server"*).
+     give an existing account the coordinator role when the operator grants it on the server"*). It traces to the ConOps user roles.
    - **Deferred** — Tech Stack records `Auth: local accounts now, org SSO deferred`: the identity
      provider is not built yet. Do **not** write TORs whose Then clause depends on it — SSO
      redirects, directory-sourced role claims, account provisioning or deprovisioning, MFA, or

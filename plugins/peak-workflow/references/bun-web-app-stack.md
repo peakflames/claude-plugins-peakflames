@@ -1956,7 +1956,7 @@ services:
       DATABASE_PATH: /data/app.db
       S3_ENDPOINT: http://s3:9000
       S3_FORCE_PATH_STYLE: "true"
-      EMAIL_DELIVERY: ${EMAIL_DELIVERY:-log}   # from .env; the E2E run forces log (9)
+      EMAIL_DELIVERY: ${EMAIL_DELIVERY:-api}   # from .env (same default as 5.1); the E2E run forces log (9)
       E2E_HOOKS: ${E2E_HOOKS:-}   # test-only hooks gate: empty unless the E2E run sets it (see below)
     volumes:
       - appdata:/data

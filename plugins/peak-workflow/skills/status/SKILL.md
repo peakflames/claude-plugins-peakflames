@@ -371,7 +371,7 @@ Render the result in Step 7's **New Since You Last Looked** panel.
 
 ## Step 6: Identify Ready-to-Start Epics
 
-Using the dependency graph from Step 3 and statuses from Step 2, find epics that are "Not Started" (and not in Step 0.6's `sync.epics`) but whose dependencies are ALL satisfied: status "Implemented" or "Complete" on `<base>`, where `start-epic` cuts the branch from (`git grep '^status:' <base> -- docs/implementation-plan/status`, once). These are unblocked and ready to begin. One whose missing dependencies are all finished on an unmerged branch, the checked-out one included, **waits for a merge**: the lines under the table list it.
+Using the dependency graph from Step 3 and statuses from Step 2, find epics that are "Not Started" (and not in Step 0.6's `sync.epics`) but whose dependencies are ALL satisfied: status "Implemented" or "Complete" on `<base>`, where `start-epic` cuts the branch from (`git grep '^status:' <base> -- docs/implementation-plan/status`, once; `origin/<base>` in place of `<base>` when Step 0.5 found it behind: `start-epic` pulls first). These are unblocked and ready to begin. One whose missing dependencies are all finished on an unmerged branch, the checked-out one included, **waits for a merge**: the lines under the table list it.
 
 For each ready epic, also compute **Unblocks** — the number of Not Started epics that list it as a
 direct dependency. Then read the spec facts for the ready epics only — never every spec — with one
