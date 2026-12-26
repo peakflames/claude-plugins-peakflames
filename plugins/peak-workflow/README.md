@@ -56,7 +56,7 @@ its verification procedure.
 /peak-workflow:capture-requirements  → derives TOR requirements on the same docs/ branch
 /peak-workflow:plan-project          → derives epics from TOR IDs on the same docs/ branch
 [merge docs/ branch]                 → requirements and plan baseline approved
-/peak-workflow:start-epic <id>       → implement first epic (tasks = user stories per TOR ID)
+/peak-workflow:start-epic <id>       → implement first epic (plan steps per TOR ID)
 /peak-workflow:wrapup-epic <id>      → independent TOR verification, ship
 ```
 
@@ -173,7 +173,7 @@ project rather than something left to chance:
    It turns the ConOps scenarios into an `S-NN` screen inventory, per-scenario flows, and one
    grayscale wireframe per screen (loading / empty / error / populated), laid out on standard
    shadcn app shells. `wireframes/index.html` opens in your browser for up to three rounds of
-   changes. ConOps steps are then rewritten to name each screen and control, so TORs cite them.
+   changes. ConOps steps are then rewritten to name each screen and action, so TORs cite them.
    Wireframes are grayscale on purpose: layout and behavior now, look and feel later.
 2. **Declare the UX rules once — `/setup`.** The UX Baseline above, plus the tooling: on shadcn
    stacks it installs the shadcn/ui skills and the `shadcn` MCP server (component lookup) and
@@ -241,28 +241,28 @@ Grouped by lifecycle phase. The same commands are listed in `CLAUDE.md`'s skill 
 | Command | Purpose | Branch / Status |
 |---|---|---|
 | `/discover` | Adaptive interview that produces `product-vision.md` + `concept-of-operations.md` | Creates `docs/{task-short-name}` branch |
-| `/mockup [scenario]` | Low-fidelity UX prototyping for Web / Desktop / UI-Hybrid projects — derives an `S-NN` screen inventory, per-scenario flows, and grayscale HTML wireframes (shadcn app-shell layouts, reviewed in the browser) from the ConOps, then rewrites ConOps steps to name screens and controls so TORs cite them | Continues on `docs/` branch |
+| `/mockup [scenario]` | Low-fidelity UX prototyping for Web / Desktop / UI-Hybrid projects — derives an `S-NN` screen inventory, per-scenario flows, and grayscale HTML wireframes (shadcn app-shell layouts, reviewed in the browser) from the ConOps, then rewrites ConOps steps to name screens and actions so TORs cite them | Continues on `docs/` branch |
 | `/capture-requirements [TOR-ID \| reword-batch … \| Add requirements …]` | Derives TOR requirements (`.feature.md` files + `.feature.tracing.json` sidecars) from vision + ConOps; amends, retires, or records pending changes with Change Records. With a TOR ID, settles one requirement (changed since verified, edited without a record, disputed, or a requested change), or retires several for one reason. `reword-batch` drafts one review list for many requirements that say too much, then applies the ones you approve — same IDs when the new text only removes detail. `Add requirements …` is a doctor plan step: it writes the requirements a decision promises and joins each to the epic that built it for a fresh check | Continues on `docs/` branch (TOR-ID mode: its own `docs/amend-<tor-id>`; reword batch: `docs/reword-<stamp>`; add: `docs/add-<stamp>`) |
 | `/plan-project` | Derives implementation plan (phases, epics, Requirements Anchors specs) from TOR requirements | Continues on `docs/` branch |
-| `/add <description>` | Adds new epic(s) referencing existing TOR IDs. `adopt <TOR>… — <what>` is a doctor plan step: it writes a Complete epic for requirements already built and tested that no epic owns, checked by a fresh agent | — (writes planning docs; adopt: `docs/adopt-<id>-<kebab>`) |
+| `/add <description>` | Adds new epic(s) referencing existing TOR IDs. `task — <what>` plans work with no requirement of its own; `platform check <system> — <IDs>` re-checks finished epics on another operating system. `adopt <TOR>… — <what>` is a doctor plan step: it writes a Complete epic for requirements already built and tested that no epic owns, checked by a fresh agent | — (writes planning docs; adopt: `docs/adopt-<id>-<kebab>`) |
 | `/triage <issue\|description>` | Advisory routing — HEAVY (needs new TOR IDs) / AMEND (changes one existing requirement, no vision or ConOps impact → `/capture-requirements <TOR-ID>`) / EPIC (implements existing TOR IDs) / TRIVIAL (bug in an already-implemented TOR) | — (writes no files) |
 
 ### Implement
 
 | Command | Purpose | Branch / Status |
 |---|---|---|
-| `/start-epic <id>` | Implement the epic — shows an epic card (who planned it, phase, owner) and confirms before branching, loads TOR Given/When/Then, creates user-story tasks, implements, verifies | Not Started → In Progress → **Implemented** |
-| `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs on Opus in a fresh session | Implemented → **Complete** |
-| `/wrapup-epic <id> reverify [TOR-…]` | Re-checks a Complete epic's stale requirements (Changed since verified or Verification failed) and updates their `verified:` / `unverified:` lines; the epic stays Complete | `hotfix/verify-epic-<id>-<short-name>` |
+| `/start-epic <id>` | Implement the epic — shows an epic card (who planned it, phase, owner) and confirms before branching, loads TOR Given/When/Then, plans steps that name the TORs they implement, implements, verifies | Not Started → In Progress → **Implemented** |
+| `/wrapup-epic <id>` | Independent review — verifies each TOR's Given/When/Then is satisfied, asks fix-now-or-defer on every gap, closes out, ships; runs in a fresh session on the verifier model (Opus unless `CLAUDE.md` names another), and stops on any other | Implemented → **Complete** |
+| `/wrapup-epic <id> reverify [TOR-…]` | Re-checks a Complete epic's stale requirements (Changed since verified or Verification failed) and updates their `verified:` / `unverified:` lines, and settles the notes a person should confirm one at a time; the epic stays Complete | `hotfix/verify-epic-<id>-<short-name>` |
 | `/pause` | Stop mid-epic, save progress | In Progress → **Paused** |
-| `/quick-fix <issue\|description>` | Lightweight path for trivial bugs in already-implemented TORs — creates `hotfix/` branch, implements, ships. May carry one owner-approved, non-Safety requirement change (reword, or supersede + same-branch reverify). Also runs the test steps of a `/doctor` cleanup plan, ticking each off in its own commit | Not tracked in implementation plan |
+| `/quick-fix <issue\|description>` | Lightweight path for trivial bugs in already-implemented TORs — creates `hotfix/` branch, implements, ships. May carry one owner-approved, non-Safety requirement change (reword, or supersede + same-branch reverify). Also runs the test steps of a `/doctor` cleanup plan, ticking each off in its own commit. End the request with `(answers: solo; candidate tests; no manual check)` to settle its questions up front | Not tracked in implementation plan |
 
 ### Inspect
 
 | Command | Purpose |
 |---|---|
 | `/doctor [continue [--all] \| requirements \| tests] [NN \| S-NN] [#issue]` | Audit in two sections, written as a cleanup plan in `docs/doctor/` (with its report; the audit changes nothing else), in steps sized Small, Medium or Large as you choose; `/doctor continue` runs the plan's next step, the same prompt every session; `/doctor continue --all` runs every step it can from one session, each in a fresh agent that answers the skills' questions for you when the plan allows it and lists each choice — pushes and checklists you perform wait for you. Requirements: those that fix UI copy, labels, layout, click-by-click steps or unpromised assertions — priced, with reword batches for `/capture-requirements` (one review list; same IDs when the new text only removes detail). Tests: those that over-test (orphan, unit/component, duplicate, overlapping) — deletion, convert and tighten batches for `/quick-fix`, plus fixes to tests that name the wrong requirement or none, with a guard that no requirement loses its system-level test |
-| `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
+| `/status` | Read-only dashboard — behind-origin warning, what teammates changed since your last commit, epic progress, Requirements Coverage over live requirements, Changed Since Verified by epic, Platform Checks, Left for Later, Requirements Health (findings A–F, Disputed), active work with owners, a Ready to Start table (never a blind single pick), next actions |
 
 ### Maintain
 
@@ -420,7 +420,9 @@ own: a build pipeline, a toolchain upgrade, a refactor. That is a **task epic**:
 `/peak-workflow:add task — <what>`. Its sidecar has `requirements: —` and `kind: task`, and its
 spec has a `## Done When` checklist; each item says how it is checked, `(command)`, `(file)` or
 `(look)`. `wrapup-epic` checks each item itself. It also fails the epic if the change adds
-anything a user or another system can observe, since that needs a requirement first.
+anything a user or another system can observe, since that needs a requirement first. A task epic can
+come before any code: while the project has no tests, the tests and any other gate with nothing to
+run on yet are `N/A`, and the checklist decides.
 
 A **platform check** is a task epic that runs requirements other epics already verified on one
 more operating system, and fixes what differs there:

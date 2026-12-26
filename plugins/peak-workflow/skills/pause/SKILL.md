@@ -6,8 +6,16 @@ description: |
   Triggers on: "pause epic", "stop epic", "save progress",
   "I need to stop for today", "save my progress", "I'm done for now",
   "let's pick this up later".
-  Note: If the user says "I'm done with epic N", check whether they mean pause (stopping mid-work) or wrapup (finished implementation). If all acceptance criteria are checked, suggest /peak-workflow:wrapup-epic instead.
+  Note: If the user says "I'm done with epic N", check whether they mean pause (stopping mid-work) or wrapup (finished implementation). If every TOR in the epic's Requirements Anchors already shows PASS or CANNOT VERIFY in its implemented handoff, suggest /peak-workflow:wrapup-epic instead.
 ---
+
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/pause/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
 
 You are pausing the current epic implementation session. This preserves context so the next session can resume exactly where you left off.
 
@@ -27,7 +35,7 @@ Follow these steps exactly:
 
 Run `git branch --show-current`. The epic you are pausing is the one this branch implements:
 the branch must be `feature/epic-<id>-<short-name>` and that epic's sidecar
-(`docs/implementation-plan/status/epic-<id>.md`, read on this branch) must say
+(`docs/implementation-plan/status/epic-<id>.md`, the working-tree copy: start-epic's In Progress edit stays uncommitted until the epic's commit) must say
 `status: In Progress`. Otherwise stop and write nothing: *"Nothing to pause — no epic is in
 progress on this branch (<branch>). /peak-workflow:pause runs on the epic's feature branch."* The epic ID is the filename stem after stripping `epic-` and `.md` (e.g., `status/epic-a3f2K7p.md` → ID `a3f2K7p`).
 
@@ -61,9 +69,17 @@ been run on its system. Never read its empty anchors table as "all done".
 
 If the user confirms they want to pause anyway, proceed with Step 2.
 
-## Step 2: Capture Task State
+## Step 2: Capture Progress
 
-List all tasks from this session with their current status (completed, in_progress, pending). This becomes the progress snapshot.
+List the plan's steps, each done, in progress or not started, from what this session did, the
+branch's commits (`git log --oneline <base-branch>..HEAD`, `<base-branch>` being `develop` if it
+exists, else `main`, else `master`) and its uncommitted changes (`git status --short`). When the
+plan's text is no longer in this conversation (it was compacted), read it from the newest file in
+`~/.claude/plans/` that names the branch (`ls -t ~/.claude/plans/*.md | xargs grep -l
+'feature/epic-<id>' 2>/dev/null | head -1`). Each middle step names the TORs it implements: sort
+those TORs into the snapshot's Completed / In Progress / Not Started lists (a TOR named by several
+steps is Completed only when all of them are done, In Progress when any has started). This is the progress
+snapshot. Use no task tool and edit no plan file.
 
 ## Step 3: Write Handoff File
 
@@ -111,7 +127,7 @@ Create a handoff file at `docs/implementation-plan/session-handoffs/epic-<id>-pa
 When resuming this epic, start by:
 1. Reading this handoff file
 2. Reading the epic spec: `docs/implementation-plan/phase-*/epic-<id>-*.md`
-3. The next task to work on is: **[specific task description]**
+3. The next plan step to work on is: **[its title and TOR IDs, not its number — the resumed plan is numbered anew — and what remains of it]**
 4. [Any specific context needed to pick up where you left off]
 
 ## Open Questions / Blockers
@@ -148,7 +164,7 @@ Do NOT push to the remote — leave that for the user to decide.
 ## Step 6: Confirm to User
 
 Tell the user:
-> Epic <id> has been paused and committed. To resume, start a new session and run:
+> Epic <id> has been paused and committed [the user declined the commit: "paused; its changes are not committed yet"]. To resume, start a new session and run:
 > `/peak-workflow:start-epic <id>`
 > 
 > The start command will automatically read the pause handoff and pick up where you left off.

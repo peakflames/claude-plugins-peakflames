@@ -10,6 +10,8 @@ and what it is called*, never how it looks.
 the project's design system actually produces. A wireframe that invents its own layout is wrong
 even if it is perfectly grayscale.
 
+Contents: Placeholder Reference (with `data-component` values) · App Shell Conventions (with Overlays) · HTML Skeleton · Index Template
+
 ---
 
 ## Placeholder Reference

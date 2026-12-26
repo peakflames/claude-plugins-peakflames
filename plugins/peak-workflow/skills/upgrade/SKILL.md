@@ -11,6 +11,14 @@ description: |
   "bring the project up to date", "/peak-workflow:upgrade".
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/upgrade/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are upgrading this project's peak-workflow files to the format this plugin reads. The steps
 live in `${CLAUDE_PLUGIN_ROOT}/skills/upgrade/steps/NNNN-<name>.md`. Each one is forward-only:
 it has a **Detect** check, a **Preview** to show the user, an **Apply**, and optionally a

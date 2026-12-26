@@ -68,13 +68,13 @@ Apply throughout when authoring Scenarios:
 - **Specific is not literal.** Be exact where the detail *is* the requirement — business rules,
   machine-read output, safety limits. For anything a person reads (UI copy, control labels,
   layout, error wording), assert what it tells the user and keep the exact text in
-  `ux/screens.md` and the tests (`SKILL.md` Step 3A.2a). A quoted label is fixed until a Change
+  `ux/screens.md` and the tests (`WRITING_RULES.md` Step 3A.2a). A quoted label is fixed until a Change
   Record replaces it; an outcome survives a copy edit.
 - **One requirement per Scenario.** Do not split a single requirement across multiple
   Scenarios; do not bundle multiple requirements into one Scenario.
 - **State, one action, the promise.** The Given sets the state, the When is one domain action,
   the Then asserts only what the title promises — no click-path, no incidental counts, one
-  When/Then (`SKILL.md` Step 3A.2a).
+  When/Then (`WRITING_RULES.md` Step 3A.2a).
 
 ---
 
@@ -241,7 +241,7 @@ Scenario: [{TOR-NN-XXXXXXX}] The {subject} shall {new requirement in shall form}
 
 A supersede successor is not appended: it takes its predecessor's place (below).
 
-New scenarios use the outcome form (`SKILL.md` Step 3A.2a) even when older scenarios in the same
+New scenarios use the outcome form (`WRITING_RULES.md` Step 3A.2a) even when older scenarios in the same
 file quote copy or name controls by label. That mix is expected: an older scenario changes only
 through a Change Record, when it is next amended, or converted in a `/peak-workflow:doctor` batch run by
 `/peak-workflow:quick-fix`.

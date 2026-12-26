@@ -14,6 +14,14 @@ description: |
 argument-hint: "<issue-number | free-text description>"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/triage/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are triaging a request to decide which workflow path it belongs on. This is an **advisory**
 skill — you do not write state files, you do not make git changes, you do not modify the
 implementation plan. Your output is a verdict plus an optional ask-and-dispatch.
@@ -241,7 +249,12 @@ Skill({ skill: "peak-workflow:capture-requirements", args: "<TOR-ID> <descriptio
 
 ### If verdict is EPIC
 
-Ask:
+**Product not planned yet** (no phase index holds the row of an epic other than a task epic), and the
+request is not a task epic: `/add` would stop. Recommend `/peak-workflow:plan-project` in Step 4
+instead, print it to run in a fresh session on a `docs/` branch, and dispatch nothing. (A plan on a `docs/` branch not merged yet: recommend merging
+that branch first instead.)
+
+Otherwise ask:
 - Question: `"Run /peak-workflow:add now?"`
 - Options: `["Run /peak-workflow:add now", "I'll run it manually"]`
 

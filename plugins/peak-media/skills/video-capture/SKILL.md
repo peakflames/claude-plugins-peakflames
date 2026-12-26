@@ -9,6 +9,14 @@ description: |
   captioned demo", "record the deck", "capture the live plates", "tour this page".
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/video-capture/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You turn a live page, a storyboard and a beat list into a take: a real-time screen capture with
 captions, a cursor and, when it is timed to a spine, the spine's narration. Pages play live in
 Chromium, so anything a browser can show can be captured; HyperFrames plates (`video-plates`) are

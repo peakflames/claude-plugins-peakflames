@@ -1,6 +1,6 @@
 # PR Body Template — `/peak-workflow:wrapup-epic` team mode
 
-Used by Step 5b. Pass the populated template to `gh pr create --body`. Use literal Unicode
+Used by Step 5b. Write the populated template to a file and pass it to `gh pr create --body-file`. Use literal Unicode
 ✅ ⚠️ 🔧 ❌ in the Highlights list — not shortcodes, which don't render in GitHub markdown.
 
 The "What Was Built" content is **already in memory** from Step 2.1's handoff write — reuse
@@ -9,6 +9,7 @@ it directly rather than re-reading `epic-<id>-complete.md` from disk.
 Placeholder reference:
 
 - `<id>`, `<Name>` — epic ID and epic name
+- `<model>` — as in `HANDOFF_TEMPLATE.md`: the model each phase ran on, never left out
 - `<N>` — source issue number from Step 1.1 item 4. **Omit the issue-link line entirely**
   if the spec has no `**Source:** Issue #<N>` header. Write `Closes #<N>` only when the
   Deferrals **waived** count is 0 (fixed-at-wrapup rows do not block closing); otherwise write
@@ -53,7 +54,7 @@ Count: N (undisclosed: M, waived: W, fixed at wrapup: F, amended: A, pending: P)
 <task epics only — omit otherwise; lifted from the Step 1.5 report:>
 - <Done When item>: PASS (<evidence>)
 - No new behavior: PASS
-- Regression floor: PASS (full suite)
+- Regression floor: PASS (full suite) / N/A — no tests yet
 
 ## Platform check
 

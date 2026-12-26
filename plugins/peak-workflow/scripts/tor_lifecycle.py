@@ -325,7 +325,7 @@ class Stamp:
 
 
 GENERALISED_WHEN = ("narrowing", "supersede")  # the default first
-# [agents]: which model and effort doctor's agents use (doctor Step 2; Continue Mode --all).
+# [agents]: which model and effort doctor's agents use (doctor Step 2; Continue Mode --all, in doctor's CONTINUE_MODE.md).
 AGENT_MODELS = ("inherit", "opus", "sonnet", "haiku", "fable")
 AGENT_EFFORTS = ("default", "low", "medium", "high", "xhigh", "max")
 AGENT_KEYS = {"audit_model": AGENT_MODELS, "step_model": AGENT_MODELS,
@@ -1291,7 +1291,8 @@ def housekeeping(p: Project) -> list[Finding]:
         if r.kind == "retire" and r.data.get("removal") == "code" and not any(
                 r.id in s.retires for s in p.sidecars.values()):
             out.append(Finding("F", f"{r.id} retired {', '.join(r.tors)} but the code is still there "
-                               f"and no epic removes it. Plan a removal epic with /peak-workflow:add removal epic for {r.id}.",
+                               f"and no epic removes it. Plan a removal epic with /peak-workflow:add removal epic for {r.id} "
+                               "(when the product has no plan yet: /peak-workflow:plan-project).",
                                kind="removal-missing", detail={"record": r.id}))
     for sc in p.sidecars.values():
         if sc.status == "Complete":
@@ -1393,12 +1394,14 @@ def run_seed(project: Project) -> list[dict]:
 
 def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unverified: dict[str, str],
                  reverified: str | None, unconfirmed: dict[str, str] | None = None,
-                 confirmed: list[str] | None = None, checked: dict[str, str] | None = None) -> str:
+                 confirmed: list[str] | None = None, checked: dict[str, str] | None = None,
+                 settled: dict[str, set[int]] | None = None) -> str:
     """Rewrite a sidecar's `requirements:` (append only), `verified:`, `unverified:`, and
     `reverified:` lines; every other line stays as it was. `verified` maps TOR -> fingerprint (a
     PASS: drops its `unverified:` line); `unverified` maps TOR -> "YYYY-MM-DD reason" (a FAIL:
     drops its `verified:` line). `checked` maps TOR -> a platform check's `checked-TOR-…:` value (it
-    replaces that requirement's line)."""
+    replaces that requirement's line). `confirmed` removes a line's every note, `settled` only the
+    numbered ones (from 1, as the line stands); the others keep their dates."""
     rows = text.rstrip("\n").split("\n")
     out: list[str] = []
     blocks: dict[str, dict[str, str]] = {key: {} for key in SIDECAR_BLOCKS}
@@ -1450,6 +1453,10 @@ def mark_sidecar(text: str, *, append: list[str], verified: dict[str, str], unve
     checks.update(checked or {})
     for tor in confirmed or []:
         notes.pop(tor, None)
+    for tor, gone in (settled or {}).items():
+        left = [w for n, w in enumerate(notes.pop(tor, "").split(" | "), 1) if w and n not in gone]
+        if left:
+            notes[tor] = " | ".join(left)
     for tor, what in (unconfirmed or {}).items():
         notes[tor] = f"{notes[tor]} | {what}" if tor in notes else what
     for key in SIDECAR_BLOCKS:
@@ -3151,17 +3158,29 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
         if what.strip():
             notes[tor] = f"{notes[tor]} | {' '.join(what.split())}" if tor in notes else " ".join(what.split())
     confirmed = ids(args.confirmed)
+    settled: dict[str, set[int]] = {}
+    bad_note: list[str] = []
+    for tor, n in args.confirmed_note:
+        if tor in confirmed:
+            bad_note.append(f"{tor}: both --confirmed and --confirmed-note")
+        elif tor not in sc.unconfirmed:
+            bad_note.append(f"{tor}: epic {epic} has no unconfirmed note for it")
+        elif not n.isdecimal() or not 1 <= int(n) <= len(sc.unconfirmed[tor].split(" | ")):
+            bad_note.append(f"{tor}: no note {n}; its line has {len(sc.unconfirmed[tor].split(' | '))}, numbered from 1")
+        else:
+            settled.setdefault(tor, set()).add(int(n))
     checked_pass = ids(args.checked_pass)
     checked_fail = {tor: reason.strip() for tor, reason in args.checked_fail}
     if checked_pass or checked_fail:
         return mark_checked(args, root, checked_pass, checked_fail,
-                            mixed=bool(append or passes or fails or args.unconfirmed or confirmed or args.reverified))
+                            mixed=bool(append or passes or fails or args.unconfirmed or confirmed or args.confirmed_note
+                                       or args.reverified))
     # A note may outlive its requirement (superseded or retired since): it can still be confirmed and removed.
     named = append + passes + list(fails) + [t for t in notes if t != WHOLE_EPIC]
-    anything = named or notes or confirmed or blank
+    anything = named or notes or confirmed or args.confirmed_note or blank
     if not anything and not args.reverified:
-        raise DataError("nothing to do: give --append, --pass, --fail, --unconfirmed, --confirmed, --reverified, "
-                        "--checked-pass or --checked-fail")
+        raise DataError("nothing to do: give --append, --pass, --fail, --unconfirmed, --confirmed, "
+                        "--confirmed-note, --reverified, --checked-pass or --checked-fail")
     live = live_requirements(root)
     owned = set(sc.requirements) | set(append)
     problems = [f"{t}: not a TOR-NN-XXXXXXX ID" for t in named if not TOR_RE.match(t)]
@@ -3175,6 +3194,7 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
     problems += [f"{t}: --unconfirmed needs what a person should still confirm" for t in blank]
     problems += [f"{t}: epic {epic} has no unconfirmed note for it" for t in confirmed
                  if t not in sc.unconfirmed and t not in notes]
+    problems += bad_note
     if problems:
         raise DataError(problems)
     today = (_today(args) or dt.date.today()).isoformat()
@@ -3182,7 +3202,7 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
                        unverified={t: f"{today} {why}" for t, why in fails.items()},
                        reverified=today if args.reverified else None,
                        unconfirmed={t: " | ".join(f"{today} {w}" for w in what.split(" | "))
-                                    for t, what in notes.items()}, confirmed=confirmed)
+                                    for t, what in notes.items()}, confirmed=confirmed, settled=settled)
     parse_sidecar(epic, new, f"{STATUS_DIR}/epic-{epic}.md")  # never write a sidecar we cannot read
     write_text(path, new)
     for t in append:
@@ -3195,6 +3215,9 @@ def cmd_mark(args: argparse.Namespace, root: Path) -> int:
         print(f"{epic}\tunconfirmed\t{t}: {today} {what}")
     for t in confirmed:
         print(f"{epic}\tconfirmed\t{t}")
+    for t, gone in settled.items():
+        for n in sorted(gone):
+            print(f"{epic}\tconfirmed\t{t} note {n}: {sc.unconfirmed[t].split(' | ')[n - 1]}")
     if args.reverified:
         print(f"{epic}\treverified\t{today}")
     return EXIT_OK
@@ -3579,7 +3602,7 @@ def run_cover(root: Path, deleted: list[str], tors: list[str], drops: list[tuple
               test_dirs: list[str]) -> dict:
     """For every TOR a batch's deletions cite (or that `tors` names): the citing lines left outside
     them. Candidates only — which of them check the whole Then, at a level the testing rule allows,
-    is the reader's judgement (quick-fix Step 1 item 5c)."""
+    is the reader's judgement (quick-fix Step 1 item 5c, in its TEST_BATCHES.md)."""
     if not test_dirs:
         raise DataError("no test directories: pass --tests or add a **Test directories:** line to CLAUDE.md")
     proc = _run_git(root, ["grep", "--untracked", "-n", "-I", "-z", "-w", "-E", r"TOR-[0-9]{2}-[A-Za-z0-9]{7}",
@@ -3920,7 +3943,10 @@ def build_parser() -> argparse.ArgumentParser:
     mk.add_argument("--unconfirmed", action="append", nargs=2, default=[], metavar=("TOR", "WHAT"),
                     help="note what a person should still confirm about a requirement (its verdict is not changed)")
     mk.add_argument("--confirmed", action="extend", nargs="+", default=[], metavar="TOR",
-                    help="a person confirmed it: remove the requirement's unconfirmed note")
+                    help="a person confirmed it: remove the requirement's unconfirmed line, every note on it")
+    mk.add_argument("--confirmed-note", action="append", nargs=2, default=[], metavar=("TOR", "N"),
+                    help="a person settled note N of the line (notes are separated by ' | ', numbered from 1 as the "
+                         "line stands before this call): remove that note only")
     mk.add_argument("--reverified", action="store_true", help="set reverified: to today")
     mk.add_argument("--checked-pass", action="extend", nargs="+", default=[], metavar="TOR",
                     help="a platform check: the requirement passed on its platform (a checked-TOR-…: line with "

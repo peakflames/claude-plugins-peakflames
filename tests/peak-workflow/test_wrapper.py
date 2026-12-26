@@ -32,9 +32,19 @@ class WrapperTests(unittest.TestCase):
         path.write_text(SHIM.format(name=name, version=version, ok=int((major, minor) >= (3, 11))))
         path.chmod(0o755)
 
-    def run_wrapper(self, *args):
-        return subprocess.run(["/bin/sh", str(WRAPPER), *args], capture_output=True, text=True,
+    def run_wrapper(self, *args, wrapper=WRAPPER):
+        return subprocess.run(["/bin/sh", str(wrapper), *args], capture_output=True, text=True,
                               env={"PATH": str(self.bin)})
+
+    def wrapper_with_install_folder(self, folder):
+        """A copy of the wrapper that looks in FOLDER instead of the usual install folders, where
+        this computer may have a real Python."""
+        text = WRAPPER.read_text()
+        self.assertEqual(text.count("in $PATH /opt/homebrew/bin /usr/local/bin;"), 1)
+        copy = Path(tempfile.mkdtemp(prefix="pw-wrapper-")) / "tor-lifecycle"
+        self.addCleanup(shutil.rmtree, copy.parent, True)
+        copy.write_text(text.replace("in $PATH /opt/homebrew/bin /usr/local/bin;", f'in $PATH "{folder}";'))
+        return copy
 
     def test_python3_preferred(self):
         self.shim("python3", "3.12.1")
@@ -58,15 +68,26 @@ class WrapperTests(unittest.TestCase):
     def test_all_too_old_prints_hint_naming_them(self):
         self.shim("python3", "3.9.6")
         self.shim("python", "2.7.18")
-        out = self.run_wrapper("version")
+        out = self.run_wrapper("version", wrapper=self.wrapper_with_install_folder("/nonexistent"))
         self.assertEqual(out.returncode, 3)
         self.assertEqual(out.stdout, "")
         self.assertIn("needs Python 3.11 or newer", out.stderr)
         self.assertIn("python3 (3.9.6)", out.stderr)
         self.assertIn("python (2.7.18)", out.stderr)
 
+    def test_install_folder_python_used_when_path_has_only_an_old_one(self):
+        folder = Path(tempfile.mkdtemp(prefix="pw-install-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.shim("python3", "3.12.0")
+        (self.bin / "python3").rename(folder / "python3")
+        self.shim("python3", "3.9.6")
+        wrapper = self.wrapper_with_install_folder(folder)
+        out = self.run_wrapper("version", wrapper=wrapper)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), f"ran-by python3 {wrapper.parent / 'tor_lifecycle.py'} version")
+
     def test_none_found(self):
-        out = self.run_wrapper("version")
+        out = self.run_wrapper("version", wrapper=self.wrapper_with_install_folder("/nonexistent"))
         self.assertEqual(out.returncode, 3)
         self.assertIn("Install a current Python", out.stderr)
         self.assertNotIn("too old", out.stderr)

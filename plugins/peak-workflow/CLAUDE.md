@@ -20,16 +20,16 @@ Forked from `epic-workflow` v2.5.1. There is no migration path from epic-workflo
 | `plan-project` | Derive epics from TOR IDs → phase indexes + epic specs + sidecars |
 | `add` | Add new epic(s) referencing existing TOR IDs; the **adopt** form (`adopt <TOR>… — <what>`, a doctor plan step `Adopt requirements`) writes a Complete epic for requirements already built and tested that no epic owns, verified by a fresh agent, on `docs/adopt-<id>-<kebab>`; the **task** form (`task — <what>`) plans work with no requirement of its own against a `## Done When` checklist, and `platform check <system> — <IDs>` re-checks Complete epics' requirements on another OS |
 | `triage` | Route incoming request → HEAVY / AMEND / EPIC / TRIVIAL |
-| `start-epic` | Implement an epic — TOR-driven plan + tasks + verification; its plan template defines the single "Requirements-based tests" rule; settles superseded or retired anchors; owner-approved in-epic amendment (supersede); a task epic plans one step per Done When item, and a platform check starts only on its own system |
+| `start-epic` | Implement an epic — TOR-driven plan + verification; its plan template defines the single "Requirements-based tests" rule; settles superseded or retired anchors; owner-approved in-epic amendment (supersede); a task epic plans one step per Done When item, and a platform check starts only on its own system |
 | `wrapup-epic` | Independent TOR verification, complete, ship; converts below-level-only coverage to system tests (Step 1.4b) and removes redundant tests (Step 1.4c); owner-approved amend or record-as-pending at Step 1.4b; `reverify` mode re-checks a Complete epic's stale requirements; a task epic's Task gate checks each Done When item and that no unrequired behavior changed; a platform check's gate records `checked-TOR-…:` lines, a failure fixed now or left for later (with an optional GitHub issue) |
 | `pause` | Save progress mid-epic |
 | `doctor` | Audit in two parallel sections that changes no project file except its own cleanup plan: requirements over-specified against capture-requirements 3A.2a (UI copy, labels, layout, message wording, click-by-click procedure, unpromised assertions, bundled scenarios — routes and prices each, plans reword batches for `capture-requirements` Step 3D — same IDs when narrowing — and a retire step for requirements not about the product), and tests that over-test against start-epic's "Requirements-based tests" block (orphan, below-level, duplicate-case, same-level, overlap — plans cite, delete, convert and tighten batches for `quick-fix`); writes `plan-`, `report-` and `rows-<stamp>` under `docs/doctor/doctor-cleanup/` on a `docs/` branch, sized by the owner (Small / Medium / Large). `doctor continue` runs the first unticked step; each step's skill ticks its box in its own commit and prints the orientation block (`skills/doctor/CLEANUP_PLAN_TEMPLATE.md`). `doctor continue --all` coordinates: one fresh agent per step (`[agents]` in `docs/.peak-workflow.toml` sets model and effort; audit workers default to Sonnet), checks each result, and parks owner-only questions (pushes, checklists, the board, Safety) to ask together at the end; under the plan's Delegation line the agents answer judgment calls and record them under "Choices made for you" |
 | `status` | Read-only dashboard — phase progress, Requirements Coverage over live requirements, Changed Since Verified, Left for Later (what was knowingly left undone, each with its one next step), Requirements Health (findings A–F, Disputed), Platform Checks (per platform check: passed, left for later, stale) |
-| `quick-fix` | Trivial bug fix on a hotfix/ branch, adding no tests (UI fixes confirmed by before/after screenshots kept outside the repo; runs the fast gates plus the candidate tests, offers the full suite); runs doctor's delete, convert and tighten batches (cite, recite, move, expect entries) as plan steps — `tor-lifecycle cover` lists the coverage guard's candidates, the plan supplies ship mode and full-suite answers, and the step ticks its own box; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement, or a copy lift of every requirement quoting changed UI text (one record, one reverify per epic) |
+| `quick-fix` | Trivial bug fix on a hotfix/ branch, adding no tests (UI fixes confirmed by before/after screenshots kept outside the repo; runs the fast gates plus the candidate tests, offers the full suite); an `(answers: …)` part or the brief settles its questions up front; runs doctor's delete, convert and tighten batches (cite, recite, move, expect entries) as plan steps — `tor-lifecycle cover` lists the coverage guard's candidates, the plan supplies ship mode and full-suite answers, and the step ticks its own box; owner-approved amendment path (reword, or supersede + same-branch reverify) for one non-Safety requirement, or a copy lift of every requirement quoting changed UI text (one record, one reverify per epic) |
 | `refresh-docs` | Refresh architecture.md + design-notes.md from as-built code |
 | `upgrade` | Bring a project's files to this plugin's format — numbered steps (0001 epic provenance, 0002 requirements lifecycle), one commit each or one per phase |
-| `autopilot` | Proof of concept — front door to the unattended driver: readiness (preflight, the clone's `setup`/`copy`/`readOnly`/`network` environment, its proof with the quality gates, and the sandbox probe, scope and cost review), confirm, detached launch — then it stays with the run: one command, one session. Every pass starts at `driver.mjs status`, whose `next` (`readiness`, `attend`, `decide`, `continue`, `fetch`, `nothing`) the skill follows and never decides; it relays `driver.mjs watch` lines through the Monitor tool, asks each parked gate's question when it arises, relaunches the confirmed queue, and ends on a closing screen (merged, waiting, spend, what the referee got in the way of, and "What needs you": `status`'s `leftForYou`, each look, decision made for the owner and unproven item with the one action that clears it; before bring-in `driver.mjs confirm` records the owner's answer and, on "right", removes the note in the clone). A technical stop is decided by the run itself, or between runs by `driver.mjs continue`, on the owner's standing answer from the launch question (`autoContinue`, twice per epic by default, one count for every kind): continue, repair once more, plan again, run the final check again, or repair a reviewer's finding (never one that a paid service was not really called). Past the count the owner gets one question, `Try again` or `Leave it for now`. Closing the session is safe; the same command picks the run back up. The launch also asks how careful the run is (`mode`): `full`, or `provisional` (the AI decides now, the owner confirms later; called `prototype` before 3.1.0), which takes a session's own recommendation for an amendment or a deferral, skips the owner's looks, merges a requirement nobody observed as not verified, and lists every one of those on the closing screen; failing tests, scope, Safety, the budget and pushing stop either way. Never edits project code: it writes the project's `autopilot.json` entries through `driver.mjs configure` (`setup`, `readOnly`, `network` without asking; `copy`, `budgets` and the look's run command `humanCheck` on the owner's word), and makes a project fix it named itself (the `**Tests:**` or `**Build:**` line, a `.gitignore` line) only after the owner approves that exact change through `AskUserQuestion`. It does routine git for a non-technical owner instead of printing commands: on a yes through `AskUserQuestion` it fast-forwards the finished work into the project (or merges a diverged one, aborting on conflict), and never pushes. Never runs `start-epic` or `wrapup-epic`, answers a gate, or picks among ready epics. Hand-offs: the driver pins a session's work under `refs/autopilot/parked/` before any undo, and a parked final check's work is put back when the next one starts so the merge gate judges it; every owner note reaches every later acting session in order (`decide` reports `noteGoesTo`). The final check is trusted: its own recommendation for what it found is taken, any file it changes merges, and each one (with a test it made check less, and its reason; tests it removed as redundant
-under the testing rule, or cited, on their own lines) is listed on the closing screen; autopilot itself checks the tests on the merged result, traceability, the status file, and that requirement files change only by amendment |
+| `autopilot` | Proof of concept — front door to the unattended driver: readiness (preflight, the clone's `setup`/`copy`/`readOnly`/`network` environment, its proof with the quality gates, and the sandbox probe, scope and cost review), confirm, detached launch — then it stays with the run: one command, one session. Every pass starts at `driver.mjs status`, whose `next` (`readiness`, `attend`, `decide`, `continue`, `fetch`, `nothing`) the skill follows and never decides; it relays `driver.mjs watch` lines through the Monitor tool, asks each parked gate's question when it arises, relaunches the confirmed queue, and ends on a closing screen (merged, waiting, spend, what the referee got in the way of, and "What needs you": `status`'s `leftForYou`, each look, decision made for the owner and unproven item with the one action that clears it; before bring-in `driver.mjs confirm` records the owner's answer and, on "right", removes the note in the clone). A technical stop is decided by the run itself, or between runs by `driver.mjs continue`, on the owner's standing answer from the launch question (`autoContinue`, twice per epic by default, one count for every kind): continue, repair once more, plan again, run the final check again, or repair a reviewer's finding (never one that a paid service was not really called). Past the count the owner gets one question, `Try again` or `Leave it for now`. Closing the session is safe; the same command picks the run back up. The launch also asks how careful the run is (`mode`): `full`, or `provisional` (the AI decides now, the owner confirms later; called `prototype` before 3.1.0), which takes a session's own recommendation for an amendment or a deferral, skips the owner's looks, merges a requirement nobody observed as not verified, and lists every one of those on the closing screen; failing tests, scope, Safety, the budget and pushing stop either way. Never edits project code: it writes the project's `autopilot.json` entries through `driver.mjs configure` (`setup` and `readOnly` without asking; every other entry on the owner's word), and makes a project fix it named itself (the `**Tests:**` or `**Build:**` line, a `.gitignore` line) only after the owner approves that exact change through `AskUserQuestion`. It does routine git for a non-technical owner instead of printing commands: on a yes through `AskUserQuestion` it fast-forwards the finished work into the project (or merges a diverged one, aborting on conflict), and never pushes. Never runs `start-epic` or `wrapup-epic`, answers a gate, or picks among ready epics. Hand-offs: the driver pins a session's work under `refs/autopilot/parked/` before any undo, and a parked final check's work is put back when the next one starts so the merge gate judges it; every owner note reaches every later acting session in order (`decide` reports `noteGoesTo`). The final check is trusted: its own recommendation for what it found is taken, any file it changes merges, and each one (with a test it made check less, and its reason; tests it removed as redundant
+under the testing rule, or cited, on their own lines) is listed on the closing screen; autopilot itself checks the tests on the merged result (a task epic is spared while the project has no tests: wrapup-epic's **Before the first test**), traceability, the status file, and that requirement files change only by amendment |
 
 ## Key Design Invariants
 
@@ -57,7 +57,7 @@ its own `checked-TOR-…:` lines (`<date> <fingerprint>` or `<date> FAIL — <wh
 state, finding or ownership rule reads. `tor-lifecycle checks <id>` resolves the list, and
 `tor-lifecycle mark --checked-pass/--checked-fail` is the only writer of those lines. `unconfirmed-<TOR>:` / `unconfirmed-epic:` lines (a dated
 note of what a person should still confirm about work that passed) are written and removed only
-by `tor-lifecycle mark --unconfirmed` / `--confirmed`. `verified:` (TOR → fingerprint), `unverified:` (TOR → date and
+by `tor-lifecycle mark --unconfirmed` / `--confirmed` (a whole line) / `--confirmed-note` (one note). `verified:` (TOR → fingerprint), `unverified:` (TOR → date and
 reason), and `reverified:` are written only by `tor-lifecycle mark`. A Complete sidecar's `status:`
 never changes and its `requirements:` is append-only — except deleting or correcting a non-ID
 entry that `check` reports as finding C, by hand on a `docs/` branch (`mark` refuses a sidecar
@@ -121,7 +121,9 @@ A free-plan private repository cannot be protected; that is a warning, not a fai
 is recorded as a `**Remote:**` line in the project's Git Workflow section.
 
 **Verification independence:** wrapup runs in a fresh session on a stronger model, blind to
-the implementer handoff until verdicts are recorded. `context: fork` is never used for
+the implementer handoff until verdicts are recorded. Its Session Guard stops a session not on the
+verifier model (the project's `Verifier model:` line, else Opus) and re-checks every later turn; it
+sets no frontmatter `model:`, which lasts only for the invoking turn. `context: fork` is never used for
 verification. A fix the verifier applies at wrapup is always recorded as `FIXED DURING WRAPUP`
 in the Deferrals table so the human sees the one place self-review occurs. That includes the
 conversions and redundant-test removals of Steps 1.4b–1.4c (`FIXED DURING WRAPUP — converted: …` /
@@ -155,7 +157,7 @@ extends it. A value nothing can decide yet is written
 resolves it. Defaults must never assume a Bun stack: CLI tools, libraries, embedded software, and
 other languages default through the toolchain table, not a sheet.
 
-**Sign-in always means an access rule.** Every sign-in "yes" — named provider or deferred — writes
+**Sign-in always means an access rule.** Every sign-in "yes" — named provider, local accounts only, or deferred — writes
 `**Access rule:** owner-or-permitted-role` (verbatim, greppable) into the shape block. That line
 (or, for older projects, the deferral string) drives the access TORs in `capture-requirements`, the skeleton's owner
 columns and role field in `plan-project`, the sign-in Security Baseline reminders, and
@@ -184,7 +186,9 @@ with real email-and-password accounts, an owner column on every table, and one
 answer "yes"). No sign-in stub is ever built — a hand-rolled placeholder is more work, less safe,
 and makes every access-control test meaningless. The organization's provider is added later as an
 extra method on the same accounts: its own epic, placed by `plan-project` 3A.4 from a numbered
-decision in `design-notes.md`. `capture-requirements` routes provider-flow TORs to Coverage Gaps;
+decision in `design-notes.md`. That epic **waits for a decision** (`requirements: —`, no `retires:` or
+`kind:` line): its spec's anchors text says to run discover, capture-requirements and `plan-project`
+once the decision is made, which puts the new requirements in it. `capture-requirements` routes provider-flow TORs to Coverage Gaps;
 `wrapup-epic` runs an access-control gate that can fail an epic. Deferring never restores the
 static sheet — shared data needs a server regardless.
 
@@ -246,8 +250,24 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
 
 ## Skill File Rules
 
-- `SKILL.md` is the sole source of truth for skill behavior — no logic elsewhere, with two
-  exceptions below (`scripts/` and upgrade steps)
+- Every `SKILL.md` (and `start-epic/PLAN_TEMPLATE.md`, so it lands in every plan) starts with the
+  **Standing rules (whole run)** block, after the frontmatter and any `#` title, above the first
+  guard: re-read the skill after compaction, a line before the first step and after each one
+  (sent with the next tool call), and a recap that stands on its own. Autopilot adds that its
+  announcer rule wins while relaying. Sub-agent briefs never carry it: nobody sees an agent's
+  in-between text. `tests/peak-workflow/test_skill_files.py` checks it
+- A skill's **folder** is the source of truth for its behavior. `SKILL.md` holds the standing block,
+  the guards, the main path, and a short map of its other files saying when to read each. Mode
+  branches, output templates and rarely run paths live in files one level deep in the folder, each
+  read as `${CLAUDE_PLUGIN_ROOT}/skills/<name>/<FILE>.md` at the step that needs it (a subfolder,
+  like upgrade's `steps/`, is named as a folder). A file over 100 lines starts with a table of
+  contents. Logic shared by skills lives in `references/`. Outside skill folders and `references/`,
+  only `scripts/` and upgrade steps hold logic (below)
+- **Size:** each `SKILL.md` is at most 500 lines and 40,000 characters, with the standing block,
+  guards, file map and mode chooser inside its first 20,000 characters (what Claude Code re-attaches after
+  compaction: about 5,000 tokens). `tests/peak-workflow/test_skill_files.py` reports each skill over
+  target; one on its allowlist may not grow, and leaves the list when its split lands (Splitting a
+  Skill, below)
 - `scripts/` holds deterministic mechanics only — hashing, parsing, and history reads a prompt
   would get wrong at scale. `tor_lifecycle.py` (Python 3.11+, standard library only) is the
   **only** implementation of the fingerprint normalization; no skill restates or re-derives it.
@@ -273,9 +293,12 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   is applied as one commit, `chore(upgrade): step NNNN <name>` — or, when its **Commits** line says
   so, one commit per phase (`… — <phase>`) with the last phase committed together with the stamp
 - Template files (`PLAN_TEMPLATE.md`, `HANDOFF_TEMPLATE.md`, etc.) live alongside SKILL.md in the skill directory
-- Sibling template files are referenced by path in SKILL.md; Claude Code makes them available at skill load time
-- `references/` holds the three stack sheets (Bun static SPA, Bun web, Bun + Electron desktop).
-  They are the single source of truth for the greenfield stack: `setup` offers a sheet's
+- Claude Code loads only `SKILL.md`. Every other Markdown file in the folder is read only when
+  `SKILL.md` says to read it, so each one is named there by path, at the step that reads it (the
+  test checks that each is named; scripts and the assets they copy are exempt)
+- `references/` holds the three stack sheets (Bun static SPA, Bun web, Bun + Electron desktop),
+  and files skills share: `plain-words.md` and `walking-skeleton.md` (plan-project and start-epic).
+  The sheets are the single source of truth for the greenfield stack: `setup` offers a sheet's
   Section 2 and `plan-project` builds the skeleton from its Sections 3-4 (minus what Section 2.1
   drops for `N/A` rows), so no skill keeps its
   own copy of a sheet's picks or script names. `setup`'s toolchain table is the one default list
@@ -285,6 +308,29 @@ the verifier never invokes design skills. Playwright's Chromium is installed onl
   For an **existing** project they are reference only — no skill may treat divergence from a
   sheet as a finding, a TOR, or a reason to re-platform
 - `[Greenfield only:]` and `[Brownfield only:]` tags inside code-block templates are conditional — the LLM interprets them, not renders them. Tags that must not render go *outside* fenced template blocks as plain prose conditionals.
+
+## Splitting a Skill
+
+Move a large skill's mode branches, output templates and rarely run paths into files in its folder:
+
+1. **List the skill's contract strings first** (status values, headings, line labels such as
+   `**Verified by:**`, commit subjects: anything another skill, script or test greps for). Every
+   one must still be found after the split.
+2. **Keep every step name and number.** A moved section keeps its heading in the new file, and
+   `SKILL.md` keeps a one-line stub with the same heading naming the file to read. Other skills and
+   the autopilot driver cite steps by name ("wrapup-epic Step 1.4b").
+3. **Move whole sections**; don't reword them in the same commit.
+4. **Name each new file in `SKILL.md`** at the step that reads it, as
+   `${CLAUDE_PLUGIN_ROOT}/skills/<name>/<FILE>.md`.
+5. **Keep the standing block, guards, file map and mode chooser inside the first 20,000
+   characters**, with the main path as close behind as it fits.
+6. **Run the dry-run simulation** (Validating Changes, below) on the split skill until two runs
+   come back clean.
+7. **Run the skill's own tests**, if it has any, and take the skill off the size allowlist in
+   `tests/peak-workflow/test_skill_files.py`.
+
+The standing block needs no change: after compaction Claude re-reads `SKILL.md`, and the step it is
+on names the file to read.
 
 ## Validating Changes
 

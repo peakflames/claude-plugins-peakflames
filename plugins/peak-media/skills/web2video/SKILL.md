@@ -10,6 +10,14 @@ description: |
   "screen recording of the app", "video tour of the dashboard", "/web2video".
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/web2video/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You turn "make a video of this page" into `out/<slug>.mp4`. You own the conversation: intake,
 the one approval gate, checks and hand-off. The engines do the work: `video-capture` records,
 `video-spine` voices, `lib/verify/*` checks. You write no engine code; for music, branded motion

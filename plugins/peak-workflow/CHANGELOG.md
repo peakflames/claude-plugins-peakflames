@@ -6,6 +6,92 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.6.0] — 2026-12-26
+
+### Added
+
+- **Skill size report** — `test_skill_files.py` fails a `SKILL.md` over 500 lines or 40,000 characters, unless allowlisted at a size it may not exceed.
+- **Standing rules block in every skill and plan** — re-read the skill after compaction, say each step's result as you go, close with a recap.
+- **quick-fix answers up front** — `(answers: solo; candidate tests; no manual check)`, or the brief, settles its questions; it asks only what remains.
+- **quick-fix path for a wrong test** — a test that asserts more than its requirement is corrected in a `test:` commit, with no changelog entry.
+- **quick-fix repeat runs for flaky tests** — the test runs the same number of times before and after the fix, and both counts are reported.
+- **`tor-lifecycle mark --confirmed-note`** — settles one numbered note of an `unconfirmed-…:` line; the others keep their text and dates.
+
+### Changed
+
+- **Eleven large skills split into files** — `SKILL.md` keeps the guards and main path; modes, templates and rare paths are read only when needed.
+- **Every `SKILL.md` fits 500 lines and 40,000 characters** — less context per run, and far more of a skill survives compaction.
+- **Walking-skeleton build rules are a shared reference** — `references/walking-skeleton.md`; `start-epic` reads it before planning a walking-skeleton epic.
+- **`pause` reads progress from the plan and git** — it lists each plan step's state from the session, commits and uncommitted changes.
+- **Plans re-read after compaction from `~/.claude/plans/`** — the newest plan naming the epic's branch, plus `PLAN_TEMPLATE.md`.
+- **reverify settles notes one at a time** — each gets an outcome in the record's new Notes table, and a notes-only run its own commit subject.
+- **reverify skips the test run for notes alone** — nothing is re-checked when only notes are in scope.
+
+### Removed
+
+- **The plan's "Create tasks" step** — the task tools are off on 5.5 models; plans have three opening steps, and progress is said in the chat.
+
+### Fixed
+
+- **`pause` reads the working-tree sidecar** — start-epic's uncommitted In Progress edit no longer reads as "Nothing to pause".
+- **wrapup-epic stops off the verifier model** — a session not on Opus (or `Verifier model:`) is told to restart; every turn re-checks.
+- **wrapup-epic sets no frontmatter model** — it covered only the first turn, so later turns silently fell back to the session's model.
+- **Supersede tracing kept in place** — capture-requirements' tracing sub-agent rewrites the swapped successor entry's paraphrases instead of adding a duplicate.
+- **capture-requirements reads the test command first** — Step 1 captures it and `**Test directories:**`, which a brownfield reword's proof needs.
+- **discover's stack change rewrites all it affects** — every `CLAUDE.md` line the changed answer decides, the sign-in reminders, and setup's architecture and design notes.
+- **setup asks existing projects the shape questions** — a project with a Tech Stack but no `**Product shape:**` block no longer skips them.
+- **autopilot shows a look's pictures** — it reads the gate file itself; `report.json` leaves out the pictures, the CLAUDE.md change and the start-command note.
+- **autopilot proves the copy for epics queued by hand** — with nothing else runnable, setup, the proof and the cost review were skipped.
+- **autopilot offers to take missing screenshots again** — the offer looked for a phrase the look question no longer uses.
+- **autopilot's live check opens the right build** — it waits for a run in progress, then puts the copy on the epic's branch.
+- **autopilot's look setting changed mid-run** — a look the run then parks on is answered when it ends, so the epic is not left behind.
+- **A task epic's Done When look always waits for a person** — `"look": "after"` answered one that was already waiting.
+- **autopilot's closing screen can record answers after a parked epic** — it first puts the copy back on the integration branch.
+- **A question put off no longer holds up autopilot's other work** — covered technical stops still continue, and the closing screen offers finished work first.
+- **Raising autopilot's budget at the closing screen carries the run on** — it goes back to Step 0 instead of stopping there.
+- **add names the epic that already built a requirement** — with the command to fix, change or retire it, instead of "no requirement matches".
+- **One stopped item no longer ends an add batch** — the other epics are planned, and the summary lists it under Left out.
+- **add plans a plainly worded task without a requirements baseline** — only the literal `task — …` form got past the empty-baseline stop.
+- **add asks to retire a requirement before planning its removal** — a removal request with no retire record was planned as a normal epic.
+- **add never empties a planned epic** — it no longer offers to move a Not Started epic's last requirement.
+- **status sees epics in progress on origin** — a teammate's epic whose branch was only on origin showed as Ready to Start.
+- **status orders its suggested actions** — a correction nobody approved comes before the re-check lines.
+- **discover settles open blockers on a built product** — with a finished epic it started a new interview instead.
+- **mockup's second run keeps earlier UX Changes rows** — it replaced the section, losing the requirements the first run listed.
+- **wrapup-epic records the model per phase** — `**Verified by:**` always names it, and any mid-run change with its verdicts.
+- **quick-fix takes "before" screenshots before the first edit** — when the fix is already made, from a second checkout of the base, not a stash.
+- **quick-fix probes never edit a tracked test** — they live outside the repo, or in an untracked `probe-<slug>` file deleted before the gates.
+- **reverify says when it pulls the base** — it checks the local tracking ref, and a rule against pushing does not stop the pull.
+- **A task epic no longer hides the walking skeleton** — one planned before the product made `plan-project` choose Brownfield; its phase is now kept.
+- **autopilot and start-epic never take a task epic for the walking skeleton** — autopilot told it to settle `CLAUDE.md`'s undecided values.
+- **discover and status look past task epics** — one alone no longer means the product was planned or built.
+- **Notes on platform checks, task and removal epics can be settled** — reverify stopped at "nothing to re-check" or "lists no requirements".
+- **autopilot keeps the other notes' dates** — confirming one note on the closing screen re-dated the rest of its line.
+- **add stops until the product is planned** — a first ordinary, removal or adopted epic made `plan-project` skip the walking skeleton; triage and capture-requirements say so.
+- **Epics that wait for a decision say what to run** — `start-epic` refused them with the wrong advice, and `status` listed them as ready.
+- **discover records a settled decision** — naming the organization's sign-in provider updates the stack and `design-notes.md`, so its requirements can be written.
+- **A walking skeleton always has requirements** — with no baseline ones it takes a few of the main scenario's; before, it could not be started.
+- **capture-requirements finds committed vision edits** — with no changelog it compared only uncommitted changes; now everything since the requirements last changed.
+- **reverify handles exactly the requirements you name** — each is re-checked, note or not; with none named, every note of the epic is shown.
+- **A task epic can be built before any code exists** — until the project has tests, gates with nothing to run are `N/A`, in autopilot too.
+- **An epic starts only when its dependencies are merged** — with a skeleton's pull request still open, `start-epic` cut the next branch without its code.
+- **status and wrapup-epic name epics that wait for a merge** — they listed them as ready while the branch was unmerged.
+- **A web app with local accounts gets its first administrator** — from the web sheet's new `grant-role` command, with a requirement for it.
+- **setup accepts "just email and password"** — it recorded the organization's sign-in as put off, which planned an epic nobody needed.
+- **The walking skeleton owns the sign-in screens it builds** — a later epic owned them, so they were built without their wireframes.
+- **setup starts version control in a folder that has none** — it skipped the promised first commit, and `discover` then sent people back to setup.
+- **setup records the switch that sets the log level** — the startup-log requirement refers to it.
+- **The delete-confirmation requirement asks for role `alertdialog`** — the example asked for `dialog`, which the wireframes' component does not have.
+- **Pull request bodies come from a file** — inside double quotes the shell ran their backticked text as commands.
+- **E2E tests never send real mail** — the web sheet's test stack forces log mode, also with a real provider in `.env`.
+- **autopilot knows a Go project with no tests yet** — with `.` as test directory, any file counted as a test and the base check failed.
+
+### Documentation
+
+- **Skills may split into files in their folder** — `SKILL.md` keeps the guards and main path; a checklist in the plugin `CLAUDE.md` says how to split.
+- **Deferral gate's Fix now re-runs all the mechanical checks** — it said "the two", but the self-assessment has five.
+- **`pause` description uses its own wrapup test** — every anchor PASS or CANNOT VERIFY, not "acceptance criteria".
+
 ## [3.5.0] — 2026-12-14
 
 ### Added

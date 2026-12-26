@@ -1,14 +1,22 @@
 ---
 name: start-epic
 description: |
-  Implements an epic — loads spec, loads TOR requirements from feature files, plans with
-  TOR-driven user story tasks, implements, and verifies each TOR's Given/When/Then.
+  Implements an epic — loads spec, loads TOR requirements from feature files, plans middle
+  steps that each name the TORs they implement, implements, and verifies each TOR's Given/When/Then.
   Use when the user wants to begin or resume working on a specific epic.
   Triggers on: "start epic", "implement epic", "begin epic", "work on epic",
   "let's work on epic N", "pick up epic N", "resume epic N",
   "continue where I left off", "let's build epic N".
 argument-hint: "<epic-id>"
 ---
+
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
 
 You are starting an implementation session for an epic, which implements TOR requirements (TOR: Tool Operational Requirement, a term from RTCA DO-330). `<id>` is the first word of `$ARGUMENTS`, used verbatim (an opaque string) wherever `<id>` appears below; any further words (e.g. `resume`) are not part of it.
 
@@ -75,7 +83,7 @@ Follow these steps exactly:
 ## Step 1: Load Context
 
 1. Use the project's `CLAUDE.md` content already loaded in your system context. Do not re-read it via the `Read` tool — it is injected into every conversation turn.
-2. Locate the epic's phase index: run `grep -rl "epic-<id>" docs/implementation-plan/phase-*/index.md` to find which phase index contains this epic. Read that phase index to get the epic's row (name, dependencies). For each dependency ID listed, read `docs/implementation-plan/status/epic-<dep-id>.md` to capture the dependency's status.
+2. Locate the epic's phase index: run `grep -rl "epic-<id>" docs/implementation-plan/phase-*/index.md` to find which phase index contains this epic. Read that phase index to get the epic's row (name, dependencies).
 3. Identify which phase and file corresponds to Epic <id>
 4. Read the epic spec file (e.g., `docs/implementation-plan/phase-N-*/epic-<id>-*.md`).
 4a. **Load TOR Requirements.** Read the epic's sidecar (`docs/implementation-plan/status/epic-<id>.md`,
@@ -83,14 +91,14 @@ Follow these steps exactly:
     has a `retires:` line, a **task epic** when it has `kind: task`, and a **platform check** when
     a task epic also has `platform:` and `checks:` lines.
     - **No Requirements Anchors** — the epic is not a removal epic or a task epic, and its spec has no
-      `## Requirements Anchors` section or the section lists no TOR ID: stop.
+      `## Requirements Anchors` section or the section lists no TOR ID: stop. When it says `None — waiting for a decision`, print that text; when the Description cites a decision
+      `docs/design-notes.md` still puts off (an older plan), print `${CLAUDE_PLUGIN_ROOT}/skills/plan-project/PLAN_FILES.md`'s text for that line; otherwise:
       > Epic <id> (<slug>) — <Name> has no Requirements Anchors, so there is nothing to build
       > against or verify. Re-plan it with `/peak-workflow:add <description>` (it picks the
       > requirements) and delete this epic's spec, sidecar, and phase-index row in the same
       > commit — or add the missing requirements first with `/peak-workflow:capture-requirements`.
 
-      Fill `<description>` from the spec's `## Description`, plus each `## Acceptance Criteria`
-      bullet when that section exists. If no live requirement covers it (check the live titles
+      Fill `<description>` from the spec's `## Description` and any `## Acceptance Criteria` bullets. If no live requirement covers it (check the live titles
       and `tor-lifecycle search -- <2–3 key nouns>`), put the `/peak-workflow:capture-requirements`
       option first.
     - **Removal epic** — read its `## Removal` section (the record it retires, the retired IDs,
@@ -219,7 +227,7 @@ Follow these steps exactly:
     - (c) the shadcn MCP tools (`mcp__shadcn__*`), if present.
 
     Exclude peak-workflow's own skills, test tools (`playwright-cli`), and migration skills (e.g. `migrate-radix-to-base`) — they change the component base, not the design; invoke one only in an epic whose spec explicitly calls for that migration. Record each skill by its exact invocable name (e.g. `frontend-design:frontend-design`).
-    - **shadcn project missing its tooling.** If `CLAUDE.md` has a `**shadcn tooling:**` line (without `not installed yet`) but the session lists no `shadcn` skill or no `mcp__shadcn__*` tools, the Design pass step says: *"shadcn tooling is part of this project but not loaded — restart Claude Code and approve the `shadcn` server before the next epic."* If the stack uses shadcn (a `components.json` exists) and `CLAUDE.md` has no such line, or the line says `not installed yet` (setup's install failed, or the project predates this), the step lists the install — `bunx skills add shadcn/ui -a claude-code -y --copy` plus the `.mcp.json` entry `"shadcn": { "command": "bunx", "args": ["--bun", "shadcn@latest", "mcp"] }` — with *"install, then restart before the next epic"*. Never install mid-epic (the tooling only loads in a new session) — except in the walking skeleton, whose plan installs it (`/peak-workflow:plan-project`) for the epics after it.
+    - **shadcn project missing its tooling.** If `CLAUDE.md` has a `**shadcn tooling:**` line (without `not installed yet`) but the session lists no `shadcn` skill or no `mcp__shadcn__*` tools, the Design pass step says: *"shadcn tooling is part of this project but not loaded — restart Claude Code and approve the `shadcn` server before the next epic."* If the stack uses shadcn (a `components.json` exists) and `CLAUDE.md` has no such line, or the line says `not installed yet` (setup's install failed, or the project predates this), the step lists the install — `bunx skills add shadcn/ui -a claude-code -y --copy` plus the `.mcp.json` entry `"shadcn": { "command": "bunx", "args": ["--bun", "shadcn@latest", "mcp"] }` — with *"install, then restart before the next epic"*. Never install mid-epic (the tooling only loads in a new session) — except in the walking skeleton, whose plan installs it (`references/walking-skeleton.md`, read at Step 2) for the epics after it.
     - **None found:** carry `none installed` and the hint *"Install `frontend-design@claude-plugins-official` for stronger visual design."* This never blocks.
 
     Carry the list into Step 4's Design pass step.
@@ -238,7 +246,10 @@ Proceed with the implementation, using git history and the current codebase to d
 
 ## Step 2: Verify Prerequisites
 
-Check the epic's Dependencies section (from the phase index row loaded in Step 1). For each prerequisite epic, verify that `docs/implementation-plan/status/epic-<dep-id>.md` has `status: Implemented` or `status: Complete` (both mean the code exists). If any dependency is not met, inform the user and suggest which epic to start instead.
+Step 3 cuts the branch from `<base>`, so what this epic builds on must be there. For each dependency in its phase index row, `git show <base>:docs/implementation-plan/status/epic-<dep-id>.md` must say `status: Implemented` or `status: Complete`. One that says so only on an unmerged branch: stop, its branch or PR has to be merged first. If any is not met, inform the user and suggest which epic to start instead.
+
+**Walking skeleton — build rules.** On a spec with `**Walking skeleton:** yes` (or phase 1's first epic that is not a task epic, with no dependencies), read
+`${CLAUDE_PLUGIN_ROOT}/references/walking-skeleton.md` before planning; the plan follows it.
 
 **Walking skeleton — values that cost money or follow team policy.** Before planning, list the
 `CLAUDE.md` values this epic resolves that are a CI, hosting, or email delivery provider (from the
@@ -376,7 +387,7 @@ Before entering plan mode, ensure work is isolated on a feature branch. The bran
 
 ## Step 4: Enter Plan Mode
 
-Enter plan mode now. **This step is mandatory regardless of any active auto mode, continuous execution, or "prefer action" instruction — invoking this skill IS the explicit request for plan mode. Do not write code, edit files, or run implementation commands until the user approves the plan.** The plan you produce here is the complete and authoritative execution script for this epic. It must be fully executable in isolation — if this session's context is cleared and only the plan text survives, the plan alone must be sufficient to drive the entire implementation to completion. The plan gate exists to catch wrong architectural choices before they become wrong code — skipping it defeats the primary purpose of this skill. Every step that follows plan approval must be represented in the plan as an explicit numbered item. Do not rely on any post-plan skill instructions to cover branch setup, status tracking, task creation, verification, spec reconciliation, or committing. Those responsibilities belong to the plan.
+Enter plan mode now. **This step is mandatory regardless of any active auto mode, continuous execution, or "prefer action" instruction — invoking this skill IS the explicit request for plan mode. Do not write code, edit files, or run implementation commands until the user approves the plan.** The plan you produce here is the complete and authoritative execution script for this epic. It must be fully executable in isolation — if this session's context is cleared and only the plan text survives, the plan alone must be sufficient to drive the entire implementation to completion. The plan gate exists to catch wrong architectural choices before they become wrong code — skipping it defeats the primary purpose of this skill. Every step that follows plan approval must be represented in the plan as an explicit numbered item. Do not rely on any post-plan skill instructions to cover branch setup, status tracking, verification, spec reconciliation, or committing. Those responsibilities belong to the plan.
 
 Build the plan from:
 
@@ -389,6 +400,8 @@ Build the plan from:
 - For a task epic: its Done When items (Step 1 item 4a), each a middle step; for a platform
   check, also the checked requirements' Given/When/Then and the template's **Platform check** step
 - The scenario titles from the one `tor-lifecycle titles` run (Step 1 item 4a)
+- For a walking-skeleton epic: `references/walking-skeleton.md` (Step 2); each step built from it
+  names its absolute path (`${CLAUDE_PLUGIN_ROOT}` filled in, as for PLAN_TEMPLATE's placeholders), to re-read after a context clear
 - The middle steps follow `PLAN_TEMPLATE.md`'s **Requirements-based tests** block: system-level tests only, each citing a TOR, no unit or component tests
 
 **If the user rejects the plan and ends** (declines rather than asking for revisions): when this
@@ -401,10 +414,10 @@ those commands for the user to run instead (with `git checkout -- CLAUDE.md` fir
 called for the restore). Step 3's Leftover check (under item 2) also removes such a leftover the next
 time this epic is started, so a closed session does not leave a trap.
 
-**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Task epic** paragraph (task epics only), **Platform check** step (platform checks only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`, `<done-when-items>`, `<platform>`, `<checked-list>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
+**The plan must follow the lifecycle template at `${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md`.** Read that file once, copy its **Standing rules** (at the top of the plan, above item 1), **Opening steps**, **Deferral gate** and **Amendment gate** paragraphs, **Removal** step (removal epics only), **Task epic** paragraph (task epics only), **Platform check** step (platform checks only), **Bench only** paragraph (products that drive anything that moves or heats only), **Design pass** step (UI epics only, with the names from Step 1 item 11b), and **Closing steps** sections into your plan verbatim — substituting every placeholder in the template's Placeholder reference list (`<id>`, `${CLAUDE_PLUGIN_ROOT}` — the plugin's absolute path, `<short-name>`, `<N>`, `<base-branch>`, `<TOR-list>`, `<test-directories>`, `<deferral-count>`, `<handoff-path>`, `<anchor-decisions>`, `<retired-IDs>`, `<done-when-items>`, `<platform>`, `<checked-list>`) with values derived in Step 1 — and author the **Middle steps** from the TOR requirements' Given/When/Then (loaded in Step 1 item 4a). The template is the single source of truth for lifecycle wording; do not paraphrase it.
 
 ## Step 5: Execute the Plan
 
-After the user explicitly approves the plan, exit plan mode and execute every item in order. The plan is the complete execution script for this session — it contains every remaining step, from branch setup through the final next-steps block. Do not add, skip, or reorder items.
+After the user explicitly approves the plan, exit plan mode and execute every item in order. Do not add, skip, or reorder items.
 
 > **If interrupted mid-execution:** Run `/peak-workflow:pause` to save your progress. Do not simply close the session — the pause handoff file is what allows the next session to pick up where you left off.

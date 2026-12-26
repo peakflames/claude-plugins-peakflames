@@ -9,6 +9,14 @@ description: |
 argument-hint: "[arch|design|blank for both]"
 ---
 
+**Standing rules (whole run).** If this skill's text was cut short (a compaction note says
+so), read the full file at `${CLAUDE_PLUGIN_ROOT}/skills/refresh-docs/SKILL.md` before the next
+step. The person watching may not see your tool results: before your first step, say in a line
+what you are about to do. As each step ends, say what you found and what's next in the same
+message as your next tool call, so the update doesn't end your turn. Close with a short recap
+that stands on its own: what was done, what was found, what needs the person, and the next
+command.
+
 You are refreshing the project's architecture and design documentation to reflect the as-built codebase.
 
 `docs/architecture.md` and `docs/design-notes.md` (or equivalent paths specified in CLAUDE.md) are written as planning artifacts before implementation begins. As epics complete, they drift from reality — versions change, endpoints multiply, patterns emerge that weren't anticipated. This command reads the actual source code and the accumulated session handoffs to bring both documents back into alignment with what was built.
@@ -162,14 +170,14 @@ Report any remaining discrepancies. Fix them before proceeding to Step 8.
 
 **Ask the user if they'd like to commit** the refreshed documents. If the user confirms:
 
-1. Before committing, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" check --base <base>`: an E finding marked `[this branch]` is a superseded or retired ID this rewrite cited — name its `CR-…` and successor instead.
+1. Before committing, run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/tor-lifecycle" check --base <base>` (`<base>`: `develop` if it exists, else `main`, else `master`): an E finding marked `[this branch]` is a superseded or retired ID this rewrite cited — name its `CR-…` and successor instead.
 2. Branch: inside wrapup-epic Step 4, commit on the feature branch. Run standalone on the base
    branch (`develop`, `main`, or `master`), first `git checkout -b docs/refresh-<YYYY-MM-DD>`, and
    after the commit ask via `AskUserQuestion` `["Merge into <base> locally", "Leave the branch for a
    PR"]` — Merge: `git checkout <base> && git merge --no-ff -m "docs: merge docs/refresh-<YYYY-MM-DD> — refresh architecture and design notes" docs/refresh-<YYYY-MM-DD> && git branch
    -d docs/refresh-<YYYY-MM-DD>`. On any other branch, commit there.
-2. Stage only the target document files (`docs/architecture.md` and/or `docs/design-notes.md`)
-3. Commit message: `docs: refresh architecture and design notes to as-built state`
-4. Commit body (1-2 lines): summarize the most significant changes — e.g., *"Corrects .NET version, adds 4 missing endpoints, adds 6 new design decisions from epics 7–10 handoffs."*
+3. Stage only the target document files (`docs/architecture.md` and/or `docs/design-notes.md`)
+4. Commit message: `docs: refresh architecture and design notes to as-built state`
+5. Commit body (1-2 lines): summarize the most significant changes — e.g., *"Corrects .NET version, adds 4 missing endpoints, adds 6 new design decisions from epics 7–10 handoffs."*
 
 Do NOT push — leave that for the user.

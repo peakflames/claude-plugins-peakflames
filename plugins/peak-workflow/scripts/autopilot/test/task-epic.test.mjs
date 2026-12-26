@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { PLUGIN_DIR, doneWhenItems, loadConfig, lookAsk, osFamily, preflight, status } from '../driver.mjs';
-import { TL, git, makeProject, planScript, readJson } from './helpers.mjs';
+import { E1, TL, buildScript, git, makeProject, planScript, readJson } from './helpers.mjs';
 
 const OWNER = 'Lg1Csv7';
 const TORS = ['TOR-01-Kq7Rm2x', 'TOR-01-Zb4Nw9T', 'TOR-01-Hd3Yc8L', 'TOR-01-Vp6Js1G', 'TOR-01-Xt5Fa0M'];
@@ -109,6 +109,9 @@ test('preflight: task epics are eligible; a platform check runs only on its syst
   // Any other epic with no requirement is still skipped.
   fs.writeFileSync(path.join(plan(p.project), 'status', `epic-${TK.id}.md`), 'status: Not Started\nowner: —\nimplemented: —\ncompleted: —\nhandoff: —\nrequirements: —\n');
   assert.match(preflight(p.project, cfg, { pluginDir: PLUGIN_DIR }).epics.find((x) => x.id === TK.id).reasons.join('; '), /no Requirements Anchors/);
+  // One planned for a decision nobody has made yet says so.
+  fs.writeFileSync(path.join(plan(p.project), 'phase-1-core', `epic-${TK.id}-${TK.slug}.md`), `# Epic ${TK.id}: Organization Sign-In\n\n## Requirements Anchors\n\nNone — waiting for a decision: which identity provider.\n`);
+  assert.match(preflight(p.project, cfg, { pluginDir: PLUGIN_DIR }).epics.find((x) => x.id === TK.id).reasons.join('; '), /waits for a decision/);
 });
 
 const handoff = (kind) => kind === 'implemented'
@@ -164,3 +167,104 @@ for (const recorded of [true, false]) {
     }
   });
 }
+
+test('a task epic planned before the product is not taken for the walking skeleton', (t) => {
+  const p = makeProject(t);
+  addTaskEpic(p.project, TK, { name: 'A CI pipeline', sidecar: '', doneWhen: ['`ci.yml` runs the tests on every push (file)'] });
+  const index = path.join(plan(p.project), 'phase-1-core', 'index.md');
+  const lines = fs.readFileSync(index, 'utf8').trimEnd().split('\n');
+  const row = lines.pop(); // the task epic was planned first: its row stands above the skeleton's
+  lines.splice(lines.findIndex((l) => l.startsWith(`| ${OWNER} `)), 0, row);
+  fs.writeFileSync(index, `${lines.join('\n')}\n`);
+  fs.appendFileSync(path.join(p.project, 'CLAUDE.md'), '\n**Not decided yet:** database\n');
+  const { epics } = preflight(p.project, loadConfig(p.state, { project: p.project }), { pluginDir: PLUGIN_DIR });
+  const reason = (id) => epics.find((e) => e.id === id).reasons.filter((r) => /values to decide/.test(r)).join();
+  assert.equal(epics[0].id, TK.id);
+  assert.match(reason(OWNER), /this epic, the walking skeleton, settles them/);
+  assert.match(reason(TK.id), /the walking skeleton settles them; this epic runs meanwhile/);
+  // Only the task epic is planned yet: nobody is told a person must settle them.
+  fs.writeFileSync(index, `${lines.filter((l) => !l.startsWith(`| ${OWNER} `)).join('\n')}\n`);
+  const alone = preflight(p.project, loadConfig(p.state, { project: p.project }), { pluginDir: PLUGIN_DIR }).epics;
+  assert.deepEqual(alone.map((e) => e.id), [TK.id]);
+  assert.match(alone[0].reasons.join('; '), /once \/peak-workflow:plan-project has planned it/);
+});
+
+// ---- a task epic built before the project has any code or test (wrapup-epic's **Before the first test**) ----
+
+/** The seed before its first epic, with a CI task epic queued; `tests` keeps the project's own test files. */
+function beforeCode(t, { tests = false, config = {} } = {}) {
+  const p = makeProject(t, { config: { queue: [TK.id], ...config } });
+  const md = path.join(p.project, 'CLAUDE.md');
+  fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replaceAll('`node --test`', '`node --test test/`'));
+  if (!tests) git(p.project, 'rm', '-rq', 'test');
+  addTaskEpic(p.project, TK, { name: 'A CI pipeline', sidecar: '', doneWhen: ['`ci.yml` runs the tests on every push (file)'] });
+  git(p.project, 'add', '-A');
+  git(p.project, 'commit', '-q', '-m', 'docs: a task epic before the first code');
+  return p;
+}
+const ciBuild = (extra = []) => ({
+  actions: [
+    { do: 'branch', name: TK.branch },
+    { do: 'write', path: '.github/workflows/ci.yml', content: 'on: push\n' },
+    ...extra,
+    { do: 'sidecar', set: { status: 'Implemented', owner: 'Autopilot Test', implemented: '2026-12-14', handoff: `session-handoffs/epic-${TK.id}-implemented.md` } },
+    { do: 'write', path: `docs/implementation-plan/session-handoffs/epic-${TK.id}-implemented.md`, content: handoff('implemented') },
+    { do: 'commit', message: `feat(epic-${TK.id}): a CI pipeline` },
+  ],
+  result: { total_cost_usd: 0.3 },
+});
+const ciVerify = {
+  actions: [
+    { do: 'checkout', name: TK.branch },
+    { do: 'sidecar', set: { status: 'Complete', completed: '2026-12-14', handoff: `session-handoffs/epic-${TK.id}-complete.md` } },
+    { do: 'write', path: `docs/implementation-plan/session-handoffs/epic-${TK.id}-complete.md`, content: handoff('complete') },
+    { do: 'commit', message: `docs(epic-${TK.id}): complete` },
+    { do: 'checkout', name: 'develop' },
+    { do: 'merge', branch: TK.branch, message: `Merge branch '${TK.branch}' into develop` },
+    { do: 'exec', cmd: `git branch -q -d ${TK.branch}` },
+  ],
+  result: { total_cost_usd: 1.3, result: 'Verdict: PASS' },
+};
+const green = (p, id, file = 'check-build-1.json', name = 'tests-green') => readJson(p.dir(id, file)).checks.find((c) => c.name === name);
+
+test('a task epic on a project with no tests yet is built and merged without a test run, and the report says so', async (t) => {
+  const p = beforeCode(t);
+  p.scenario({ [`${TK.id}/plan`]: planScript(TK), [`${TK.id}/build`]: ciBuild(), [`${TK.id}/verify`]: ciVerify });
+  await p.go();
+  assert.equal(p.epic(TK.id).state, 'MERGED', p.epic(TK.id).reason);
+  const skipped = { skipped: 'no test files under test/ yet' };
+  assert.deepEqual([green(p, TK.id).pass, green(p, TK.id).evidence], [true, skipped]);
+  const merged = green(p, TK.id, 'check-verify-1.json', 'tests-green-on-integration');
+  assert.deepEqual([merged.pass, merged.evidence], [true, skipped]);
+  assert.match(fs.readFileSync(path.join(p.runDir(), 'report.md'), 'utf8'), new RegExp(`No tests were run for ${TK.id}: the project had none yet when its merge was checked \\(test/\\)`));
+});
+
+for (const [what, opts, extra] of [
+  ['that adds the first test must pass it', {}, [{ do: 'write', path: 'test/first.test.js', content: "import test from 'node:test';\ntest('red', () => { throw new Error('red'); });\n" }]],
+  ['that puts the first test in a directory it adds to CLAUDE.md must pass it', {}, [
+    { do: 'exec', cmd: "sed -e 's|^\\*\\*Test directories:\\*\\*.*|**Test directories:** checks/|' CLAUDE.md > c.tmp && mv c.tmp CLAUDE.md" },
+    { do: 'write', path: 'checks/first.test.js', content: "import test from 'node:test';\ntest('red', () => { throw new Error('red'); });\n" }]],
+  ['that deletes every test the project had is still held to the tests', { tests: true }, [{ do: 'exec', cmd: 'rm -rf test' }]],
+  // The run still holds the directories it started with (`old/`); the tests are where CLAUDE.md said when the branch was cut.
+  ['that deletes them and moves the Test directories line is held to them too', { tests: true, config: { testDirs: ['old/'] } }, [
+    { do: 'exec', cmd: "rm -rf test && sed -e 's|^\\*\\*Test directories:\\*\\*.*|**Test directories:** spec/|' CLAUDE.md > c.tmp && mv c.tmp CLAUDE.md" }]],
+]) {
+  test(`a task epic ${what}`, async (t) => {
+    const p = beforeCode(t, opts);
+    p.scenario({ [`${TK.id}/plan`]: planScript(TK), [`${TK.id}/build`]: ciBuild(extra) });
+    await p.go();
+    assert.equal(green(p, TK.id).pass, false);
+    assert.notEqual(green(p, TK.id).evidence.exit, 0);
+  });
+}
+
+test('an epic with requirements on a project with no tests yet still fails its build check without them', async (t) => {
+  const p = beforeCode(t);
+  const s = path.join(p.state, 'settings.json');
+  fs.writeFileSync(s, JSON.stringify({ ...readJson(s), queue: [E1.id] }));
+  const build = buildScript(E1);
+  p.scenario({ [`${E1.id}/plan`]: planScript(E1), [`${E1.id}/build`]: { ...build, actions: build.actions.filter((a) => !String(a.path ?? '').startsWith('test/')) } });
+  await p.go();
+  assert.equal(green(p, E1.id).pass, false);
+  assert.match(green(p, E1.id).evidence.tail, /Could not find/);
+});

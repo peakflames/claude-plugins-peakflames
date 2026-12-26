@@ -6,6 +6,8 @@ to `docs/product-vision-planning/ux/screens.md`. There is exactly one inventory 
 clauses (`/peak-workflow:capture-requirements`), and later by epic specs, so they behave like
 feature numbers: **stable and append-only**.
 
+Contents: Placeholder Reference · File Format · Brownfield Append Note
+
 ---
 
 ## Placeholder Reference

@@ -1,13 +1,15 @@
 # Plan Template — `/peak-workflow:start-epic`
 
-This file is the lifecycle template that `start-epic` Step 4 plans must follow. Copy the Opening
-and Closing sections verbatim into your plan, substituting placeholders with values derived
-in Step 1. The Middle section ("Implementation work") is the only place where epic-specific
+This file is the lifecycle template that `start-epic` Step 4 plans must follow. Copy the sections
+that Step 4 lists (Standing rules, Opening and Closing steps, and the gates) verbatim into your
+plan, substituting placeholders with values derived in Step 1. The Middle section ("Implementation work") is the only place where epic-specific
 steps are authored.
 
 Placeholder reference:
 
 - `<id>` — the epic ID: the first word of `$ARGUMENTS`, verbatim (7-char alphanumeric)
+- `${CLAUDE_PLUGIN_ROOT}` — the plugin's absolute path, as `start-epic` sees it (the plan runs in a
+  session that loads no skill, so the variable is not filled in there)
 - `<short-name>` — extracted from the spec filename in Step 1
 - `<N>` — source issue number from Step 1 (omit announce/trailer if unknown)
 - `<base-branch>` — `develop` if it exists, else `main`, else `master`
@@ -36,7 +38,19 @@ paragraph verbatim…"); keep every rule.
 
 ---
 
-## Opening steps (always the first four plan items)
+## Standing rules (always at the top of the plan, above item 1)
+
+**Standing rules (whole run).** Once after each compaction (a note says this conversation continues
+from an earlier one), or if this plan's text is cut short, read the full plan again before going on:
+the newest file in `~/.claude/plans/` that names this epic's branch
+(`ls -t ~/.claude/plans/*.md | xargs grep -l 'feature/epic-<id>' 2>/dev/null | head -1`), and
+`${CLAUDE_PLUGIN_ROOT}/skills/start-epic/PLAN_TEMPLATE.md` for the steps and gates copied from it.
+The person watching may not see your tool results: before your first step, say in a line what
+you are about to do. As each step ends, say what you found and what's next in the same message
+as your next tool call, so the update doesn't end your turn. Close with a short recap that
+stands on its own: what was done, what was found, what needs the person, and the next command.
+
+## Opening steps (always the first three plan items)
 
 1. **Create (or verify) feature branch** — run `git branch --show-current` to check the
    current branch. Then check whether the target branch already exists:
@@ -61,7 +75,7 @@ paragraph verbatim…"); keep every rule.
    **fresh transition** (prior status was Not Started or Paused) or a **resumption**
    (prior status was already In Progress, or was Implemented — rework after a wrapup FAIL).
    Item 3 uses this. On a Paused → In Progress transition, also `git rm` the
-   `session-handoffs/epic-<id>-paused.md` handoff (git keeps it) and set `handoff: —`; both land in
+   `session-handoffs/epic-<id>-paused.md` handoff (git keeps it; never committed: delete the file) and set `handoff: —`; both land in
    the closing Commit step, so a later interrupted session still trips the Recovery Check.
 
    Also update the epic spec file's `**Status:**` header line (the spec path was already
@@ -84,24 +98,6 @@ paragraph verbatim…"); keep every rule.
    ```
    On `gh` failure, print a warning and continue — this is a courtesy, not a blocker.
 
-4. **Create tasks (user stories)** — create one task per TOR ID in the Requirements Anchors
-   table, or one task per small group of closely-related TOR IDs from the same feature file
-   (typically 5–10 tasks for a normal epic). Each task is a **user story** whose:
-   - **Subject** = the TOR ID + its title from the `tor-lifecycle titles` run (e.g., "TOR-01-Afs657G: tool shall report version to stdout")
-   - **Description** = the full Given/When/Then from the feature file, verbatim
-
-   Grouping guidance: TOR IDs that touch the same source file or module can be in one task.
-   TOR IDs that address entirely different surfaces (e.g., one CLI flag vs. one API endpoint)
-   should be separate tasks.
-
-   A removal epic adds one task, `<record title> (<CR-ID>)`, whose description is the
-   spec's `## Removal` section. A task epic has one task per Done When item (subject: the item;
-   description: how it is checked); a platform check adds one task per checked requirement, or
-   per small group, subject `<TOR> on <platform>`, the Given/When/Then as its description.
-
-   Issue a single batched `TaskCreate` call (one tool use creating all tasks) rather than
-   sequential calls — this is faster and keeps the task list atomic.
-
 ---
 
 ## Middle steps (implementation work)
@@ -121,7 +117,7 @@ Components. Each middle step must:
   else. If the Then names a quantity or boundary (e.g., 10,000 rows), the test's Given must
   construct it; a test that only checks a flag is accepted does not mirror the Then. When the
   Then asserts what a screen's state or control says (an outcome-form TOR — capture-requirements
-  3A.2a), the test asserts the exact text from that screen's `ux/screens.md` States block and
+  3A.2a, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`), the test asserts the exact text from that screen's `ux/screens.md` States block and
   wireframe, and finds controls by role plus that exact name; placeholders in that copy
   (`<folder>`) are filled with the Given's test data. With no `ux/screens.md` (CLI, Service,
   Library, Embedded), the test pins the text itself. A paraphrase, a loose regex, or a
@@ -151,7 +147,7 @@ next to the middle steps.
     through its own entry point, fed through faked hardware (a sensor reading) or its command
     interface, and observed at faked hardware (a motor output) or the command interface. Calling
     one firmware function from the test is below level.
-  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d), a `# Safety` TOR, and the
+  - Embedded: a real-thing TOR (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`), a `# Safety` TOR, and the
     device Tool Hygiene TORs (version, boot banner) are tested in `tests/hil` (a `tests/host` test
     may add cases); every other TOR in `tests/host`, plus `tests/hil` where the epic also wants it
     on the board.
@@ -173,13 +169,13 @@ next to the middle steps.
   the test suite runs, test doubles and fixtures, lint or build output, repository layout, a
   release workflow that only static files describe — drives no running product, so no test of it
   is system level and none can be converted to one. It is not a requirement of the product
-  (capture-requirements 3A.2): route it to `/peak-workflow:capture-requirements <TOR>` to retire
+  (capture-requirements 3A.2, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/WRITING_RULES.md`): route it to `/peak-workflow:capture-requirements <TOR>` to retire
   it (the rule moves to `CLAUDE.md`) or to restate it as something the product does.
 - **Doubles** are allowed only at boundaries the product does not own: the identity provider,
   payment, email, third-party APIs, OS-native dialogs, and — on host-side runs — hardware. Never
   the product's own code, its API, or its database. **Each faked boundary gets a TOR verified
   against the real thing** (operator-observed, a real tenant, or HIL), so the double is never the
-  only evidence (capture-requirements Step 1 item 0d) — one per doubled OS dialog. Emulating a
+  only evidence (capture-requirements Step 1 item 0d, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/DERIVATION_RULES.md`) — one per doubled OS dialog. Emulating a
   media query (`page.emulateMedia` for reduced motion) is not a double. A seam that draws
   another platform's chrome (Windows menus on a Mac run) still runs on the host's framework, which
   keeps the host's defaults (a role's accelerator, a menu bar that is always visible): a test
@@ -316,9 +312,11 @@ ahead of the first middle step; omit it for every other epic:
 > response, a file the product writes — that no live requirement states (a platform check's fix
 > that makes a checked requirement hold on <platform> is allowed). If a step would, stop and
 > tell the user it needs a requirement first (`/peak-workflow:capture-requirements`, then
-> `/peak-workflow:add`). Every live requirement's tests are this epic's regression floor: the
+> `/peak-workflow:add`, or `/peak-workflow:plan-project` when the product has no plan yet). Every live requirement's tests are this epic's regression floor: the
 > full test suite passes at the end (in a platform check, with a recorded Platform difference's
-> tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). Done When
+> tests skipped on <platform> only, which `/peak-workflow:wrapup-epic` decides). On a project with
+> no tests yet, **Before the first test** in `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/EPIC_KINDS.md`
+> says which quality gates are `N/A`; read it before running any gate. Done When
 > items: <done-when-items>
 
 **Platform check (platform checks only).** Add this as the first middle step of a platform check:
@@ -376,8 +374,8 @@ Rules:
   `"Defer is not eligible for TOR-<NN-XXXXXXX>: <reason> is not a dependency on a later epic. How to proceed?"`
   with options `["Fix now", "Stop — I'll take it from here"]`.
 - **Defer — successor check:** with `<succ>` = the epic ID the user named, run
-  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, Defer is not
-  available — re-ask as above. If the spec exists but its Requirements Anchors
+  `ls docs/implementation-plan/phase-*/epic-<succ>-*.md`. If no spec exists, or its anchors say
+  `None — waiting for a decision`, Defer is not available — re-ask as above. If the spec exists but its Requirements Anchors
   table does not list this TOR, append the row (TOR ID, feature file)
   and add the TOR ID to `docs/implementation-plan/status/epic-<succ>.md`'s `requirements:`
   field before continuing. Record `<succ>` in the Deferrals row's `Successor epic` column.
@@ -390,7 +388,7 @@ Rules:
   TOR's test but mark it skip/xfail with reason
   `Deferred: <TOR-ID> — <why>` so the suite stays green and the ID stays greppable. Report the
   TOR as FAIL in the self-assessment.
-- **Fix now:** implement the fix, then re-run that TOR's test and the two mechanical checks
+- **Fix now:** implement the fix, then re-run that TOR's test and the mechanical checks
   from the self-assessment before continuing. If a Deferrals row was already written for this
   TOR (the gate fired during self-assessment), delete the row, decrement `Count:`, and remove
   the skip/xfail marking.
@@ -418,7 +416,7 @@ Rules:
 - **Only an option the user selects counts**, as for the Deferral gate. Plan approval does not
   pre-authorize an amendment.
 - **Amend** is a supersede, decided and written as `capture-requirements` states it once
-  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/SKILL.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
+  (`${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/LIFECYCLE_RULES.md`, "Lifecycle Rules": L3 decision test, L4 re-litigation check, L5 choice 3; and
   `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/CHANGE_RECORD_TEMPLATE.md`), with these
   differences:
   1. Run L3 on the current block vs the proposed one. **Reword-eligible** (same meaning) → this is
@@ -442,14 +440,13 @@ Rules:
      `"rationale": "Supersedes <old TOR> (<CR-ID>): <reason>"`.
   4. Swap the old ID for the successor in this epic's Requirements Anchors row and sidecar
      `requirements:` line — no other epic's files (another open epic still listing the old ID
-     shows as `check` F `open-epic-retired`; its own start-epic settles it). Update the task's
-     subject and description.
+     shows as `check` F `open-epic-retired`; its own start-epic settles it).
   5. Retarget this epic's tests from the old ID to the successor, then run
      `tor-lifecycle check --base <base-branch>`: no finding may be marked `[this branch, blocking]`.
   6. Continue the middle steps against the successor's Given/When/Then; the self-assessment checks
      the successor. Reconcile spec records a Spec Deviations row citing the record.
   7. Rewrite each vision or ConOps line that states the replaced detail, and each copied tracing
-     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5).
+     `paraphrase`, to the successor's meaning — no record (as capture-requirements 3C step 5, `${CLAUDE_PLUGIN_ROOT}/skills/capture-requirements/AMEND_MODE.md`).
   A split (several successors) applies items 3–5 to each successor.
 - **Implement as written** — continue; never narrow the Then clause to fit what was built (that
   is a Deferral gate event).
@@ -457,7 +454,7 @@ Rules:
 
 Middle step example:
 ```
-5. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
+4. Implement version-flag handler [TOR-01-Afs657G, TOR-01-Bcd2345]
    - Modify `src/myapp/cli.py`: add `-v` / `--version` flag that writes "{name} v{version}" to stdout
    - Modify `src/myapp/cli.py`: add `--help` flag that writes the full usage message
    - Create `src/myapp/__main__.py` calling `sys.exit(cli.main())`, so `python -m myapp` runs the installed tool
@@ -480,8 +477,9 @@ Middle step example:
      that doesn't exercise the requirement is a FAIL).
   4. Also run the project's Verification & Quality Gates from `CLAUDE.md` (build, lint, console
      errors, brand audit if UI, and for a UI epic the UX Baseline check — every active line of
-     the UX Baseline section, exactly as `/peak-workflow:wrapup-epic` Step 1.3 lists them).
-     Report each gate as PASS / FAIL / CANNOT VERIFY. On a web or static-SPA project, before
+     the UX Baseline section, exactly as `/peak-workflow:wrapup-epic` Step 1.3 lists them in
+     `${CLAUDE_PLUGIN_ROOT}/skills/wrapup-epic/ACCESS_AND_UX_CHECKS.md`).
+     Report each gate as PASS / FAIL / CANNOT VERIFY (a task epic also `N/A`, as its rule above says). On a web or static-SPA project, before
      `bun run test:e2e`, run `bunx playwright install chromium` (it does nothing when the browser
      is already present); a run failing with *Executable doesn't exist* means run it again and
      continue — a missing browser is not CANNOT VERIFY.
