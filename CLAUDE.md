@@ -139,6 +139,14 @@ version and `CHANGELOG.md` entry already in sync (see Versioning Protocol above)
    ```bash
    git push origin main && git push origin develop && git push origin vX.Y.Z
    ```
+7. **Publish the GitHub release page** (ASK USER FIRST; one question can cover this and the push)
+   ```bash
+   gh release create vX.Y.Z --verify-tag --latest --title "vX.Y.Z — <plugin> <version>: <what users get>" --notes-file <file>
+   ```
+   - Follow the latest page's shape (`gh release view`): a short intro, the update command, what's
+     new and fixed per plugin in plain words, **Upgrading**, changelog links pinned to the tag, and
+     the copy-paste announcement.
+   - Check that every link opens. For a missed older release, use `--latest=false`.
 
 **Note:** the marketplace has no CI; a tag on `main` is the release record, and users pick up
 changes when they update the marketplace.
