@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Claude Code plugins by PeakFlames",
-    "version": "1.12.0"
+    "version": "1.13.0"
   },
   "plugins": [
     {
@@ -21,7 +21,7 @@
     },
     {
       "name": "peak-media",
-      "description": "Faceless motion-graphics video from web content. A narration or beat-grid spine sets the clock, each visual beat is a plate (HyperFrames motion or slide, or a live recorded page), and assembly composites the plates, audio stems and brand outro into a finished MP4.",
+      "description": "Faceless motion-graphics video from a brief or a web page, and still images for a purpose. A narration or beat-grid spine sets the clock, each visual beat is a plate (HyperFrames motion or slide, or a live recorded page), and assembly composites the plates, audio stems and brand outro into a finished MP4. image-create makes and edits blog heroes, thumbnails, social cards, backdrops and cutouts through OpenRouter.",
       "source": "./plugins/peak-media"
     }
   ]

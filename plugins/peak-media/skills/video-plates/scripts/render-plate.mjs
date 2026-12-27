@@ -57,12 +57,32 @@ export function bodyHtml(plate) {
   return out.join('\n');
 }
 
+/** The plate's own copies of its pictures: fixed names, so a hand-authored index.html keeps working. */
+const pictureFile = (plate, key) => (plate[key] ? `assets/${key}${path.extname(plate[key]).toLowerCase()}` : null);
+
+/** Where a motion plate's text sits; null = centred in the frame. A cutout pushes it to one side. */
+export function textPosition(plate, { width, height }) {
+  const at = plate.textPosition ?? (plate.cutout ? (width >= height ? 'left' : 'top') : 'center');
+  return at === 'center' ? null : at;
+}
+
+/** Markup for the backdrop (with the shade that keeps text readable) and the cutout. Empty without pictures. */
+export function picturesHtml(plate) {
+  const backdrop = pictureFile(plate, 'backdrop'), cutout = pictureFile(plate, 'cutout');
+  let out = '';
+  if (backdrop) out += `  <div id="picture"><img id="backdrop" src="${backdrop}" alt=""></div>\n  <div id="shade"></div>\n`;
+  if (cutout) out += `  <div id="cutout-box"><img id="cutout" src="${cutout}" alt=""></div>\n`;
+  return out;
+}
+
 /** Fill a kind's template for one plate. `logo` is the pack's logo path inside plates/<id>/. */
 export function fillTemplate(plate, { fps, width, height, slideNo = 1, slideTotal = 1, logo = 'brand/logo.svg' }) {
   const tpl = TEMPLATES[plate.kind];
   if (!tpl) throw new CliError(`plate ${plate.id}: no template for kind '${plate.kind}'`);
   const body = bodyHtml(plate);
+  const at = plate.kind === 'motion' ? textPosition(plate, { width, height }) : null;
   const vars = {
+    PICTURES: picturesHtml(plate), TEXT_POSITION: at ? ` data-text="${at}"` : '',
     WIDTH: String(width), HEIGHT: String(height), FPS: String(fps), DURATION_S: String(plate.durationMs / 1000),
     PLATE_ID: esc(plate.id), INTENT: esc(plate.intent), LINES: body, BODY: body, LOGO: esc(logo),
     COUNTER: slideTotal > 1 ? `      <div class="counter" id="counter">${slideNo} / ${slideTotal}</div>` : '      <div class="counter" id="counter"></div>',
@@ -80,10 +100,11 @@ export function brandDirOf(p) {
 
 /**
  * Make plates/<id>/ ready to render: keep a hand-authored index.html (unless rescaffold),
- * otherwise write it from the kind's template; always refresh brand/ and vendor/gsap.min.js.
+ * otherwise write it from the kind's template; always refresh brand/, vendor/gsap.min.js and the
+ * plate's pictures (assets/backdrop.*, assets/cutout.*, copied from the plates.json paths).
  * Returns {dir, scaffolded}.
  */
-export function preparePlate(plate, { project, brandDir, fps, width, height, slideNo, slideTotal, rescaffold = false, gsap }) {
+export function preparePlate(plate, { project, base = project, brandDir, fps, width, height, slideNo, slideTotal, rescaffold = false, gsap }) {
   const dir = path.join(project, 'plates', plate.id);
   const html = path.join(dir, 'index.html');
   const scaffolded = rescaffold || !existsSync(html);
@@ -94,6 +115,12 @@ export function preparePlate(plate, { project, brandDir, fps, width, height, sli
   }
   rmSync(path.join(dir, 'brand'), { recursive: true, force: true });
   cpSync(brandDir, path.join(dir, 'brand'), { recursive: true });
+  for (const key of ['backdrop', 'cutout']) {
+    if (!plate[key]) continue;
+    const to = path.join(dir, pictureFile(plate, key));
+    mkdirSync(path.dirname(to), { recursive: true });
+    cpSync(path.resolve(base, plate[key]), to);
+  }
   cpSync(gsap ?? gsapPath(), path.join(dir, 'vendor', 'gsap.min.js'));
   return { dir, scaffolded };
 }
@@ -150,13 +177,15 @@ export const MIN_TEXT = 0.0375;
 export function checkTextFits(plate, { width, height }) {
   if (plate.kind !== 'motion' && plate.kind !== 'slide') return;
   const floor = MIN_TEXT * height;
-  const perRow = Math.max(1, Math.floor((0.8 * width) / (0.6 * floor)));
+  const at = plate.kind === 'motion' ? textPosition(plate, { width, height }) : null;
+  const side = at === 'left' || at === 'right';
+  const perRow = Math.max(1, Math.floor(((side ? 0.46 : 0.8) * width) / (0.6 * floor)));
   const raw = lines(plate);
   const table = plate.kind === 'slide' && raw.some((l) => l.includes('|'));
   const cols = table ? Math.max(...raw.map((l) => l.split('|').length)) : 1;
   // a table row is as tall as its tallest cell
   const rows = raw.reduce((n, l) => n + Math.max(...(table ? l.split('|') : [l]).map((c) => Math.max(1, Math.ceil(c.trim().length / Math.max(1, Math.floor(perRow / cols)))))), 0);
-  const box = plate.kind === 'motion' ? 0.72 * height : 0.55 * height; // slide: content box minus the title
+  const box = plate.kind === 'motion' ? 0.72 * height * (at && !side ? 0.54 : 1) : 0.55 * height; // slide: content box minus the title
   const gap = plate.kind === 'slide' ? 0.7 : 0.12;
   const need = rows * floor * 1.3 + Math.max(0, raw.length - 1) * floor * gap;
   if (need > box) {
@@ -179,7 +208,12 @@ export async function loadPlan(platesFile, { ids = [], all = false, brand } = {}
   const live = chosen.find((p) => p.kind === 'live');
   if (live) throw new CliError(`plate ${live.id} is kind 'live' — it is played and screen-captured, not rendered: use video-capture (skills/video-capture/scripts/capture.mjs)`);
   if (!chosen.length) throw new CliError(`no motion or slide plates in ${platesFile} (live plates use video-capture)`);
-  for (const p of chosen) checkTextFits(p, plan);
+  for (const p of chosen) {
+    checkTextFits(p, plan);
+    for (const key of ['backdrop', 'cutout']) {
+      if (p[key] && !existsSync(path.resolve(path.dirname(platesFile), p[key]))) throw new CliError(`plate ${p.id}: ${key} not found: ${p[key]} — make the image first (plate-factory stage 4) or fix "${key}" in ${platesFile}`);
+    }
+  }
   const brandDir = path.resolve(brandDirOf(brand ?? path.resolve(path.dirname(platesFile), plan.brand)));
   if (!existsSync(brandDir)) throw new CliError(`brand pack not found: ${brandDir} — fix "brand" in ${platesFile} or pass --brand <pack>`);
   const bv = await validateFile(brandDir, 'brand');
@@ -194,8 +228,8 @@ const spec = {
   usage: 'render-plate [options] <plates.json> (<plate-id>... | --all)',
   description: `
 For each plate: plates/<id>/index.html is kept if it exists (hand-authored) or written from the
-template for its kind (templates/motion, templates/slide); brand/ (the brand pack) and
-vendor/gsap.min.js are refreshed; the composition is rendered on its own at the plates.json
+template for its kind (templates/motion, templates/slide); brand/ (the brand pack),
+vendor/gsap.min.js and the plate's backdrop and cutout pictures are refreshed; the composition is rendered on its own at the plates.json
 fps and size; the MP4 must last durationMs ±1 frame. Live plates are refused (use video-capture).
 Project folders (plates/, renders/plates/, review/) live next to plates.json unless --out is given.`,
   options: {
@@ -268,7 +302,7 @@ async function run({ values, positionals: [platesArg, ...ids] }, { collect = fal
   const prepared = [];
   for (const plate of chosen) {
     const { dir, scaffolded } = preparePlate(plate, {
-      project, brandDir, fps, width, height, gsap, rescaffold: values.rescaffold,
+      project, base: path.dirname(platesFile), brandDir, fps, width, height, gsap, rescaffold: values.rescaffold,
       slideNo: slides.indexOf(plate.id) + 1, slideTotal: slides.length,
     });
     prepared.push({ plate, dir });

@@ -10,7 +10,8 @@ Every command runs from the video project folder. `PM` below stands for the plug
   brief.md  script.md
   spine/manifest.json (or beatgrid.json)  spine/narration.wav  spine/clips/
   plates.json
-  assets/                         # real source material from the brief (screenshots, logos, data)
+  assets/                         # the brief's real material (screenshots, logos, data) and any generated pictures
+  assets/<image>.json             # beside a picture = it was generated, and how
   plates/<id>/index.html          # one composition per plate (+ brand/, vendor/ refreshed by render-plate)
   renders/plates/<id>.mp4
   review/storyboard.jpg  review/storyboard/<id>.png
@@ -123,17 +124,24 @@ absolute path (`<abs>/…` below is the video project's absolute path) so the us
 ## Stage 0 — Brief (user gate)
 
 1. `node "PM/scripts/setup.mjs" --check`. If it isn't ready, ask, then run `setup.mjs` (network).
-2. Gather the brief from what the user gave (a URL, repo, document or concept). Facts and real
-   assets only: copy screenshots, logos and data into `assets/`. Write or complete `brief.md` in
+2. Gather the brief from what the user gave (a URL, repo, document or concept). Facts only: copy
+   its real screenshots, logos and data into `assets/`. Write or complete `brief.md` in
    the format of `PM/skills/video-spine/SKILL.md` § Stage 0: `- **Runtime:** <n> s target`, a
    `## Beats` list (`1. **<beat-id>** (<kind>) — what it says`), audience, size and fps, assets,
    brand pack path (default `PM/brand-packs/default`), export (`source` or `1080p60`).
 3. Voice: with `PEAK_MEDIA_OPENROUTER_API_KEY` (or legacy `TTS_OPENROUTER_API_KEY`) set the spine
    narrates in the house voice (Rasalgethi, measured style); without it, a silent beat grid
    carries on-screen text.
-4. **Show:** `<abs>/brief.md` in full; whether the run is narrated or a beat grid; and, with the
+4. Pictures: decide whether generated ones would help (backdrops, scenes, textures, cutouts; never
+   product UI, logos, data or evidence). They need `PEAK_MEDIA_OPENROUTER_API_KEY`; without it, skip
+   the question and say so. Work out the cost: one picture for each plate that needs one, priced with
+   `generate-image.mjs --dry-run --json` (`PM/skills/image-create/scripts/`), which includes one fix
+   each. Look in the brand pack and style guide for a rule against generated images, and name it when
+   you ask. Record the answer in `brief.md`: `- **Generated images:** yes, up to $<n>` or `no`.
+5. **Show:** `<abs>/brief.md` in full; whether the run is narrated or a beat grid; and, with the
    default pack, that its outro is a placeholder card reading "Your Name" (a real pack replaces it).
-5. `AskUserQuestion`: runtime, beats, size/fps, brand, voice or beat grid, export.
+6. `AskUserQuestion`: runtime, beats, size/fps, brand, voice or beat grid, export, and whether
+   generated images are allowed, with the cost. That yes covers the spending up to the amount shown.
 
 End the stage with: `GATE 0 brief: APPROVED — brief.md`
 
@@ -191,6 +199,14 @@ End the stage with: `GATE 2 spine: PASS — spine/manifest.json <totalMs> ms (ta
    `{id: "p<N>-<beat>", beat, kind, startMs: 0, durationMs: 1, intent, assets, text}`.
    - `intent` is the plate's one idea. `text` is its on-screen copy (the script's `On screen:`
      line, table rows as `a | b | c`). `assets` are files under `assets/`.
+   - **Every plate needs something to look at.** No screenshots in the brief doesn't mean words on
+     every plate. For each beat take the first that fits: the brief's own material, a `live` capture of
+     a page it names, a diagram or chart drawn in HTML from its facts, or a generated picture (if
+     allowed). A plate of words alone is for a line that is stronger on its own.
+   - Pictures go in the plate's own fields, so that the storyboard shows them: `backdrop` (full-frame
+     behind the text; `motion` and `slide`), `cutout` (a transparent object beside the text; `motion`)
+     and `textPosition` (`left`, `right`, `top`, `bottom` or `center`). Name the files now, e.g.
+     `assets/hook.jpg`; `validate` warns about the ones still to be made.
    - A `live` plate also gets `live: {url?, storyboard, viewport}` (video-capture). Its
      storyboard runs exactly one beat, the plate's `beat`, with the action inside it:
      `await beat('<plate beat>', async () => { … })`. The caption and voice come from the
@@ -201,7 +217,7 @@ End the stage with: `GATE 2 spine: PASS — spine/manifest.json <totalMs> ms (ta
    Rerun it after every spine run.
 3. `node "PM/scripts/validate.mjs" plates.json` must print `ok`.
 4. **Show:** `<abs>/plates.json` as a table with columns id, beat, kind, start (ms), duration (ms),
-   intent, text.
+   intent, text and picture (one line on what it shows, and whether it is real or to be generated).
 5. `AskUserQuestion`: approve the plate list?
 
 End the stage with: `GATE 3 plates: APPROVED — plates.json (<n> plates, retimed from <spine file>)`
@@ -213,15 +229,30 @@ End the stage with: `GATE 3 plates: APPROVED — plates.json (<n> plates, retime
    **`PM/vendor/hyperframes/hyperframes/references/runtimes.md`**,
    `PM/vendor/hyperframes/hyperframes/references/format.md`,
    `PM/vendor/hyperframes/hyperframes/references/storyboard.md` and `storyboard-format.md`.
-2. `node "PM/skills/video-plates/scripts/render-plate.mjs" plates.json --all --storyboard` — it
-   scaffolds each `motion`/`slide` plate from its template and writes `review/storyboard.jpg`.
+2. **Make the generated pictures**, if gate 0 allowed them. Read `PM/skills/image-create/SKILL.md`,
+   its `references/prompting.md` and `references/review.md`, and work as its "When another skill calls
+   this one" says: one direction per picture, presets `video-backdrop` and `cutout`. For each:
+   - Describe the scene the plate's `intent` needs and leave plain space where `textPosition` puts the
+     words. No words in the picture.
+   - Keep the prompt, checks, attempts and review views (`review-image.mjs --out-dir images/review`) in
+     `images/`; write the finished picture and its
+     `.json` to the `assets/` path in `plates.json`.
+   - Use a cutout only for an object that has a reason to move. Otherwise put it in the scene.
+   - **One film, one look:** make the picture that sets the look first and check it, then pass it as
+     `--ref` ("for the light, colour and grain only: do not copy its subject") for the rest.
+   - Stay under the amount approved at gate 0, fixes included; ask before going over it.
+3. `node "PM/skills/video-plates/scripts/render-plate.mjs" plates.json --all --storyboard` — it
+   scaffolds each `motion`/`slide` plate from its template, pictures included, and writes
+   `review/storyboard.jpg`. Add `--lint` when plates have pictures: it stops at text that is hard to
+   read over its photo while that is still cheap to fix (move the text, or change the picture).
    For a `live` plate, screenshot its page's first state with playwright-cli into
    `review/storyboard/<id>.png`.
-3. Read `review/storyboard.jpg` (and any live stills). Check it against `review-rubric.md` § A.
-4. **Show:** the absolute path `<abs>/review/storyboard.jpg` (and any live stills), then one line
-   per plate: id, time range, on-screen text, planned motion.
-5. `AskUserQuestion`: approve the storyboard before any animation? Changes go into `plates.json`
-   (text, intent, kind, assets), then `render-plate plates.json --all --storyboard --rescaffold`;
+4. Read `review/storyboard.jpg` (and any live stills). Check it against `review-rubric.md` § A.
+5. **Show:** the absolute path `<abs>/review/storyboard.jpg` (and any live stills), then one line
+   per plate: id, time range, on-screen text, planned motion, and which pictures are generated. Give
+   what they cost and any defect left in them, and ask the user to look at hands, faces and brand marks.
+6. `AskUserQuestion`: approve the storyboard before any animation? Changes go into `plates.json`
+   (text, intent, kind, pictures, assets), then `render-plate plates.json --all --storyboard --rescaffold`;
    show and ask again. This holds even when the answer was "approved, with this change": the
    re-run reopens the storyboard, so the `APPROVED` line waits for the user's yes to the new one.
 
@@ -263,6 +294,7 @@ nothing else, and answer in the format of `review-rubric.md` § C:
 
 - `PM/skills/plate-factory/references/review-rubric.md`
 - `plates.json` and `review/storyboard.jpg` (the approved spec)
+- the `.json` file beside each generated picture in `assets/`, if there are any
 - each plate's last self-review sheet, `review/<id>-r<N>.jpg`
 
 Then fix every `blocker` and `major` defect, each in its named plate only: re-render that plate

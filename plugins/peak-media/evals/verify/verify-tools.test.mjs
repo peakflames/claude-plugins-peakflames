@@ -30,6 +30,18 @@ test('contact-sheet: one labelled frame every 0.5 s (supports AC-SKL-03)', () =>
   assert.ok(existsSync(out) && statSync(out).size > 1000);
 });
 
+test('contact-sheet: the time sits in a strip above the frame, so it hides no part of the picture (#68)', () => {
+  const out = path.join(dir, 'strip.jpg');
+  assert.equal(run('lib/verify/contact-sheet.mjs', [cuts, '--at', '0s', '--width', '480', '-o', out]).code, 0);
+  // 6 px margin, a 52 px strip, then the 480x360 frame: every corner of it is the red source
+  const px = (x, y) => [...spawnSync('ffmpeg', ['-v', 'error', '-i', out, '-vf', `crop=8:8:${x}:${y},scale=1:1,format=rgb24`, '-f', 'rawvideo', '-']).stdout];
+  for (const [x, y] of [[8, 60], [476, 60], [8, 408], [476, 408]]) {
+    const [r, g, b] = px(x, y);
+    assert.ok(r > 200 && g < 60 && b < 60, `frame corner at ${x},${y} is red (${[r, g, b]})`);
+  }
+  assert.ok(px(476, 10).every((c) => c < 30), 'the strip above is dark');
+});
+
 test('AC-SKL-04: check-cuts passes the cut in silence and fails the cut over a tone, with its timecode', () => {
   const r = run('lib/verify/check-cuts.mjs', [cuts, '--min-silence-ms', '300', '--json']);
   assert.equal(r.code, 1, 'overall FAIL');

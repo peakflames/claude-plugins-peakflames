@@ -20,7 +20,7 @@ A plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude
 |--------|-------------|
 | [peak-workflow](plugins/peak-workflow/) ⭐ | Requirements-driven development lifecycle — formal Gherkin TOR requirements serve as the single source of truth for acceptance criteria, test derivation, and verification; Change Records amend, retire, and re-verify them, and versioned upgrades bring older projects forward |
 | [epic-workflow](plugins/epic-workflow/) | Structured epic-based project lifecycle — discovery, planning, implementation, and verification using prose acceptance criteria |
-| [peak-media](plugins/peak-media/) | Faceless motion-graphics video from web content — a narration or beat-grid spine sets the clock, each beat is a plate (HyperFrames motion or slide, or a live recorded page), and assembly adds audio and a brand outro. macOS only |
+| [peak-media](plugins/peak-media/) | Faceless motion-graphics video from a brief or a web page — a narration or beat-grid spine sets the clock, each beat is a plate (HyperFrames motion or slide, or a live recorded page), and assembly adds audio and a brand outro. Also makes still images: blog heroes, thumbnails, social cards. macOS; Windows and Linux in beta |
 
 ## Installation
 

@@ -1,6 +1,7 @@
 # peak-media
 
-Faceless motion-graphics video from a written brief or a live web page, made inside Claude Code.
+Faceless motion-graphics video from a written brief or a live web page, and still images for a
+purpose (a blog hero, a thumbnail, a social card), made inside Claude Code.
 
 A **spine** sets the clock: a narration track, or a beat grid when there is no voice. Each visual
 beat on it is a **plate**: a HyperFrames `motion` or `slide` composition rendered frame by frame, or
@@ -20,7 +21,7 @@ In Claude Code:
 /plugin install peak-media@peakflames-plugins
 ```
 
-Restart Claude Code, then check that `/plugin` lists the six skills below.
+Restart Claude Code, then check that `/plugin` lists the seven skills below.
 
 The marketplace tracks the repository's `main` branch, which holds released versions only. To try
 unreleased work, add a branch instead, e.g. `peakflames/claude-plugins-peakflames#develop`; expect
@@ -43,7 +44,7 @@ full video on a real PC.
 | **Node.js 22 or newer** (with npm) | Every script is Node; HyperFrames needs 22 | `node -v` |
 | **ffmpeg and ffprobe** | Encoding, loudness, cut checks | `ffmpeg -version` |
 | **About 1 GB of disk** for the runtime, plus room for renders | Runtime deps ≈ 140 MB, render browser ≈ 400 MB, sign-in browser ≈ 380 MB; a 1–2 minute video needs a few hundred MB more while it is built | |
-| **Network** for setup, and for narration | Setup downloads the pinned packages and a headless browser once; rendering is offline | |
+| **Network** for setup, narration and generated images | Setup downloads the pinned packages and a headless browser once; rendering is offline | |
 
 Install ffmpeg:
 
@@ -73,10 +74,10 @@ It is safe to re-run; it only downloads what is missing. Options: `--data-dir <d
 elsewhere, `--skip-browser` when `HYPERFRAMES_BROWSER_PATH` already points at a Chromium headless
 shell. Every failure is one line naming the fix (for example `ffmpeg not found — install it …`).
 
-## The narration key
+## The OpenRouter key
 
-Narration is synthesized through [OpenRouter](https://openrouter.ai). Put your key in the
-environment Claude Code starts from:
+Narration and generated images both go through [OpenRouter](https://openrouter.ai), with one key.
+Put it in the environment Claude Code starts from:
 
 ```bash
 export PEAK_MEDIA_OPENROUTER_API_KEY=sk-or-…
@@ -85,14 +86,18 @@ export PEAK_MEDIA_OPENROUTER_API_KEY=sk-or-…
 (The older name `TTS_OPENROUTER_API_KEY` is also read.) The key is never written to a file or a
 log; `--debug-requests` logs show it redacted.
 
-**Zero data retention.** Every speech request asks OpenRouter for zero-data-retention providers
-only (`provider: { zdr: true }`). The default Gemini voices are served through Google Vertex, which
-keeps safety logs: your OpenRouter account must allow that ("Allow Safety Retention" in its privacy
-settings) or the request is refused. If you'd rather not, use Microsoft's voices instead, which have
-no retention: `--tts-model microsoft/mai-voice-2.1-flash`.
+**Zero data retention.** Every speech and image request asks OpenRouter for zero-data-retention
+providers only (`provider: { zdr: true }`). The default Gemini voices and the image model are served
+through Google Vertex, which keeps safety logs: your OpenRouter account must allow that ("Allow
+Safety Retention" in its privacy settings) or the request is refused.
 
-**No key, no problem.** Without a key nothing is sent anywhere: the spine becomes a silent beat
-grid (below).
+- **Voices:** if you'd rather not allow it, use Microsoft's, which have no retention:
+  `--tts-model microsoft/mai-voice-2.1-flash`.
+- **Images:** `--allow-retention` drops the zero-retention requirement for one run. Claude uses it
+  only when you agree.
+
+**No key, no problem.** Without a key nothing is sent to OpenRouter: the spine becomes a silent beat
+grid (below), and videos use your own pictures or none. Only `image-create` needs the key to work.
 
 ## Four ways to make a video
 
@@ -107,11 +112,11 @@ or run `/peak-media:plate-factory`. Claude takes it through ten stages, each end
 
 | # | Stage | You |
 |---|---|---|
-| 0 | Brief: runtime, audience, beats, brand pack | approve |
+| 0 | Brief: runtime, audience, beats, brand pack, generated pictures or not | approve |
 | 1 | Script, sized to the runtime and cold-read by a fresh agent | approve |
 | 2 | Spine: narration synthesized, beats timed with silent gaps between them | |
 | 3 | Plate list: one plate per beat, timed from the spine | approve |
-| 4 | Storyboard: one still per plate, before any animation | approve |
+| 4 | Storyboard: pictures made, then one still per plate, before any animation | approve |
 | 5–6 | Plates built and rendered one at a time, self-reviewed, then checked by a separate reviewer | |
 | 7 | Composite onto the spine; every cut must land in a silent gap | |
 | 8 | Music, then SFX, mixed under the voice | listen and approve |
@@ -163,7 +168,55 @@ and every take starts signed in. Claude never types a password and offers to del
 file when it hands over the video. On macOS and Linux the file is readable by you only (0600); on
 Windows, your user profile folder is what protects it.
 
-Narrated mode needs the narration key; captions and silent mode don't.
+Narrated mode needs the OpenRouter key; captions and silent mode don't.
+
+## Still images: `image-create`
+
+Say what the image is for:
+
+> Make a lead image for the post in ./posts/decisions.md.
+>
+> Make a YouTube thumbnail for out/final.mp4.
+>
+> In images/hero.jpg, switch the lamp off and change nothing else.
+
+Claude reads the material to settle the goal, offers two or three different ideas with their cost,
+makes them, has a fresh agent check each one for defects, and shows them to you. You pick one and say
+what to change. If a real screenshot or photo would do the job better, it says so. Pictures look like
+natural photography unless you ask for illustration.
+
+| Preset | Finished size | About |
+|---|---|---|
+| `article-lead`, `video-backdrop` | 1920×1080 | $0.07 |
+| `in-article` | 1800×1200 | $0.07 |
+| `social-card` | 1200×630 | $0.07 |
+| `youtube-thumbnail` | 3840×2160 | $0.14 |
+| `cutout` (transparent PNG), `product-scene` | as made, about 2K | $0.07 |
+
+- **Cost.** These are estimates for Google's Nano Banana 3 in December 2026; OpenRouter bills your
+  account, and Claude reports the real cost. One request runs without asking up to an estimated $1.00,
+  one fix per image included; above that Claude asks first. Repeating a command is free, because
+  images are cached in `~/.cache/peak-media/images/`.
+- **What is uploaded.** The prompt and any reference images. Claude names those files first.
+- **The record.** Each image has an `<image>.json` beside it with the prompt, model, settings, cost and
+  date, so you can always tell that it was generated.
+- **What it won't make.** Product screens, logos, data, documents or news events passed off as real,
+  or a real person's likeness.
+- **Check it yourself.** Look closely at hands, faces and anything brand-related: the automatic check is
+  weakest there, and the model sometimes adds a brand-like mark nobody asked for.
+
+### Pictures in videos
+
+A plate can carry a picture, yours or a generated one. Ask for it in words, or set it in `plates.json`:
+
+| Field | Plates | What it does |
+|---|---|---|
+| `backdrop` | motion, slide | A full-frame picture behind the text, shaded so the words stay readable, with a slow push-in |
+| `cutout` | motion | A transparent PNG or WebP beside the text that moves on its own |
+| `textPosition` | motion | `center`, `left`, `right`, `top` or `bottom` |
+
+`plate-factory` asks at the brief whether it may generate pictures, and at what cost. It makes them
+before the storyboard, so you approve them there. Say no, or have no key, and nothing is generated.
 
 ## The skills
 
@@ -175,6 +228,7 @@ Narrated mode needs the narration key; captions and silent mode don't.
 | `video-capture` | Live page capture from a `beat()` storyboard: cursor, captions, presets, sign-in; take checks |
 | `video-assemble` | Composite, cut check, music and SFX remux, brand outro, final export |
 | `web2video` | A page or folder → an MP4 for a named destination: one approval, sign-in, presets, checks, no upload |
+| `image-create` | A still image for a purpose (blog hero, thumbnail, social card, backdrop, cutout): goal, directions with their cost, defect check, edits |
 
 Each skill also works on its own, e.g. *"re-render plate p2 with the new copy"* or *"add this
 track under review.mp4"*.
@@ -198,6 +252,7 @@ Every colour, font, logo and outro comes from a **brand pack** folder:
 my-pack/
   brand.json        # name, and paths to everything below
   tokens.css        # --color-bg --color-fg --color-accent --font-display --font-body --font-mono --ease-*
+                    #   and, optionally, the headline style (below)
   fonts/<family>/   # woff2 files + their licence
   logo.svg
   outro/index.html  # the closing card, a HyperFrames composition
@@ -207,6 +262,17 @@ my-pack/
   sfx/              # optional: sound effects (CC0 or your own), each with its source URL,
                     #   licence, duration and peak offset recorded
 ```
+
+To give headlines their own look, set any of these in `tokens.css`. Leave them out and headlines look
+as they always have.
+
+| Token | Example | Effect |
+|---|---|---|
+| `--weight-display` | `400` | Headline weight (the pack needs that font file) |
+| `--style-display` | `italic` | Italic headlines |
+| `--case-display` | `uppercase` | Capitals |
+| `--tracking-display` | `0.02em` | Letter spacing |
+| `--accent-bar` | `0em` | Width of the bar beside the text; `0em` removes it |
 
 At the music stage, name a track or SFX file from the pack's `music/` or `sfx/` folder (or any folder you choose).
 
@@ -246,6 +312,7 @@ my-video/
   brief.md  script.md
   spine/manifest.json  spine/narration.wav  spine/clips/   # or spine/beatgrid.json
   plates.json  plates/<id>/index.html
+  assets/       # pictures: yours, and generated ones with their <image>.json
   renders/plates/<id>.mp4
   review/storyboard.jpg  review/contact-<id>.jpg  review/review.mp4  review/review-mix.mp4
   audio/        # only what you supply

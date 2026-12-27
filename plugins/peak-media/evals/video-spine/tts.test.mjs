@@ -13,7 +13,8 @@ import { makeFakeFetch, FAKE_OR_RATE } from './helpers/fake-openrouter.mjs';
 import {
   DEFAULT_MODEL, DEFAULT_VOICE, cacheKey, checkTtsOptions, synthesizeClips, wpmReport, cacheSummary,
 } from '../../lib/tts/index.mjs';
-import { requestBody, redact } from '../../lib/tts/openrouter.mjs';
+import { redact } from '../../lib/openrouter.mjs';
+import { requestBody } from '../../lib/tts/openrouter.mjs';
 import { pcmToWav, wavInfo } from '../../lib/tts/wav.mjs';
 import { probe } from '../../lib/ffmpeg.mjs';
 

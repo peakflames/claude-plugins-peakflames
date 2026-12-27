@@ -8,13 +8,23 @@ for the history of each component.
 |-----------|-----------|
 | [peak-workflow](plugins/peak-workflow/CHANGELOG.md) | Requirements-driven epic workflow |
 | [epic-workflow](plugins/epic-workflow/CHANGELOG.md) | Prose-acceptance-criteria epic workflow |
-| [peak-media](plugins/peak-media/CHANGELOG.md) | Faceless motion-graphics video from web content |
+| [peak-media](plugins/peak-media/CHANGELOG.md) | Faceless motion-graphics video and still images |
 | [scripts/claude-code-setup](scripts/CHANGELOG.md) | Claude Code status line installer |
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
+
+## [1.13.0] — 2026-12-27
+
+### Added
+
+- **Bundles `peak-media` v0.6.0** — `image-create` makes blog heroes, thumbnails and social cards; videos can carry backdrops and cutouts. See the [peak-media changelog](plugins/peak-media/CHANGELOG.md).
+
+### Fixed
+
+- **Bundles `peak-media` v0.6.0** — contact sheet times no longer hide the top-left corner of each frame.
 
 ## [1.12.0] — 2026-12-26
 

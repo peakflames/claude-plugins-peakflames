@@ -67,6 +67,7 @@ SKILL.md before its first stage:
 |---|---|---|
 | 0–2 | `${CLAUDE_PLUGIN_ROOT}/skills/video-spine/SKILL.md` | `spine.mjs`, `sample-voice.mjs` |
 | 3, 6, 8 | this skill | `skills/plate-factory/scripts/retime-plates.mjs`, `scripts/validate.mjs`, `skills/plate-factory/scripts/gate.mjs`, `skills/plate-factory/scripts/audio-options.mjs` |
+| 4 (generated pictures, if allowed) | `${CLAUDE_PLUGIN_ROOT}/skills/image-create/SKILL.md`, "When another skill calls this one" | `generate-image.mjs`, `review-image.mjs` |
 | 4–6 (`motion`, `slide`) | `${CLAUDE_PLUGIN_ROOT}/skills/video-plates/SKILL.md` | `render-plate.mjs` |
 | 6 (`live`) | `${CLAUDE_PLUGIN_ROOT}/skills/video-capture/SKILL.md` | `capture.mjs --plates plates.json --plate <id>` (no `--preset`); the storyboard calls `beat('<plate beat>', fn)` once |
 | 7–9 | `${CLAUDE_PLUGIN_ROOT}/skills/video-assemble/SKILL.md` | `assemble.mjs`, `remux-audio.mjs` |
@@ -106,18 +107,20 @@ has each stage's steps, commands and gate-line format. Read
   never type `startMs`/`durationMs` by hand. One plate per beat.
 - **No animation before the storyboard is approved.** Until `GATE 4 storyboard: APPROVED`, don't
   Write or Edit any `plates/<id>/index.html` and don't run `render-plate` without `--storyboard`.
-  Storyboard changes go into `plates.json` (text, intent, kind, assets), then
+  Storyboard changes go into `plates.json` (text, intent, kind, pictures, assets), then
   `render-plate plates.json --all --storyboard --rescaffold`. Re-running the storyboard later
   reopens gate 4: no plate writes until the user approves again.
 - **Read `vendor/hyperframes/hyperframes/references/runtimes.md` before the first plate**, as
   listed in `skills/video-plates/references/vendored-map.md` (stage 4 does this).
 - **Build plates in this session**, not in subagents. Subagents are only for the stage-1 cold
-  read and the stage-6 reviewer, and they get no repo context beyond what stages.md lists.
+  read, the stage-4 image checks and the stage-6 reviewer, and they get no repo context beyond what stages.md lists.
 - **The plate is the unit of work.** Every fix names a plate ("p2-table: row 4 touches the right
   margin") and re-renders only that plate. A timing fix goes to `script.md` and the spine, never
   to a render.
 - **Review stills, not video.** Every look at a render is a contact sheet you Read.
-- **Use the brief's real assets.** Never invent product UI, logos or data.
+- **Real where it counts.** Product UI, logos, data and anything shown as evidence come from the
+  brief, never from an image model. Backdrops, scenes, textures and cutouts may be generated, but only
+  if the user said yes at gate 0. Every generated picture keeps its `<image>.json` beside it in `assets/`.
 - Keep everything inside the video project folder (layout in `references/stages.md`). Never
   put music or keys in it that the user didn't give you. At stage 8 offer only the brand pack's
   tracks and SFX (`audio-options.mjs`) or a folder the user names; never search the disk for audio.

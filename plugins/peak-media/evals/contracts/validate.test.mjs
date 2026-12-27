@@ -90,6 +90,13 @@ test('validate: cross-reference checks (not AC-bound)', () => {
   check('shifted.plates.json', shifted, /plates\[1\]\.startMs: plate 'p2-why' .* is outside beat|plates\[2\]\.startMs: overlaps/);
   const rec = structuredClone(plates); rec.plates[2].beat = 'tip'; rec.plates[0].kind = 'live';
   check('rec.plates.json', rec, /plates\[0\].live: is required/);
+  // pictures (CC-01): local image files, on the kinds that draw them
+  const pic = (extra) => { const d = structuredClone(plates); d.plates[2].beat = 'tip'; Object.assign(d.plates[0], extra); return d; };
+  check('pic-url.plates.json', pic({ backdrop: 'https://example.com/a.jpg' }), /plates\[0\]\.backdrop: must match pattern/);
+  check('pic-jpg-cutout.plates.json', pic({ cutout: 'assets/a.jpg' }), /plates\[0\]\.cutout: must match pattern/);
+  check('pic-slide-cutout.plates.json', pic({ kind: 'slide', cutout: 'assets/a.png' }), /plates\[0\]\.cutout: is only allowed on motion plates/);
+  check('pic-live.plates.json', pic({ kind: 'live', live: { storyboard: 's.mjs', viewport: '1280x720' }, backdrop: 'assets/a.jpg' }), /plates\[0\]\.backdrop: is only allowed on motion and slide plates/);
+  check('pic-center.plates.json', pic({ cutout: 'assets/a.png', textPosition: 'center' }), /plates\[0\]\.textPosition: must be left, right, top or bottom/);
   const stray = structuredClone(plates); stray.plates[2].beat = 'tip'; stray.plates[1].live = { storyboard: 's.mjs', viewport: '1280x720' };
   check('stray.plates.json', stray, /plates\[1\]\.live: is only allowed on plates of kind "live"/);
   const emptyGrid = JSON.parse(readFileSync(path.join(B, 'F0', 'spine', 'beatgrid.json'), 'utf8')); delete emptyGrid.beats[0].onScreenText;
