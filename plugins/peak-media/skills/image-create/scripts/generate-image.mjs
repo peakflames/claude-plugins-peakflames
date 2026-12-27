@@ -9,7 +9,7 @@ import {
   planImages, createImages, describeEstimate, usd, DEFAULT_MODEL, DEFAULT_ASPECT, DEFAULT_RESOLUTION, DEFAULT_MAX_COST, MAX_VARIANTS, PRESETS,
 } from '../../../lib/image/index.mjs';
 
-const presetLine = ([name, p]) => `  ${name.padEnd(18)} ${p.aspect.padEnd(5)} ${p.size ? p.size.join('x') : 'size as made'}${p.transparent ? ', transparent' : ''}`;
+const presetLine = ([name, p]) => `  ${name.padEnd(18)} ${p.aspect.padEnd(5)} ${p.size ? p.size.join('x') : 'size as made'}${p.resolution ? `, made at ${p.resolution}` : ''}${p.transparent ? ', transparent' : ''}`;
 
 export const spec = {
   name: 'generate-image',
@@ -33,7 +33,7 @@ ${Object.entries(PRESETS).map(presetLine).join('\n')}`,
     ref: { type: 'string', arg: 'image', multiple: true, desc: 'Reference image (JPEG, PNG or WebP), uploaded with the prompt; repeat for more, in order' },
     preset: { type: 'string', arg: 'name', desc: 'Aspect and finished size for a purpose (listed above)' },
     aspect: { type: 'string', arg: 'w:h', desc: `Aspect ratio, instead of the preset's (default: ${DEFAULT_ASPECT})` },
-    resolution: { type: 'string', arg: 'tier', desc: `1K, 2K, 4K or 8K (default: ${DEFAULT_RESOLUTION})` },
+    resolution: { type: 'string', arg: 'tier', desc: `1K, 2K, 4K or 8K (default: the preset's, else ${DEFAULT_RESOLUTION})` },
     transparent: { type: 'boolean', desc: 'Transparent background (PNG)' },
     variants: { type: 'number', default: 1, desc: `Different images from the same prompt, 1 to ${MAX_VARIANTS}` },
     model: { type: 'string', arg: 'id', default: DEFAULT_MODEL, desc: 'Image model (fake/image for offline placeholders)' },

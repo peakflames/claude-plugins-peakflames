@@ -190,6 +190,9 @@ test('IMG-10: presets use shapes the model makes; sizes crop round the centre an
   assert.deepEqual(fit({ width: 1000, height: 1000 }, [1920, 1080]), { crop: [1000, 562], size: [1000, 562] });
   const size = (o) => planImages({ prompt: 'x', cacheDir: tmp('c'), out: path.join(tmp('o'), 'x'), ...o }).size;
   assert.deepEqual(size({ preset: 'article-lead' }), [1920, 1080]);
+  const thumb = planImages({ prompt: 'x', cacheDir: tmp('c'), out: path.join(tmp('o'), 'x'), preset: 'youtube-thumbnail', variants: 3 });
+  assert.deepEqual([thumb.settings.resolution, thumb.size], ['4K', [3840, 2160]], 'YouTube\'s recommended size, never scaled up to');
+  assert.ok(thumb.estimate.maxUsd <= 1, 'three thumbnail ideas fit under the $1 limit');
   assert.equal(size({ preset: 'article-lead', aspect: '1:1' }), null, 'another aspect drops the finished size');
 });
 

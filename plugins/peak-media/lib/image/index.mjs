@@ -58,7 +58,7 @@ export function planImages({
   if (!text) throw usageError('the prompt is empty — pass --prompt "..." or --prompt-file <file>');
   const settings = {
     aspect: aspect ?? p.aspect ?? DEFAULT_ASPECT,
-    resolution: resolution ?? DEFAULT_RESOLUTION,
+    resolution: resolution ?? p.resolution ?? DEFAULT_RESOLUTION,
     transparent: transparent ?? p.transparent ?? false,
   };
   oneOf('--aspect', settings.aspect, m.aspects, model);
