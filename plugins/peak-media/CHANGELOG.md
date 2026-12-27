@@ -10,6 +10,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`image-create` skill** — makes blog heroes, thumbnails, social cards and more: settles the goal, offers priced directions, checks for defects, then refines. Refs #68.
+- **Image review script** — `review-image` cuts full-size tiles and a thumbnail view, and shows what an edit changed. Refs #68.
 - **Image generation script** — `generate-image` makes and edits images through OpenRouter, with purpose presets, references, a cache and a sidecar per image. Refs #68.
 - **Image spending and privacy limits** — a run estimated above `--max-cost` ($1.00) stops first; zero data retention stays on unless `--allow-retention`. Refs #68.
 

@@ -90,6 +90,7 @@ test('IMG-04: the extension follows media_type, whatever --out says; image_edit_
   assert.equal(sniff(readFileSync(r.images[0].path)), 'image/jpeg');
   assert.deepEqual([r.images[0].width, r.images[0].height], [1920, 1080]);
   assert.equal(existsSync(path.join(dir, 'hero.png')), false);
+  assert.deepEqual(readFileSync(r.images[0].original), image, 'original: the image as the model returned it');
   const cut = await make({ preset: 'cutout' });
   assert.match(cut.r.images[0].path, /pic\.png$/);
   assert.equal(measure(cut.r.images[0].path).alpha, true);
@@ -235,6 +236,33 @@ test('IMG-12: fake/image works with no key and no network; --dry-run only prices
   assert.equal(noKey.code, 3);
   assert.match(errLines(noKey).at(-1), /image generation needs PEAK_MEDIA_OPENROUTER_API_KEY/);
   for (const x of [dry, r, noKey]) assert.doesNotMatch(x.stderr, /NETWORK-ATTEMPT/);
+});
+
+test('IMG-14: review-image cuts every tile at full size and says where an edit changed the picture', () => {
+  const d = tmp('review');
+  const REVIEW = 'skills/image-create/scripts/review-image.mjs';
+  const draw = (name, extra = '') => {
+    const f = path.join(d, name);
+    ffmpeg(['-y', '-f', 'lavfi', '-i', `gradients=s=1920x1080:c0=0x406080:c1=0x203040:x0=0:y0=0:x1=1919:y1=1079:d=1${extra}`, '-frames:v', '1', '-update', '1', '-q:v', '2', f]);
+    return f;
+  };
+  const before = draw('a.jpg'), after = draw('b.jpg', ',drawbox=x=960:y=270:w=96:h=96:c=red:t=fill');
+  const look = (...args) => { const r = run(REVIEW, [...args, '--json']); assert.equal(r.code, 0, r.stderr); return JSON.parse(r.stdout); };
+  const one = look(after, '--before', before);
+  assert.equal(one.tiles.length, 4);
+  assert.deepEqual([measure(one.tiles[0]).width, measure(one.tiles[0]).height], [960, 540]);
+  assert.equal(measure(one.small).width, 168);
+  const { box, sideBySide } = one.comparison;
+  assert.ok(box.left > 0.45 && box.left <= 0.5 && box.right >= 0.55 && box.right < 0.6 && box.top > 0.2 && box.top <= 0.25 && box.bottom >= 0.33 && box.bottom < 0.4, JSON.stringify(box));
+  assert.ok(existsSync(sideBySide));
+  assert.equal(look(before, '--before', before).comparison.box, null);
+  assert.match(run(REVIEW, [before, '--before', before]).stdout, /nothing visible — the edit did not happen/);
+  const cut = path.join(d, 'cut.png');
+  writeFileSync(cut, png('112233', { transparent: true }));
+  const c = look(cut);
+  assert.ok(c.transparent && existsSync(c.onLight) && existsSync(c.onDark));
+  assert.notEqual(run(REVIEW, [after, '--before', cut]).code, 0, 'different shapes');
+  baseline(null, assert, REVIEW, { flags: ['--before', '--out-dir', '--json'], badArgs: [[], ['missing.png'], ['--nope'], [after, '--before', 'missing.png'], [path.join(ROOT, 'package.json')]] });
 });
 
 test('IMG-13: generate-image baseline (help, version, bad input, no stack, no network)', (t) => {

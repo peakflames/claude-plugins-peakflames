@@ -114,7 +114,7 @@ function deliver(plan, item, { path: src, meta }) {
   const notes = [];
   if (plan.settings.transparent && !source.alpha) notes.push(`${path.basename(dest)} was asked for with a transparent background but has none`);
   if (plan.size && (width < plan.size[0] || height < plan.size[1])) notes.push(`${path.basename(dest)} is ${width}x${height}, smaller than the preset's ${plan.size.join('x')} — use a higher --resolution`);
-  return { result: { variant: item.variant, path: dest, sidecar: `${dest}.json`, width, height, mediaType: meta.mediaType, costUsd: meta.costUsd, cached: !!item.hit, zeroDataRetention: meta.zeroDataRetention }, notes };
+  return { result: { variant: item.variant, path: dest, sidecar: `${dest}.json`, original: src, width, height, mediaType: meta.mediaType, costUsd: meta.costUsd, cached: !!item.hit, zeroDataRetention: meta.zeroDataRetention }, notes };
 }
 
 /**

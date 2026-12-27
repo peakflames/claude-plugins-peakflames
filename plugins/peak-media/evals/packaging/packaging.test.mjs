@@ -1,4 +1,4 @@
-// WP9 packaging: AC-PKG-01, -03, -04, -06, -07, -08. WP16: AC-W2V-40 (six skills, DEC-45).
+// WP9 packaging: AC-PKG-01, -03, -04, -06, -07, -08. WP16: AC-W2V-40 (the skill list: DEC-45, DEC-56).
 // AC-PKG-04 and -08 run setup.mjs for real (a no-op when the runtime is already installed). DEC-53
 // (supersedes DEC-41): macOS, Windows x64 and Linux x64. -04 is setup then the no-key F1 video (the
 // full F1 eval stays macOS-only; evals/smoke is the end-to-end run on Windows and Linux); -08 is
@@ -13,8 +13,8 @@ import { depsDir as depsRoot } from '../../lib/deps.mjs';
 import { pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(ROOT, '..', '..');
-// DEC-45 (supersedes DEC-21's five in part): the five engine skills plus the web2video front door
-const SKILLS = ['plate-factory', 'video-spine', 'video-plates', 'video-capture', 'video-assemble', 'web2video'];
+// DEC-45 (supersedes DEC-21's five in part): the five engine skills plus the web2video front door; DEC-56 adds image-create
+const SKILLS = ['plate-factory', 'video-spine', 'video-plates', 'video-capture', 'video-assemble', 'web2video', 'image-create'];
 const NO_KEY = { PEAK_MEDIA_OPENROUTER_API_KEY: '', TTS_OPENROUTER_API_KEY: '' };
 const F0 = fx('F0');
 const F1 = fx('F1');
@@ -79,9 +79,9 @@ test('AC-PKG-06: every skill has at least one eval (node --test "plugins/peak-me
   }
 });
 
-test('AC-W2V-40: exactly six skills (web2video included), each named for its folder, with a Triggers line and an eval', () => {
+test('AC-W2V-40: exactly seven skills (web2video and image-create included), each named for its folder, with a Triggers line and an eval', () => {
   const skills = skillDirs();
-  assert.deepEqual(skills, [...SKILLS].sort(), 'the six skills of DEC-45 (DEC-21\'s five plus web2video), and no others');
+  assert.deepEqual(skills, [...SKILLS].sort(), 'the six skills of DEC-45 plus image-create (DEC-56), and no others');
   for (const s of skills) {
     const front = frontmatter(s);
     assert.ok(front, `skills/${s}/SKILL.md has frontmatter`);
