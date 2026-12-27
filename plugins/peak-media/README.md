@@ -20,7 +20,7 @@ In Claude Code:
 /plugin install peak-media@peakflames-plugins
 ```
 
-Restart Claude Code, then check that `/plugin` lists the six skills below.
+Restart Claude Code, then check that `/plugin` lists the seven skills below.
 
 The marketplace tracks the repository's `main` branch, which holds released versions only. To try
 unreleased work, add a branch instead, e.g. `peakflames/claude-plugins-peakflames#develop`; expect
@@ -175,6 +175,7 @@ Narrated mode needs the narration key; captions and silent mode don't.
 | `video-capture` | Live page capture from a `beat()` storyboard: cursor, captions, presets, sign-in; take checks |
 | `video-assemble` | Composite, cut check, music and SFX remux, brand outro, final export |
 | `web2video` | A page or folder → an MP4 for a named destination: one approval, sign-in, presets, checks, no upload |
+| `image-create` | A still image for a purpose (blog hero, thumbnail, social card, backdrop, cutout): goal, directions with their cost, defect check, edits |
 
 Each skill also works on its own, e.g. *"re-render plate p2 with the new copy"* or *"add this
 track under review.mp4"*.

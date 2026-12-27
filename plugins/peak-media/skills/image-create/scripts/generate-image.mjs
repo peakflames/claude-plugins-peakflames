@@ -18,7 +18,8 @@ export const spec = {
   description: `
 Writes <out>.jpg or .png (the model decides which) and a <image>.json sidecar with the prompt, model,
 settings, reference hashes, cost and date. Several --variants are written as <out>-1, <out>-2, ...
-To edit an image, pass it as --ref and say what to change; pass its shape as --aspect.
+To edit an image, pass it as --ref with the same --preset or --aspect and say what to change. Use the
+"original" path from --json: it is the image before the preset cropped and scaled it.
 
 Needs PEAK_MEDIA_OPENROUTER_API_KEY unless --model fake/image. Every request asks for zero data
 retention; --allow-retention turns that off for this run. Images are cached in
@@ -47,7 +48,7 @@ ${Object.entries(PRESETS).map(presetLine).join('\n')}`,
   positionals: { max: 0 },
   examples: [
     'generate-image --preset article-lead --prompt-file hero.txt --out images/hero',
-    'generate-image --ref images/hero.jpg --aspect 16:9 --prompt "Change only the lamp: switch it off. Keep everything else unchanged." --out images/hero-edit',
+    'generate-image --ref images/hero.jpg --preset article-lead --prompt "Change only the lamp: switch it off. Keep everything else unchanged." --out images/hero-edit',
   ],
 };
 
