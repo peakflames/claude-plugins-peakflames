@@ -102,9 +102,7 @@ with no `@font-face`, text overflowing its box, low contrast between accent and 
 
 ## Review
 
-`--sheet` writes `review/contact-<id>.jpg` (a frame every 0.5 s, timecode top-left). Read it with
+`--sheet` writes `review/contact-<id>.jpg` (a frame every 0.5 s, its time above it). Read it with
 the Read tool and check: brand colours and fonts, nothing clipped or overflowing, every line
 on screen long enough to read, a clean first and last frame. Name the plate in every fix
-("p2-table: third column wraps") and re-render only that plate. The timecode label covers the
-top-left corner of each tile; content placed there (the templates keep ≥ 14% top margin) is
-still visible in the frame itself.
+("p2-table: third column wraps") and re-render only that plate.

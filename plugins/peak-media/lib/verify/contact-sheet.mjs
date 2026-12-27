@@ -78,9 +78,9 @@ export function contactSheet(video, { out, everyMs = 500, count, at, cols = 4, w
     const s = Math.max(1, Math.round(width / 320));
     times.forEach((ms, i) => {
       const lab = label(ms);
-      const seg = sevenSeg(lab, 8 + 4 * s, 8 + 4 * s, s);
-      const bg = `drawbox=x=8:y=8:w=${seg.width + 8 * s}:h=${seg.height + 8 * s}:color=black@0.75:t=fill`;
-      const vf = [`scale=${width}:-2`, bg, ...seg.filters].join(',');
+      const seg = sevenSeg(lab, 4 * s, 4 * s, s);
+      const strip = seg.height + 8 * s; // the time sits above the frame, so it never hides what is on screen
+      const vf = [`scale=${width}:-2`, `pad=iw:ih+${strip}:0:${strip}:color=black`, ...seg.filters].join(',');
       const png = path.join(tmp, `f_${String(i + 1).padStart(4, '0')}.png`);
       const ss = Math.max(0, (ms - 500 / fps) / 1000).toFixed(4); // half a frame early: picks the frame at ms
       ffmpeg(['-y', '-ss', ss, '-i', video, '-frames:v', '1', '-vf', vf, png], { what: `frame at ${lab}` });
@@ -106,7 +106,7 @@ const spec = {
   name: 'contact-sheet',
   summary: 'sample frames from a video into a labelled JPEG grid',
   usage: 'contact-sheet [options] <video>',
-  description: 'Each frame is stamped with its time (seconds, or m:ss.ss) in the top-left corner. Default: one frame every 0.5 s. Times are on the video stream, which can end before the audio: the last sample is its last frame.',
+  description: 'Each frame has its time (seconds, or m:ss.ss) in a strip above it. Default: one frame every 0.5 s. Times are on the video stream, which can end before the audio: the last sample is its last frame.',
   options: {
     out: { type: 'string', short: 'o', arg: 'file.jpg', desc: 'Output JPEG (default: <video>.contact.jpg)' },
     every: { type: 'string', arg: 'time', desc: 'Sample interval, e.g. 0.5s or 250ms', default: '0.5s' },

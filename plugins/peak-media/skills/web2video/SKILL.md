@@ -200,8 +200,7 @@ steps 9–10.
      `node "${CLAUDE_PLUGIN_ROOT}/lib/verify/contact-sheet.mjs" out/<slug>.mp4 --at 0s,<videoMs>ms --cols 1 --width <take width> -o review/<slug>-ends.jpg`.
      Then read the beat stills; the frame edges closely (footers, status bars, sidebars,
      corners). For a doubtful spot, Read a full-size still of that moment (`--at <t>s --cols 1
-     --width <take width>`). The time stamp covers each still's top-left corner: check that
-     corner in the step 4 screenshots. Say in the hand-off which frames you read. A finding
+     --width <take width>`). Say in the hand-off which frames you read. A finding
      stops here. Show the still and its timecode, then ask: **crop** it out of frame (scroll
      position or viewport), **hide** it (`export const hide = ['<selector>']` in the storyboard:
      hidden from frame 0 on), or **re-record with clean data**. Hand off only after the user

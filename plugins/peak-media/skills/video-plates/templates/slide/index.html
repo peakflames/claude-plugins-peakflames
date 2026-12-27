@@ -32,7 +32,7 @@
   .cell { overflow-wrap: anywhere; min-width: 0; padding: 0.3em 0; border-top: 1px solid color-mix(in srgb, var(--color-fg) 22%, var(--color-bg)); text-wrap: balance; }
   .cell.head { font-weight: 700; color: var(--color-accent); }
   #footer { position: absolute; left: 8%; right: 8%; bottom: 5%; height: calc({{HEIGHT}}px * 0.05); display: flex; align-items: center; justify-content: space-between; }
-  #logo { height: 100%; width: auto; }
+  #logo { height: 160%; width: auto; max-width: 40%; object-fit: contain; object-position: 0 50%; } /* taller than the counter's row: logo files often carry their own margin */
   .counter { font-family: var(--font-mono); font-size: calc({{HEIGHT}}px * 0.0375); }
   #progress { position: absolute; left: 0; bottom: 0; width: 100%; height: calc({{HEIGHT}}px * 0.008); background: var(--color-accent); transform-origin: 0% 50%; }
   #picture { position: absolute; inset: 0; overflow: hidden; }
