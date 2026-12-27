@@ -19,9 +19,11 @@ export const MODELS = {
 /**
  * One preset per purpose. `size` is the finished [width, height]: the image is cropped around its
  * centre and scaled down to it, never up. Without `size` the image keeps the size the model made.
+ * `resolution` is set only where the finished size needs more than the 2K default.
  */
 export const PRESETS = {
-  'youtube-thumbnail': { aspect: '16:9', size: [2560, 1440] },
+  // YouTube's recommended size, https://support.google.com/youtube/answer/72431 (checked 2026-12-26; limit 50 MB)
+  'youtube-thumbnail': { aspect: '16:9', resolution: '4K', size: [3840, 2160] },
   'article-lead': { aspect: '16:9', size: [1920, 1080] },
   'in-article': { aspect: '3:2', size: [1800, 1200] },
   'social-card': { aspect: '16:9', size: [1200, 630] },

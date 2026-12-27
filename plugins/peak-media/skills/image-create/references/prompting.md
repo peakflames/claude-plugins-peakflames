@@ -6,7 +6,7 @@ Each has a `--preset` that sets the shape and the finished size.
 
 | Preset | The image's job | How to approach it |
 |---|---|---|
-| `youtube-thumbnail` | Make the right viewer curious, and keep the promise the video makes | One subject, strong contrast, at most about four words, readable at 168 px wide. Misleading thumbnails break YouTube's policy. Finished at 2560×1440; YouTube recommends 3840×2160, which `--resolution 4K --aspect 16:9` with no preset covers at about twice the price |
+| `youtube-thumbnail` | Make the right viewer curious, and keep the promise the video makes | One subject, strong contrast, at most about four words, readable at 168 px wide. Misleading thumbnails break YouTube's policy. Finished at YouTube's recommended 3840×2160, so it is made at 4K and costs about twice as much as the others |
 | `article-lead` | Show what the article is about | A real screenshot or photo first. Little or no text. Also used in link previews, so the subject must survive a crop |
 | `in-article` | Explain or anchor one point | Generate scenes and concepts only. A diagram or screenshot is better for how something works |
 | `social-card` | Make the link recognisable at small size | One subject. A headline of a few words is fine. 1200×630 suits LinkedIn and Facebook; keep everything important away from the top and bottom edges, which are trimmed |
