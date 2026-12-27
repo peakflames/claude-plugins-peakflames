@@ -32,7 +32,9 @@ makes a rebrand one command (`render-plate plates.json --all --brand <new pack>`
 4. **Brand only through tokens:** colours `var(--color-bg|fg|accent)`, fonts
    `var(--font-display|body|mono)`, easing `--ease-*` (the templates' `tokenEase()` turns a
    `cubic-bezier()` token into a GSAP ease). No hex colours, font names or CDN links in a plate.
-   The logo is `brand/<logo from brand.json>`.
+   The logo is `brand/<logo from brand.json>`. A pack can also set how headlines are drawn, with
+   optional tokens: `--weight-display`, `--style-display` (`italic`), `--case-display` (`uppercase`),
+   `--tracking-display` and `--accent-bar` (the bar's width in em; `0em` removes it).
 5. **Local only:** `<script src="vendor/gsap.min.js">`, `<link href="brand/tokens.css">`, assets
    by relative path. No `http(s)://` in `src`/`href` — renders run with the network blocked.
 6. **Deterministic:** no `Date.now()`, `performance.now()`, timers, `requestAnimationFrame`
@@ -84,7 +86,9 @@ animated. Paths are relative to plates.json, and render-plate refuses a plate wh
 - **Move cutouts separately.** To do more than enter and drift, edit the plate by hand after gate 4. Tween
   `#cutout` (position, rotation, scale) and leave its box alone: the box does the layout, and a CSS
   `transform` on an element GSAP moves fails the lint. Several cutouts need several `<img>` elements with
-  their own ids and boxes. Copy their files into `plates/<id>/assets/`.
+  their own ids and boxes. Copy their files into `plates/<id>/assets/`. A box that
+  runs past the frame on purpose needs `data-layout-allow-overflow`, and one that rolls (turns while it
+  travels) needs `data-layout-allow-orbit`. Turning objects take their shadow on the box, not the image.
 - **A cutout needs a reason to move,** a soft contact shadow (the template adds one) and the same light
   direction as the backdrop. An object that just hangs there looks pasted on: put it in the scene instead.
 

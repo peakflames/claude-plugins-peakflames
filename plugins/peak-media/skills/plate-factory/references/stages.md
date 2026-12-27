@@ -234,7 +234,8 @@ End the stage with: `GATE 3 plates: APPROVED — plates.json (<n> plates, retime
    this one" says: one direction per picture, presets `video-backdrop` and `cutout`. For each:
    - Describe the scene the plate's `intent` needs and leave plain space where `textPosition` puts the
      words. No words in the picture.
-   - Keep the prompt, checks, attempts and review views in `images/`; write the finished picture and its
+   - Keep the prompt, checks, attempts and review views (`review-image.mjs --out-dir images/review`) in
+     `images/`; write the finished picture and its
      `.json` to the `assets/` path in `plates.json`.
    - Use a cutout only for an object that has a reason to move. Otherwise put it in the scene.
    - **One film, one look:** make the picture that sets the look first and check it, then pass it as

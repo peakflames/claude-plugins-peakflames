@@ -20,7 +20,7 @@
   #root { width: 100%; height: 100%; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-body); }
   #deck { width: 100%; height: 100%; }
   #content { position: absolute; left: 8%; right: 8%; top: 14%; bottom: 13%; display: flex; flex-direction: column; }
-  .title { font-family: var(--font-display); font-weight: 700; font-size: calc({{HEIGHT}}px * 0.085); line-height: 1.08; letter-spacing: -0.02em; overflow-wrap: anywhere; text-wrap: balance; }
+  .title { font-family: var(--font-display); font-weight: var(--weight-display, 700); font-style: var(--style-display, normal); text-transform: var(--case-display, none); font-size: calc({{HEIGHT}}px * 0.085); line-height: 1.08; letter-spacing: var(--tracking-display, -0.02em); overflow-wrap: anywhere; text-wrap: balance; }
   .rule { flex: none; width: calc({{HEIGHT}}px * 0.11); height: calc({{HEIGHT}}px * 0.009); margin: calc({{HEIGHT}}px * 0.03) 0 calc({{HEIGHT}}px * 0.04); background: var(--color-accent); border-radius: 2px; transform-origin: 0% 50%; }
   #body { font-size: calc({{HEIGHT}}px * 0.06); line-height: 1.25; }
   .bullets { list-style: none; display: flex; flex-direction: column; gap: 0.7em; }
