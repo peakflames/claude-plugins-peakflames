@@ -5,10 +5,11 @@
 import { mkdirSync, readFileSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { CliError, EXIT } from '../cli.mjs';
+import { KEY_ENV, LEGACY_KEY_ENV } from '../openrouter.mjs';
 import { MODELS, GEMINI_VOICES, MAI_VOICES, DEFAULT_VOICES, canonicalVoice, familyOf } from './voices.mjs';
 import { cacheKey as key, defaultCacheDir, legacyCacheDirs, lookup, store, adopt } from './cache.mjs';
 import { countWords, fakeToneWav } from './fake.mjs';
-import { synthesize, requireKey, KEY_ENV, LEGACY_KEY_ENV } from './openrouter.mjs';
+import { synthesize, requireKey } from './openrouter.mjs';
 import { pcmToWav, wavInfo } from './wav.mjs';
 
 export const DEFAULT_MODEL = 'google/gemini-3.8-flash-lite-tts';

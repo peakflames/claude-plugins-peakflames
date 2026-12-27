@@ -7,12 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { runCli, CliError, EXIT, usageError, isMain } from '../../../lib/cli.mjs';
 import { ffmpeg, requireFfmpeg } from '../../../lib/ffmpeg.mjs';
+import { KEY_ENV, LEGACY_KEY_ENV, findKey } from '../../../lib/openrouter.mjs';
 import { validateDoc } from '../../../lib/schemas.mjs';
 import { DEFAULT_MODEL, DEFAULT_VOICE, DEFAULT_STYLE, checkTtsOptions, synthesizeClips, wpmReport } from '../../../lib/tts/index.mjs';
 
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
-const KEY_ENV = 'PEAK_MEDIA_OPENROUTER_API_KEY'; // DEC-30; legacy fallback below
-const LEGACY_KEY_ENV = 'TTS_OPENROUTER_API_KEY';
 
 /** Words as a listener hears them: mood tags like <Warm> are performed, not read. */
 export const countWords = (t) => t.replace(/<[^>]*>/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
@@ -206,7 +205,7 @@ async function main({ values: v }, argv) {
   }
 
   const model = v['tts-model'];
-  const keySet = !!(process.env[KEY_ENV] || process.env[LEGACY_KEY_ENV]);
+  const keySet = !!findKey();
   const narrate = v['no-narrate'] ? false : v.narrate ? true : model.startsWith('fake/') || keySet;
   checkTtsOptions({ model, voice: v.voice, narrate });
   const command = ['node', '${CLAUDE_PLUGIN_ROOT}/skills/video-spine/scripts/spine.mjs', ...argv];
