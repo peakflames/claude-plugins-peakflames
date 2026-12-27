@@ -460,3 +460,15 @@ test('round 7: a defect status is an explicit trailing token; gate build prints 
   assert.equal(noFf.code, 3);
   assert.match(noFf.stdout, /^GATE 6 build: FAIL — ffmpeg not found/m);
 });
+
+test('skill docs: generated pictures need a yes at gate 0, are made before the storyboard, and never stand in for real material (#68)', () => {
+  const skill = readFileSync(path.join(ROOT, 'skills', 'plate-factory', 'SKILL.md'), 'utf8');
+  const stages = readFileSync(path.join(ROOT, 'skills', 'plate-factory', 'references', 'stages.md'), 'utf8');
+  const rubric = readFileSync(path.join(ROOT, 'skills', 'plate-factory', 'references', 'review-rubric.md'), 'utf8');
+  const stage = (n) => stages.slice(stages.indexOf(`## Stage ${n} `), stages.indexOf(`## Stage ${n + 1} `));
+  assert.match(stage(0), /AskUserQuestion`:[^\n]*\n?[^\n]*generated images are allowed, with the cost/);
+  assert.match(stage(3), /Every plate needs something to look at/);
+  assert.ok(stage(4).indexOf('Make the generated pictures') < stage(4).indexOf('--all --storyboard'), 'pictures come before the stills');
+  for (const [name, text] of [['SKILL.md', skill], ['stages.md', stages]]) assert.match(text, /never\s+(from an image model|product UI, logos, data or evidence)/, name);
+  assert.match(rubric, /generated picture shown as a product, a logo, data or proof is a blocker/);
+});

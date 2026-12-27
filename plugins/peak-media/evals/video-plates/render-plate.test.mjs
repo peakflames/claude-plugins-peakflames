@@ -145,3 +145,55 @@ test('AC-PLT-04: every F1 and F2 plate passes hyperframes lint and check --stric
     assert.equal(r.stdout.match(/lint\+check ok/g)?.length, plan.plates.length, `${name}: every plate checked`);
   }
 });
+
+/** plates.json next to a copy of F1's spine with p1-hook changed by `extra`, and small test pictures in assets/. */
+function picturePlan(extra) {
+  const file = f1Variant(['Two seconds.', 'One small job each']);
+  const dir = path.dirname(file);
+  mkdirSync(path.join(dir, 'assets'));
+  const pic = (name, src) => assert.equal(spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', src, '-frames:v', '1', path.join(dir, 'assets', name)]).status, 0, name);
+  pic('hook.jpg', 'color=c=0x806040:s=640x360');
+  pic('white.jpg', 'color=c=white:s=640x360');
+  pic('gun.png', 'color=c=red:s=200x200,format=rgba');
+  const plan = JSON.parse(readFileSync(file, 'utf8'));
+  Object.assign(plan.plates[0], extra);
+  writeFileSync(file, JSON.stringify(plan, null, 2));
+  return { file, dir, html: () => readFileSync(path.join(dir, 'plates', 'p1-hook', 'index.html'), 'utf8') };
+}
+
+test('pictures: a backdrop and a cutout are copied into the plate, drawn by the template and pass check --strict (#68)', () => {
+  const p = picturePlan({ backdrop: 'assets/hook.jpg', cutout: 'assets/gun.png', textPosition: 'right' });
+  const r = run(SCRIPT, [p.file, 'p1-hook', '--scaffold-only', '--lint']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(p.html(), /<img id="backdrop" src="assets\/backdrop\.jpg"/);
+  assert.match(p.html(), /<img id="cutout" src="assets\/cutout\.png"/);
+  assert.match(p.html(), /data-text="right"/);
+  const copy = path.join(p.dir, 'plates', 'p1-hook', 'assets', 'backdrop.jpg');
+  assert.deepEqual(readFileSync(copy), readFileSync(path.join(p.dir, 'assets', 'hook.jpg')));
+  // an edited picture reaches a hand-authored plate on the next run
+  cpSync(path.join(p.dir, 'assets', 'white.jpg'), path.join(p.dir, 'assets', 'hook.jpg'));
+  assert.equal(run(SCRIPT, [p.file, 'p1-hook', '--scaffold-only']).code, 0);
+  assert.deepEqual(readFileSync(copy), readFileSync(path.join(p.dir, 'assets', 'white.jpg')));
+});
+
+test('pictures: a cutout alone puts the text on the left; a plate without pictures has no picture markup (#68)', () => {
+  const p = picturePlan({ cutout: 'assets/gun.png' });
+  assert.equal(run(SCRIPT, [p.file, 'p1-hook', '--scaffold-only']).code, 0);
+  assert.match(p.html(), /data-text="left"/);
+  assert.doesNotMatch(p.html(), /<img id="backdrop"/);
+  const plain = picturePlan({});
+  assert.equal(run(SCRIPT, [plain.file, 'p1-hook', '--scaffold-only']).code, 0);
+  assert.doesNotMatch(plain.html(), /<img|<div id="root"[^>]*data-text|<div id="shade"/);
+  assert.ok(!existsSync(path.join(plain.dir, 'plates', 'p1-hook', 'assets')));
+});
+
+test('pictures: a missing picture stops with one line naming the plate; text lost in a white photo fails --lint (#68)', () => {
+  const gone = picturePlan({ backdrop: 'assets/nope.jpg' });
+  const r = run(SCRIPT, [gone.file, 'p1-hook', '--storyboard']);
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr.trim(), /^[^\n]*plate p1-hook: backdrop not found: assets\/nope\.jpg[^\n]*$/);
+  const white = picturePlan({ backdrop: 'assets/white.jpg' });
+  const c = run(SCRIPT, [white.file, 'p1-hook', '--scaffold-only', '--lint']);
+  assert.notEqual(c.code, 0);
+  assert.match(c.stderr, /contrast_aa_failure/);
+});

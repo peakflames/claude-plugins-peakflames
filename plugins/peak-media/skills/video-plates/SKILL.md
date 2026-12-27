@@ -15,7 +15,7 @@ command.
 
 A **plate** is one visual beat: a short, self-contained HTML composition that HyperFrames renders
 frame by frame into `renders/plates/<id>.mp4`, exactly `durationMs` long. `motion` plates are
-invented visuals (kinetic type, diagrams, zooms over real screenshots); `slide` plates are motion
+invented visuals (kinetic type, diagrams, a photo behind or beside the words, zooms over real screenshots); `slide` plates are motion
 plates in a deck layout. `live` plates are not built here — use video-capture.
 
 Everything runs through one entry point:
@@ -42,7 +42,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/video-plates/scripts/render-plate.mjs" <plate
 1. **Storyboard stills first (gate).** `render-plate plates.json --all --storyboard` scaffolds
    any missing plate from its kind's template and writes one key frame per plate to
    `review/storyboard.jpg` (+ `review/storyboard/<id>.png`). Read the sheet; the user approves
-   it **before** any animation is written or tuned. Wording, layout and asset choices are fixed here.
+   it **before** any animation is written or tuned. With pictures, add `--lint` to catch text that is hard to read over them. Wording, layout and asset choices are fixed here.
 2. **Pipeline test.** Render plate 1 alone: `render-plate plates.json <first-id> --pipeline-test` (lint, render, sheet; prints the `GATE 5 pipeline:` line).
 3. **Build each plate.** Start from the template (`--scaffold-only`) or keep it; for anything the
    template can't show, edit `plates/<id>/index.html` by hand following `plate-authoring.md` and
@@ -53,15 +53,17 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/video-plates/scripts/render-plate.mjs" <plate
    - **Local GSAP only** (`vendor/gsap.min.js`); no CDN or remote URL anywhere.
    - **Deterministic:** no wall clock, timers, `requestAnimationFrame` clocks or unseeded
      randomness; tweens at absolute times; register `window.__timelines["main"]` last.
-   - Use real assets from the brief (copy into `plates/<id>/assets/`); never invent product UI.
+   - Real screenshots, logos and data come from the brief (copy into `plates/<id>/assets/`); never
+     invent them. Generated scenes and cutouts come in through the plate's `backdrop` and `cutout`
+     fields, which render-plate copies for you.
 4. **Check, render alone, review.** `render-plate plates.json <id> --lint --sheet` runs
    `hyperframes lint` + `check --strict` (must be clean), renders that plate on its own, asserts
    the MP4 is `durationMs` ±1 frame, and writes `review/contact-<id>.jpg`. Read the sheet: brand
    fonts and colours, no overflow or clipping, text readable and on screen long enough, a non-blank
    first frame. Fix and re-render **only that plate**; up to 3 self-review rounds, then hand the
    sheets to an independent reviewer (plate-factory runs that gate).
-5. **Rebrand** = `render-plate plates.json --all --brand <new pack> --sheet`. `brand/` and
-   `vendor/` inside each plate are refreshed on every run; your `index.html` is kept.
+5. **Rebrand** = `render-plate plates.json --all --brand <new pack> --sheet`. `brand/`, `vendor/` and
+   the pictures inside each plate are refreshed on every run; your `index.html` is kept.
 
 ## Outputs
 

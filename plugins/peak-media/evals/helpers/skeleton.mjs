@@ -22,7 +22,8 @@ export function scaffoldPlate({ plate, brandDir, dir, fps, width, height }) {
   const lines = [plate.text ?? plate.intent].flat().map((l) => `    <div class="line">${esc(l)}</div>`).join('\n');
   const html = readFileSync(TEMPLATE, 'utf8')
     .replaceAll('{{WIDTH}}', String(width)).replaceAll('{{HEIGHT}}', String(height)).replaceAll('{{FPS}}', String(fps))
-    .replaceAll('{{DURATION_S}}', String(plate.durationMs / 1000)).replaceAll('{{LINES}}', lines);
+    .replaceAll('{{DURATION_S}}', String(plate.durationMs / 1000)).replaceAll('{{LINES}}', lines)
+    .replaceAll('{{PICTURES}}', '').replaceAll('{{TEXT_POSITION}}', '');
   writeFileSync(path.join(dir, 'index.html'), html);
   return dir;
 }

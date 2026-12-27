@@ -3,6 +3,9 @@
      an accent bar grows, then each line rises in, staggered. The last line is the emphasis (accent
      colour, full size); lines before it are set smaller. A long line wraps onto two balanced rows
      before the type shrinks. The block drifts slowly so no stretch is static.
+     With pictures (plates.json "backdrop", "cutout", "textPosition"): the backdrop fills the frame under a
+     shade made from the background colour, the text takes one side, the cutout the other. Then the
+     pictures move and the text holds still.
      render-plate (and the WP2 skeleton) fill the double-braced placeholders: size, fps, duration, lines. Brand comes only from brand/tokens.css
      (colours, fonts, easing); GSAP is the local copy in vendor/ (never a CDN). -->
 <html lang="en">
@@ -22,11 +25,30 @@
   .line.lead { font-size: var(--lead, 0.72em); letter-spacing: -0.015em; line-height: 1.12; }
   .line:last-child { color: var(--color-accent); }
   #block.tight .line { overflow-wrap: anywhere; }
+  /* Pictures. The shade is strongest where the text sits, so the rest of the photo stays clear. */
+  #picture { position: absolute; inset: 0; overflow: hidden; }
+  #backdrop { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #shade { --strong: color-mix(in srgb, var(--color-bg) 88%, transparent); --clear: color-mix(in srgb, var(--color-bg) 8%, transparent); position: absolute; inset: 0; background: color-mix(in srgb, var(--color-bg) 76%, transparent); }
+  [data-text="left"] #shade { background: linear-gradient(90deg, var(--strong) 0%, var(--strong) 50%, var(--clear) 78%); }
+  [data-text="right"] #shade { background: linear-gradient(270deg, var(--strong) 0%, var(--strong) 50%, var(--clear) 78%); }
+  [data-text="top"] #shade { background: linear-gradient(180deg, var(--strong) 0%, var(--strong) 46%, var(--clear) 78%); }
+  [data-text="bottom"] #shade { background: linear-gradient(0deg, var(--strong) 0%, var(--strong) 46%, var(--clear) 78%); }
+  [data-text] #stage { position: absolute; }
+  [data-text="left"] #stage { left: 7%; width: 53%; justify-content: flex-start; }
+  [data-text="right"] #stage { left: 50%; width: 53%; justify-content: flex-start; }
+  [data-text="top"] #stage { top: 0; height: 54%; }
+  [data-text="bottom"] #stage { top: 46%; height: 54%; }
+  #cutout-box { position: absolute; }
+  [data-text="left"] #cutout-box { left: 56%; right: 5%; top: 10%; bottom: 10%; }
+  [data-text="right"] #cutout-box { left: 5%; right: 57%; top: 10%; bottom: 10%; }
+  [data-text="top"] #cutout-box { left: 10%; right: 10%; top: 52%; bottom: 5%; }
+  [data-text="bottom"] #cutout-box { left: 10%; right: 10%; top: 5%; bottom: 52%; }
+  #cutout { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 calc({{HEIGHT}}px * 0.02) calc({{HEIGHT}}px * 0.025) rgb(0 0 0 / 0.45)); }
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION_S}}" data-width="{{WIDTH}}" data-height="{{HEIGHT}}" data-fps="{{FPS}}">
-  <div id="stage">
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION_S}}" data-width="{{WIDTH}}" data-height="{{HEIGHT}}" data-fps="{{FPS}}"{{TEXT_POSITION}}>
+{{PICTURES}}  <div id="stage">
     <div id="block">
       <div id="bar"></div>
 {{LINES}}
@@ -56,18 +78,20 @@
   }
   // Largest type (deterministic, measured once) that fills the safe area. Lines before the last are
   // set at LEAD x the size, so the last line stays the emphasis.
-  //   Pass 1: whole words, each line on at most two balanced rows, block within 80% x 66% of the
+  //   Pass 1: whole words, each line on at most two balanced rows (three beside a picture), block within 80% x 66% of the
   //           frame, smallest line no less than 7.8% of the height (56 px at 720p).
   //   Pass 2: words may break, any rows, block within 84% x 72%, smallest line down to the floor.
   //   Pass 3: every line the same size, down to the reading floor (3.75% = 27 px at 720p).
   // render-plate rejects text that can't fit at the floor before anything is rendered.
-  function fit(block, lines, W, H) {
+  // With pictures the text has one side of the frame: BW x BH is that box (the whole frame without them).
+  function fit(block, lines, BW, BH, W, H) {
     const LEAD = lines.length > 1 ? 0.72 : 1, floor = Math.ceil(H * 0.0375);
+    const rows = BW < W ? 3 : 2; // a narrow side box takes a third row before the type shrinks
     const ok = (maxRows, wMax, hMax) => lines.every((l) => l.scrollWidth <= l.clientWidth + 1 && rowsOf(l).rows <= maxRows)
-      && block.offsetWidth <= W * wMax + 1 && block.offsetHeight <= H * hMax;
+      && block.offsetWidth <= BW * wMax + 1 && block.offsetHeight <= BH * hMax;
     const set = (s) => { block.style.fontSize = s + "px"; };
     lines.slice(0, -1).forEach((l) => l.classList.add("lead"));
-    for (let s = Math.round(H * 0.15); s * LEAD >= H * 0.078; s--) { set(s); if (ok(2, 0.8, 0.66)) return s; }
+    for (let s = Math.round(H * 0.15); s * LEAD >= H * 0.078; s--) { set(s); if (ok(rows, 0.8, 0.66)) return s; }
     block.classList.add("tight");
     block.style.width = "84%";
     for (let s = Math.round(H * 0.11); s * LEAD >= floor; s--) { set(s); if (ok(Infinity, 0.84, 0.72)) return s; }
@@ -88,7 +112,8 @@
     const D = {{DURATION_S}}, W = {{WIDTH}}, H = {{HEIGHT}};
     const block = document.getElementById("block");
     const lines = gsap.utils.toArray(".line");
-    fit(block, lines, W, H);
+    const stage = document.getElementById("stage"), backdrop = document.getElementById("backdrop"), cutout = document.getElementById("cutout");
+    fit(block, lines, stage.clientWidth, stage.clientHeight, W, H);
     hug(block, lines);
     const ease = tokenEase("--ease-out", "power3.out");
     const tl = gsap.timeline({ paused: true });
@@ -99,7 +124,17 @@
       if (i === 0) tl.fromTo(el, { opacity: 1, y: H * 0.02 }, { opacity: 1, y: 0, duration: 0.6, ease }, 0);
       else tl.fromTo(el, { opacity: 0, y: H * 0.05 }, { opacity: 1, y: 0, duration: 0.6, ease }, 0.15 + i * step);
     });
-    tl.fromTo(block, { scale: 1 }, { scale: 1.03, duration: D - 0.05, ease: "none" }, 0);
+    if (backdrop) tl.fromTo(backdrop, { scale: 1 }, { scale: 1.06, duration: D - 0.05, ease: "none" }, 0);
+    if (cutout) {
+      // in from its own side of the frame, then a slow drift the same way
+      const at = document.getElementById("root").dataset.text;
+      const [dx, dy] = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] }[at];
+      const from = (k) => ({ x: dx * W * k, y: dy * H * k });
+      const enter = Math.min(0.8, D * 0.3);
+      tl.fromTo(cutout, { opacity: 0, ...from(0.14) }, { opacity: 1, ...from(0.012), duration: enter, ease }, 0.1);
+      tl.to(cutout, { ...from(-0.012), duration: D - 0.15 - enter, ease: "none" }, 0.1 + enter);
+    }
+    if (!backdrop && !cutout) tl.fromTo(block, { scale: 1 }, { scale: 1.03, duration: D - 0.05, ease: "none" }, 0);
     window.__timelines["main"] = tl;
   });
 </script>

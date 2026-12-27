@@ -11,9 +11,10 @@ plates/<id>/
   brand/              # copy of the brand pack — refreshed by render-plate on every run
   vendor/gsap.min.js  # the pinned local GSAP — refreshed on every run
   assets/             # optional: screenshots, logos, data for this plate (copy them in from the brief)
+                      # backdrop.* and cutout.* here are render-plate's copies of the plate's pictures
 ```
 
-Never edit `brand/` or `vendor/` inside a plate: they are replaced on every run, which is what
+Never edit `brand/`, `vendor/` or `assets/backdrop.*`/`cutout.*` inside a plate: they are replaced on every run, which is what
 makes a rebrand one command (`render-plate plates.json --all --brand <new pack>`).
 
 ## Composition rules (peak-media on top of the HF contract)
@@ -63,6 +64,29 @@ Slides: a title + ≤ 4 bullets, or a title + ≤ 5 table rows.
 The templates are a starting point. For anything richer (a zoom over a real screenshot, a
 diagram, a chart), scaffold with `--scaffold-only`, then edit `plates/<id>/index.html` by hand;
 render-plate keeps it from then on.
+
+## Pictures
+
+Three plates.json fields put pictures in the template, so the storyboard shows them before anything is
+animated. Paths are relative to plates.json, and render-plate refuses a plate whose picture is missing.
+
+| Field | Plates | What the template does |
+|---|---|---|
+| `backdrop` | motion, slide | Fills the frame (cropped to fit) under a shade made from `--color-bg`, with a slow push-in |
+| `cutout` | motion | A transparent PNG or WebP on the side away from the text. It enters from its edge, then drifts |
+| `textPosition` | motion | `center`, `left`, `right`, `top` or `bottom`. With a cutout the default is `left` (`top` in a tall frame) |
+
+- **Keep text readable.** The shade is strong under the text and almost clear at the far side, so put the
+  picture's subject there. `center` and slides shade the whole photo evenly: use them for texture and
+  mood, not for a subject people must see. `check --strict` measures contrast on the drawn pixels. When it
+  fails, move the text or choose a calmer picture before making the shade stronger.
+- **One thing moves at a time.** Under a moving photo the text holds still.
+- **Move cutouts separately.** To do more than enter and drift, edit the plate by hand after gate 4. Tween
+  `#cutout` (position, rotation, scale) and leave its box alone: the box does the layout, and a CSS
+  `transform` on an element GSAP moves fails the lint. Several cutouts need several `<img>` elements with
+  their own ids and boxes. Copy their files into `plates/<id>/assets/`.
+- **A cutout needs a reason to move,** a soft contact shadow (the template adds one) and the same light
+  direction as the backdrop. An object that just hangs there looks pasted on: put it in the scene instead.
 
 ## Checks a plate must pass
 

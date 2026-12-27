@@ -22,6 +22,7 @@
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "image": { "type": "string", "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]+:).*\\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP])$" },
     "plate": {
       "type": "object",
       "required": ["id", "beat", "kind", "startMs", "durationMs", "intent", "assets"],
@@ -34,7 +35,10 @@
         "startMs": { "type": "integer", "minimum": 0 },
         "durationMs": { "type": "integer", "minimum": 1 },
         "intent": { "type": "string", "minLength": 1, "description": "The one idea this plate shows." },
-        "assets": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Paths or URLs of real source material (screenshots, logos, data)." },
+        "assets": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Paths or URLs of the plate's source material: real screenshots, logos and data, or generated pictures (each with its <image>.json sidecar)." },
+        "backdrop": { "$ref": "#/$defs/image", "description": "Picture drawn full-frame behind the text (motion and slide plates). Path relative to plates.json." },
+        "cutout": { "type": "string", "pattern": "^(?![A-Za-z][A-Za-z0-9+.-]+:).*\\.([pP][nN][gG]|[wW][eE][bB][pP])$", "description": "Transparent PNG or WebP drawn beside the text and moved on its own (motion plates). Path relative to plates.json." },
+        "textPosition": { "enum": ["center", "left", "right", "top", "bottom"], "description": "Where a motion plate's text sits. Default center; left when there is a cutout. The shade over a backdrop follows it." },
         "text": {
           "description": "On-screen copy: one string, or lines in order.",
           "anyOf": [
