@@ -8,7 +8,7 @@ for the history of each component.
 |-----------|-----------|
 | [peak-workflow](plugins/peak-workflow/CHANGELOG.md) | Requirements-driven epic workflow |
 | [epic-workflow](plugins/epic-workflow/CHANGELOG.md) | Prose-acceptance-criteria epic workflow |
-| [peak-media](plugins/peak-media/CHANGELOG.md) | Faceless motion-graphics video from web content |
+| [peak-media](plugins/peak-media/CHANGELOG.md) | Faceless motion-graphics video and still images |
 | [scripts/claude-code-setup](scripts/CHANGELOG.md) | Claude Code status line installer |
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).

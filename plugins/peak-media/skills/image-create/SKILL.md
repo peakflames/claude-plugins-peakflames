@@ -81,7 +81,7 @@ node ${CLAUDE_PLUGIN_ROOT}/skills/image-create/scripts/generate-image.mjs \
 ```
 
 Run the directions at the same time. `--json` gives each image's `path`, `original` (the full-size image
-before cropping), size and cost. Repeating a command is free; a changed prompt is a new image at full
+before cropping), size and cost. Repeating a command is free and prints the same paths again; a changed prompt is a new image at full
 price. If a run fails, tell the user the line it printed: it says what to do. When it names
 `PEAK_MEDIA_OPENROUTER_API_KEY`, stop and ask the user to export their OpenRouter key.
 
@@ -89,9 +89,9 @@ price. If a run fails, tell the user the line it printed: it says what to do. Wh
 
 For each image run `review-image.mjs <path> --json`, then give it to a **fresh agent**, as
 `references/review.md` describes: the image, the review views and the checklists, but not the prompt or
-your opinion of it. Look at the image yourself too.
+your opinion of it. Look at the image yourself too, and wait for the agent's report before step 5.
 
-A real defect gets **one automatic fix** per image: a targeted edit (below) for a small thing, or a new
+A must-fix defect gets **one automatic fix** per image; minor ones are only reported. The fix is a targeted edit (below) for a small thing, or a new
 image when the idea itself didn't come through. Check a fix with
 `review-image.mjs <fixed> --before <original image> --json` and look at the before/after view: did the thing change,
 and did the rest hold? Keep the better one and say what is still wrong. Never spend a second fix without
@@ -107,7 +107,7 @@ Show every direction together. **Put the pictures themselves in front of the use
 that sends or displays files (they may be on a phone, where a path is useless), labelled A, B, C so they can
 answer in a word. With each: the absolute path, the idea in a few words, and what the check found and fixed. Give the total spent. Always ask the user to look at hands,
 faces and anything brand-related themselves: the check is unreliable there. Then ask which one to take
-and what to change.
+(with one image: whether to keep it) and what to change.
 
 Refine only the chosen one, one change at a time. After two edits in a row go back to the sharpest earlier version
 and change the prompt instead: quality drops with each edit.
