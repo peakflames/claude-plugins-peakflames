@@ -6,6 +6,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.6.0] — UNDER DEVELOPMENT
+
+### Changed
+
+- **Shared OpenRouter code** — key lookup, redaction, debug log and errors move to `lib/openrouter.mjs`; narration behaves the same. Refs #68.
+
 ## [0.5.0] — 2026-12-26
 
 ### Added
