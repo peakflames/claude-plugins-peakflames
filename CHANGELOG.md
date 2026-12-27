@@ -16,6 +16,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.13.0] — 2026-12-27
+
+### Added
+
+- **Bundles `peak-media` v0.6.0** — `image-create` makes blog heroes, thumbnails and social cards; videos can carry backdrops and cutouts. See the [peak-media changelog](plugins/peak-media/CHANGELOG.md).
+
+### Fixed
+
+- **Bundles `peak-media` v0.6.0** — contact sheet times no longer hide the top-left corner of each frame.
+
 ## [1.12.0] — 2026-12-26
 
 ### Added

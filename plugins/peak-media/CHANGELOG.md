@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [0.6.0] — UNDER DEVELOPMENT
+## [0.6.0] — 2026-12-27
 
 ### Added
 
