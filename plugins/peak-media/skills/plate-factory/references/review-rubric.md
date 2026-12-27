@@ -36,13 +36,16 @@ video, so judge motion from the sequence of frames.
 
 **Real material**
 13. Screenshots, logos and data are the brief's real assets: no invented UI, fake numbers or
-    placeholder imagery.
+    placeholder imagery. Generated scenes, textures and cutouts are fine; each has an `<image>.json`
+    beside it in `assets/`. A generated picture shown as a product, a logo, data or proof is a blocker.
+14. Pictures belong together (one light, one colour treatment across the video) and hold up: no stray
+    lettering or brand marks, no malformed hands or objects, no object floating without a reason.
 
 ## B. Severity
 
 | Severity | Meaning | Action |
 |---|---|---|
-| `blocker` | Wrong content, unreadable text, a flash frame, a blank first frame, invented UI | Must fix before gate 6 |
+| `blocker` | Wrong content, unreadable text, a flash frame, a blank first frame, invented UI, a generated picture passed off as real | Must fix before gate 6 |
 | `major` | Clipping or overlap, off-brand colour or font, text too small or too brief, layout far from the storyboard | Must fix before gate 6 |
 | `minor` | Spacing, alignment, easing or timing nits | Fix if cheap; otherwise list them for the user |
 

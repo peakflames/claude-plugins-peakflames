@@ -4,7 +4,7 @@
 // template's fit, seeks the registered GSAP timeline, and dumps rects and computed styles as JSON.
 import { test, before } from '../helpers/suite.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { run, ROOT, fx, tmpDir } from '../helpers/run.mjs';
@@ -138,4 +138,18 @@ test('layout: a long URL in a table cell does not split a neighbour\'s word, and
   }
   const cell = measure('ADV', 's1-unit').end.items.find((x) => x.text === 'peak-workflow');
   assert.equal(cell.rows, 1, `"peak-workflow" sits on one row (rows: ${cell.rows})`);
+});
+
+test('layout: a brand pack can restyle headlines; --accent-bar: 0em drops the bar and its indent (#68)', () => {
+  const pack = tmpDir('pm-layout-pack-');
+  cpSync(BRAND, pack, { recursive: true });
+  const tokens = path.join(pack, 'tokens.css');
+  writeFileSync(tokens, `${readFileSync(tokens, 'utf8')}\n:root { --accent-bar: 0em; --case-display: uppercase; --weight-display: 400; }\n`);
+  const out = tmpDir('pm-layout-restyle-');
+  const r = run(SCRIPT, [F1, 'p1-hook', '--brand', pack, '--out', out, '--scaffold-only']);
+  assert.equal(r.code, 0, r.stderr);
+  projects.RESTYLE = out;
+  const indent = (project) => { const { end } = measure(project, 'p1-hook'); return end.lines[0].l - end.block.l; };
+  assert.ok(indent('F1') > 20, 'the default pack keeps the bar and its indent');
+  assert.ok(Math.abs(indent('RESTYLE')) < 1, 'no bar, no indent');
 });

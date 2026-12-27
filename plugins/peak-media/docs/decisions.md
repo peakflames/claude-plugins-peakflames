@@ -65,10 +65,17 @@ IDs are stable. A decision is changed by adding a new entry that supersedes it, 
 | DEC-59 | **A fresh agent checks each image for defects; the user judges taste.** It gets the image, full-size crops and two yes/no checklists (is everything asked for there; is anything there that shouldn't be), but not the prompt. It lists defects and does not rank. One automatic fix per image, checked by comparing before and after | Second trial: the agent found flaws the author missed, but ranked first an image the user rejected. One edit changed nothing and was still charged. Default taken from the trial, not put to the user as a question |
 | DEC-60 | **Other defaults for the first version:** text inside images is fine for thumbnails and title art, but video plates keep text in HTML. Brand packs supply colours and logo, with no new image-style file yet. No direct Google API, so no layer splitting, masks, layered SVG or upscaling | From the trials, not put to the user as a question. Splitting layers through OpenRouter was billed as four images and returned one |
 | DEC-61 | **YouTube thumbnails follow YouTube's recommendation:** 3840×2160, made at 4K (about $0.14 each). Every other preset stays at 2K (DEC-54) | User, 2026-12-27. The first version finished at 2560×1440 to save money |
+| DEC-62 | **plate-factory may use generated pictures, with a yes at gate 0** that covers their cost. They are made after gate 3 and approved in the storyboard at gate 4. Backdrops, scenes, textures and cutouts may be generated; product UI, logos, data and anything shown as evidence may not. Without a key, or with a no, the workflow is unchanged. Refines the "real assets only" rule | #68. The storyboard drew text only, so the user would have approved stills without their pictures |
+| DEC-63 | **A brand pack may style the headlines, not only colour them:** optional tokens `--weight-display`, `--style-display`, `--case-display`, `--tracking-display` and `--accent-bar`. A pack without them looks as before. No pack's styling lives in the templates | User, 2026-12-27: wanted each video to have its own style, with no Peakflames styling showing through. The weight, the tracking and the accent bar were fixed in the templates, so every brand looked related |
 
 ## Contract changes
 
-*None yet. Format:*
+### CC-01 — plates v1 — 2026-12-27 — requested by #68
+ADDED:    `backdrop` (motion and slide), `cutout` and `textPosition` (motion) — the storyboard has to show a plate's pictures before the user approves it
+MODIFIED: `assets` — description only: real source material → real or generated, a generated picture having its `<image>.json` beside it
+Decision: accepted — schemaVersion bump? no (all three are optional, and a plate without them renders the same frames)
+
+*Format:*
 
 ```
 ### CC-NN — <contract> v<N> — <date> — requested by <WP>

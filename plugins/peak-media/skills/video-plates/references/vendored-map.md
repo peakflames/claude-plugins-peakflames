@@ -22,7 +22,7 @@ appear here).
   rendering and the frame presets are not vendored.
 - **Skills named in the vendored text that are not vendored** (`/hyperframes-registry`,
   `/media-use`, `/remotion-to-hyperframes`, `/reverse-any-video`, `/figma`) are unavailable. Build
-  the effect by hand; get media from the brief's real assets; audio belongs to video-assemble.
+  the effect by hand; get media from the brief's real assets or the plate's generated pictures; audio belongs to video-assemble.
 - **One plate = one root composition** (`plates/<id>/index.html`), rendered alone. The vendored
   advice about sub-compositions, Studio, variables and decks applies inside a plate only where it
   helps; peak-media never mounts plates into one master timeline (assembly composites the MP4s).

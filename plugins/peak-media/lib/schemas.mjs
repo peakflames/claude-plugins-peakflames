@@ -105,6 +105,13 @@ function semanticPlates(doc, file) {
   doc.plates.forEach((p, i) => {
     if (ids.has(p.id)) errs.push({ field: `plates[${i}].id`, message: `duplicate plate id '${p.id}'` });
     ids.add(p.id);
+    if (p.kind === 'live' && p.backdrop) errs.push({ field: `plates[${i}].backdrop`, message: 'is only allowed on motion and slide plates' });
+    for (const k of ['cutout', 'textPosition']) if (p.kind !== 'motion' && p[k]) errs.push({ field: `plates[${i}].${k}`, message: 'is only allowed on motion plates' });
+    if (p.cutout && p.textPosition === 'center') errs.push({ field: `plates[${i}].textPosition`, message: 'must be left, right, top or bottom with a cutout (it sits on the other side)' });
+    // the plate list is approved before its pictures are made, so a missing one only warns here
+    if (file) for (const k of ['backdrop', 'cutout']) {
+      if (p[k] && !existsSync(path.resolve(path.dirname(file), p[k]))) errs.push({ field: `plates[${i}].${k}`, message: `file not found: ${p[k]} (render-plate will fail until it exists)`, warn: true });
+    }
   });
   const order = doc.plates.map((p, i) => [p, i]).sort((a, b) => a[0].startMs - b[0].startMs);
   for (let k = 1; k < order.length; k++) {

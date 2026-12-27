@@ -15,8 +15,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **Image generation script** — `generate-image` makes and edits images through OpenRouter, with purpose presets, references, a cache and a sidecar per image. Refs #68.
 - **Image spending and privacy limits** — a run estimated above `--max-cost` ($1.00) stops first; zero data retention stays on unless `--allow-retention`. Refs #68.
 
+- **Pictures in plates** — `plates.json` takes a `backdrop`, a moving `cutout` and a `textPosition`; storyboard stills show them. Refs #68.
+- **Headline style tokens** — a brand pack can set headline weight, italics, capitals, tracking and the accent bar, so brands look less alike. Refs #68.
+- **Generated pictures in `plate-factory`** — with your yes and a cost at the brief, it makes backdrops and cutouts before the storyboard. Refs #68, #31.
+
 ### Changed
 
+- **Asset rules** — generated scenes and cutouts are allowed; generated product screens, logos, data and evidence are not. Refs #68.
 - **Shared OpenRouter code** — key lookup, redaction, debug log and errors move to `lib/openrouter.mjs`; narration behaves the same. Refs #68.
 
 ## [0.5.0] — 2026-12-26
