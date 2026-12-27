@@ -26,33 +26,40 @@ function debugLog(debug, obj, key) {
   else process.stderr.write(`${line}\n`);
 }
 
-/** POST a JSON body. Returns {ok, status, type, buf} for any HTTP status; throws only when the request itself fails. */
-export async function post({ url, body, apiKey, fetchImpl = globalThis.fetch, debug = false, timeoutMs = 120000 }) {
+/**
+ * POST a JSON body. Returns {ok, status, type, retryAfter, buf} for any HTTP status; throws only when
+ * the request itself fails. `logBody` is what the debug log shows when the body is too big to print.
+ */
+export async function post({ url, body, logBody = body, apiKey, fetchImpl = globalThis.fetch, debug = false, timeoutMs = 120000 }) {
   const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
-  debugLog(debug, { request: { method: 'POST', url, headers, body } }, apiKey);
-  let res;
+  debugLog(debug, { request: { method: 'POST', url, headers, body: logBody } }, apiKey);
+  let res, buf;
   try {
     res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
+    buf = Buffer.from(await res.arrayBuffer());
   } catch (e) {
     throw new CliError(`OpenRouter request failed: ${redact(e?.cause?.message ?? e?.message ?? e, apiKey)}`);
   }
   const type = res.headers?.get?.('content-type') ?? '';
-  const buf = Buffer.from(await res.arrayBuffer());
   debugLog(debug, { response: { status: res.status, contentType: type, bytes: buf.length, generationId: res.headers?.get?.('x-generation-id') ?? null } }, apiKey);
-  return { ok: res.ok, status: res.status, type, buf };
+  return { ok: res.ok, status: res.status, type, retryAfter: res.headers?.get?.('retry-after') ?? null, buf };
 }
 
 /**
  * The one-line error for a failed response from post(). `label` names the service ("TTS"), `offline` is
- * the flag that avoids OpenRouter, and `hint(status, message)` may return a caller's own line instead.
+ * the flag that avoids OpenRouter, `hint(status, message)` may return a caller's own line instead, and
+ * `message` replaces the text read from the body when the caller has parsed it already.
  */
-export function responseError({ status, buf }, { apiKey, label, offline, hint }) {
-  let msg = buf.toString('utf8').slice(0, 300);
-  try { msg = JSON.parse(msg).error?.message ?? msg; } catch { /* not JSON */ }
+export function responseError({ status, buf }, { apiKey, label, offline, hint, message }) {
+  let msg = message;
+  if (msg === undefined) {
+    msg = buf.toString('utf8').slice(0, 300);
+    try { msg = JSON.parse(msg).error?.message ?? msg; } catch { /* not JSON */ }
+  }
   msg = msg.replace(/\s+/g, ' ').trim();
-  let line;
-  if (status === 401) line = `OpenRouter rejected the API key (401) — check ${KEY_ENV} at https://openrouter.ai/settings/keys`;
-  else if (status === 402) line = `OpenRouter says the account is out of credit (402) — add credit or use ${offline}`;
-  else line = hint?.(status, msg) ?? `OpenRouter ${label} failed (${status}): ${msg}`;
+  let line = hint?.(status, msg);
+  if (!line && status === 401) line = `OpenRouter rejected the API key (401) — check ${KEY_ENV} at https://openrouter.ai/settings/keys`;
+  if (!line && status === 402) line = `OpenRouter says the account is out of credit (402) — add credit or use ${offline}`;
+  line ??= `OpenRouter ${label} failed (${status}): ${msg}`;
   return new CliError(redact(line, apiKey));
 }

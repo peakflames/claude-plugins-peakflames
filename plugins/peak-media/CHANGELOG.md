@@ -8,6 +8,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [0.6.0] — UNDER DEVELOPMENT
 
+### Added
+
+- **Image generation script** — `generate-image` makes and edits images through OpenRouter, with purpose presets, references, a cache and a sidecar per image. Refs #68.
+- **Image spending and privacy limits** — a run estimated above `--max-cost` ($1.00) stops first; zero data retention stays on unless `--allow-retention`. Refs #68.
+
 ### Changed
 
 - **Shared OpenRouter code** — key lookup, redaction, debug log and errors move to `lib/openrouter.mjs`; narration behaves the same. Refs #68.
